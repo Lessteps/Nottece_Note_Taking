@@ -113,6 +113,11 @@ export function getRegistry(): Registry {
   return current;
 }
 
+/** Own methods only: `constructor`, `toString`, `__proto__`… must never resolve to inherited functions. */
+export function lookupMethod(registry: Registry, name: unknown): Method | undefined {
+  return typeof name === "string" && Object.hasOwn(registry, name) ? registry[name] : undefined;
+}
+
 export function getAppState(): AppState | null {
   return appState;
 }

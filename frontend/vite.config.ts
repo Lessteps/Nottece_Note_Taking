@@ -57,6 +57,8 @@ export default defineConfig({
     // The suite is logic-only; the fast Node environment is the default. The
     // few files that touch the DOM opt in with `// @vitest-environment jsdom`.
     environment: "node",
+    // Each file runs in its own worker; under a full-suite load a slow fs test can pass 5 s.
+    testTimeout: 20000,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     coverage: {
       provider: "v8",

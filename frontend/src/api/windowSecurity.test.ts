@@ -43,3 +43,11 @@ describe("window isolation flags", () => {
     for (const f of creators) expect(WINDOW_FILES, `${f} creates a window: add it to WINDOW_FILES so its flags are checked`).toContain(f);
   });
 });
+
+describe("external navigation", () => {
+  it("the secondary window only hands http(s) URLs to the OS and blocks foreign navigation", () => {
+    const src = read("electron/windowFactory.ts");
+    expect(src).toMatch(/\^https\?:\/i\.test\(url\)\) void shell\.openExternal/);
+    expect(src).toMatch(/"will-navigate"/);
+  });
+});

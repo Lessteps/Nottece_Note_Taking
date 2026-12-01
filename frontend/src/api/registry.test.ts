@@ -98,3 +98,18 @@ describe("contrato bridge <-> registry", () => {
     expect(stale).toEqual([]);
   });
 });
+
+import { lookupMethod } from "./registry.js";
+
+describe("lookupMethod", () => {
+  const reg = { note_read: () => 1 };
+  it("resolves own methods", () => {
+    expect(lookupMethod(reg, "note_read")).toBe(reg.note_read);
+  });
+  it("never resolves inherited Object.prototype members", () => {
+    for (const n of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
+      expect(lookupMethod(reg, n)).toBeUndefined();
+    }
+    expect(lookupMethod(reg, 42)).toBeUndefined();
+  });
+});

@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
-import { getRegistry } from "../src/api/registry";
+import { getRegistry, lookupMethod } from "../src/api/registry";
 import { browserManager, type BrowserBounds } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { isIpcAllowed } from "./urlPolicy";
@@ -66,7 +66,7 @@ export function registerIpc(): void {
         return { ok: true };
     }
 
-    const fn = getRegistry()[method];
+    const fn = lookupMethod(getRegistry(), method);
     if (!fn) throw new Error(`Método desconocido: ${method}`);
     return await fn(...(args ?? []));
   });

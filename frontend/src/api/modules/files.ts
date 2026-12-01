@@ -117,7 +117,7 @@ export function filesApi(app: AppState) {
       const resolvedPath = path.resolve(filePath);
       const resolvedRoot = path.resolve(app.root);
       const rel = path.relative(resolvedRoot, resolvedPath);
-      if (rel.startsWith("..") || path.isAbsolute(rel) || rel === "") {
+      if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel) || rel === "") {
         throw new ApiError("El adjunto está fuera del vault.");
       }
       const stat = fs.statSync(resolvedPath);
@@ -142,7 +142,7 @@ export function filesApi(app: AppState) {
       const resolvedPath = path.resolve(filePath);
       const resolvedRoot = path.resolve(app.root);
       const rel = path.relative(resolvedRoot, resolvedPath);
-      if (rel.startsWith("..") || path.isAbsolute(rel) || rel === "") {
+      if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel) || rel === "") {
         throw new ApiError("El adjunto está fuera del vault.");
       }
       openWithSystem(resolvedPath);
