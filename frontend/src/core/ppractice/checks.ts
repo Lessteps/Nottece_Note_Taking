@@ -7,7 +7,7 @@
  * never installed automatically (a project whose `node_modules` is missing reports "not installed", it does not fetch code).
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { findPython } from "../codeDebugger.js";
@@ -127,6 +127,25 @@ export function detectChecks(dir: string): CheckPlan[] {
   return plans;
 }
 
+/**
+ * Stops a check AND everything it started. `npm run test` forks the real test runner, and killing only npm would leave that
+ * runner (and the ports it holds) alive after the timeout.
+ */
+function killTree(child: ChildProcess): void {
+  const pid = child.pid;
+  try {
+    if (pid && process.platform === "win32") spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
+    else if (pid) process.kill(-pid, "SIGKILL");
+    else child.kill();
+  } catch {
+    try {
+      child.kill();
+    } catch {
+      /* already gone */
+    }
+  }
+}
+
 const TAIL = 2200;
 const tail = (text: string): string => (text.length > TAIL ? `…${text.slice(text.length - TAIL)}` : text);
 
@@ -139,11 +158,11 @@ function runOne(base: string, plan: CheckPlan, timeoutMs: number): Promise<Check
   return new Promise((resolve) => {
     let out = "";
     let finished = false;
-    const child = spawn(plan.command, plan.args, { cwd: path.join(base, plan.cwd), shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(plan.command), windowsHide: true, env: { ...process.env, CI: "1", FORCE_COLOR: "0" } });
+    const child = spawn(plan.command, plan.args, { cwd: path.join(base, plan.cwd), shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(plan.command), windowsHide: true, detached: process.platform !== "win32", env: { ...process.env, CI: "1", FORCE_COLOR: "0" } });
     const timer = setTimeout(() => {
       if (finished) return;
       finished = true;
-      child.kill();
+      killTree(child);
       resolve(done("timeout", `${out}\n[stopped after ${Math.round(timeoutMs / 1000)} s]`));
     }, timeoutMs);
     const take = (d: Buffer) => {

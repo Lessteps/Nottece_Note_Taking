@@ -188,10 +188,10 @@ export async function runClaudeCode(
   const workDir = path.join(os.tmpdir(), "notevault-claude");
   let systemFile: string | null = null;
   try {
-    fs.mkdirSync(workDir, { recursive: true });
+    fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
     if (system.trim()) {
       systemFile = path.join(workDir, `system-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
-      fs.writeFileSync(systemFile, system, "utf-8");
+      fs.writeFileSync(systemFile, system, { encoding: "utf-8", mode: 0o600 });
     }
   } catch (e) {
     throw new AIError(`No se pudo preparar la carpeta temporal de Claude Code: ${e instanceof Error ? e.message : String(e)}`);
