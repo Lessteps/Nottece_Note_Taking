@@ -1591,9 +1591,15 @@ export function mentorApi(app: AppState, send?: SendFn) {
       if (problem) throw new ApiError(problem);
       let raw = typeof o.reply === "string" ? o.reply : "";
       if (!raw.trim() && typeof o.answerRel === "string" && o.answerRel) {
-        const abs = path.resolve(app.root, ...o.answerRel.split("/"));
-        const inside = path.relative(path.join(app.root), abs).split(path.sep);
-        if (inside.includes("..") || !inside.includes("_handoff") || !inside.includes("planes")) throw new ApiError("Esa ruta no es una respuesta de plan.");
+        let abs: string;
+        try {
+          // resolve() also rejects "..", absolute paths and symlinks that leave the vault.
+          abs = app.resolve(o.answerRel, { mustExist: false });
+        } catch {
+          throw new ApiError("Esa ruta no es una respuesta de plan.");
+        }
+        const inside = path.relative(app.root, abs).split(path.sep);
+        if (!inside.includes("_handoff") || !inside.includes("planes")) throw new ApiError("Esa ruta no es una respuesta de plan.");
         if (!fs.existsSync(abs)) throw new ApiError("La otra IA todavía no escribió su respuesta. Cuando termine, vuelve a pulsar este botón (o pega su respuesta).");
         raw = fs.readFileSync(abs, "utf-8");
       }
