@@ -189,6 +189,8 @@ export async function runClaudeCode(
   let systemFile: string | null = null;
   try {
     fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
+    // mkdir leaves an existing folder (from an older version) with its old permissions.
+    if (process.platform !== "win32") fs.chmodSync(workDir, 0o700);
     if (system.trim()) {
       systemFile = path.join(workDir, `system-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
       fs.writeFileSync(systemFile, system, { encoding: "utf-8", mode: 0o600 });
