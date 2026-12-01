@@ -25,8 +25,11 @@ describe("window isolation flags", () => {
     });
   }
 
-  it("the embedded browser is also sandboxed", () => {
-    expect(read("electron/browserManager.ts")).toMatch(/sandbox:\s*true/);
+  it("every window that loads the preload is sandboxed", () => {
+    for (const file of ["electron/main.ts", "electron/windowFactory.ts", "electron/screenCapture.ts", "electron/browserManager.ts"]) {
+      expect(read(file), file).toMatch(/sandbox:\s*true/);
+      expect(read(file), file).not.toMatch(/sandbox:\s*false/);
+    }
   });
 
   it("no other file in electron/ or the API creates a window without being listed above", () => {

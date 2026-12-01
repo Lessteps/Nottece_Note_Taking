@@ -41,6 +41,7 @@ export function openSecondaryWindow(noteRel = ""): { ok: boolean } {
       preload: getPreloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
       webviewTag: true,
     },
   });
