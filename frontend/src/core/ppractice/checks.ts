@@ -7,7 +7,7 @@
  * never installed automatically (a project whose `node_modules` is missing reports "not installed", it does not fetch code).
  */
 
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { findPython } from "../codeDebugger.js";
@@ -134,8 +134,12 @@ export function detectChecks(dir: string): CheckPlan[] {
 function killTree(child: ChildProcess): void {
   const pid = child.pid;
   try {
-    if (pid && process.platform === "win32") spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
-    else if (pid) process.kill(-pid, "SIGKILL");
+    if (pid && process.platform === "win32") {
+      // Async so a big process tree cannot freeze the main process; fall back to killing the leader if taskkill fails.
+      const tk = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      tk.on("error", () => child.kill());
+      tk.on("exit", (code) => { if (code !== 0) child.kill(); });
+    } else if (pid) process.kill(-pid, "SIGKILL");
     else child.kill();
   } catch {
     try {

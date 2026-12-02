@@ -65,7 +65,8 @@ describe("automatic checks", () => {
     const script = `const c = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
       require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(c.pid)); setTimeout(() => {}, 60000);`;
     const plan: CheckPlan = { id: "tree", kind: "test", label: "tree", cwd: "", command: process.execPath, args: ["-e", script] };
-    const [res] = await runChecks(root, [plan], 1500);
+    // Generous timeout: the pid file only exists once node has started and forked, which is slow on a loaded CI box.
+    const [res] = await runChecks(root, [plan], 4000);
     expect(res!.status).toBe("timeout");
     const pid = Number(fs.readFileSync(pidFile, "utf-8"));
     const alive = () => {
