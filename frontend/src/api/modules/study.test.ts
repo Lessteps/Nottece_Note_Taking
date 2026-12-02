@@ -1,12 +1,13 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../core/errors.js";
 import { StudyErrorManager } from "../../core/studyErrorManager.js";
 import { copyTree } from "../../core/copyTree.js";
 import { AppState } from "../appState.js";
-import { studyApi } from "./study.js";
+import { AppConfig } from "../appConfig.js";
+import { makeSessionAiClient, studyApi } from "./study.js";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const MATH = path.join(ROOT, "docs", "knowledge_base", "examples", "Matemáticas");
@@ -138,5 +139,52 @@ describe("studyApi", () => {
     } finally {
       fs.rmSync(emptyDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("makeSessionAiClient: reintentos y causa del fallo", () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+    vi.restoreAllMocks();
+  });
+  const useProvider = () =>
+    vi.spyOn(AppConfig, "get_ai_config").mockReturnValue({ provider: "openai", base_url: "https://x.test/v1", api_key: "k", model: "m" });
+  const msgs = [{ role: "user" as const, content: "ejercicios" }];
+  const exercises = JSON.stringify([{ title: "T", statement: "S", hints: [], solution: "x", rubric: [] }]);
+  const ok = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+
+  it("una clave inválida (401) no se reintenta y propaga la causa", async () => {
+    useProvider();
+    const spy = vi.fn(async () => new Response("invalid key", { status: 401 }));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    await expect(makeSessionAiClient().generateExercises(msgs)).rejects.toThrow(/401/);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("un 503 se reintenta una vez y, si se recupera, devuelve los ejercicios", async () => {
+    useProvider();
+    const spy = vi.fn()
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(ok(exercises));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    const found = await makeSessionAiClient().generateExercises(msgs);
+    expect(found.length).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("si el 503 persiste, propaga el error en vez de devolver una lista vacía", async () => {
+    useProvider();
+    const spy = vi.fn(async () => new Response("busy", { status: 503 }));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    await expect(makeSessionAiClient().generateExercises(msgs)).rejects.toThrow(/503/);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("una respuesta vacía NO es un fallo: devuelve [] tras reintentar una vez", async () => {
+    useProvider();
+    const spy = vi.fn(async () => ok("[]"));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    await expect(makeSessionAiClient().generateExercises(msgs)).resolves.toEqual([]);
   });
 });

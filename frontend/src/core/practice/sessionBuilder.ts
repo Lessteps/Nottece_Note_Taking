@@ -60,6 +60,8 @@ export interface SessionPlanResult {
   exercises: PlannedExercise[];
   existingCount: number;
   generatedCount: number;
+  /** Why the AI could not generate exercises (a failure, not an empty answer); the session fell back to what it had. */
+  aiError?: string;
 }
 
 export function resolveTargetQuantity(quantity: QuantityOption, availableCount: number, planCount?: number | null): number {
@@ -414,6 +416,7 @@ export async function buildTopicSession(
 
   const needed = Math.max(0, targetCount - planned.length);
 
+  let aiError: string | undefined;
   if (needed > 0 && aiClient) {
     const messages = buildExerciseGenerationPrompt(
       manifest,
@@ -461,8 +464,9 @@ export async function buildTopicSession(
         });
         count++;
       }
-    } catch {
-      // In case of AI error, proceed with existing exercises
+    } catch (e) {
+      // In case of AI error, proceed with existing exercises, and say why nothing new came out.
+      aiError = e instanceof Error ? e.message : String(e);
     }
   }
 
@@ -500,5 +504,6 @@ export async function buildTopicSession(
     exercises: planned,
     existingCount: matching.length,
     generatedCount: planned.filter((p) => p.isNew).length,
+    ...(aiError ? { aiError } : {}),
   };
 }

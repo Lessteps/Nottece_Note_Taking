@@ -1156,6 +1156,8 @@ export interface TopicSessionResult {
   generated_count: number;
   exercises: Array<{ id: string; title: string; path: string; is_new: boolean }>;
   first_exercise: string;
+  /** Why the AI could not generate new exercises (the service failed); absent when it answered, even with nothing. */
+  ai_error?: string;
 }
 
 export interface ExamSkillVerdict {

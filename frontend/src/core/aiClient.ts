@@ -271,10 +271,24 @@ export class AIConfig {
 }
 
 export class AIError extends Error {
-  constructor(message: string) {
+  /** HTTP status when the provider answered with one. */
+  readonly status?: number;
+  /** A failure worth retrying (network, timeout, cut response, 408/425/429/5xx); a bad key or a cancel is not. */
+  readonly transient: boolean;
+  constructor(message: string, opts: { status?: number; transient?: boolean } = {}) {
     super(message);
     this.name = "AIError";
+    this.status = opts.status;
+    this.transient = opts.transient ?? false;
   }
+}
+
+const TRANSIENT_STATUS = new Set([408, 425, 429]);
+const isTransientStatus = (status: number): boolean => TRANSIENT_STATUS.has(status) || status >= 500;
+
+/** Retrying makes sense only for failures that can pass by themselves; never for auth/4xx or a user cancel. */
+export function isTransientAiError(e: unknown): boolean {
+  return e instanceof AIError && e.transient;
 }
 
 // ── Transport ──────────────────────────────────────────────────────────────
@@ -298,30 +312,44 @@ async function postJson(
   const onAbort = (): void => controller.abort();
   if (signal?.aborted) controller.abort();
   else signal?.addEventListener("abort", onAbort, { once: true });
+  const aborted = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
   let resp: Response;
+  let text: string;
   try {
-    resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-  } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") {
-      throw new AIError(signal?.aborted ? "Cancelado." : "La petición tardó demasiado y se canceló.");
+    // The deadline and the cancel stay armed until the WHOLE body is read: a provider that sends the headers and then
+    // stalls must not leave the request hanging after the user cancels.
+    try {
+      resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (aborted(e)) {
+        throw new AIError(signal?.aborted ? "Cancelado." : "La petición tardó demasiado y se canceló.", { transient: !signal?.aborted });
+      }
+      const reason = e instanceof Error ? e.message : String(e);
+      throw new AIError(
+        `No se pudo conectar con ${url}.\n${reason}\n\n` +
+          "Si usas LM Studio u Ollama, comprueba que el servidor local esté encendido.",
+        { transient: true },
+      );
     }
-    const reason = e instanceof Error ? e.message : String(e);
-    throw new AIError(
-      `No se pudo conectar con ${url}.\n${reason}\n\n` +
-        "Si usas LM Studio u Ollama, comprueba que el servidor local esté encendido.",
-    );
+    try {
+      text = await resp.text();
+    } catch (e) {
+      if (aborted(e)) {
+        throw new AIError(signal?.aborted ? "Cancelado." : "La respuesta tardó demasiado y se canceló.", { transient: !signal?.aborted });
+      }
+      throw new AIError(`Se cortó la respuesta de ${url}.\n${e instanceof Error ? e.message : String(e)}`, { transient: true });
+    }
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
   }
-  const text = await resp.text();
   if (!resp.ok) {
-    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`);
+    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, { status: resp.status, transient: isTransientStatus(resp.status) });
   }
   return JSON.parse(text);
 }
