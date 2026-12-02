@@ -32,6 +32,7 @@ import {
 import { ApiError } from "../../core/errors.js";
 import type { AppState } from "../appState.js";
 import { MediaServer } from "../media.js";
+import { formatDate } from "../../core/dates.js";
 
 /** What each kind of exercise made from the player asks for. */
 const PLAYER_EXERCISES: Record<string, { skill: string; title: string; topic: RegExp; assistance: "no_help" | "helper"; statement: string; rubric: string[] }> = {
@@ -449,7 +450,7 @@ export function englishPlayerApi(app: AppState) {
       const e = ["webm", "ogg", "wav", "m4a", "mp3"].includes(ext) ? ext : "webm";
       const dir = path.join(app.root, ...fuentesRoot().split("/"), FOLDERS.recordings);
       fs.mkdirSync(dir, { recursive: true });
-      const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-");
+      const stamp = formatDate(new Date(), "%Y-%m-%d %H-%M");
       const base = safeFileName(String(name ?? "").trim() || "Grabación");
       const file = uniqueFile(dir, `${stamp} ${base}.${e}`);
       fs.writeFileSync(file, bytes);

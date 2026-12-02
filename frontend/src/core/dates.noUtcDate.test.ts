@@ -7,8 +7,10 @@ import { todayIso } from "./dates.js";
 
 const SRC = path.resolve(__dirname, "..");
 // Pure calendar arithmetic on Date.UTC values: UTC is correct there.
-const ALLOWED = new Set(["core/mentor/goalDraft.ts"]);
-const PATTERN = /toISOString\(\)\s*\.(slice\(0, ?10\)|substring\(0, ?10\)|split\(["']T["']\)\[0\])/;
+// Also UTC on purpose: ids and backup-folder names, where a stable, timezone-independent value matters and nobody reads a date.
+const ALLOWED = new Set(["core/mentor/goalDraft.ts", "api/modules/projectFolders.ts", "api/modules/topicRegenerate.ts"]);
+// Any date/time text cut from toISOString(), even through .replace() chains, plus the split("T")[0] form.
+const PATTERN = /toISOString\(\)\s*(?:\.replace\([^)]*\)\s*)*\.(?:slice|substring)\(0, ?\d+\)|toISOString\(\)\s*\.split\(["']T["']\)\[0\]/;
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

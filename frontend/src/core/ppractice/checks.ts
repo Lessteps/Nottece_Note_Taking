@@ -150,6 +150,15 @@ function killTree(child: ChildProcess): void {
   }
 }
 
+/** Checks still running. They are detached (own process group), so they would outlive the app unless stopped on quit. */
+const live = new Set<ChildProcess>();
+
+/** Stops every running check and what it started. Call when the app quits. */
+export function killAllChecks(): void {
+  for (const child of live) killTree(child);
+  live.clear();
+}
+
 const TAIL = 2200;
 const tail = (text: string): string => (text.length > TAIL ? `…${text.slice(text.length - TAIL)}` : text);
 
@@ -163,6 +172,7 @@ function runOne(base: string, plan: CheckPlan, timeoutMs: number): Promise<Check
     let out = "";
     let finished = false;
     const child = spawn(plan.command, plan.args, { cwd: path.join(base, plan.cwd), shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(plan.command), windowsHide: true, detached: process.platform !== "win32", env: { ...process.env, CI: "1", FORCE_COLOR: "0" } });
+    live.add(child);
     const timer = setTimeout(() => {
       if (finished) return;
       finished = true;
@@ -176,12 +186,14 @@ function runOne(base: string, plan: CheckPlan, timeoutMs: number): Promise<Check
     child.stdout?.on("data", take);
     child.stderr?.on("data", take);
     child.on("error", (e) => {
+      live.delete(child);
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       resolve(done("skipped", `could not start: ${e.message}`));
     });
     child.on("close", (code) => {
+      live.delete(child);
       if (finished) return;
       finished = true;
       clearTimeout(timer);
