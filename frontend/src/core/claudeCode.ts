@@ -185,17 +185,18 @@ export async function runClaudeCode(
   const { system, prompt } = serializeMessages(messages);
   const spawnFn: SpawnFn = deps.spawn ?? (nodeSpawn as unknown as SpawnFn);
 
-  const workDir = path.join(os.tmpdir(), "notevault-claude");
+  // A fresh private folder per run: mkdtemp creates it atomically (mode 0700, owned by us), so a
+  // shared, pre-existing or symlinked path in the temp dir can never be reused or hijacked.
+  let workDir = "";
   let systemFile: string | null = null;
   try {
-    fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
-    // mkdir leaves an existing folder (from an older version) with its old permissions.
-    if (process.platform !== "win32") fs.chmodSync(workDir, 0o700);
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), "notevault-claude-"));
     if (system.trim()) {
-      systemFile = path.join(workDir, `system-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`);
+      systemFile = path.join(workDir, "system.txt");
       fs.writeFileSync(systemFile, system, { encoding: "utf-8", mode: 0o600 });
     }
   } catch (e) {
+    if (workDir) fs.rm(workDir, { recursive: true, force: true }, () => undefined);
     throw new AIError(`No se pudo preparar la carpeta temporal de Claude Code: ${e instanceof Error ? e.message : String(e)}`);
   }
 
@@ -279,6 +280,6 @@ export async function runClaudeCode(
       } catch { /* lo cubre 'error'/'close' */ }
     });
   } finally {
-    if (systemFile) fs.rm(systemFile, { force: true }, () => undefined);
+    fs.rm(workDir, { recursive: true, force: true }, () => undefined);
   }
 }
