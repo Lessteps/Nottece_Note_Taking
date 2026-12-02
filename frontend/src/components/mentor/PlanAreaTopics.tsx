@@ -448,12 +448,22 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
     else setSelected(new Set(visible.filter((r) => r.exercises === 0).map((r) => r.folder)));
   };
   const [alsoMap, setAlsoMap] = useState(false);
-  const ask = (what: RegenKind, rows: ReadonlyArray<AreaTopicRow>, withMap = false): void => { setAlsoMap(withMap); setAsking(planBulk(rows, what, false)); };
+  const [askSource, setAskSource] = useState<{ what: RegenKind; rows: ReadonlyArray<AreaTopicRow> } | null>(null);
+  const ask = (what: RegenKind, rows: ReadonlyArray<AreaTopicRow>, withMap = false): void => {
+    setAlsoMap(withMap);
+    setAskSource({ what, rows });
+    setAsking(planBulk(rows, what, false));
+  };
+  const toggleOnlyOutdated = (onlyOutdated: boolean): void => {
+    if (!askSource) return;
+    setAsking(planBulk(askSource.rows, askSource.what, false, { onlyOutdated }));
+  };
   const confirmBulk = (): void => {
     const p = asking;
     setAsking(null);
+    setAskSource(null);
     if (!p || p.run.length === 0) return;
-    void start(p.what, p.run, { alsoMap });
+    void start(p.what, p.run, { alsoMap, onlyOutdated: p.onlyOutdated });
   };
   // Incluye faltantes y piezas desactualizadas de todos los temas seleccionados.
   const generateMissing = (): void => {
@@ -1045,7 +1055,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
           {missingHandoff ? <RegenHandoffPanel handoff={handoffs[missingHandoff.id] ?? missingHandoff} /> : <div data-testid="batch-missing-review" className="space-y-2"><p>Se creará una sola tarea con las piezas indicadas para cada tema (incluidos los temas todavía no creados en la bóveda). Los ejercicios existentes se conservan.</p><ul className="list-disc pl-5">{missingBatch.map((r) => <li key={r.folder}>{r.title}: {missingSteps(r).join(", ") || "revisar"}{!r.exists && " (se creará la carpeta al validar)"}{(r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch)) && " — requiere revisión antes de crear la tarea"}</li>)}</ul></div>}
         </Modal>
       )}
-      {asking && <BulkConfirm plan={asking} onCancel={() => setAsking(null)} onConfirm={confirmBulk} />}
+      {asking && <BulkConfirm plan={asking} onCancel={() => { setAsking(null); setAskSource(null); }} onConfirm={confirmBulk} onToggleOnlyOutdated={toggleOnlyOutdated} />}
       {genChain.length > 0 && (
         <ExecuteDialog
           key={genChain[0]!.folder}

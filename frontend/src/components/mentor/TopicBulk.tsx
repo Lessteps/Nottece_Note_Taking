@@ -6,7 +6,7 @@ import { BookOpen, ChevronDown, CircleHelp, ClipboardList, Dumbbell, FolderInput
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { AreaTopicRow } from "../../lib/planAreaTopics";
-import { LABEL, OBJECT, SHORT, kindOfChecks, mapAlone, partsOf, regenBlockedReason, type BulkPlan, type RegenKind, type RegenPart, type SingleRegen } from "../../lib/topicSelection";
+import { LABEL, OBJECT, SHORT, kindOfChecks, mapAlone, neededPartsFor, partsOf, regenBlockedReason, type BulkPlan, type RegenKind, type RegenPart, type SingleRegen } from "../../lib/topicSelection";
 import { useApp } from "../../store/app";
 import { useRegenEngine } from "../../store/regenEngine";
 import { GhostButton, Modal, PrimaryButton } from "../common/forms";
@@ -48,7 +48,7 @@ export function useRegenQueue(onTopicDone?: () => void) {
     if (alive.current) setQueue((q) => (q ? { ...q, items: q.items.map((i) => (i.folder === folder ? { ...i, ...p } : i)) } : q));
   };
 
-  const start = async (what: RegenKind, rows: ReadonlyArray<Pick<AreaTopicRow, "folder" | "title">>, opts: { /** rehacer también el mapa sin la teoría (no usa IA: se hace aquí, antes) */ alsoMap?: boolean } = {}): Promise<void> => {
+  const start = async (what: RegenKind, rows: ReadonlyArray<AreaTopicRow>, opts: { /** rehacer también el mapa sin la teoría (no usa IA: se hace aquí, antes) */ alsoMap?: boolean; /** omitir temas y piezas que ya están al día según skill/fecha/estructura */ onlyOutdated?: boolean } = {}): Promise<void> => {
     stop.current = false;
     const engine = what === "map" ? "app" : useRegenEngine.getState().effective;
     if (opts.alsoMap && what !== "map") {
@@ -65,10 +65,12 @@ export function useRegenQueue(onTopicDone?: () => void) {
     if (engine === "handoff") {
       // sin IA de la app: UNA tarea con todos los temas; la validación la pide la persona cuando el agente termina
       try {
-        const h = await api.studyTopicRegenerateHandoff(rows.map((r) => r.folder), what as Exclude<RegenKind, "map">, true);
+        const h = opts.onlyOutdated
+          ? await api.studyTopicRegenerateHandoff(rows.map((r) => r.folder), what as Exclude<RegenKind, "map">, true, { onlyOutdated: true })
+          : await api.studyTopicRegenerateHandoff(rows.map((r) => r.folder), what as Exclude<RegenKind, "map">, true);
         useRegenEngine.getState().putHandoff(h);
         if (alive.current) setQueue({ what, items: [], running: false, stopping: false, handoffId: h.id });
-        useApp.getState().toast("info", `Tarea creada con ${rows.length} ${rows.length === 1 ? "tema" : "temas"}. Pásasela a tu agente y, cuando termine, pulsa «Ya terminó — validar».`);
+        useApp.getState().toast("info", `Tarea creada con ${h.topics.length} ${h.topics.length === 1 ? "tema" : "temas"}. Pásasela a tu agente y, cuando termine, pulsa «Ya terminó — validar».`);
       } catch (e) {
         useApp.getState().toast("error", (e as Error).message);
       }
@@ -88,7 +90,14 @@ export function useRegenQueue(onTopicDone?: () => void) {
       patch(r.folder, { state: "running", note: "Empezando…" });
       try {
         // una combinación (teoría + práctica…) se hace pieza a pieza, en orden; si una falla no se sigue con las siguientes de ese tema
-        const steps = (what === "all" || what === "map" || !what.includes("+") ? [what] : partsOf(what)) as SingleRegen[];
+        const baseSteps = opts.onlyOutdated ? neededPartsFor(r, what) : (what === "all" || what === "map" || !what.includes("+") ? [what] : partsOf(what));
+        const steps = baseSteps as SingleRegen[];
+        if (steps.length === 0) {
+          ok++;
+          patch(r.folder, { state: "ok", note: "Ya al día (omitido)" });
+          onTopicDone?.();
+          continue;
+        }
         let st = await runRegeneration(r.folder, steps[0]!, (j) => patch(r.folder, { note: j.log[j.log.length - 1] ?? "Trabajando…" }), { quiet: true, engine });
         for (const next of steps.slice(1)) {
           if (st.error) break;
@@ -294,10 +303,11 @@ export function RowQuickActions({ row, busy, onAsk }: { row: AreaTopicRow; busy:
 }
 
 /** Diálogo de confirmación del lote: qué se regenera, en cuántos temas, cuántas llamadas a la IA y dónde queda la copia. */
-export function BulkConfirm({ plan, onCancel, onConfirm }: { plan: BulkPlan; onCancel: () => void; onConfirm: () => void }) {
-  const { what, run, skipped, aiCalls } = plan;
+export function BulkConfirm({ plan, onCancel, onConfirm, onToggleOnlyOutdated }: { plan: BulkPlan; onCancel: () => void; onConfirm: () => void; onToggleOnlyOutdated?: (onlyOutdated: boolean) => void }) {
+  const { what, run, skipped, aiCalls, upToDate, partialUpToDate, onlyOutdated } = plan;
   const shown = run.slice(0, 8);
   const effective = useRegenEngine((s) => s.effective);
+  const hasFreshnessInfo = upToDate.length > 0 || partialUpToDate.length > 0 || Boolean(onlyOutdated);
   return (
     <Modal
       title={LABEL[what]}
@@ -313,8 +323,36 @@ export function BulkConfirm({ plan, onCancel, onConfirm }: { plan: BulkPlan; onC
     >
       <div className="space-y-3 text-[14px]" data-testid="bulk-confirm">
         <p className="font-semibold" data-testid="bulk-confirm-lead">
-          {run.length === 0 ? "Ninguno de los temas elegidos se puede regenerar." : `Se va a REEMPLAZAR ${what === "all" ? "todo lo generado (teoría y mapa, práctica y ejercicios)" : OBJECT[what]} de ${run.length} ${run.length === 1 ? "tema" : "temas"}, uno detrás de otro.`}
+          {run.length === 0
+            ? onlyOutdated
+              ? "Todos los temas elegidos ya están al día para las piezas marcadas."
+              : "Ninguno de los temas elegidos se puede regenerar."
+            : `Se va a REEMPLAZAR ${what === "all" ? "todo lo generado (teoría y mapa, práctica y ejercicios)" : OBJECT[what]} de ${run.length} ${run.length === 1 ? "tema" : "temas"}, uno detrás de otro.`}
         </p>
+        {hasFreshnessInfo && (
+          <div className="space-y-1.5 rounded-lg border border-line bg-panel px-3 py-2 text-[13px]" data-testid="bulk-freshness-box">
+            <p className="text-dim">
+              <strong>Detección automática:</strong>{" "}
+              {upToDate.length > 0 && `${upToDate.length} ${upToDate.length === 1 ? "tema ya está al día" : "temas ya están al día"}`}
+              {upToDate.length > 0 && partialUpToDate.length > 0 ? " y " : ""}
+              {partialUpToDate.length > 0 && `${partialUpToDate.length} ${partialUpToDate.length === 1 ? "tema tiene piezas ya al día" : "temas tienen piezas ya al día"}`}
+              {upToDate.length === 0 && partialUpToDate.length === 0 && "se comprobó el estado de skill y estructura."}
+              {!onlyOutdated && plan.outdatedAiCalls < aiCalls && what !== "map" ? ` (omitirlas baja de ${aiCalls} a ${plan.outdatedAiCalls} generaciones aprox.).` : "."}
+            </p>
+            {onToggleOnlyOutdated && (
+              <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-text">
+                <input
+                  type="checkbox"
+                  checked={Boolean(onlyOutdated)}
+                  onChange={(e) => onToggleOnlyOutdated(e.target.checked)}
+                  data-testid="bulk-only-outdated"
+                  className="h-4 w-4 accent-[var(--nv-accent)]"
+                />
+                Omitir lo que ya está al día (regenerar solo lo desactualizado o faltante)
+              </label>
+            )}
+          </div>
+        )}
         {run.length > 0 && (
           <>
             <ul className="list-disc space-y-0.5 pl-5" data-testid="bulk-confirm-topics">

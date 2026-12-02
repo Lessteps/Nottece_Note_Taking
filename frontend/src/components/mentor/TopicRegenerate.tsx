@@ -8,7 +8,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../../lib/bridge";
 import type { AreaTopicRow } from "../../lib/planAreaTopics";
-import { estimateAiCalls, LABEL, OBJECT, regenBlockedReason, type RegenKind, type SingleRegen } from "../../lib/topicSelection";
+import { estimateAiCalls, LABEL, OBJECT, partNeedsRegen, partStatus, regenBlockedReason, type RegenKind, type SingleRegen } from "../../lib/topicSelection";
 import type { TopicRegenerateJob } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
@@ -161,10 +161,10 @@ export function RegeneratePanel({ row }: { row: AreaTopicRow }) {
       </p>
       {mine.map((h) => <RegenHandoffPanel key={h.id} handoff={h} />)}
       <ul className="grid gap-3 @xl:grid-cols-4">
-        {action("theory", <><strong>Teoría:</strong> <Artifact ok={row.theory}>{row.theory ? "con nota" : "sin nota"}</Artifact></>)}
-        {action("map", <><strong>Mapa (canvas):</strong> <Artifact ok={row.canvas}>{row.canvas ? "con mapa" : "sin mapa"}</Artifact></>)}
-        {action("practice", <><strong>Práctica (.practica):</strong> <Artifact ok={row.manifest}>{row.manifest ? "existe" : "no existe"}</Artifact></>)}
-        {action("exercises", <><strong>Ejercicios:</strong> <Artifact ok={row.exercises > 0}>{row.exercises > 0 ? `${row.exercises}${row.planExercises ? ` de ${row.planExercises}` : ""}` : "sin ejercicios"}</Artifact></>)}
+        {action("theory", <><strong>Teoría:</strong> <Artifact ok={partStatus(row, "theory").ok}>{partStatus(row, "theory").label}</Artifact></>)}
+        {action("map", <><strong>Mapa (canvas):</strong> <Artifact ok={partStatus(row, "map").ok}>{partStatus(row, "map").label}</Artifact></>)}
+        {action("practice", <><strong>Práctica (.practica):</strong> <Artifact ok={partStatus(row, "practice").ok}>{partStatus(row, "practice").label}</Artifact></>)}
+        {action("exercises", <><strong>Ejercicios:</strong> <Artifact ok={partStatus(row, "exercises").ok}>{partStatus(row, "exercises").label}</Artifact></>)}
       </ul>
 
       {busy && (
@@ -188,6 +188,17 @@ export function RegeneratePanel({ row }: { row: AreaTopicRow }) {
         >
           <div data-testid="regen-dialog" className="space-y-2 text-[14px]">
             <p className="font-semibold">{confirmCopy(asking, row).lead}</p>
+            {(asking === "theory" || asking === "map" || asking === "practice" || asking === "exercises") && (
+              !partNeedsRegen(row, asking) ? (
+                <p className="rounded-lg border border-line bg-panel px-3 py-2 text-[13px] text-dim" data-testid="regen-already-fresh">
+                  <strong>Ya está al día:</strong> esta pieza cumple la versión actual de la skill y su estructura. Solo continúa si quieres forzar una versión nueva.
+                </p>
+              ) : partStatus(row, asking).outdated ? (
+                <p className="rounded-lg border border-warn/40 bg-panel px-3 py-2 text-[13px] text-warn" data-testid="regen-outdated-notice">
+                  <strong>Desactualizada:</strong> el sistema detectó que esta pieza necesita actualizarse según la skill vigente.
+                </p>
+              ) : null
+            )}
             <ul className="list-disc space-y-1 pl-5 text-dim">
               {confirmCopy(asking, row).points.map((p) => <li key={p}>{p}</li>)}
             </ul>

@@ -81,12 +81,18 @@ export function RegenHandoffPanel({ handoff, onClose, allowHidePending = true }:
     } catch (e) { toast("error", (e as Error).message || "No se pudieron copiar los errores."); }
   };
   const { found, expected } = handoff.ready;
+  const skippedFresh = handoff.log.filter((l) => l.startsWith("Omitid") || l.startsWith("La teoría ya cumple"));
 
   return (
     <section className="space-y-2.5 rounded-xl border border-accent bg-card p-3 text-[13.5px]" data-testid="handoff-regen-panel" data-status={handoff.status}>
       <p className="font-semibold">
         {handoff.status === "validated" ? "Listo: el resultado del agente se validó y se aplicó." : handoff.status === "restored" ? "Se devolvió lo anterior." : `Tarea para el agente: ${handoff.missingOnly ? "completar" : "regenerar"} ${WHAT[handoff.what]} de ${handoff.topics.length === 1 ? `«${handoff.topics[0]!.title}»` : `${handoff.topics.length} temas`}.`}
       </p>
+      {skippedFresh.length > 0 && (
+        <ul className="list-disc space-y-0.5 rounded-lg border border-line bg-panel py-2 pl-7 pr-3 text-[12.5px] text-dim" data-testid="handoff-regen-skipped-fresh">
+          {skippedFresh.map((note) => <li key={note}>{note}</li>)}
+        </ul>
+      )}
 
       {open && (
         <>

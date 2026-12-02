@@ -103,11 +103,54 @@ export function exercisesGap(row: AreaTopicRow): { what: RegenKind; missing: num
     : { what: "exercises", missing, title: `Tiene ${row.exercises} de ${want} ejercicios: completar los que faltan` };
 }
 
+/** ¿Necesita regenerarse o crearse esta pieza del tema (ausente o desactualizada según skill/fecha/estructura)? */
+export function partNeedsRegen(row: AreaTopicRow, part: RegenPart): boolean {
+  if (part === "theory") return !row.theory || Boolean(row.outdated?.theory);
+  if (part === "map") return !row.canvas || Boolean(row.outdated?.canvas) || Boolean(row.outdated?.theory);
+  if (part === "practice") return !row.manifest || Boolean(row.outdated?.practica);
+  return row.exercises === 0 || exercisesGap(row) !== null || Boolean(row.outdated?.exercises) || Boolean(row.practiceMismatch);
+}
+
+/** Piezas de `what` que realmente faltan o están desactualizadas en `row` (si se rehace práctica y se pidió ejercicios, se mantienen ejercicios). */
+export function neededPartsFor(row: AreaTopicRow, what: RegenKind): RegenPart[] {
+  const parts = partsOf(what);
+  const out: RegenPart[] = [];
+  for (const p of parts) {
+    if (p === "exercises" && out.includes("practice")) out.push(p);
+    else if (partNeedsRegen(row, p)) out.push(p);
+  }
+  return out;
+}
+
+/** Estado legible de una pieza para los paneles interactivos («al día», «desactualizada» o ausente). */
+export function partStatus(row: AreaTopicRow, part: RegenPart): { ok: boolean; outdated: boolean; label: string } {
+  if (part === "theory") {
+    if (!row.theory) return { ok: false, outdated: false, label: "sin nota" };
+    if (row.outdated?.theory) return { ok: false, outdated: true, label: "con nota · desactualizada" };
+    return { ok: true, outdated: false, label: "con nota · al día" };
+  }
+  if (part === "map") {
+    if (!row.canvas) return { ok: false, outdated: false, label: "sin mapa" };
+    if (row.outdated?.canvas || row.outdated?.theory) return { ok: false, outdated: true, label: "con mapa · desactualizado" };
+    return { ok: true, outdated: false, label: "con mapa · al día" };
+  }
+  if (part === "practice") {
+    if (!row.manifest) return { ok: false, outdated: false, label: "no existe" };
+    if (row.outdated?.practica) return { ok: false, outdated: true, label: "existe · desactualizada" };
+    return { ok: true, outdated: false, label: "existe · al día" };
+  }
+  if (row.exercises === 0) return { ok: false, outdated: false, label: "sin ejercicios" };
+  const count = `${row.exercises}${row.planExercises ? ` de ${row.planExercises}` : ""}`;
+  if (row.outdated?.exercises || row.practiceMismatch) return { ok: false, outdated: true, label: `${count} · desactualizados` };
+  if (exercisesGap(row) !== null) return { ok: false, outdated: false, label: `${count} · incompletos` };
+  return { ok: true, outdated: false, label: `${count} · al día` };
+}
+
 /** Llamadas a la IA que aproximadamente cuesta regenerar `what` en un tema (el mapa no usa IA). */
-export function estimateAiCalls(row: AreaTopicRow, what: RegenKind): number {
+export function estimateAiCalls(row: AreaTopicRow, what: RegenKind, partsOverride?: ReadonlyArray<RegenPart>): number {
   const exercises = Math.max(3, row.planExercises ?? row.exercises);
   const per: Record<RegenPart, number> = { theory: 1, map: 0, practice: 1, exercises };
-  return partsOf(what).reduce((n, p) => n + per[p], 0);
+  return (partsOverride ?? partsOf(what)).reduce((n, p) => n + per[p], 0);
 }
 
 export interface BulkPlan {
@@ -116,16 +159,47 @@ export interface BulkPlan {
   run: AreaTopicRow[];
   /** temas omitidos y por qué */
   skipped: Array<{ row: AreaTopicRow; reason: string }>;
+  /** temas elegibles que ya están completamente al día para `what` */
+  upToDate: AreaTopicRow[];
+  /** temas elegibles donde solo algunas piezas de `what` están al día */
+  partialUpToDate: Array<{ row: AreaTopicRow; needed: RegenPart[]; fresh: RegenPart[] }>;
+  /** llamadas aproximadas si solo se regenera lo desactualizado o faltante */
+  outdatedAiCalls: number;
+  /** si el plan se calculó omitiendo lo que ya está al día */
+  onlyOutdated?: boolean;
   aiCalls: number;
 }
 
-export function planBulk(rows: ReadonlyArray<AreaTopicRow>, what: RegenKind, bridge: boolean): BulkPlan {
+export function planBulk(rows: ReadonlyArray<AreaTopicRow>, what: RegenKind, bridge: boolean, opts?: { onlyOutdated?: boolean }): BulkPlan {
+  const onlyOutdated = opts?.onlyOutdated === true;
   const run: AreaTopicRow[] = [];
   const skipped: BulkPlan["skipped"] = [];
+  const upToDate: AreaTopicRow[] = [];
+  const partialUpToDate: BulkPlan["partialUpToDate"] = [];
+  const requested = partsOf(what);
+  let aiCalls = 0;
+  let outdatedAiCalls = 0;
+
   for (const row of rows) {
     const reason = regenBlockedReason(row, what, bridge);
-    if (reason) skipped.push({ row, reason });
-    else run.push(row);
+    if (reason) {
+      skipped.push({ row, reason });
+      continue;
+    }
+    const needed = neededPartsFor(row, what);
+    const fresh = requested.filter((p) => !needed.includes(p));
+    outdatedAiCalls += estimateAiCalls(row, what, needed);
+    if (needed.length === 0) {
+      upToDate.push(row);
+      if (onlyOutdated) {
+        skipped.push({ row, reason: "Ya está al día (según versión de skill y estructura)." });
+        continue;
+      }
+    } else if (fresh.length > 0) {
+      partialUpToDate.push({ row, needed, fresh });
+    }
+    run.push(row);
+    aiCalls += estimateAiCalls(row, what, onlyOutdated ? needed : requested);
   }
-  return { what, run, skipped, aiCalls: run.reduce((n, r) => n + estimateAiCalls(r, what), 0) };
+  return { what, run, skipped, upToDate, partialUpToDate, outdatedAiCalls, onlyOutdated, aiCalls };
 }

@@ -370,4 +370,68 @@ describe("topicSelection (puro)", () => {
     expect(p.skipped.map((x) => x.row.folder)).toEqual(["b", "c"]);
     expect(planBulk([r()], "theory", true).run).toHaveLength(1);
   });
+  it("planBulk detecta temas al día y con onlyOutdated: true solo deja los desactualizados o faltantes", () => {
+    const fresh = r({ folder: "a", title: "A" });
+    const stale = r({ folder: "b", title: "B", outdated: { theory: true } });
+    const full = planBulk([fresh, stale], "theory", false);
+    expect(full.upToDate.map((x) => x.folder)).toEqual(["a"]);
+    expect(full.aiCalls).toBe(2);
+    expect(full.outdatedAiCalls).toBe(1);
+    const filtered = planBulk([fresh, stale], "theory", false, { onlyOutdated: true });
+    expect(filtered.run.map((x) => x.folder)).toEqual(["b"]);
+    expect(filtered.skipped.map((x) => x.row.folder)).toEqual(["a"]);
+    expect(filtered.skipped[0]!.reason).toContain("al día");
+    expect(filtered.aiCalls).toBe(1);
+  });
+});
+
+describe("detección interactiva de piezas al día y desactualizadas", () => {
+  it("el diálogo de lote avisa qué temas ya están al día y permite omitirlos antes de lanzar el handoff", async () => {
+    vi.spyOn(api, "aiSettings").mockResolvedValue({ config: { is_bridge: true }, providers: [], models: [] } as never);
+    vi.spyOn(api, "studyRegenEngines").mockResolvedValue({
+      mode: "bridge", provider: "bridge_claude", providerLabel: "Claude web", model: "", hasKey: false, isClaude: false, recommended: "handoff",
+      engines: [
+        { id: "app", label: "Con la app", available: false, reason: "puente", detail: "" },
+        { id: "claude", label: "Con Claude", available: false, reason: "puente", detail: "" },
+        { id: "handoff", label: "Con Antigravity", available: true, reason: "", detail: "" },
+      ],
+    });
+    const create = vi.spyOn(api, "studyTopicRegenerateHandoff").mockResolvedValue({
+      id: "h-fresh", what: "theory", createdAt: "2026-10-23T10:20:30.000Z", task: "P/_handoff/regenerar/h-fresh.md",
+      taskAbs: "C:/v/P/_handoff/regenerar/h-fresh.md", resultDir: "P/_handoff/regenerar/h-fresh.resultado", folder: "P/_handoff/regenerar",
+      prompt: "Read `h-fresh`", status: "waiting", ready: { found: 0, expected: 1 },
+      log: ["Tarea creada: 1 tema(s).", "Omitidos por estar ya al día (1): A."],
+      topics: [{ folder: F("B"), title: "B", backup: ".trash/regenerar/x", state: "pending", done: [], problems: [], created: [], restored: false }],
+    });
+    await mount();
+    await check("A");
+    await check("B");
+    await regen("theory");
+    expect(byTest("bulk-freshness-box")!.textContent).toContain("1 tema ya está al día");
+    await click("bulk-only-outdated");
+    expect(byTest("bulk-confirm-lead")!.textContent).toContain("de 1 tema");
+    expect(byTest("bulk-confirm-skipped")!.textContent).toContain("A: Ya está al día");
+    await click("bulk-confirm-run");
+    await flush();
+    expect(create).toHaveBeenCalledWith([F("B")], "theory", true, { onlyOutdated: true });
+    expect(byTest("handoff-regen-skipped-fresh")!.textContent).toContain("Omitidos por estar ya al día");
+  });
+
+  it("el panel individual muestra «al día» vs «desactualizada» y avisa en el diálogo antes de sobrescribir", async () => {
+    await mount();
+    await clickEl(rowEl("A").querySelector<HTMLElement>("[data-testid=row-expand]")!);
+    await flush();
+    expect(byTest("regen-theory")!.textContent).toContain("al día");
+    await click("regen-theory-button");
+    expect(byTest("regen-already-fresh")!.textContent).toContain("Ya está al día");
+    await click("regen-cancel");
+    await clickEl(rowEl("A").querySelector<HTMLElement>("[data-testid=row-expand]")!);
+    await flush();
+
+    await clickEl(rowEl("B").querySelector<HTMLElement>("[data-testid=row-expand]")!);
+    await flush();
+    expect(byTest("regen-theory")!.textContent).toContain("desactualizada");
+    await click("regen-theory-button");
+    expect(byTest("regen-outdated-notice")!.textContent).toContain("Desactualizada");
+  });
 });

@@ -370,8 +370,9 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       return regenEngines(AIConfig.fromDict(AppConfig.get_ai_config()));
     },
 
-    async study_topic_regenerate_handoff(foldersIn: unknown, whatIn: string, confirm?: boolean, options?: { missingOnly?: boolean; includeRecommended?: boolean; work?: BatchWork[] }): Promise<RegenHandoff> {
+    async study_topic_regenerate_handoff(foldersIn: unknown, whatIn: string, confirm?: boolean, options?: { missingOnly?: boolean; includeRecommended?: boolean; onlyOutdated?: boolean; work?: BatchWork[] }): Promise<RegenHandoff> {
       const missingOnly = options?.missingOnly === true;
+      const onlyOutdated = options?.onlyOutdated === true;
       if (missingOnly && whatIn !== "exercises" && !options?.work) throw new ApiError("Completar faltantes solo admite ejercicios.");
       if (confirm !== true) throw new ApiError("Falta la confirmación: la tarea respalda y, al validar, reemplaza contenido.");
       if (whatIn === "map") throw new ApiError("El mapa no usa IA: se reconstruye de la nota. Regénéralo con «Con la app».");
@@ -379,23 +380,11 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       let what = whatIn as HandoffWhat;
       const allowMissing = missingOnly || !!options?.work;
       const list = (Array.isArray(foldersIn) ? foldersIn : [foldersIn]).map((f) => parseFolder(f, allowMissing));
-      const folders = [...new Set(list)];
+      let folders = [...new Set(list)];
       if (!folders.length) throw new ApiError("Elige al menos un tema.");
-      // Una teoría que ya cumple la skill actual (reconstruida antes: no desactualizada y dentro de los límites) no se vuelve a pedir en una combinación:
-      // la tarea pide solo lo que falta. Si se pidió SOLO la teoría, se respeta (la persona la quiere rehacer).
-      let skippedTheory = false;
-      if (!options?.work && STEPS_OF[what].length > 1 && STEPS_OF[what].includes("theory")) {
-        const stale = outdatedByFolder(app.root, folders);
-        if (folders.every((f) => !stale.get(f)?.theory)) {
-          const rest = STEPS_OF[what].filter((x) => x !== "theory").join("+") as HandoffWhat;
-          if (HANDOFF_WHATS.includes(rest)) {
-            what = rest;
-            skippedTheory = true;
-          }
-        }
-      }
-      const steps = STEPS_OF[what];
       const work = new Map<string, WorkStep[]>();
+      const freshnessNotes: string[] = [];
+      let autoPerTopic = false;
       if (options?.work) {
         for (const entry of options.work) {
           const folder = parseFolder(entry.folder, allowMissing);
@@ -403,7 +392,93 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
           work.set(folder, [...new Set(entry.steps)]);
         }
         if (work.size !== folders.length) throw new ApiError("Falta el alcance de algún tema seleccionado.");
+      } else if (onlyOutdated || (STEPS_OF[what].length > 1 && STEPS_OF[what].includes("theory"))) {
+        // Comprueba frescura TEMA POR TEMA (skill_version, fecha y estructura):
+        // - Con `onlyOutdated: true`: solo pide las piezas realmente ausentes o desactualizadas de cada tema y omite los temas ya al día.
+        // - En combinaciones (sin `onlyOutdated`): omite la teoría ya al día tema por tema (no solo cuando todos la tienen al día).
+        const requested = STEPS_OF[what];
+        const stale = outdatedByFolder(app.root, folders);
+        const keptByFolder = new Map<string, WorkStep[]>();
+        const skippedTopics: string[] = [];
+        const skippedTheoryTitles: string[] = [];
+        const skippedPracticeTitles: string[] = [];
+        const skippedExercisesTitles: string[] = [];
+        const activeFolders: string[] = [];
+
+        for (const folder of folders) {
+          const topicAbs = topicAbsOf(folder);
+          const name = path.basename(topicAbs);
+          const st = stale.get(folder);
+          const noteExists = fs.existsSync(path.join(topicAbs, NOTE_NAME(name)));
+          const practicaExists = fs.existsSync(path.join(topicAbs, viewFileName(name, "practica")));
+          const needed: WorkStep[] = [];
+
+          for (const step of requested) {
+            if (step === "theory") {
+              if (!noteExists || st?.theory) needed.push("theory");
+              else skippedTheoryTitles.push(name);
+            } else if (step === "practice") {
+              if (!onlyOutdated || !practicaExists || st?.practica) needed.push("practice");
+              else skippedPracticeTitles.push(name);
+            } else if (step === "exercises") {
+              if (!onlyOutdated) {
+                needed.push("exercises");
+              } else {
+                const hasGap = practicaExists && cellsOf(folder, true, options?.includeRecommended !== false).length > 0;
+                if (needed.includes("practice") || st?.exercises || exercisesOf(topicAbs).length === 0 || hasGap) needed.push("exercises");
+                else skippedExercisesTitles.push(name);
+              }
+            }
+          }
+
+          if (!needed.length) {
+            skippedTopics.push(name);
+          } else {
+            activeFolders.push(folder);
+            keptByFolder.set(folder, needed);
+          }
+        }
+
+        if (!activeFolders.length) {
+          throw new ApiError("Todos los temas seleccionados ya están al día para las piezas elegidas (según versión de skill, fecha y estructura).");
+        }
+
+        folders = activeFolders;
+        const signatures = new Set(activeFolders.map((f) => keptByFolder.get(f)!.join("+")));
+        if (signatures.size === 1) {
+          const onlySig = [...signatures][0]! as HandoffWhat;
+          const narrowed = onlySig === "theory+practice+exercises" ? "all" : onlySig;
+          if (HANDOFF_WHATS.includes(narrowed)) what = narrowed;
+          else {
+            for (const f of activeFolders) work.set(f, keptByFolder.get(f)!);
+            autoPerTopic = true;
+          }
+        } else {
+          for (const f of activeFolders) work.set(f, keptByFolder.get(f)!);
+          autoPerTopic = true;
+        }
+
+        if (skippedTopics.length) {
+          freshnessNotes.push(`Omitidos por estar ya al día (${skippedTopics.length}): ${skippedTopics.join(", ")}.`);
+        }
+        const pieceNotes: string[] = [];
+        if (skippedTheoryTitles.length && skippedTopics.length < skippedTheoryTitles.length) {
+          const partial = skippedTheoryTitles.filter((t) => !skippedTopics.includes(t));
+          if (partial.length) pieceNotes.push(`teoría en ${partial.length === activeFolders.length ? "todos los temas" : partial.join(", ")}`);
+        }
+        if (skippedPracticeTitles.length && skippedTopics.length < skippedPracticeTitles.length) {
+          const partial = skippedPracticeTitles.filter((t) => !skippedTopics.includes(t));
+          if (partial.length) pieceNotes.push(`práctica en ${partial.length === activeFolders.length ? "todos los temas" : partial.join(", ")}`);
+        }
+        if (skippedExercisesTitles.length && skippedTopics.length < skippedExercisesTitles.length) {
+          const partial = skippedExercisesTitles.filter((t) => !skippedTopics.includes(t));
+          if (partial.length) pieceNotes.push(`ejercicios en ${partial.length === activeFolders.length ? "todos los temas" : partial.join(", ")}`);
+        }
+        if (pieceNotes.length) {
+          freshnessNotes.push(`Omitidas piezas ya al día: ${pieceNotes.join("; ")}.`);
+        }
       }
+      const steps = STEPS_OF[what];
       const stepsFor = (folder: string): readonly WorkStep[] => work.get(folder) ?? steps;
       const at = nowDate();
       const space = folders[0]!.split("/")[0]!;
@@ -471,7 +546,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         }
         fs.mkdirSync(backupAbs, { recursive: true });
         const out = rel(path.join(resultAbs, `${String(i + 1).padStart(2, "0")} ${safeSlug(name)}`));
-        return { folder, title: name, backup: rel(backupAbs), state: "pending", done: [], problems: [], created: [], restored: false, saved, preExercises, out, cells: plans[i]!.cells, ...(options?.work ? { steps: [...steps] } : {}) };
+        return { folder, title: name, backup: rel(backupAbs), state: "pending", done: [], problems: [], created: [], restored: false, saved, preExercises, out, cells: plans[i]!.cells, ...((options?.work || autoPerTopic) ? { steps: [...steps] } : {}) };
       });
 
       // 3. el documento
@@ -487,7 +562,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         prompt: `Read \`${taskAbs}\` and execute it. Do only what that file lists, write nothing outside the files it names, and tell me when you are done.`,
         status: "waiting",
         topics,
-        log: [`Tarea creada: ${topics.length} tema(s). Copias en .trash/regenerar.`, ...(skippedTheory ? ["La teoría ya cumple la skill actual: no se vuelve a pedir."] : [])],
+        log: [`Tarea creada: ${topics.length} tema(s). Copias en .trash/regenerar.`, ...freshnessNotes],
       };
       const blocks: TopicBlock[] = topics.map((t, i) => {
         const plan = plans[i]!;

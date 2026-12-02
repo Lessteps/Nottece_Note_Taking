@@ -18,6 +18,7 @@ vi.mock("../appConfig.js", () => ({
 import { PRACTICA, THEORY } from "../../core/mentor/designFixtures.js";
 import { AppState } from "../appState.js";
 import { regenEngines } from "./regenEngines.js";
+import { skillVersionOf } from "./skillFreshness.js";
 import { topicRegenerateApi } from "./topicRegenerate.js";
 import { topicRegenerateHandoffApi } from "./topicRegenerateHandoff.js";
 import { AIConfig } from "../../core/aiClient.js";
@@ -464,9 +465,46 @@ describe("ids de tarea con comas (títulos como «Project structure, virtual env
 });
 
 describe("no se pide de nuevo lo que ya está al día", () => {
+  const freshNote = (title: string): string => {
+    const v = skillVersionOf(dir, "Programación", "theory") ?? "00000000";
+    return OLD_NOTE
+      .replace("topic_type: mixed\n---", `topic_type: mixed\nskill_version: "${v}"\n---`)
+      .replace("# 4.1 Uno", `# ${title}`)
+      .replace("### What it is\n", "### What it is\n**In one sentence.** Clean concept.\n\n**Remember:** Keep it simple.\n")
+      .replace("### Mental model\nmm", "### How it is organised\n- **Part:** one\n\n**Remember:** Two parts.\n\n### How it works in the real world\n1. Run it.\n\n**Remember:** Verify output.");
+  };
+
   it("«todo» sobre temas con la teoría vieja (desactualizada) la sigue pidiendo", async () => {
     const h = await make().study_topic_regenerate_handoff(A, "theory+practice", true);
     expect(h.what).toBe("theory+practice");
+  });
+
+  it("en un lote mixto con «teoría + práctica», omite la teoría SOLO del tema que ya está al día y la pide en el desactualizado", async () => {
+    put(`${A}/4.1 Uno.md`, freshNote("4.1 Uno"));
+    const h = await make().study_topic_regenerate_handoff([A, B], "theory+practice", true);
+    const md = read(h.task);
+    expect(h.topics).toHaveLength(2);
+    expect(md).not.toContain(`#### Theory — write \`${A}/4.1 Uno.md\``);
+    expect(md).toContain(`#### Practice plan — write \`${h.resultDir}/01 4.1 Uno/practica.json\``);
+    expect(md).toContain(`#### Theory — write \`${B}/4.2 Dos.md\``);
+    expect(md).toContain(`#### Practice plan — write \`${h.resultDir}/02 4.2 Dos/practica.json\``);
+    expect(h.log.some((l) => l.includes("Omitidas piezas ya al día") && l.includes("4.1 Uno"))).toBe(true);
+  });
+
+  it("con onlyOutdated: true omite por completo los temas que ya están al día y solo incluye los desactualizados", async () => {
+    put(`${A}/4.1 Uno.md`, freshNote("4.1 Uno"));
+    const h = await make().study_topic_regenerate_handoff([A, B], "theory", true, { onlyOutdated: true });
+    expect(h.topics.map((t) => t.folder)).toEqual([B]);
+    expect(h.log.some((l) => l.includes("Omitidos por estar ya al día") && l.includes("4.1 Uno"))).toBe(true);
+    expect(read(h.task)).not.toContain(`\`${A}/4.1 Uno.md\``);
+    expect(read(h.task)).toContain(`\`${B}/4.2 Dos.md\``);
+  });
+
+  it("con onlyOutdated: true falla con aviso claro si TODOS los temas ya están al día (sin crear respaldos ni tarea)", async () => {
+    put(`${A}/4.1 Uno.md`, freshNote("4.1 Uno"));
+    put(`${B}/4.2 Dos.md`, freshNote("4.2 Dos"));
+    await expect(make().study_topic_regenerate_handoff([A, B], "theory", true, { onlyOutdated: true })).rejects.toThrow(/ya están al día/);
+    expect(exists(".trash")).toBe(false);
   });
 });
 
