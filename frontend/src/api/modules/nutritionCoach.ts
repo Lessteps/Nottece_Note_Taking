@@ -9,9 +9,11 @@ import {
   AIError,
   BRIDGE_URLS,
   buildBridgePrompt,
+  IMAGE_UNSUPPORTED_MSG,
   sendChat,
   sendMultimodalChat,
   streamChat,
+  supportsImageInput,
   type ChatMessage,
   type MultimodalChatMessage,
 } from "../../core/aiClient.js";
@@ -349,8 +351,13 @@ export function nutritionCoachApi(app: AppState) {
       }
 
       const cfg = aiCfg();
-      if (cfg.is_bridge) {
-        throw new ApiError("El escáner visual requiere un proveedor conectado con visión (Gemini, OpenAI, etc.), no en modo Puente.");
+      // Check the provider BEFORE reading the profile: nothing personal is even assembled for one that cannot take images.
+      if (!supportsImageInput(cfg)) {
+        throw new ApiError(
+          cfg.is_bridge
+            ? "El escáner visual requiere un proveedor conectado con visión (Gemini, OpenAI, etc.), no en modo Puente."
+            : IMAGE_UNSUPPORTED_MSG,
+        );
       }
 
       const nm = app.mgrs().nutrition;

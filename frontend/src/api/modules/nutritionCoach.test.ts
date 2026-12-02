@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
   convDir: "",
+  aiCfg: {} as Record<string, unknown>,
 }));
 
 vi.mock("../appConfig.js", () => ({
   AppConfig: {
-    get_ai_config: () => ({}),
+    get_ai_config: () => hoisted.aiCfg,
     get_nutrition_coach_conversations_dir: () => hoisted.convDir,
   },
 }));
@@ -27,6 +28,7 @@ describe("nutritionCoachApi", () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv-nutri-coach-test-"));
     convDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv-nutri-convs-test-"));
     hoisted.convDir = convDir;
+    hoisted.aiCfg = {};
     app = new AppState(tmpDir);
     api = nutritionCoachApi(app);
   });
@@ -85,4 +87,22 @@ describe("nutritionCoachApi", () => {
   it("valida entradas en nutri_scan_label", async () => {
     await expect(api.nutri_scan_label("")).rejects.toThrow(/obligatoria/);
   });
+
+  it.each(["claude_code", "anthropic", "bridge_claude"])(
+    "nutri_scan_label con %s no envía nada ni lee el perfil",
+    async (provider) => {
+      hoisted.aiCfg = { provider, base_url: "https://example.invalid/v1", api_key: "k", model: "m" };
+      const fetchSpy = vi.fn();
+      const original = globalThis.fetch;
+      globalThis.fetch = fetchSpy as unknown as typeof fetch;
+      const profileSpy = vi.spyOn(app.mgrs().nutrition, "getProfile");
+      try {
+        await expect(api.nutri_scan_label("data:image/png;base64,AAAA")).rejects.toThrow(/visión/);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(profileSpy).not.toHaveBeenCalled();
+      } finally {
+        globalThis.fetch = original;
+      }
+    },
+  );
 });

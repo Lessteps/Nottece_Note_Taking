@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AI_MODES,
   AIConfig,
@@ -7,7 +7,9 @@ import {
   buildBridgePrompt,
   buildMessages,
   sendChat,
+  sendMultimodalChat,
   streamChat,
+  supportsImageInput,
 } from "./aiClient.js";
 
 describe("AI modes and prompt building", () => {
@@ -90,6 +92,38 @@ function stubFetch(frames: string[]): () => void {
     globalThis.fetch = original;
   };
 }
+
+describe("sendMultimodalChat: solo habla el formato OpenAI", () => {
+  const msgs = [{ role: "user" as const, content: [{ type: "text" as const, text: "hola" }, { type: "image_url" as const, image_url: { url: "data:image/png;base64,AAAA" } }] }];
+
+  it.each(["claude_code", "anthropic", "bridge_claude"])("%s se rechaza sin hacer ninguna petición", async (provider) => {
+    const original = globalThis.fetch;
+    const spy = vi.fn();
+    globalThis.fetch = spy as unknown as typeof fetch;
+    try {
+      const cfg = new AIConfig({ provider, api_key: "k", model: "m" });
+      expect(supportsImageInput(cfg)).toBe(false);
+      await expect(sendMultimodalChat(cfg, msgs)).rejects.toThrow();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("un proveedor compatible con OpenAI sí envía la petición", async () => {
+    const original = globalThis.fetch;
+    const spy = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), { status: 200 }));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    try {
+      const cfg = new AIConfig({ provider: "openai", base_url: "https://x.test/v1", api_key: "k", model: "m" });
+      expect(supportsImageInput(cfg)).toBe(true);
+      await expect(sendMultimodalChat(cfg, msgs)).resolves.toBe("ok");
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
 
 describe("streaming", () => {
   it("delivers OpenAI-style deltas, reasoning and the whole answer", async () => {
