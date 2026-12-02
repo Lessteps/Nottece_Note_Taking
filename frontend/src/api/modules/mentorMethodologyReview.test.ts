@@ -33,4 +33,8 @@ describe("mentor_methodology_review", () => {
   it("rechaza un prompt vacío", async () => {
     await expect(mentorAskApi(app, deps(async () => "")).mentor_methodology_review({ prompt: "  " })).rejects.toThrow(/nada que revisar/);
   });
+
+  it("rechaza entradas demasiado grandes en lugar de revisarlas recortadas", async () => {
+    await expect(mentorAskApi(app, deps(async () => "")).mentor_methodology_review({ prompt: "x".repeat(60_001) })).rejects.toThrow(/divídela en bloques/);
+  });
 });

@@ -252,6 +252,7 @@ export function applyOps(plan: Plan, ops: readonly ChangeOp[], ctx: ChangeCtx): 
   // estado de la estructura por áreas
   let needsRecompute = false;
   let rephase = false;
+  let organized = false;
   let structure = 0;
   let texts = 0;
   let routeChanged = 0;
@@ -631,6 +632,7 @@ export function applyOps(plan: Plan, ops: readonly ChangeOp[], ctx: ChangeCtx): 
         if (!moved && !demoted) break;
         routeChanged += demoted;
         rephase = true;
+        organized = true;
         structural();
         applied++;
         break;
@@ -830,14 +832,32 @@ export function applyOps(plan: Plan, ops: readonly ChangeOp[], ctx: ChangeCtx): 
     totalMinutes = built.totalMinutes;
     availableMinutes = built.availableMinutes;
   }
-  // los temas ya completados vuelven a su sitio, y las semanas fijadas se respetan
-  subplans = subplans.map((s) => ({
-    ...s,
-    topics: [
-      ...[...done.values()].filter((d) => d.sub === s.id).map((d) => d.topic),
-      ...s.topics.map((t) => (pins.has(t.folder) ? { ...t, targetWeek: Math.min(weeks, pins.get(t.folder)!), pinned: true } : t)),
-    ].sort((a, b) => a.targetWeek - b.targetWeek),
-  }));
+  // los temas ya completados vuelven a su sitio, y las semanas fijadas se respetan.
+  // Cuando se ejecutó «organize», se conserva el orden organizado por grupos/números (re-ordenar por targetWeek
+  // mezclaría grupos con temas fijados y dispararía un bucle infinito de auto-organización).
+  subplans = subplans.map((s) => {
+    const doneInSub = [...done.values()].filter((d) => d.sub === s.id).map((d) => d.topic);
+    if (organized) {
+      const rank = new Map((s.groups ?? []).map((g, i) => [g.id, g.order * 1000 + i]));
+      const byGroup = new Map<string, PlannedTopic[]>();
+      for (const t of doneInSub) byGroup.set(t.group ?? "", [...(byGroup.get(t.group ?? "") ?? []), t]);
+      for (const t of s.topics) {
+        const pinnedWeek = pins.get(t.folder);
+        // Conservar pin solo si no contradice el orden organizado; si lo contradice, prevalece el reparto organizado
+        const merged = pinnedWeek !== undefined && pinnedWeek === t.targetWeek ? { ...t, pinned: true } : t;
+        byGroup.set(merged.group ?? "", [...(byGroup.get(merged.group ?? "") ?? []), merged]);
+      }
+      const orderedGroups = [...byGroup.keys()].sort((a, b) => (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9));
+      return { ...s, topics: orderedGroups.flatMap((g) => byGroup.get(g)!) };
+    }
+    return {
+      ...s,
+      topics: [
+        ...doneInSub,
+        ...s.topics.map((t) => (pins.has(t.folder) ? { ...t, targetWeek: Math.min(weeks, pins.get(t.folder)!), pinned: true } : t)),
+      ].sort((a, b) => a.targetWeek - b.targetWeek),
+    };
+  });
   const next: Plan = {
     ...plan,
     start,

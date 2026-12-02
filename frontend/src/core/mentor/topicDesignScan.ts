@@ -15,6 +15,8 @@ export interface DesignScanTopic {
   title: string;
   /** ruta absoluta de su manifiesto, si la vault tiene uno */
   manifestPath?: string;
+  /** frontmatter ya parseado del manifiesto (desde VaultScan), para evitar releerlo del disco */
+  manifestFrontmatter?: Record<string, any>;
   subject?: string;
 }
 
@@ -35,30 +37,57 @@ function readText(p: string): string | undefined {
   }
 }
 
-/** El manifiesto tal como está escrito en el archivo (lo declarado, sin las skills por defecto de la materia). */
-export function readRawManifest(file: string): TopicDesignInput["manifest"] {
-  const text = readText(file);
-  if (text === undefined) return null;
-  const [fm] = parseFrontmatter(text);
+function manifestFromFrontmatter(fm: Record<string, any> | null | undefined): TopicDesignInput["manifest"] {
   if (!fm || typeof fm !== "object") return null;
-  const raw = (fm as Record<string, any>).skills;
+  const raw = fm.skills;
   const skills = (Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,\s]+/) : []).map((s: unknown) => String(s).trim().toLowerCase()).filter(Boolean);
-  const plan = parsePlanString((fm as Record<string, any>).plan);
+  const plan = parsePlanString(fm.plan);
   const planSkills = plan ? Object.keys(plan) : [];
-  const target = Number((fm as Record<string, any>).target_difficulty);
+  const target = Number(fm.target_difficulty);
   return {
-    ...((fm as Record<string, any>).topic_type ? { topicType: String((fm as Record<string, any>).topic_type) } : {}),
+    ...(fm.topic_type ? { topicType: String(fm.topic_type) } : {}),
     skills: skills.length ? skills : planSkills,
     ...(plan ? { plan } : {}),
     ...(Number.isFinite(target) ? { targetDifficulty: target } : {}),
   };
 }
 
+/** El manifiesto tal como está escrito en el archivo (lo declarado, sin las skills por defecto de la materia). */
+export function readRawManifest(file: string): TopicDesignInput["manifest"] {
+  const text = readText(file);
+  if (text === undefined) return null;
+  const [fm] = parseFrontmatter(text);
+  return manifestFromFrontmatter(fm as Record<string, any>);
+}
+
 /** Evalúa el diseño de cada tema de `topics`. Nunca lanza: un tema ilegible cuenta como carpeta sin nada. */
 export function scanTopicDesigns(topics: readonly DesignScanTopic[], ctx: DesignScanContext): Map<string, TopicDesign> {
+  // Pre-agrupar ejercicios por carpetas ancestro en O(E × profundidad) en lugar de filtrar todos los ejercicios por cada tema O(T × E).
+  const topicSet = new Set(topics.map((t) => t.folder.replace(/\\/g, "/")));
+  const exercisesByFolder = new Map<string, Array<{ skill: string; difficulty: number }>>();
+  for (const e of ctx.exercises) {
+    const rel = (e.rel || e.path).replace(/\\/g, "/");
+    const skills = [...new Set([String(e.mode ?? ""), String(e.skill ?? "")].filter(Boolean))];
+    if (!skills.length) continue;
+    let idx = rel.indexOf("/");
+    while (idx >= 0) {
+      const dir = rel.slice(0, idx);
+      if (topicSet.has(dir)) {
+        let arr = exercisesByFolder.get(dir);
+        if (!arr) {
+          arr = [];
+          exercisesByFolder.set(dir, arr);
+        }
+        for (const skill of skills) arr.push({ skill, difficulty: e.difficulty });
+      }
+      idx = rel.indexOf("/", idx + 1);
+    }
+  }
+
   const out = new Map<string, TopicDesign>();
   for (const t of topics) {
-    const abs = path.join(ctx.root, ...t.folder.split("/"));
+    const normFolder = t.folder.replace(/\\/g, "/");
+    const abs = path.join(ctx.root, ...normFolder.split("/"));
     let files: string[] = [];
     let exists = false;
     try {
@@ -69,20 +98,20 @@ export function scanTopicDesigns(topics: readonly DesignScanTopic[], ctx: Design
     }
     let manifest: TopicDesignInput["manifest"] = null;
     if (exists) {
-      const mfile = t.manifestPath ?? (() => {
-        const name = path.basename(abs);
-        for (const c of [`${name}.practica.md`, "_tema.md", "tema.md"]) if (files.includes(c)) return path.join(abs, c);
-        return undefined;
-      })();
-      if (mfile) manifest = readRawManifest(mfile);
+      if (t.manifestFrontmatter) {
+        manifest = manifestFromFrontmatter(t.manifestFrontmatter);
+      } else {
+        const mfile = t.manifestPath ?? (() => {
+          const name = path.basename(abs);
+          for (const c of [`${name}.practica.md`, "_tema.md", "tema.md"]) if (files.includes(c)) return path.join(abs, c);
+          return undefined;
+        })();
+        if (mfile) manifest = readRawManifest(mfile);
+      }
     }
     const theoryName = files.filter((f) => hasTheoryFile([f])).sort((a, b) => Number(b === `${path.basename(abs)}.md`) - Number(a === `${path.basename(abs)}.md`))[0];
     const theoryText = theoryName ? readText(path.join(abs, theoryName)) : undefined;
-    const prefix = t.folder + "/";
-    const exercises = ctx.exercises
-      .filter((e) => (e.rel || e.path).replace(/\\/g, "/").startsWith(prefix))
-      // la skill de un ejercicio puede estar en `mode` o en `skill` (se acepta cualquiera de las dos)
-      .flatMap((e) => [...new Set([String(e.mode ?? ""), String(e.skill ?? "")].filter(Boolean))].map((skill) => ({ skill, difficulty: e.difficulty })));
+    const exercises = exercisesByFolder.get(normFolder) ?? [];
     out.set(
       t.folder,
       evaluateTopicDesign({

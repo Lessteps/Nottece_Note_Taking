@@ -38,7 +38,7 @@ describe("TopicNoteLinks", () => {
     act(() => root.render(<TopicNoteLinks folder="Programación/Back/Tema X" title="Tema X" />));
     expect(q("[data-testid=topic-note-links]").getAttribute("aria-label")).toBe("Abrir nota de Tema X");
     await click(q("[data-testid=topic-note-theory]"));
-    expect(openNote).toHaveBeenCalledWith("Programación/Back/Tema X/Tema X.md");
+    expect(openNote).toHaveBeenCalledWith("Programación/Back/Tema X/Tema X.md", { focusIfTabId: null });
   });
 
   it("Ejercicios abre el archivo de práctica del tema", async () => {
@@ -46,7 +46,7 @@ describe("TopicNoteLinks", () => {
     const openNote = vi.spyOn(useApp.getState(), "openNote").mockResolvedValue(undefined as never);
     act(() => root.render(<TopicNoteLinks folder="Programación/Back/Tema X" title="Tema X" />));
     await click(q("[data-testid=topic-note-practice]"));
-    expect(openNote).toHaveBeenCalledWith("Programación/Back/Tema X/Tema X.practica.md");
+    expect(openNote).toHaveBeenCalledWith("Programación/Back/Tema X/Tema X.practica.md", { focusIfTabId: null });
   });
 
   it("sin apunte avisa con un aviso, no abre nada; `practice={false}` solo ofrece la Teoría", async () => {
@@ -65,4 +65,18 @@ describe("TopicNoteLinks", () => {
     act(() => root.render(<ul><DayTopicRow r={row({})} colour="#000" /><DayTopicRow r={row({ unlockOn: "2026-10-20" })} colour="#000" /></ul>));
     expect(host.querySelectorAll("[data-testid=topic-note-links]")).toHaveLength(1);
   });
+});
+
+it("el modo editor ofrece enlaces de revisión sin desbloquear ni completar el tema", async () => {
+  const { useRouteReview } = await import("../../store/routeReview");
+  const { TopicRow } = await import("./PlanBoard");
+  const locked: BoardRow = { folder: "F/T", title: "T", week: 1, state: "sin_tratar", done: false, exercises: 0, unlockOn: "2026-10-20" };
+  act(() => { useRouteReview.getState().setEnabled(false); root.render(<ul><DayTopicRow r={locked} colour="#000" /><TopicRow r={locked} colour="#000" /></ul>); });
+  expect(host.querySelectorAll("[data-testid=topic-note-links]")).toHaveLength(0);
+  act(() => { useRouteReview.getState().setEnabled(true); });
+  expect(host.querySelectorAll("[data-testid=topic-note-links]")).toHaveLength(2);
+  expect(host.querySelector('[data-testid=day-topic]')!.getAttribute("data-state")).toBe("bloqueado");
+  expect(host.querySelector('[data-testid=board-topic]')!.getAttribute("data-state")).toBe("bloqueado");
+  act(() => { useRouteReview.getState().setEnabled(false); });
+  expect(host.querySelectorAll("[data-testid=topic-note-links]")).toHaveLength(0);
 });

@@ -16,8 +16,8 @@ import { installZoom } from "./zoom";
 // Allow HTML5 video and audio autoplay in embedded views
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
-// Cap V8 heap reasonably for large vaults (e.g. 10k+ notes) without triggering GC thrashing or OOM.
-app.commandLine.appendSwitch("js-flags", "--max-old-space-size=1024");
+// Cap V8 heap reasonably for large vaults (e.g. 12k+ notes) without triggering GC thrashing or OOM.
+app.commandLine.appendSwitch("js-flags", "--max-old-space-size=2048");
 app.commandLine.appendSwitch("renderer-process-limit", "3");
 app.commandLine.appendSwitch("disk-cache-size", "67108864");
 app.commandLine.appendSwitch("media-cache-size", "33554432");
@@ -70,6 +70,7 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 
 import { FileWatcherService, type WatchEvent } from "../src/core/fileWatcher";
 import { createVaultChangeNotifier } from "../src/core/vaultChange";
+import { isMentorPlanPath } from "../src/core/vaultFormat";
 import { invalidateVaultCaches } from "../src/api/vaultInvalidate";
 import { isOwnWriteEcho } from "../src/core/ownWrites";
 
@@ -83,12 +84,17 @@ export function restartFileWatcher(root?: string) {
   }
   const target = root ?? getAppState()?.root;
   if (target && fs.existsSync(target)) {
-    // Cambios hechos fuera de la app (Antigravity, git…): una sola relectura por ráfaga y aviso a la interfaz para que los temas nuevos aparezcan solos
-    const notify = createVaultChangeNotifier(() => {
-      invalidateVaultCaches(target);
-      if (win && !win.isDestroyed()) win.webContents.send("vault-content-changed");
+    const notify = createVaultChangeNotifier((rels) => {
+      if (fileWatcher !== watcher) return;
+      const plansOnly = rels.every(isMentorPlanPath);
+      if (!plansOnly) invalidateVaultCaches(target);
+      if (win && !win.isDestroyed()) win.webContents.send("vault-content-changed", plansOnly);
     });
-    fileWatcher = new FileWatcherService(target, (event: WatchEvent) => {
+    const watcher = new FileWatcherService(target, (event: WatchEvent) => {
+      if (isMentorPlanPath(event.relPath)) {
+        notify(event.relPath);
+        return;
+      }
       if (win && !win.isDestroyed()) {
         win.webContents.send("vault-watch-event", event);
       }
@@ -96,7 +102,8 @@ export function restartFileWatcher(root?: string) {
       if (event.eventType === "change" && isOwnWriteEcho(event.fullPath)) return;
       notify(event.relPath);
     });
-    fileWatcher.start();
+    fileWatcher = watcher;
+    watcher.start();
   }
 }
 

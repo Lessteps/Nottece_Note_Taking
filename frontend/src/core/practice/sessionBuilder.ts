@@ -238,6 +238,12 @@ export interface GeneratedExercise {
   audio_text?: string;
 }
 
+/** Detecta la plantilla observada en la vault; no pretende certificar la calidad del resto. */
+export function isKnownGenericProgrammingExercise(exercise: Pick<GeneratedExercise, "statement" | "solution">): boolean {
+  return /analy[sz]e the usage of[\s\S]*standards-compliant/i.test(exercise.statement)
+    && /apply[\s\S]*following w3c[\s\S]*specification guidelines/i.test(exercise.solution);
+}
+
 function normaliseExercise(raw: any): GeneratedExercise | null {
   if (!raw || typeof raw !== "object") return null;
   const title = String(raw.title ?? "").trim();
@@ -423,7 +429,16 @@ export async function buildTopicSession(
     try {
       const generated = await aiClient.generateExercises(messages);
       let count = 1;
-      for (const item of generated.slice(0, needed)) {
+      const programming = domainOfSubject(manifest.subject) === "programming";
+      const seenStatements = new Set<string>();
+      for (const item of generated) {
+        if (count > needed) break;
+        if (programming) {
+          const statement = item.statement?.trim() ?? "";
+          const key = statement.toLocaleLowerCase().replace(/\s+/g, " ");
+          if (!item.title?.trim() || !statement || !item.solution?.trim() || !item.rubric?.some((r) => r.trim()) || (config.assistance === "helper" && !item.hints?.some((h) => h.trim())) || seenStatements.has(key) || isKnownGenericProgrammingExercise(item)) continue;
+          seenStatements.add(key);
+        }
         const title = item.title || `Ejercicio ${config.skill} ${count}`;
         const filename = `ej_${config.skill}_d${config.difficulty}_${Date.now()}_${count}.md`;
         const folder = topicFolder ? topicFolder.replace(/\/$/, "") : "";
@@ -451,9 +466,9 @@ export async function buildTopicSession(
     }
   }
 
-  // Fallback determinista: si no hay ejercicios existentes y la IA no generó ninguno (modo puente/sin IA),
-  // la app construye autónomamente un ejercicio inicial estructurado a partir de la teoría y la definición de la skill.
-  if (planned.length === 0 && needed > 0) {
+  // Las plantillas heredadas de otras materias se conservan; en programación no se presenta
+  // como solución un texto genérico que no resuelve el problema.
+  if (planned.length === 0 && needed > 0 && domainOfSubject(manifest.subject) !== "programming") {
     const fallbackEx = createFallbackExercise(manifest, config.skill, config.difficulty, config.assistance, theoryNotes);
     const filename = `ej_${config.skill}_d${config.difficulty}_${Date.now()}_1.md`;
     const folder = topicFolder ? topicFolder.replace(/\/$/, "") : "";

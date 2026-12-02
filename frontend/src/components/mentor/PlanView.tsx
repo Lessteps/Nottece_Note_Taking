@@ -84,7 +84,7 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
   const [dailyView] = usePersistedNav<string>(`mentor.dailyPracticeView.${planId}`, "informativa");
   const interactiveCanvas =
     mode === "ejecucion" &&
-    (!!plan?.subplans.some((s) => runTab === runAreaInteractiveTab(s.id)) ||
+    (runTab === "ruta-general" || !!plan?.subplans.some((s) => runTab === runAreaInteractiveTab(s.id)) ||
       (runTab === "practicas-diarias" && dailyView === "interactiva"));
   // el «Mantener plan» fijo junto a las pestañas solo aparece cuando el banner ya salió de la vista
   useEffect(() => {
@@ -377,7 +377,7 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
               </div>
             ) : (
             <>
-            <div className="sticky top-0 z-20 -mx-4 mt-3 flex flex-wrap items-center justify-end gap-2 border-b border-line bg-surface/95 px-4 py-1 backdrop-blur @3xl:-mx-6 @3xl:px-6" data-testid="plan-sticky" role="group" aria-label="Accesos rápidos">
+            <div className="sticky top-0 z-20 -mx-4 mt-3 flex flex-wrap items-center justify-end gap-2 border-b border-line bg-surface px-4 py-1 @3xl:-mx-6 @3xl:px-6" data-testid="plan-sticky" role="group" aria-label="Accesos rápidos">
               {scopePage && scope && (
                 <nav aria-label="Ruta" className="mr-auto flex min-w-0 items-center gap-1.5 truncate text-[13.5px] text-dim" data-testid="plan-crumb">
                   <span>Mentor</span>

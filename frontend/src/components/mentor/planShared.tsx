@@ -8,6 +8,7 @@ import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { useProjects } from "../../store/projects";
+import { useModuleVisible } from "../ModuleHost";
 
 export type Loaded = Extract<MentorPlanGet, { loading: false }>;
 
@@ -150,13 +151,21 @@ export function openAgendaAt(planId: string, date: string, view: "dia" | "semana
   nav.set("mentor.view", `plan:${planId}`);
 }
 
-/** Entre dos recargas por volver a la ventana pasa al menos esto (focus y visibilitychange saltan juntos). */
-const REFOCUS_MIN_MS = 10_000;
+/** Entre dos recargas por volver a la ventana pasa al menos esto (focus y visibilitychange saltan juntos; FileWatcher ya avisa cambios reales). */
+const REFOCUS_MIN_MS = 60_000;
+
+/** Caché de última lectura por plan: si el módulo se desmonta y vuelve a montarse, pinta al instante sin esperar al IPC. */
+const planDataCache = new Map<string, { version: number; data: Loaded }>();
 
 /** Carga un plan (o, sin id, el resumen: el plan por defecto con todos los planes) con el reintento de la vault fría. */
 export function usePlanData(id: string | undefined) {
   const planVersion = useMentor((s) => s.planVersion);
-  const [data, setData] = useState<Loaded | null>(null);
+  const visible = useModuleVisible();
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const cacheKey = id ?? "__default__";
+  const initialHit = planDataCache.get(cacheKey);
+  const [data, setDataState] = useState<Loaded | null>(() => initialHit?.data ?? null);
   const [warming, setWarming] = useState(false);
   const [error, setError] = useState("");
   const alive = useRef(true);
@@ -164,6 +173,16 @@ export function usePlanData(id: string | undefined) {
   // a la ventana no lanza otra mientras hay una en vuelo
   const inflight = useRef(0);
   const seq = useRef(0);
+  const setData: React.Dispatch<React.SetStateAction<Loaded | null>> = useCallback(
+    (updater) => {
+      setDataState((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        if (next) planDataCache.set(cacheKey, { version: useMentor.getState().planVersion, data: next });
+        return next;
+      });
+    },
+    [cacheKey],
+  );
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -180,7 +199,8 @@ export function usePlanData(id: string | undefined) {
         const r = await api.mentorPlanGet(id);
         if (!current()) return;
         if (!r.loading) {
-          setData(r);
+          planDataCache.set(cacheKey, { version: useMentor.getState().planVersion, data: r });
+          setDataState(r);
           setWarming(false);
           return;
         }
@@ -197,16 +217,16 @@ export function usePlanData(id: string | undefined) {
     } finally {
       inflight.current--;
     }
-  }, [id]);
+  }, [id, cacheKey]);
   useEffect(() => {
     void load();
   }, [load, planVersion]);
-  // El plan vive en un archivo de `.notevault/` que el vigilante de la vault ignora (carpetas con punto): si otra instancia o una
-  // herramienta lo cambia con la ventana abierta, la vista se quedaba con la copia vieja. Al volver a la ventana se vuelve a leer.
+  // Refresca al cambiar de día. Recuperar el foco también sirve de respaldo al vigilante.
   useEffect(() => {
     let last = Date.now();
     let lastDay = new Date().toISOString().slice(0, 10);
     const refresh = (): void => {
+      if (!visibleRef.current) return;
       const nowDay = new Date().toISOString().slice(0, 10);
       const dayChanged = nowDay !== lastDay;
       if (document.visibilityState === "hidden" || (!dayChanged && Date.now() - last < REFOCUS_MIN_MS) || inflight.current > 0) return;
@@ -215,6 +235,7 @@ export function usePlanData(id: string | undefined) {
       void load();
     };
     const dayTimer = window.setInterval(() => {
+      if (!visibleRef.current) return;
       const nowDay = new Date().toISOString().slice(0, 10);
       if (nowDay !== lastDay && inflight.current === 0) {
         lastDay = nowDay;

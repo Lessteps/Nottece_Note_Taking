@@ -657,15 +657,16 @@ function TopicsLevel({ space, area, version, badge, showArea = false, initialFil
 
 /** «Ejercicios»: abre el primer ejercicio de la carpeta `Ejercicios` del tema; sin ella, la vista de práctica del tema. */
 export async function openExercises(folder: string): Promise<void> {
+  const origin = useApp.getState().activeTabId;
   try {
     const entries = await api.listDir(`${folder}/Ejercicios`);
     const first = entries.filter((e) => e.type === "note").sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }))[0];
     if (first) {
-      await useApp.getState().openNote(first.path);
+      await useApp.getState().openNote(first.path, { focusIfTabId: origin });
       return;
     }
   } catch {
     /* sin carpeta de ejercicios: se abre la vista del tema */
   }
-  await openTopic(folder);
+  await openTopic(folder, "tema", origin);
 }

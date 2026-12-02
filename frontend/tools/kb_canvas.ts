@@ -544,7 +544,6 @@ export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
 
   const exampleGroups: cf.CanvasNode[] = [];
   const exampleFirst: cf.CanvasNode[] = [];
-  const exampleLast: cf.CanvasNode[] = [];
   let y3 = 0;
 
   for (const ex of c.examples) {
@@ -565,7 +564,6 @@ export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
     const last = cards[cards.length - 1];
     if (!first || !last) continue;
     exampleFirst.push(first.node);
-    exampleLast.push(last.node);
     exampleGroups.push(b.add(group(ex.title, cards.map((c) => c.node), C_EXAMPLE, -2)));
     y3 = last.node.y + last.node.height + GROUP_GAP;
   }
@@ -588,13 +586,7 @@ export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
   if (errorGroups.length) b.add(group(L.errors, errorGroups, C_ERROR, -10));
 
   /* ── Arrows ────────────────────────────────────────────────────────────── */
-  const firstExample = exampleFirst[0];
-  if (firstExample) b.edge(moduleNodes[moduleNodes.length - 1] ?? modelo, firstExample, L.appliedIn);
-  for (let i = 1; i < exampleFirst.length; i++) {
-    const prev = exampleLast[i - 1];
-    const cur = exampleFirst[i];
-    if (prev && cur) b.edge(prev, cur, L.anotherCase, "bottom", "top");
-  }
+  for (const example of exampleFirst) b.edge(moduleNodes[moduleNodes.length - 1] ?? modelo, example, L.appliedIn);
   for (const card of errorCards) b.edge(que, card, L.failsWhen);
 
   return b.doc;

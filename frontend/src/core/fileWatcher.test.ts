@@ -8,8 +8,7 @@
 //
 // Lo que se fija:
 //
-//   - solo se avisa de lo que el usuario puede editar: .git, .notevault,
-//     attachments, node_modules y __pycache__ se ignoran enteros
+//   - se ignoran .git, adjuntos y datos internos, excepto los planes del Mentor
 //   - las rutas llegan con "/" aunque el sistema las de con "\"
 //   - un mismo fichero no dispara dos veces seguidas (el editor escribe por
 //     rachos, y Syncthing renombra encima)
@@ -181,6 +180,8 @@ describe("lo que no se avisa", () => {
   const ignorados = [
     [".git/config", "datos de git"],
     [".notevault/habits/habits_config.json", "la carpeta de datos"],
+    [".notevault/mentor/plans/_history/ruta/1.json", "el historial del plan"],
+    [".notevault/mentor/plans/ruta.json.tmp", "una escritura temporal del plan"],
     [".obsidian/app.json", "config del editor"],
     ["notas/attachments/diagrama.png", "adjuntos pegados"],
     ["node_modules/x/index.js", "dependencias"],
@@ -214,6 +215,26 @@ describe("lo que no se avisa", () => {
     const ev = await writeExpecting("notas/adjuntos.md", "x");
     expect(ev.relPath).toBe("notas/adjuntos.md");
   });
+});
+
+it("avisa de la creación, sustitución atómica y eliminación de un plan", async () => {
+  const rel = ".notevault/mentor/plans/ruta.json";
+  const file = path.join(dir, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await settle();
+  events.length = 0;
+  expect((await writeExpecting(rel, "{}")).relPath).toBe(rel);
+
+  await settle();
+  events.length = 0;
+  fs.writeFileSync(`${file}.tmp`, '{"name":"Editado"}', "utf-8");
+  fs.renameSync(`${file}.tmp`, file);
+  expect((await nextEvent()).relPath).toBe(rel);
+
+  await settle();
+  events.length = 0;
+  fs.unlinkSync(file);
+  expect((await nextEvent()).relPath).toBe(rel);
 });
 
 describe("un solo aviso por rafaga", () => {

@@ -18,6 +18,7 @@ import { resolveAttachment } from "../../core/attachments.js";
 import { KnowledgeGraph } from "../../core/knowledgeGraph.js";
 import { EnglishVocabularyManager } from "../../core/englishVocabularyManager.js";
 import { Note } from "../../core/vaultManager.js";
+import { syncPlanFolderMove } from "../../core/mentor/planPathSync.js";
 import {
   IMAGE_EXTS,
   jsonSafe,
@@ -215,11 +216,17 @@ export function notesApi(app: AppState) {
 
     rename(rel: string, new_name: string): { path: string } {
       const p = app.resolve(rel);
+      const wasFolder = fs.statSync(p).isDirectory();
       const n = (new_name || "").trim();
       if (!n || n.startsWith(".")) {
         throw new ApiError("Nombre inválido.");
       }
-      return { path: app.rel(app.service.renamePath(p, n)) };
+      const target = app.service.renamePath(p, n);
+      if (wasFolder && target !== p) {
+        try { syncPlanFolderMove(app.root, app.rel(p), app.rel(target)); }
+        catch (error) { fs.renameSync(target, p); throw error; }
+      }
+      return { path: app.rel(target) };
     },
 
     delete(rel: string): { ok: boolean } {
@@ -234,13 +241,19 @@ export function notesApi(app: AppState) {
       if (!fs.statSync(dest).isDirectory()) {
         throw new ApiError("El destino no es una carpeta.");
       }
-      if (fs.statSync(src).isDirectory()) {
+      const wasFolder = fs.statSync(src).isDirectory();
+      if (wasFolder) {
         const relToSrc = path.relative(src, dest);
         if (dest === src || (!relToSrc.startsWith("..") && !path.isAbsolute(relToSrc))) {
           throw new ApiError("No se puede mover una carpeta dentro de sí misma.");
         }
       }
-      return { path: app.rel(app.service.movePath(src, dest)) };
+      const target = app.service.movePath(src, dest);
+      if (wasFolder && target !== src) {
+        try { syncPlanFolderMove(app.root, app.rel(src), app.rel(target)); }
+        catch (error) { fs.renameSync(target, src); throw error; }
+      }
+      return { path: app.rel(target) };
     },
 
     async resolve_link(target: string): Promise<{ path: string | null }> {

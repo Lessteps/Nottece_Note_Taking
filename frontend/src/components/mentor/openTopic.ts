@@ -4,25 +4,26 @@ import { api } from "../../lib/bridge";
 import { viewWithConsent } from "../study/ensureView";
 import { useApp } from "../../store/app";
 
-export async function openTopic(folder: string, what = "tema"): Promise<void> {
-  const toast = useApp.getState().toast;
+export async function openTopic(folder: string, what = "tema", focusIfTabId?: string | null): Promise<void> {
+  const { toast, activeTabId } = useApp.getState();
+  const origin = focusIfTabId === undefined ? activeTabId : focusIfTabId;
   try {
     // solo lectura: si no hay vista se pregunta antes de crearla
     const r = await viewWithConsent(folder);
     if (r?.path) {
-      await useApp.getState().openNote(r.path);
+      await useApp.getState().openNote(r.path, { focusIfTabId: origin });
       return;
     }
     try {
       const resolved = await api.mentorTopicResolve?.({ folder, ensureCanvas: false });
       if (resolved?.practiceNote) {
-        await useApp.getState().openNote(resolved.practiceNote);
+        await useApp.getState().openNote(resolved.practiceNote, { focusIfTabId: origin });
         return;
       }
       if (resolved?.found && resolved.folder !== folder) {
         const r2 = await viewWithConsent(resolved.folder);
         if (r2?.path) {
-          await useApp.getState().openNote(r2.path);
+          await useApp.getState().openNote(r2.path, { focusIfTabId: origin });
           return;
         }
       }
@@ -34,7 +35,7 @@ export async function openTopic(folder: string, what = "tema"): Promise<void> {
     try {
       const resolved = await api.mentorTopicResolve?.({ folder, ensureCanvas: false });
       if (resolved?.practiceNote) {
-        await useApp.getState().openNote(resolved.practiceNote);
+        await useApp.getState().openNote(resolved.practiceNote, { focusIfTabId: origin });
         return;
       }
     } catch {
@@ -46,18 +47,18 @@ export async function openTopic(folder: string, what = "tema"): Promise<void> {
 
 /** «Abrir apunte»: el .md de teoría del tema (el que se llama igual que su carpeta). La práctica se abre con `openTopic`. */
 export async function openTopicNote(folder: string): Promise<void> {
-  const { toast, openNote } = useApp.getState();
+  const { toast, openNote, activeTabId: origin } = useApp.getState();
   const name = folder.split("/").pop() ?? folder;
   const path = `${folder}/${name}.md`;
   try {
     await api.readNote(path);
-    await openNote(path);
+    await openNote(path, { focusIfTabId: origin });
     return;
   } catch {
     try {
       const resolved = await api.mentorTopicResolve?.({ folder, ensureCanvas: false });
       if (resolved?.theoryNote) {
-        await openNote(resolved.theoryNote);
+        await openNote(resolved.theoryNote, { focusIfTabId: origin });
         return;
       }
     } catch {
@@ -69,7 +70,7 @@ export async function openTopicNote(folder: string): Promise<void> {
 
 /** «Abrir canvas explicativo»: el mapa `.canvas` de la carpeta del tema (resuelve por ID si cambió la estructura de carpetas o lo genera desde su `.md`). */
 export async function openTopicCanvas(folder: string): Promise<void> {
-  const { toast, openTab } = useApp.getState();
+  const { toast, openTab, activeTabId: origin } = useApp.getState();
   try {
     let pickPath: string | null = null;
     try {
@@ -95,7 +96,7 @@ export async function openTopicCanvas(folder: string): Promise<void> {
       toast("info", "Este tema aún no tiene canvas explicativo: se crea al generarlo desde «Ejecutar plan».");
       return;
     }
-    openTab({ kind: "canvas", path: pickPath }, { preview: true });
+    openTab({ kind: "canvas", path: pickPath }, { focusIfTabId: origin });
   } catch (e) {
     toast("error", (e as Error).message);
   }

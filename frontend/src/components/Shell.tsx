@@ -22,6 +22,7 @@ import { cn, openMenu } from "./ui";
 import { useVaultDialog } from "./VaultDialog";
 import { useTabDrag } from "../store/tabDrag";
 import { useSettingsDialog } from "./settings/SettingsDialog";
+import { useRouteReview } from "../store/routeReview";
 import { newNoteIn } from "./notes/FileTree";
 import { TopBarPomodoro } from "./TopBarPomodoro";
 import { BUILD_STAMP } from "../buildInfo";
@@ -680,6 +681,7 @@ export function IconRail() {
 // ── StatusBar ───────────────────────────────────────────────────────────────
 
 export function StatusBar() {
+  const reviewMode = useRouteReview((s) => s.enabled);
   const active = useApp((s) => s.active);
   const notes = useApp((s) => s.notes);
   const note = active ? notes[active] : undefined;
@@ -700,6 +702,7 @@ export function StatusBar() {
       >
         <span className="text-xs">{currentVaultEmoji}</span> {info?.vault_name ?? "vault"}
       </button>
+      {reviewMode && <button type="button" onClick={() => useSettingsDialog.getState().set(true)} className="rounded border border-warn/40 bg-warn/10 px-1.5 text-warn" title="Los temas pueden abrirse fuera de orden. Las entregas sí se registran.">Modo editor activo</button>}
       {note && (
         <>
           <Sep />

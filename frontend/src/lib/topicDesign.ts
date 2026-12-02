@@ -68,7 +68,7 @@ export const ARTIFACT_WEIGHT: Record<ArtifactId, number> = { theory: 25, contrac
 
 /** Una línea por artefacto: cómo se detecta en la vault (se muestra a la persona y se entrega a la IA). */
 export const ARTIFACT_DETECTION: Record<ArtifactId, string> = {
-  theory: "existe un .md en la carpeta del tema que no es ejercicio, ni `.practica.md`, ni empieza por `_` o `.`",
+  theory: "existe un .md de teoría con contenido en la carpeta del tema; un archivo vacío o con solo metadatos no cuenta",
   contract: "la nota tiene las secciones Requires, Explanation (What it is, How it is organised, How it works in the real world; las notas antiguas: What it is, Mental model), Examples (3), Common mistakes (≥3), Connections y Cards (6-9)",
   canvas: "hay un archivo `*.canvas` en la carpeta del tema (`<tema> — mapa.canvas`)",
   manifest: "existe `<tema>.practica.md` o `_tema.md` con `skills` y `topic_type`",
@@ -141,6 +141,8 @@ const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").t
 
 export interface TheoryReading {
   topicType?: string;
+  /** Señal concreta de la plantilla detectada; no es una evaluación general de calidad. */
+  suspiciousCssTemplate?: boolean;
   hasSections: Record<"requires" | "explanation" | "whatItIs" | "mentalModel" | "examples" | "mistakes" | "connections" | "cards", boolean>;
   examples: number;
   mistakes: number;
@@ -183,6 +185,7 @@ export function readTheory(text: string): TheoryReading {
   const reMistakes = /^(common mistakes|errores)/;
   const reCards = /^(cards|tarjetas)\b/;
   return {
+    ...(/standard CSS specification property, value, or selector syntax\. Values: standard\. Default: initial\./i.test(text) ? { suspiciousCssTemplate: true } : {}),
     ...(topicType ? { topicType } : {}),
     hasSections: {
       requires: has(/^(requires|requiere|prerequisites|prerrequisitos)\b/),
@@ -206,6 +209,7 @@ export function readTheory(text: string): TheoryReading {
  */
 export function contractProblems(r: TheoryReading): string[] {
   const out: string[] = [];
+  if (r.suspiciousCssTemplate) out.push("contiene una plantilla CSS genérica con valores de ejemplo que necesitan revisión manual");
   const s = r.hasSections;
   if (!s.requires) out.push("falta la sección Requires");
   if (!s.explanation) out.push("falta la sección Explanation");
@@ -279,8 +283,10 @@ export function evaluateTopicDesign(inp: TopicDesignInput): TopicDesign {
   }
 
   // 1. nota de teoría
-  const theory = hasTheoryFile(inp.files);
-  add("theory", "required", theory, theory ? inp.files.find(THEORY_FILE) : undefined, [{ text: "Falta la nota de teoría", fix: "theory" }]);
+  const theoryFile = hasTheoryFile(inp.files);
+  const body = inp.theoryText?.replace(/^\uFEFF?---\s*\r?\n[\s\S]*?\r?\n---\s*(?:\r?\n|$)/, "").trim();
+  const theory = theoryFile && (body === undefined || body.length > 0);
+  add("theory", "required", theory, theory ? inp.files.find(THEORY_FILE) : undefined, [{ text: theoryFile ? "La nota de teoría está vacía" : "Falta la nota de teoría", fix: "theory" }]);
 
   // 2. contrato de la nota
   const problems = reading ? contractProblems(reading) : [];

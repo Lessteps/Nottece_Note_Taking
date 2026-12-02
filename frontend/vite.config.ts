@@ -21,7 +21,9 @@ export default defineConfig({
   ],
   build: {
     outDir: "dist",
-    emptyOutDir: true,
+    // A running Electron window may still load chunks from its current build.
+    // Keep those hashed files so rebuilding cannot break its lazy-loaded views.
+    emptyOutDir: false,
     sourcemap: false,
     chunkSizeWarningLimit: 1500,
     rollupOptions: {

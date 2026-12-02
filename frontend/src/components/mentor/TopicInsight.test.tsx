@@ -203,3 +203,24 @@ describe("PlanAreaTopics — detalle del tema", () => {
     expect(byTest("topic-insight")).toBeNull();
   });
 });
+
+it("en modo editor permite buscar y abrir cualquier tema futuro sin completar la ruta", async () => {
+  const { useRouteReview } = await import("../../store/routeReview");
+  const rows: BoardRow[] = Array.from({ length: 45 }, (_, i) => ({ folder: `ruta/${i}`, title: `Tema ${i}`, week: 1, state: "sin_tratar", done: false, exercises: 0, unlockOn: "2026-11-26" }));
+  await act(async () => { useRouteReview.getState().setEnabled(true); root.render(<AreaWork planId="p1" areaName="Backend" rows={rows} todayRows={[]} sets={{today: new Set(), week: new Set(), pending: new Set()}} today="2026-11-26" colour="#333" reviews={[]} plannedMinutes={0} />); });
+  await click(byTest("review-route-toggle"));
+  expect(host.querySelectorAll('[aria-label="Todos los temas de la ruta"] [data-testid=board-topic]')).toHaveLength(40);
+  const input = host.querySelector<HTMLInputElement>('input[placeholder="Escribe el nombre del tema"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(input,"Tema 44"); input.dispatchEvent(new Event("input", {bubbles:true})); });
+  expect(host.querySelectorAll('[aria-label="Todos los temas de la ruta"] [data-testid=board-topic]')).toHaveLength(1);
+  const row = host.querySelector<HTMLElement>('[aria-label="Todos los temas de la ruta"] [data-testid=board-topic]')!;
+  expect(row.dataset.state).toBe("bloqueado");
+  const title = row.querySelector('button[aria-label="Abrir Tema 44"]');
+  expect(title).toBeTruthy();
+  await click(title);
+  expect(document.body.querySelector('[data-testid=board-open-practice]')).toBeTruthy();
+  await click(document.body.querySelector('[data-testid=board-open-practice]'));
+  expect(openTopic).toHaveBeenCalledWith("ruta/44");
+  act(() => useRouteReview.getState().setEnabled(false));
+  expect(byTest("review-route-toggle")).toBeNull();
+});

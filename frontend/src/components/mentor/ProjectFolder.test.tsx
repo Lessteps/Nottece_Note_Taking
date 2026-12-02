@@ -27,6 +27,18 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); });
 
 describe("ProjectFolder", () => {
+  it("ofrece abrir el espacio de código del repositorio y distingue las notas de la vault", async () => {
+    const repoDir = "daily-practice/2026-10-19/backend/0123456789ab";
+    const response = result([`${DIR}/README.md`]);
+    vi.spyOn(api, "mentorProjectsScaffold").mockResolvedValue({ ...response, projects: response.projects.map((p) => ({ ...p, repoDir })) });
+    const reveal = vi.spyOn(api, "mentorDailyWorkdirReveal").mockResolvedValue({ ok: true });
+    useApp.setState({ toast: vi.fn() } as never);
+    act(() => root.render(<ProjectFolder planId="p1" areaKeys={["backend"]} project={{ kind: "daily", title: "Feature" }} testid="pf" />));
+    await click("pf-create");
+    expect(host.textContent).toContain("planificación y progreso están en la vault");
+    await click("pf-repo");
+    expect(reveal).toHaveBeenCalledWith("p1", repoDir);
+  });
   it("crea la carpeta con el proyecto, avisa y ofrece abrir el README y la carpeta", async () => {
     const scaffold = vi.spyOn(api, "mentorProjectsScaffold").mockResolvedValue(result([`${DIR}/README.md`]));
     const reveal = vi.spyOn(api, "revealPath").mockResolvedValue({ ok: true, folder: true });

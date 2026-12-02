@@ -18,10 +18,12 @@ registerScanInvalidation(clearTopicDesignsCache);
 /** Diseño de cada tema de `topics` (carpeta → resultado). Usa el escaneo de la vault (ejercicios, manifiestos) y lee la nota de teoría de cada tema. */
 export function designsOf(app: AppState, topics: ReadonlyArray<{ folder: string; title: string; subject?: string }>): Map<string, TopicDesign> {
   const scan = vaultScan(app);
-  const manifestAt = new Map<string, { path: string; subject: string }>();
+  const manifestAt = new Map<string, { path: string; subject: string; fm?: Record<string, any> }>();
+  const fmByPath = new Map<string, Record<string, any>>();
+  for (const n of scan.notes) fmByPath.set(n.path, n.frontmatter);
   for (const found of manifestsFromNotes(scan.notes)) {
     const folder = app.rel(found.topicFolder).replace(/\\/g, "/");
-    if (!manifestAt.has(folder)) manifestAt.set(folder, { path: found.manifestPath, subject: found.manifest.subject });
+    if (!manifestAt.has(folder)) manifestAt.set(folder, { path: found.manifestPath, subject: found.manifest.subject, fm: fmByPath.get(found.manifestPath) });
   }
   const seen = new Set<string>();
   const uniq = topics.filter((t) => (seen.has(t.folder) ? false : (seen.add(t.folder), true)));
@@ -40,7 +42,13 @@ export function designsOf(app: AppState, topics: ReadonlyArray<{ folder: string;
     const fresh = scanTopicDesigns(
       missing.map((t) => {
         const m = manifestAt.get(t.folder);
-        return { folder: t.folder, title: t.title, ...(m ? { manifestPath: m.path } : {}), subject: t.subject ?? m?.subject ?? defaultSubject(app, t.folder) };
+        return {
+          folder: t.folder,
+          title: t.title,
+          ...(m ? { manifestPath: m.path } : {}),
+          ...(m?.fm ? { manifestFrontmatter: m.fm } : {}),
+          subject: t.subject ?? m?.subject ?? defaultSubject(app, t.folder),
+        };
       }),
       { root: app.root, exercises: scan.exercises },
     );

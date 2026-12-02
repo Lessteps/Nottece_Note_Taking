@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PlanStore } from "../../core/mentor/plan.js";
+import { markOwnWrite } from "../../core/ownWrites.js";
 import { manifestsFromNotes } from "../../core/practice/topic.js";
 import { buildMasterSyllabus, type PlanRef, type VaultTopic } from "../../lib/masterSyllabus.js";
 import type { AppState } from "../appState.js";
@@ -23,6 +24,7 @@ function writeIfChanged(file: string, text: string): boolean {
     /* no existe: se crea */
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  markOwnWrite(file);
   fs.writeFileSync(file, text, "utf-8");
   return true;
 }
@@ -83,6 +85,16 @@ export function writeMasterSyllabus(app: AppState, opts: { spaces?: readonly str
       ...(p.hoursPerWeek ? { hoursPerWeek: p.hoursPerWeek } : {}),
       subplans: p.subplans.map((s) => ({ id: s.id, area: s.area, objective: s.objective, ...(s.groups ? { groups: s.groups.map((g) => ({ id: g.id, title: g.title, kind: g.kind, order: g.order })) } : {}), topics: s.topics })),
     }));
+
+  // Incluir también espacios presentes en planes activos aunque sus temas todavía no tengan carpeta ni manifiesto en disco.
+  for (const p of plans) {
+    for (const s of p.subplans) {
+      for (const t of s.topics) {
+        const space = t.folder.replace(/\\/g, "/").split("/")[0] ?? "";
+        if (SPACE_RE.test(space) && !bySpace.has(space)) bySpace.set(space, []);
+      }
+    }
+  }
 
   const wanted = opts.spaces ? new Set(opts.spaces) : null;
   const result: MasterResult = { spaces: [] };

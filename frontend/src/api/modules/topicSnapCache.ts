@@ -11,8 +11,8 @@ import path from "node:path";
 import { examDir } from "../../core/practice/exams.js";
 import { LAYOUT } from "../../core/vaultFormat.js";
 
-/** Vida máxima de una foto aunque las firmas no cambien (red de seguridad). */
-export const TOPIC_SNAP_TTL_MS = 5_000;
+/** Vida máxima de una foto aunque las firmas no cambien (red de seguridad; las escrituras y FileWatcher invalidan al instante). */
+export const TOPIC_SNAP_TTL_MS = 60_000;
 
 /** Firma barata de una carpeta: nombre, fecha de modificación y tamaño de cada .json (no los lee). */
 export function dirStamp(dir: string): string {

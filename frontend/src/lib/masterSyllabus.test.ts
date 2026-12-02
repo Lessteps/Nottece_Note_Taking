@@ -44,12 +44,13 @@ const plan: PlanRef = {
 describe("buildMasterSyllabus", () => {
   const { markdown, json } = buildMasterSyllabus({ space: S, topics, plans: [plan], indexFiles: ["00 Routes by role.md", "00 Temario.md"] });
 
-  it("organizes route → area → subject → topic, in numeric order (2.1.2 before 2.1.10)", () => {
+  it("organizes route → area → subject → topic preserving the plan's pedagogical study order", () => {
     expect(json.routes).toHaveLength(1);
     const area = json.routes[0]!.areas[0]!;
     expect(area).toMatchObject({ area: "Backend", objective: "Build APIs" });
     expect(area.subjects.map((s) => s.title)).toEqual(["Lenguaje: Python", "Backend fundamentals"]);
-    expect(area.subjects[0]!.topics.map((t) => t.number)).toEqual(["2.1.1", "2.1.1.1", "2.1.1.2", "2.1.10"]);
+    // Preserves plan study order (2.1.10 -> 2.1.1.2 -> 2.1.1 -> 2.1.1.1), never force-resorting by folder number
+    expect(area.subjects[0]!.topics.map((t) => t.number)).toEqual(["2.1.10", "2.1.1.2", "2.1.1", "2.1.1.1"]);
   });
 
   it("links pieces to the chapter they hang from and carries minutes, week and state", () => {
@@ -80,7 +81,7 @@ describe("buildMasterSyllabus", () => {
     expect(markdown).toContain("#### Subject: Lenguaje: Python (language) — 4 topics · 6.3 h");
     expect(markdown).toContain("- `2.1.1` [[2.1.1 Project structure]] · 2.5 h · week 1 · TMP E4 ✓ done");
     expect(markdown).toContain("  - `2.1.1.1` [[2.1.1.1 venv]] · 45 min · week 1 · TMP E12");
-    expect(markdown).toContain("  - `2.1.1.2` [[2.1.1.2 imports]] · 30 min · week 1 · T·P E0");
+    expect(markdown).toContain("- `2.1.1.2` [[2.1.1.2 imports]] · 30 min · week 1 · T·P E0");
     expect(markdown).toContain("## Library: in the vault but not in any route");
     expect(markdown).toContain("`3.1` [[3.1 What a desktop app is]] · ··P E0");
     expect(markdown).toContain("`00 Routes by role.md` · `00 Temario.md`");

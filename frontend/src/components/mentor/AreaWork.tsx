@@ -15,6 +15,7 @@ import { bucketReviews, dueText, type ReviewRow } from "../../lib/planReviews";
 import { dateLabel } from "../../lib/planSchedule";
 import { executionLists, fillSubjectRows, MIN_SUBJECT_TOPICS, type AreaSets } from "../../lib/planAreaLists";
 import { useMentor } from "../../store/mentor";
+import { useRouteReview } from "../../store/routeReview";
 import { usePomodoro } from "../../store/pomodoro";
 import { mentorAssignment } from "../../lib/pomodoro";
 import { cn } from "../ui";
@@ -230,6 +231,10 @@ export function AreaWork({ plan, subplanId, planId, areaName, areaId, subtitle, 
   onStartBlock?: () => void;
   weekNumber?: number;
 }) {
+  const reviewMode = useRouteReview((s) => s.enabled);
+  const [browseRoute, setBrowseRoute] = useState(false);
+  const [routeQuery, setRouteQuery] = useState("");
+  const [routeLimit, setRouteLimit] = useState(40);
   const areaKey = subplanId ?? areaId ?? "bases";
   const sub = plan?.subplans.find((s) => s.id === subplanId || s.areaId === subplanId);
   const [selectedSubject, setSelectedSubject] = usePersistedNav<string>(
@@ -367,6 +372,16 @@ export function AreaWork({ plan, subplanId, planId, areaName, areaId, subtitle, 
         )}
         {onStartBlock && <PrimaryButton large onClick={onStartBlock} data-testid="start-block"><Play size={14} aria-hidden /> Iniciar bloque</PrimaryButton>}
       </header>
+
+      {reviewMode && (
+        <section className="rounded-2xl border border-accent/40 bg-card p-4" aria-label="Explorar toda la ruta">
+          <button type="button" aria-expanded={browseRoute} onClick={() => setBrowseRoute((v) => !v)} className="font-semibold text-accent-text hover:underline" data-testid="review-route-toggle">{browseRoute ? "Cerrar explorador de la ruta" : `Explorar todos los temas (${rows.length})`}</button>
+          {browseRoute && <div className="mt-3 space-y-3">
+            <label className="block text-[13px] text-dim">Buscar tema<input value={routeQuery} onChange={(e) => { setRouteQuery(e.target.value); setRouteLimit(40); }} placeholder="Escribe el nombre del tema" className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-text" /></label>
+            {(() => { const filtered = rows.filter((r) => r.title.toLocaleLowerCase().includes(routeQuery.trim().toLocaleLowerCase())); return <><p className="text-[12px] text-dim">{filtered.length} temas · abrir para revisión no modifica el avance.</p><ul className="space-y-1" aria-label="Todos los temas de la ruta">{filtered.slice(0, routeLimit).map((r) => <TopicRow key={r.folder} r={r} colour={colour} areaKey={areaKey} planId={planId} />)}</ul>{filtered.length > routeLimit && <GhostButton onClick={() => setRouteLimit((n) => n + 40)}>Mostrar más temas</GhostButton>}</>; })()}
+          </div>}
+        </section>
+      )}
 
       <div role="group" aria-label="Qué ver" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-line bg-card p-1" data-testid="work-views">
         {VIEWS.map((v) => (

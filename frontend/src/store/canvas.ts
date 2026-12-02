@@ -16,7 +16,7 @@ interface CanvasState {
   past: CanvasDoc[];
   future: CanvasDoc[];
 
-  open: (path: string) => Promise<void>;
+  open: (path: string, stillActive?: () => boolean) => Promise<void>;
   close: () => Promise<void>;
   /** Replace the document; `record` false for the live frames of a drag
    * (call snapshot() once before it starts). */
@@ -64,16 +64,18 @@ export const useCanvas = create<CanvasState>((set, get) => {
     past: [],
     future: [],
 
-    open: async (path) => {
+    open: async (path, stillActive) => {
       await get().save();
+      if (stillActive && !stillActive()) return;
       try {
         const r = await api.canvasRead(path);
+        if (stillActive && !stillActive()) return;
         set({
           path: r.path, title: r.title, doc: r.doc, modified: r.modified,
           dirty: false, conflict: false, past: [], future: [],
         });
       } catch (e) {
-        useApp.getState().toast("error", (e as Error).message);
+        if (!stillActive || stillActive()) useApp.getState().toast("error", (e as Error).message);
       }
     },
 

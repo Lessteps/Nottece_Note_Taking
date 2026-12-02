@@ -46,7 +46,9 @@ import {
   type ExamGrader,
   assembleGroupedExam,
   assembleTopicExam,
+  examSlug,
   gradeAndAggregateExam,
+  listExamRecords,
   loadExamRecordForTopic,
 } from "../../core/practice/exams.js";
 import { loadAllAttempts } from "../../core/practice/ledger.js";
@@ -175,11 +177,11 @@ const _dashboardCache = new Map<string, { data: unknown; timestamp: number }>();
 const _dashboardRefreshing = new Set<string>();
 
 /**
- * True once `warmStudyIndex` has read every note into the per-file cache, so a
+ * Vault roots whose `warmStudyIndex` has read every note into the per-file cache, so a
  * later `scanVault` is cheap. Until then, blocks like the topic dashboard must
  * not pay the cold read themselves (see `study_topic_dashboard`).
  */
-let _indexWarmed = false;
+const _warmedRoots = new Set<string>();
 /** Vaults whose background scan has already been kicked off. */
 const _scanKicked = new Set<string>();
 let _warmingPromise: Promise<{ notes: number; ms: number }> | null = null;
@@ -190,7 +192,7 @@ let _warmingPromise: Promise<{ notes: number; ms: number }> | null = null;
  * ever blocking the Electron main thread.
  */
 export function studyIndexCold(app: AppState): boolean {
-  if (hasVaultScan(app.root) || _indexWarmed) return false;
+  if (hasVaultScan(app.root) || _warmedRoots.has(app.root)) return false;
   if (!_scanKicked.has(app.root)) {
     _scanKicked.add(app.root);
     void warmStudyIndex(app)
@@ -209,7 +211,6 @@ export function clearStudySnapshotCache(): void {
   _dashboardCache.clear();
   clearVaultScanCache();
   _scanKicked.clear();
-  _indexWarmed = false;
 }
 
 /**
@@ -226,7 +227,7 @@ export async function warmStudyIndex(targetApp?: AppState): Promise<{ notes: num
       const paths = await app.vault.notePathsAsync();
       const scan = await scanVaultAsync(app.root, paths);
       setVaultScanCache(app.root, scan);
-      _indexWarmed = true;
+      _warmedRoots.add(app.root);
       return { notes: scan.notes.length, ms: Date.now() - started };
     } finally {
       _warmingPromise = null;
@@ -1045,6 +1046,10 @@ export function studyApi(app: AppState) {
         aiClient,
       );
 
+      if (plan.exercises.length === 0 && domainOfSubject(found.manifest.subject) === "programming") {
+        throw new ApiError("No hay ejercicios disponibles para esta competencia y dificultad, y no se generó ninguno válido. Genera o añade ejercicios para este tema y vuelve a intentarlo.");
+      }
+
       for (const ex of plan.exercises) {
         if (ex.isNew && ex.content) {
           const targetAbs = app.resolve(ex.path, { allowRoot: false, mustExist: false });
@@ -1507,21 +1512,9 @@ export function studyApi(app: AppState) {
       }
       // A cold process would block the renderer for as long as it takes to read
       // every note (measured: 30 s over 2 107 notes). Return a provisional empty
-      // payload instead and let the startup warm — or this background scan — fill
+      // payload instead and let the startup warm — or this background async scan — fill
       // the cache; the view retries until the real data arrives.
-      if (!hasVaultScan(app.root) && !_indexWarmed) {
-        if (!_scanKicked.has(app.root)) {
-          _scanKicked.add(app.root);
-          setImmediate(() => {
-            try {
-              vaultScan(app);
-            } catch {
-              /* the renderer's retry will surface any error */
-            } finally {
-              _scanKicked.delete(app.root);
-            }
-          });
-        }
+      if (studyIndexCold(app)) {
         return { subjects: [], areas: [], topics: [], loading: true };
       }
       const scan = vaultScan(app);
@@ -1542,6 +1535,42 @@ export function studyApi(app: AppState) {
         });
       }
 
+      // Pre-index exercises by ancestor folder in O(E × depth) instead of O(T × E)
+      // and load all exam records once instead of 1,000+ synchronous disk reads.
+      const topicFolders = new Set<string>();
+      for (const { folder } of foundMap.values()) topicFolders.add(folder.replace(/\\/g, "/"));
+      const exercisesByFolder = new Map<string, ExerciseRef[]>();
+      for (const ex of allExercises) {
+        const p = (ex.rel || ex.path).replace(/\\/g, "/");
+        let idx = p.indexOf("/");
+        while (idx >= 0) {
+          const dir = p.slice(0, idx);
+          if (topicFolders.has(dir)) {
+            let list = exercisesByFolder.get(dir);
+            if (!list) {
+              list = [];
+              exercisesByFolder.set(dir, list);
+            }
+            list.push(ex);
+          }
+          idx = p.indexOf("/", idx + 1);
+        }
+      }
+      const examMap = new Map<string, ReturnType<typeof listExamRecords>[number]>();
+      for (const rec of listExamRecords(app.root)) {
+        examMap.set(examSlug(rec.topic_or_group), rec);
+      }
+      const examFor = (manifest: TopicManifest) => {
+        const byTitle = examMap.get(examSlug(manifest.title));
+        if (byTitle?.passed) return byTitle;
+        if (manifest.exam_group) {
+          const byGroup = examMap.get(examSlug(manifest.exam_group));
+          if (byGroup?.passed) return byGroup;
+          if (byGroup && !byTitle) return byGroup;
+        }
+        return byTitle ?? null;
+      };
+
       const items: Array<{
         folder: string;
         area: string;
@@ -1558,15 +1587,12 @@ export function studyApi(app: AppState) {
         }
 
         const normFolder = folder.replace(/\\/g, "/");
-        const topicExercises = allExercises.filter((ex) => {
-          const p = (ex.rel || ex.path).replace(/\\/g, "/");
-          return p.startsWith(normFolder + "/");
-        });
+        const topicExercises = exercisesByFolder.get(normFolder) ?? [];
 
         const parentDir = path.dirname(normFolder);
         const areaName = parentDir && parentDir !== "." ? path.basename(parentDir) : manifest.exam_group || "General";
 
-        const examRec = loadExamRecordForTopic(app.root, manifest);
+        const examRec = examFor(manifest);
         const progress = computeTopicProgress(
           manifest,
           topicExercises,

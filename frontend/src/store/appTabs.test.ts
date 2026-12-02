@@ -50,73 +50,100 @@ function reset() {
 
 beforeEach(reset);
 
-// Standard editor behaviour: navigating reuses one italic preview tab.
-describe("preview tab", () => {
+// Opening files from Notes or Mentor never closes already-open tabs; reopening focuses the existing tab.
+describe("keeping open tabs without replacing them", () => {
   const ids = () => app().openTabs.map((t) => t.tabId);
 
-  it("navigating A → B → C leaves a single preview tab", async () => {
+  it.each(["note", "practice", "canvas"])("keeps the user's selected tab while Mentor resolves %s", async (kind) => {
+    let resume!: (value: unknown) => void;
+    let started!: () => void;
+    let delayedOnce = false;
+    const pending = new Promise<unknown>((resolve) => { resume = resolve; });
+    const waiting = new Promise<void>((resolve) => { started = resolve; });
+    invoke.mockImplementation(async (method: string, args?: unknown[]): Promise<unknown> => {
+      const delayed = kind === "canvas" ? "list_dir" : kind === "practice" ? "study_view_ensure" : "read_note";
+      if (!delayedOnce && method === delayed && (kind !== "note" || String(args?.[0]).includes("Tema"))) {
+        delayedOnce = true;
+        started();
+        return pending;
+      }
+      if (method === "read_note") return noteData(String(args?.[0] ?? ""));
+      return { ok: true };
+    });
+    const { openTopic, openTopicCanvas, openTopicNote } = await import("../components/mentor/openTopic");
+    app().setModule("mentor");
+    const opening = kind === "canvas" ? openTopicCanvas("Tema") : kind === "practice" ? openTopic("Tema") : openTopicNote("Tema");
+    await waiting;
+    app().setModule("home");
+    resume(kind === "canvas"
+      ? [{ type: "note", kind: "canvas", name: "Tema.canvas", path: "Tema/Tema.canvas" }]
+      : kind === "practice"
+        ? { ok: true, kind: "practica", path: "Tema/Tema.practica.md", created: [], tagged: [], errors: [] }
+        : noteData("Tema/Tema.md"));
+    await opening;
+    expect(app().activeTabId).toBe("module:home");
+    expect(ids()).toContain("module:mentor");
+    expect(ids()).toContain(kind === "canvas" ? "canvas:Tema/Tema.canvas" : kind === "practice" ? "note:Tema/Tema.practica.md" : "note:Tema/Tema.md");
+  });
+
+  it("navigating A → B → C keeps all three tabs open", async () => {
     await app().openNote("a.md");
     await app().openNote("b.md");
     await app().openNote("c.md");
-    expect(ids()).toEqual(["note:c.md"]);
-    expect(app().previewTabId).toBe("note:c.md");
+    expect(ids()).toEqual(["note:a.md", "note:b.md", "note:c.md"]);
+    expect(app().previewTabId).toBeNull();
     expect(app().activeTabId).toBe("note:c.md");
-    expect(Object.keys(app().notes)).toEqual(["c.md"]);
+    expect(Object.keys(app().notes)).toEqual(["a.md", "b.md", "c.md"]);
   });
 
-  it("opening the same file twice never duplicates it", async () => {
+  it("opening an already-open file focuses it without duplicating or closing others", async () => {
     await app().openNote("a.md");
+    await app().openNote("b.md");
     await app().openNote("a.md");
-    await app().openNote("a.md", { pin: true });
-    expect(ids()).toEqual(["note:a.md"]);
+    expect(ids()).toEqual(["note:a.md", "note:b.md"]);
+    expect(app().activeTabId).toBe("note:a.md");
     expect(app().previewTabId).toBeNull();
   });
 
-  it("double-click (keepTab) pins the preview; the next file gets a new preview", async () => {
-    await app().openNote("a.md");
-    app().keepTab("note:a.md");
-    await app().openNote("b.md");
-    await app().openNote("c.md");
-    expect(ids()).toEqual(["note:a.md", "note:c.md"]);
-    expect(app().previewTabId).toBe("note:c.md");
-  });
-
-  it("editing a note makes its tab permanent", async () => {
-    await app().openNote("a.md");
-    app().editRaw("a.md", "# cambiado\n");
-    await app().openNote("b.md");
-    expect(ids()).toEqual(["note:a.md", "note:b.md"]);
-    expect(app().previewTabId).toBe("note:b.md");
-  });
-
-  it("an explicit new tab (pin) is permanent and is not replaced", async () => {
-    await app().openNote("a.md", { pin: true });
-    await app().openNote("b.md");
-    await app().openNote("c.md");
-    expect(ids()).toEqual(["note:a.md", "note:c.md"]);
-  });
-
-  it("a locked (fijada) preview is not replaced", async () => {
-    await app().openNote("a.md");
-    app().pinTab("note:a.md");
-    await app().openNote("b.md");
-    expect(ids()).toEqual(["note:a.md", "note:b.md"]);
-  });
-
-  it("canvases share the preview slot and closing clears it", async () => {
+  it("opening a canvas after a note keeps both tabs open", async () => {
     await app().openNote("a.md");
     app().openTab({ kind: "canvas", path: "m.canvas" }, { preview: true });
-    expect(ids()).toEqual(["canvas:m.canvas"]);
+    expect(ids()).toEqual(["note:a.md", "canvas:m.canvas"]);
+    expect(app().activeTabId).toBe("canvas:m.canvas");
     await app().closeTab("canvas:m.canvas");
-    expect(app().previewTabId).toBeNull();
+    expect(ids()).toEqual(["note:a.md"]);
+    expect(app().activeTabId).toBe("note:a.md");
   });
 
-  it("Mentor open actions reuse the preview tab", async () => {
-    const { openTopicNote } = await import("../components/mentor/openTopic");
+  it("opening a topic note, its practice, and its canvas from Mentor keeps all tabs open", async () => {
+    invoke.mockImplementation(async (method: string, args?: unknown[]): Promise<unknown> => {
+      if (method === "read_note") return noteData(String(args?.[0] ?? ""));
+      if (method === "study_view_ensure") return { ok: true, kind: "practica", path: `${String(args?.[0] ?? "")}/${String(args?.[0] ?? "")}.practica.md`, created: [], tagged: [], errors: [] };
+      if (method === "list_dir") return [{ type: "note", kind: "canvas", name: "Tema.canvas", path: "Tema/Tema.canvas" }];
+      return { ok: true };
+    });
+    const { openTopic, openTopicCanvas, openTopicNote } = await import("../components/mentor/openTopic");
     await app().openNote("a.md");
     await openTopicNote("Tema");
-    await openTopicNote("Otro");
-    expect(ids()).toEqual(["note:Otro/Otro.md"]);
+    await openTopic("Tema");
+    await openTopicCanvas("Tema");
+    expect(ids()).toEqual([
+      "note:a.md",
+      "note:Tema/Tema.md",
+      "note:Tema/Tema.practica.md",
+      "canvas:Tema/Tema.canvas",
+    ]);
+    expect(app().activeTabId).toBe("canvas:Tema/Tema.canvas");
+
+    // Reopening the topic note focuses its existing tab without closing practice or canvas.
+    await openTopicNote("Tema");
+    expect(ids()).toEqual([
+      "note:a.md",
+      "note:Tema/Tema.md",
+      "note:Tema/Tema.practica.md",
+      "canvas:Tema/Tema.canvas",
+    ]);
+    expect(app().activeTabId).toBe("note:Tema/Tema.md");
   });
 });
 
@@ -403,4 +430,83 @@ describe("modo dividido arrastrando pestañas", () => {
     expect(useApp.getState().side).toBeNull();
     expect(useApp.getState().sideModule).toBeNull();
   });
+});
+
+describe("aperturas lentas desde Mentor", () => {
+  it("mantiene la pestaña elegida mientras carga una nota y conserva todas las pestañas", async () => {
+    let release!: (value: unknown) => void;
+    invoke.mockImplementation(async (method: string, args?: unknown[]) => method === "read_note" && args?.[0] === "Tema/Tema.md" ? new Promise((resolve) => { release = resolve; }) : noteData(String(args?.[0] ?? "")));
+    await app().openNote("original.md");
+    app().setModule("mentor");
+    const opening = app().openNote("Tema/Tema.md");
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    app().setActiveTab("note:original.md");
+    release(noteData("Tema/Tema.md"));
+    await opening;
+    expect(app().activeTabId).toBe("note:original.md");
+    expect(app().openTabs.map((t) => t.tabId)).toEqual(["note:original.md", "module:mentor", "note:Tema/Tema.md"]);
+  });
+  it("un canvas resuelto tarde se añade sin robar el foco a otra pestaña", async () => {
+    let release!: (value: unknown) => void;
+    invoke.mockImplementation(async (method: string) => method === "list_dir" ? new Promise((resolve) => { release = resolve; }) : {ok: true});
+    const { openTopicCanvas } = await import("../components/mentor/openTopic");
+    app().setModule("home"); app().setModule("mentor");
+    const opening = openTopicCanvas("Tema");
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    app().setActiveTab("module:home");
+    release([{type:"note",kind:"canvas",name:"Tema.canvas",path:"Tema/Tema.canvas"}]);
+    await opening;
+    expect(app().activeTabId).toBe("module:home");
+    expect(app().openTabs.map((t) => t.tabId)).toEqual(["module:home", "module:mentor", "canvas:Tema/Tema.canvas"]);
+  });
+  it("una práctica resuelta tarde no cambia la pestaña que el usuario seleccionó", async () => {
+    let release!: (value: unknown) => void;
+    invoke.mockImplementation(async (method: string, args?: unknown[]) => {
+      if (method === "study_view_ensure") return new Promise((resolve) => { release = resolve; });
+      if (method === "read_note") return noteData(String(args?.[0] ?? ""));
+      return {ok:true};
+    });
+    const { openTopic } = await import("../components/mentor/openTopic");
+    app().setModule("home"); app().setModule("mentor");
+    const opening = openTopic("Tema");
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    app().setActiveTab("module:home");
+    release({ok:true,path:"Tema/Tema.practica.md",created:[],tagged:[],errors:[]});
+    await opening;
+    expect(app().activeTabId).toBe("module:home");
+    expect(app().openTabs.map((t) => t.tabId)).toEqual(["module:home", "module:mentor", "note:Tema/Tema.practica.md"]);
+  });
+});
+  it("una teoría resuelta tarde no interrumpe la pestaña seleccionada", async () => {
+    let release!: (value: unknown) => void;
+    let reads = 0;
+    invoke.mockImplementation(async (method: string, args?: unknown[]) => {
+      if (method === "read_note" && reads++ === 0) return new Promise((resolve) => { release = resolve; });
+      if (method === "read_note") return noteData(String(args?.[0] ?? ""));
+      return {ok:true};
+    });
+    const { openTopicNote } = await import("../components/mentor/openTopic");
+    app().setModule("home"); app().setModule("mentor");
+    const opening = openTopicNote("Tema");
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    app().setActiveTab("module:home");
+    release(noteData("Tema/Tema.md"));
+    await opening;
+    expect(app().activeTabId).toBe("module:home");
+    expect(app().openTabs.map((t) => t.tabId)).toEqual(["module:home", "module:mentor", "note:Tema/Tema.md"]);
+  });
+
+it("cerrar una nota que guarda lentamente no cambia la pestaña elegida durante el guardado", async () => {
+  invoke.mockImplementation(async (method: string, args?: unknown[]) => method === "read_note" ? noteData(String(args?.[0] ?? "")) : { ok: true });
+  await app().openNote("a.md"); await app().openNote("b.md"); app().setModule("mentor");
+  app().editRaw("a.md", "# cambio");
+  let finish!: () => void;
+  const oldSave = app().save;
+  useApp.setState({ save: async () => new Promise<void>((resolve) => { finish = resolve; }) });
+  const closing = app().closeTab("note:a.md");
+  app().setActiveTab("note:b.md");
+  finish(); await closing;
+  expect(app().activeTabId).toBe("note:b.md");
+  expect(app().openTabs.map((t) => t.tabId)).toEqual(["note:b.md", "module:mentor"]);
+  useApp.setState({ save: oldSave });
 });

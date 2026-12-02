@@ -58,6 +58,36 @@ function attempt(areaId: string, date: string, extra: Record<string, unknown> = 
 }
 
 describe("mentor_area_practice", () => {
+  it("bloquea el kata diario hasta completar los fundamentos y preparar el repositorio, sin bloquear un ejercicio de tema", async () => {
+    const store = new PlanStore(dir);
+    const plan = store.load(id)!;
+    const existingKata = api().mentor_area_kata_open({ id, areaId: "backend", date: TODAY });
+    const queued: any = await practiceApi(app).practice_grade(existingKata.rel, "respuesta anterior", 0, 0, false, "handoff");
+    const foundation = { id: "software", area: "Software Engineering", areaId: "software-engineering", objective: "Aprender", topics: [{ folder: "Programación/22 Software Engineering/22.1 Software engineering", title: "Software engineering", group: "foundation", targetWeek: 1, estMinutes: 30 }], weeks: [], requiredGoals: [], groups: [{ id: "foundation", title: "Fundamentos", kind: "knowledge" as const, order: 1 }] };
+    store.save({ ...plan, subplans: [...plan.subplans, foundation] });
+    expect(() => api().mentor_area_kata_open({ id, areaId: "backend", date: TODAY })).toThrow(/fundamentos/i);
+    expect(() => practiceApi(app).practice_load(existingKata.rel)).toThrow(/fundamentos/i);
+    expect(() => practiceApi(app).practice_solution(existingKata.rel)).toThrow(/fundamentos/i);
+    expect(() => practiceApi(app).practice_give_up(existingKata.rel)).toThrow(/fundamentos/i);
+    await expect(practiceApi(app).practice_grade(existingKata.rel, "respuesta")).rejects.toThrow(/fundamentos/i);
+    expect(() => practiceApi(app).practice_reply(existingKata.rel, queued.request, '{"score":100}')).toThrow(/fundamentos/i);
+    expect(fs.existsSync(path.join(dir, queued.request_file))).toBe(true);
+    const exercise = path.join(dir, "topic.md");
+    fs.writeFileSync(exercise, "---\ntype: exercise\nid: normal-topic\nsubject: programming\ntitle: Topic exercise\nmode: explain\n---\n\n## Statement\nExplain.\n");
+    expect((practiceApi(app).practice_load("topic.md") as any).title).toBe("Topic exercise");
+    foundation.topics[0] = { ...foundation.topics[0]!, completedAt: TODAY } as typeof foundation.topics[0];
+    store.save({ ...plan, subplans: [...plan.subplans, foundation] });
+    expect(() => api().mentor_area_kata_open({ id, areaId: "backend", date: TODAY })).toThrow(/repositorio/i);
+    const folder = path.join(dir, "project"); fs.mkdirSync(folder);
+    (api() as any).mentor_daily_repository_prepare({ id, folder });
+    const conflictingPath = path.join(folder, "backend");
+    fs.writeFileSync(conflictingPath, "existing user file");
+    expect(() => api().mentor_area_kata_open({ id, areaId: "backend", date: TODAY })).toThrow(/No se pudo preparar el repositorio/);
+    expect(fs.readFileSync(conflictingPath, "utf8")).toBe("existing user file");
+    fs.unlinkSync(conflictingPath);
+    const opened = api().mentor_area_kata_open({ id, areaId: "backend", date: TODAY });
+    expect(opened.projectRepo).toBe("project");
+  });
   it("devuelve el sistema de cada área del plan: carpeta aún no creada, katas, habilidades y semanas; solo lee", () => {
     const before = fs.readdirSync(path.join(dir, "Programación", "programming_practice")).length;
     const r: any = api().mentor_area_practice({ id });

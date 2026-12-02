@@ -23,7 +23,7 @@ export function ProjectFolder({ planId, areaKeys, project, label = "Crear carpet
   pomodoro?: { folder: string; title: string; areaKey: string };
 }) {
   const [busy, setBusy] = useState(false);
-  const [made, setMade] = useState<{ dirs: string[]; readme: string; existed: boolean } | null>(null);
+  const [made, setMade] = useState<{ dirs: string[]; readme: string; existed: boolean; repoDirs: Array<{ area: string; dir: string }> } | null>(null);
   const toast = useApp.getState().toast;
 
   const create = async (): Promise<void> => {
@@ -33,10 +33,11 @@ export function ProjectFolder({ planId, areaKeys, project, label = "Crear carpet
       const dirs = r.projects.map((p) => p.dir);
       const readme = r.projects[0]?.readme ?? `${r.route}/README.md`;
       const fresh = r.projects.some((p) => p.created.length > 0);
+      const repoDirs = r.projects.flatMap((p) => p.repoDir ? [{ area: p.area, dir: p.repoDir }] : []);
       useApp.getState().refreshTree?.();
       if (pomodoro) usePomodoro.getState().assignTopic(mentorAssignment("project", pomodoro));
-      setMade({ dirs: dirs.length ? dirs : [r.route], readme, existed: !!project && !fresh });
-      toast("info", !project ? "Estructura de la ruta lista en Mentor." : fresh ? `Carpeta creada en ${r.projects.length === 1 ? r.projects[0]!.area : `${r.projects.length} áreas`}.` : "La carpeta ya existía: no se tocó nada.");
+      setMade({ dirs: dirs.length ? dirs : [r.route], readme, existed: !!project && !fresh, repoDirs });
+      toast("info", !project ? "Estructura de la ruta lista en Mentor." : repoDirs.length ? "Notas de planificación y espacio de código preparados; no se sobrescribieron archivos." : fresh ? `Carpeta creada en ${r.projects.length === 1 ? r.projects[0]!.area : `${r.projects.length} áreas`}.` : "La carpeta ya existía: no se tocó nada.");
     } catch (e) {
       toast("error", (e as Error).message);
     } finally {
@@ -55,7 +56,9 @@ export function ProjectFolder({ planId, areaKeys, project, label = "Crear carpet
             <FileText size={15} aria-hidden /> Abrir README
           </GhostButton>
           <FolderOpenMenu dir={made.dirs[0]!} testid={`${testid}-folder`} />
-          {made.existed && <span className="text-[12.5px] text-dim">Ya existía; no se sobrescribió.</span>}
+          {made.repoDirs.map((p) => <GhostButton key={p.dir} data-testid={`${testid}-repo`} onClick={() => void api.mentorDailyWorkdirReveal(planId, p.dir).catch((e: Error) => toast("error", e.message))}><FolderPlus size={15} aria-hidden /> Abrir código en repositorio · {p.area}</GhostButton>)}
+          {made.repoDirs.length > 0 && <span className="text-[12.5px] text-dim">Las notas de planificación y progreso están en la vault; el código y las pruebas van en el repositorio.</span>}
+          {made.existed && <span className="text-[12.5px] text-dim">{made.repoDirs.length ? "Las notas ya existían; no se sobrescribieron." : "Ya existía; no se sobrescribió."}</span>}
         </>
       )}
     </div>

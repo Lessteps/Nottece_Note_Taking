@@ -178,6 +178,7 @@ export function PlanRecords({ planId }: { planId: string }) {
   };
 
   const apply = async (p: ProposalView): Promise<void> => {
+    const origin = useApp.getState().activeTabId;
     setBusy(true);
     try {
       if (p.kind === "reinforce" || p.kind === "bridge_note") {
@@ -187,7 +188,7 @@ export function PlanRecords({ planId }: { planId: string }) {
         const r = await api.mentorProposalApply(planId, p.id);
         toast("info", `Nota creada: ${r.rel}`);
         reload();
-        await openNote(r.rel).catch(() => undefined);
+        await openNote(r.rel, { focusIfTabId: origin }).catch(() => undefined);
       } else if (p.kind === "move_review") {
         const reviews = await api.studyReviewsList();
         const it = reviews.items.find((x) => x.kind !== "vocab" && (x.topicPath === p.folder || x.topicPath.startsWith(`${p.folder}/`)));

@@ -153,11 +153,14 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
   };
 
   const topicAbsOf = (folder: string): string => path.join(app.root, ...folder.split("/"));
-  const parseFolder = (raw: unknown): string => {
+  const parseFolder = (raw: unknown, allowMissing = false): string => {
     const parts = String(raw ?? "").replace(/\\/g, "/").split("/").filter(Boolean);
     const abs = path.join(app.root, ...parts);
-    if (parts.length < 3 || !fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new ApiError("Selecciona la carpeta de un tema (Espacio / Área / Tema).");
-    if (path.relative(app.root, abs).startsWith("..")) throw new ApiError("Esa carpeta no está en la vault.");
+    const relCheck = path.relative(app.root, abs);
+    if (relCheck === ".." || relCheck.startsWith(`..${path.sep}`) || path.isAbsolute(relCheck)) throw new ApiError("Esa carpeta no está en la vault.");
+    if (parts.length < 3) throw new ApiError("Selecciona la carpeta de un tema (Espacio / Área / Tema).");
+    if (!allowMissing && (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory())) throw new ApiError("Selecciona la carpeta de un tema (Espacio / Área / Tema).");
+    if (fs.existsSync(abs) && !fs.statSync(abs).isDirectory()) throw new ApiError("Selecciona la carpeta de un tema (Espacio / Área / Tema).");
     return parts.join("/");
   };
 
@@ -195,13 +198,24 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     return theoryMessagesFor(app, space, subjectName(space), area, topic, sibs.slice(0, Math.max(0, sibs.indexOf(topic))));
   };
 
-  const practiceCtx = (folder: string) => {
+  const practiceCtx = (folder: string, allowMissing = false) => {
     const found = findTopicManifest(app, folder);
-    if (!found) throw new ApiError("Esta carpeta no tiene un manifiesto de tema (regenera antes la práctica con «Con la app» o créalo con «Generar todo»).");
-    const manifest = found.manifest;
-    const topicAbs = app.resolve(manifest.folder || folder, { allowRoot: true });
+    if (!found && !allowMissing) throw new ApiError("Esta carpeta no tiene un manifiesto de tema (regenera antes la práctica con «Con la app» o créalo con «Generar todo»).");
+    const space = folder.split("/")[0] ?? "Programación";
+    const fallbackTitle = path.posix.basename(folder);
+    const manifest = found
+      ? found.manifest
+      : {
+          title: fallbackTitle,
+          subject: subjectName(space),
+          folder,
+          path: `${folder}/${viewFileName(fallbackTitle, "practica")}`,
+          skills: [] as string[],
+          mastery: { exam: "none" as const },
+        };
+    const topicAbs = app.resolve(manifest.folder || folder, { allowRoot: true, mustExist: false });
     const subject = manifest.subject || "mathematics";
-    const cls = classifyForTopic(app, folder, manifest);
+    const cls = classifyForTopic(app, folder, manifest as any);
     const catalog = catalogFor(subject);
     const route = subject === "programming" ? routeContextOf(topicAbs, manifest.title, cls.topicType) : null;
     const messages = buildReevaluationMessages({
@@ -212,7 +226,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       taughtBefore: route?.taughtBefore,
       branch: cls.branch,
       catalog,
-      theory: readTheoryNotes(app, topicAbs),
+      theory: fs.existsSync(topicAbs) ? readTheoryNotes(app, topicAbs) : [],
       templates: skillTemplates(app, folder),
       currentSkills: manifest.skills,
     });
@@ -363,7 +377,8 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       if (whatIn === "map") throw new ApiError("El mapa no usa IA: se reconstruye de la nota. Regénéralo con «Con la app».");
       if (!HANDOFF_WHATS.includes(whatIn as HandoffWhat)) throw new ApiError("Elige qué regenerar: teoría, práctica, ejercicios o una combinación.");
       let what = whatIn as HandoffWhat;
-      const list = (Array.isArray(foldersIn) ? foldersIn : [foldersIn]).map(parseFolder);
+      const allowMissing = missingOnly || !!options?.work;
+      const list = (Array.isArray(foldersIn) ? foldersIn : [foldersIn]).map((f) => parseFolder(f, allowMissing));
       const folders = [...new Set(list)];
       if (!folders.length) throw new ApiError("Elige al menos un tema.");
       // Una teoría que ya cumple la skill actual (reconstruida antes: no desactualizada y dentro de los límites) no se vuelve a pedir en una combinación:
@@ -383,7 +398,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       const work = new Map<string, WorkStep[]>();
       if (options?.work) {
         for (const entry of options.work) {
-          const folder = parseFolder(entry.folder);
+          const folder = parseFolder(entry.folder, allowMissing);
           if (!folders.includes(folder) || work.has(folder) || !Array.isArray(entry.steps) || !entry.steps.length || entry.steps.some((step) => !["theory", "map", "practice", "exercises"].includes(step))) throw new ApiError("El alcance de la tarea contiene temas o piezas inválidos.");
           work.set(folder, [...new Set(entry.steps)]);
         }
@@ -416,7 +431,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         const steps = stepsFor(folder);
         const plan: (typeof plans)[number] = { folder, cells: [], exercisePrompts: new Map() };
         if (steps.includes("theory")) plan.theory = theoryPrompt(folder);
-        if (steps.includes("practice")) plan.practice = practiceCtx(folder).messages;
+        if (steps.includes("practice")) plan.practice = practiceCtx(folder, allowMissing).messages;
         if (steps.includes("exercises") && !steps.includes("practice")) {
           // solo ejercicios (con o sin teoría nueva): las competencias son las del plan de práctica actual
           plan.cells = cellsOf(folder, missingOnly, options?.includeRecommended !== false);
@@ -483,6 +498,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
           const sys = plan.theory.find((m) => m.role === "system")?.content ?? "";
           const user = plan.theory.find((m) => m.role === "user")?.content ?? "";
           const sibs = siblings(t.folder);
+          const hasExistingNote = t.saved.some((f) => path.posix.basename(f) === `${t.title}.md`);
           md.push(
             `#### Theory — write \`${noteRel}\``,
             "",
@@ -492,13 +508,15 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
             "",
             "Output contract (the app checks all of it):",
             "",
-            `- Overwrite \`${noteRel}\` with the complete note. Keep the YAML frontmatter block that is at the top of the current file EXACTLY as it is (a copy is in \`${t.backup}\`); the instructions say "without frontmatter" because the app normally adds it — here you keep the existing one.`,
+            hasExistingNote
+              ? `- Overwrite \`${noteRel}\` with the complete note. Keep the YAML frontmatter block that is at the top of the current file EXACTLY as it is (a copy is in \`${t.backup}\`); the instructions say "without frontmatter" because the app normally adds it — here you keep the existing one.`
+              : `- Create \`${noteRel}\` (creating its parent folders if they do not exist yet) with the complete note.`,
             "- It must reach its last section (`## Tarjetas`, or `## Cards` for English programming notes) with real content under it; a note that stops earlier is rejected as cut off.",
             "- The topic map is generated from your note: every required heading and every field of each example and each mistake (the four bullets the skill names) must be present, exactly as written in the skill. The app runs the map generator and requires ZERO problems.",
             `- \`[[links]]\` under the prerequisites heading must be EXACT names of earlier sibling topics: ${sibs.slice(0, Math.max(0, sibs.indexOf(t.title))).map((n) => `\`${n}\``).join(", ") || "none (write the \"no prerequisites\" line)"}. Other links are removed.`,
-            "- The file must differ from the current one.",
+            ...(hasExistingNote ? ["- The file must differ from the current one."] : []),
             "",
-            `- [ ] \`${noteRel}\` rewritten as the skill says`,
+            `- [ ] \`${noteRel}\` ${hasExistingNote ? "rewritten" : "created"} as the skill says`,
             "",
           );
         }
@@ -728,7 +746,8 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
   function applyPractice(t: StateTopic): string[] {
     const file = path.join(app.resolve(t.out, { allowRoot: true, mustExist: false }), "practica.json");
     if (!fs.existsSync(file)) return [`Falta ${t.out}/practica.json.`];
-    const ctx = practiceCtx(t.folder);
+    const ctx = practiceCtx(t.folder, true);
+    fs.mkdirSync(ctx.topicAbs, { recursive: true });
     const reply = fs.readFileSync(file, "utf-8");
     let plan = parsePracticePlan(reply, ctx.catalog, keyOf(ctx.cls));
     if (!plan) return [`practica.json no es un plan válido: hace falta un objeto JSON con «skills» (ids del catálogo, con «difficulties» 1/2/3) y al menos una skill que encaje con el tema. Empieza por: «${reply.replace(/\s+/g, " ").trim().slice(0, 100)}»`];
@@ -781,6 +800,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       const ctx = sessionCtx(t.folder, cell.skill, cell.difficulty, cell.count || PER_CELL);
       const client: SessionAIClient = { generateExercises: async () => items };
       const plan = await buildTopicSession(ctx.manifest, t.folder, ctx.config, [], ctx.theoryNotes, client);
+      if (plan.generatedCount !== items.length) return [`El lote de ${cell.skill} dificultad ${cell.difficulty} contiene ejercicios incompletos o repetidos. Revísalo; no se guardó ninguno.`];
       for (const ex of plan.exercises) {
         if (!ex.isNew || !ex.content) continue;
         prepared.push({ abs: app.resolve(ex.path, { allowRoot: false, mustExist: false }), content: ex.content });

@@ -93,9 +93,12 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function resolveRelative(notePath: string, href: string): string {
+export function resolveRelative(notePath: string, href: string): string {
   const base = notePath.split("/").slice(0, -1);
-  for (const part of decodeURI(href.split("#")[0]!).split("/")) {
+  const encodedPath = href.split("#")[0]!;
+  let decodedPath = encodedPath;
+  try { decodedPath = decodeURIComponent(encodedPath); } catch { /* Keep malformed links readable rather than crashing the viewer. */ }
+  for (const part of decodedPath.split("/")) {
     if (part === "..") base.pop();
     else if (part && part !== ".") base.push(part);
   }

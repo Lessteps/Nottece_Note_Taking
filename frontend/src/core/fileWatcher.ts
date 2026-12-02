@@ -6,6 +6,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ATTACHMENTS_DIR } from "./attachments";
+import { isMentorPlanPath } from "./vaultFormat";
 
 export interface WatchEvent {
   eventType: string;
@@ -48,9 +49,13 @@ export class FileWatcherService {
       this.watcher = fs.watch(this.watchDir, { recursive: true }, (eventType, rawFilename) => {
         if (!rawFilename) return;
         const filename = String(rawFilename).replace(/\\/g, "/");
+        if (isMentorPlanPath(filename)) {
+          // Electron debounces these together; later writes must reset the quiet period.
+          this.onModifiedCallback({ eventType, relPath: filename, fullPath: path.join(this.watchDir, filename) });
+          return;
+        }
 
-        // Ignore internal directories and attachments:
-        // .git, .trash, .notevault, node_modules, etc.
+        // Ignore other internal data, attachments and dependencies.
         const parts = filename.split("/").filter(Boolean);
         if (parts.some((p) => p.startsWith(".") || p === "node_modules" || p === "__pycache__" || p === ATTACHMENTS_DIR)) {
           return;

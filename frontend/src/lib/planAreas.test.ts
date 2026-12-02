@@ -24,6 +24,14 @@ const BRANCHES = ["1 Fundamentals", "2.1 Python", "2.2 JavaScript", "2.3 TypeScr
 const view = (names: string[]) => Object.fromEntries([...placeBranches(names)].map(([k, v]) => [k, v ? `${v.areaId}/${v.group.id}` : null]));
 
 describe("tabla rama de carpeta → área elemental + grupo interno", () => {
+  it("separa Software Engineering sin absorber lenguajes ni fundamentos", () => {
+    expect(view(["22 Software Engineering", "1 Fundamentals", "2.1 Python", "4 Backend"])).toMatchObject({
+      "22 Software Engineering": "software-engineering/core",
+      "1 Fundamentals": "backend/bases",
+      "2.1 Python": "backend/lang-python",
+    });
+    expect(view(["22 Software Engineering", "2.1 Python"])["2.1 Python"]).toBe("backend/lang-python");
+  });
   it("las ramas del vault real: Fundamentals → Bases del primer área; Python → Backend; JS/TS → Frontend; el resto, a su área; programming_practice fuera", () => {
     expect(view(BRANCHES)).toEqual({
       "1 Fundamentals": "backend/bases",

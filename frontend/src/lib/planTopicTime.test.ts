@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { kataAttemptVerified, kataSkipRule } from "./areaPracticeDerive";
 import { routeStarted, timeTagOf, topicTimes } from "./planTopicTime";
+import { buildSchedule, type SchedulePlan } from "./planSchedule";
+import * as fs from "node:fs";
 
 const days = [
   { date: "2026-10-12", topics: [{ folder: "A", done: false }, { folder: "B", done: true }] },
@@ -32,6 +34,16 @@ describe("etiqueta de tiempo de un tema", () => {
     expect(routeStarted(["sin_tratar", "practicando"])).toBe(true);
     expect(routeStarted(["sin_tratar"], true)).toBe(true);
   });
+
+  it("distingue los temas que no caben de los que sí tienen fecha", () => {
+    const times = topicTimes([
+      { date: "2026-10-12", topics: [{ folder: "parcial", done: false }] },
+      { date: "2026-10-30", topics: [{ folder: "parcial", done: false, overflow: true }, { folder: "sin-fecha", done: false, overflow: true }] },
+    ]);
+    expect(timeTagOf(times.get("sin-fecha"), false, "2026-10-10", false)).toEqual({ status: "overflow", label: "", text: "No cabe en el periodo" });
+    expect(timeTagOf(times.get("parcial"), false, "2026-10-10", false)).toEqual({ status: "overflow", label: "12 oct (parcial)", text: "No cabe en el periodo" });
+    expect(timeTagOf(times.get("sin-fecha"), true, "2026-10-10", true)?.status).toBe("done");
+  });
 });
 
 describe("verificación de katas", () => {
@@ -51,4 +63,14 @@ describe("verificación de katas", () => {
     expect(kataSkipRule(7, 10)).toEqual({ allowed: true, pct: 70, neededPct: 70 });
     expect(kataSkipRule(0, 0).allowed).toBe(true);
   });
+});
+
+const realPlan = process.env.NV_TEST_PYTHON_PLAN;
+(realPlan ? it : it.skip)("etiqueta como excedente los temas que el plan real no consigue programar", () => {
+  const plan = JSON.parse(fs.readFileSync(realPlan!, "utf8")) as SchedulePlan;
+  const times = topicTimes(buildSchedule(plan).days);
+  const python = plan.subplans.flatMap((s) => s.topics).filter((t) => t.group === "lang-python");
+  const overflow = python.filter((t) => timeTagOf(times.get(t.folder), false, plan.start, false)?.status === "overflow");
+  expect(python.length).toBeGreaterThan(100);
+  expect(overflow.length).toBeGreaterThan(0);
 });

@@ -11,6 +11,20 @@ import { GhostButton } from "../common/forms";
 
 type Gap = Awaited<ReturnType<typeof api.mentorPlanDepth>>["gaps"][number];
 
+const depthInflight = new Map<string, Promise<Awaited<ReturnType<typeof api.mentorPlanDepth>>>>();
+
+function fetchPlanDepth(planId: string, version: number) {
+  const key = `${planId}:${version}`;
+  let p = depthInflight.get(key);
+  if (!p) {
+    p = api.mentorPlanDepth({ planId }).finally(() => {
+      if (depthInflight.get(key) === p) depthInflight.delete(key);
+    });
+    depthInflight.set(key, p);
+  }
+  return p;
+}
+
 export function DepthBanner({ planId, subplanId }: { planId: string; subplanId?: string }) {
   const [gaps, setGaps] = useState<Gap[]>([]);
   const [min, setMin] = useState(3);
@@ -19,8 +33,7 @@ export function DepthBanner({ planId, subplanId }: { planId: string; subplanId?:
 
   useEffect(() => {
     let live = true;
-    void api
-      .mentorPlanDepth({ planId })
+    void fetchPlanDepth(planId, version)
       .then((r) => {
         if (!live) return;
         setGaps(Array.isArray(r?.gaps) ? r.gaps : []);

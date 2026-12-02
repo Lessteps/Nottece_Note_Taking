@@ -20,6 +20,28 @@ describe("Session Builder", () => {
     folder: "Matematicas/01 Induccion",
   };
 
+  it("no inventa un ejercicio de programación si la IA no produce una solución", async () => {
+    const manifest = { ...sampleManifest, subject: "programming", title: "Imports", folder: "Programación/Python/Imports" };
+    const bad = { title: "Imports", statement: "Utiliza un módulo.", hints: ["Piensa en import"], solution: "", rubric: ["Usa import"] };
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises: vi.fn().mockResolvedValue([bad]) });
+    expect(session.exercises).toEqual([]);
+    expect(session.generatedCount).toBe(0);
+  });
+
+  it("omite ejercicios de programación repetidos o sin criterios de evaluación", async () => {
+    const manifest = { ...sampleManifest, subject: "programming", title: "Imports", folder: "Programación/Python/Imports" };
+    const good = { title: "Importar", statement: "Importa math y calcula una raíz.", hints: ["Busca sqrt"], solution: "import math\nprint(math.sqrt(9))", rubric: ["Usa math.sqrt"] };
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises: vi.fn().mockResolvedValue([good, { ...good, title: "Duplicado" }, { ...good, statement: "Otro", rubric: [] }]) });
+    expect(session.generatedCount).toBe(1);
+  });
+
+  it("no guarda como ejercicio nuevo la plantilla genérica de HTML/CSS detectada en la vault", async () => {
+    const manifest = { ...sampleManifest, subject: "programming", title: "display", folder: "Programación/5 Frontend/CSS/display" };
+    const generic = { title: "Debug display", statement: "Analyze the usage of display in a standards-compliant stylesheet and determine the correct syntax and cascade behavior.", hints: ["Check selector specificity"], solution: "Apply display following W3C CSS specification guidelines with appropriate selectors and valid values.", rubric: ["Use correct syntax"] };
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "debug", difficulty: 2, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises: vi.fn().mockResolvedValue([generic]) });
+    expect(session.exercises).toEqual([]);
+  });
+
   const sampleExercises: ExerciseRef[] = [
     {
       path: "/vault/Matematicas/01 Induccion/ejercicios/ex1.md",

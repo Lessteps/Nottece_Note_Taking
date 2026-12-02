@@ -8,6 +8,7 @@ import { buildPlan, PlanStore } from "../../core/mentor/plan.js";
 import { addDays } from "../../lib/planTime.js";
 import { AppState } from "../appState.js";
 import { mentorProjectsApi } from "./mentorProjects.js";
+import { prepareDailyRepository, resolveDailyWorkdir } from "../../core/mentor/practiceFoundation.js";
 
 let dir: string;
 let id = "";
@@ -56,6 +57,35 @@ describe("avance de los entregables (la señal es lo que el estudiante completa)
 });
 
 describe("estructura de la ruta", () => {
+  it("conserva las rutas existentes al añadir Software Engineering y bloquea solo los proyectos diarios", () => {
+    api().mentor_projects_scaffold({ id, areaKeys: ["backend"], project: daily });
+    const store = new PlanStore(dir);
+    const plan = store.load(id)!;
+    store.save({ ...plan, subplans: [{ id: "software", area: "Software Engineering", areaId: "software-engineering", objective: "Fundamentos", topics: [{ folder: "Programación/22 Software Engineering/22.1 Software engineering", title: "Fundamentos", group: "foundation", targetWeek: 1, estMinutes: 30 }], weeks: [], requiredGoals: [], groups: [{ id: "foundation", title: "Fundamentos", kind: "knowledge", order: 0 }] }, ...plan.subplans] });
+    const before = api().mentor_projects_list({ id });
+    expect(before.areas.find((a) => a.areaKey === "backend")?.dir).toBe(`${BASE}/1. Backend`);
+    expect(() => api().mentor_projects_scaffold({ id, areaKeys: ["backend"], project: daily })).toThrow(/fundamentos/i);
+    expect(api().mentor_projects_scaffold({ id, areaKeys: ["backend"], project: { ...daily, kind: "weekly", week: 1 } }).projects).toHaveLength(1);
+    expect(exists(`${BASE}/1. Backend/1.1 Proyectos diarios/2026-10-19 Feature del día/README.md`)).toBe(true);
+  });
+
+  it("crea el espacio de código del proyecto diario dentro del repositorio vinculado y conserva las notas", () => {
+    const store = new PlanStore(dir); const plan = store.load(id)!;
+    const withFoundation = { ...plan, subplans: [{ id: "software", area: "Software Engineering", areaId: "software-engineering", objective: "Fundamentos", topics: [{ folder: "Programación/22 Software Engineering/22.1 Software engineering", title: "Fundamentos", group: "foundation", targetWeek: 1, estMinutes: 30, completedAt: "2026-10-19" }], weeks: [], requiredGoals: [], groups: [{ id: "foundation", title: "Fundamentos", kind: "knowledge" as const, order: 0 }] }, ...plan.subplans] };
+    store.save(withFoundation);
+    const repository = path.join(dir, "real-project"); fs.mkdirSync(repository);
+    prepareDailyRepository(dir, withFoundation, repository);
+    const made = api().mentor_projects_scaffold({ id, areaKeys: ["backend"], project: daily }).projects[0]!;
+    expect(made.repoDir).toMatch(/^daily-practice\/2026-10-19\/backend\/[a-f0-9]{12}$/);
+    const codeFolder = resolveDailyWorkdir(dir, withFoundation, made.repoDir!);
+    expect(fs.readFileSync(path.join(codeFolder, "README.md"), "utf8")).toContain(made.dir);
+    fs.writeFileSync(path.join(codeFolder, "solution.ts"), "const original = true;");
+    const again = api().mentor_projects_scaffold({ id, areaKeys: ["backend"], project: daily }).projects[0]!;
+    expect(again.repoDir).toBe(made.repoDir);
+    expect(fs.readFileSync(path.join(codeFolder, "solution.ts"), "utf8")).toBe("const original = true;");
+    expect(exists(`${made.dir}/04 Entrega.md`)).toBe(true);
+    expect(() => resolveDailyWorkdir(dir, withFoundation, "daily-practice/../../outside")).toThrow();
+  });
   it("sin proyecto crea una carpeta por área con sus tres tipos de proyecto y los README; no escribe nada más", () => {
     const r = api().mentor_projects_scaffold({ id });
     expect(r.route).toBe(BASE);

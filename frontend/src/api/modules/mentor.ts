@@ -8,12 +8,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as store from "../../core/store.js";
 import { AIConfig, sendChat, type ChatMessage, type SendOpts } from "../../core/aiClient.js";
+import { repositoryPreparationPrompt } from "../../lib/repositoryPreparationPrompt.js";
 import { CORE_GROUP_ID, evaluateAreaMethodology, FRONTEND_SUBJECT_GROUPS, frontendGroupForFolder } from "../../lib/planAreas.js";
 import { ApiError } from "../../core/errors.js";
 import { loadAllAttempts } from "../../core/practice/ledger.js";
 import { clearTopicSnapCache } from "./topicSnapCache.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
 import { topicSnaps } from "./topicSnapshots.js";
-import { outdatedByFolder } from "./skillFreshness.js";
+import { cachedOutdatedByFolder } from "./skillFreshness.js";
 import { hubSnapshot } from "../../core/practice/recommender.js";
 import { FILTER_ACTIVE, ITEM_DONE } from "../../core/goalManager.js";
 import { allocate, buildCandidates } from "../../core/mentor/candidates.js";
@@ -166,6 +168,8 @@ import { curriculumAreas } from "../../core/curriculum/catalog.js";
 import { areaFolderOf, regroupByUnits } from "../../core/mentor/planRegroup.js";
 import { planHealth, type HealthIssue } from "../../lib/planHealth.js";
 import { addTopicsToPlan, CURRICULUM_PLAN_TARGET, curriculumAreaOfFolder, findAreaSubplan, knowledgeTargetOfFolder, siblingPlacement, type AddTopicItem } from "../../core/mentor/planAddTopics.js";
+import { applyScopePlanReview, isValidTopicFolder } from "../../lib/scopePlanApply.js";
+import { applyAiPlanPatch, buildAiPlanBrief, verifyPlanInvariants, type AiPlanOp } from "../../lib/aiPlanOps.js";
 
 const DEFAULT_BRIEF_CHARS = 6000;
 
@@ -323,11 +327,16 @@ function practiceStatusOf(app: AppState, plan: Plan, today: string, log: Session
 }
 
 /** Lo que la pista Programming practice de los planes activos pide hoy (kata del día y sesión del proyecto semanal). */
-function todaysPracticeItems(app: AppState, day: string = localDate()): PracticeItem[] {
-  const plans = new PlanStore(app.root).list().filter((p) => p.programmingPractice && planStatus(p, day) === "activo");
+function todaysPracticeItems(
+  app: AppState,
+  day: string = localDate(),
+  preloaded?: { plans?: readonly Plan[]; log?: SessionLog; shared?: { projects: ReturnType<typeof readPpProjects>; kata: Set<string> } },
+): PracticeItem[] {
+  const allPlans = preloaded?.plans ?? new PlanStore(app.root).list();
+  const plans = allPlans.filter((p) => p.programmingPractice && planStatus(p, day) === "activo");
   if (!plans.length) return [];
-  const sl = new SessionLog(app.root);
-  const shared = { projects: readPpProjects(app.root), kata: kataDates(loadAllAttempts(app.root)) };
+  const sl = preloaded?.log ?? new SessionLog(app.root);
+  const shared = preloaded?.shared ?? { projects: readPpProjects(app.root), kata: kataDates(loadAllAttempts(app.root)) };
   const status = new Map(plans.map((p) => [p.id, practiceStatusOf(app, p, day, sl, shared)]));
   return practiceItemsFor(
     day,
@@ -900,8 +909,17 @@ export function mentorApi(app: AppState, send?: SendFn) {
   /** Cobertura determinista del plan contra TODOS los temas de la vault (notas de teoría y ejercicios por tema). */
   const coverageOf = (plan: Plan) => {
     const snaps = topicSnaps(app);
+    const snapByFolder = new Map(snaps.map((x) => [x.folder, x] as const));
     // diseño de cada tema del plan contra el checklist de la vault (solo lee; ver `lib/topicDesign.ts`)
-    const designs = designsOf(app, plan.subplans.flatMap((s) => s.topics.map((t) => ({ folder: t.folder, title: t.title, ...(snaps.find((x) => x.folder === t.folder)?.subject ? { subject: snaps.find((x) => x.folder === t.folder)!.subject } : {}) }))));
+    const designs = designsOf(
+      app,
+      plan.subplans.flatMap((s) =>
+        s.topics.map((t) => {
+          const hit = snapByFolder.get(t.folder);
+          return { folder: t.folder, title: t.title, ...(hit?.subject ? { subject: hit.subject } : {}) };
+        }),
+      ),
+    );
     const topics = snaps.map((t) => ({ folder: t.folder, title: t.title, theoryNotes: t.theoryNotes, exerciseCount: t.exerciseCount, ...(t.planExercises ? { planExercises: t.planExercises } : {}), completenessPct: t.progress.completenessPct, ...(designs.get(t.folder) ? { design: designs.get(t.folder)! } : {}) }));
     return { coverage: computeCoverage(plan, topics, { ppReady: !!ppAreaDir(app.root) }), snaps, designs };
   };
@@ -1543,13 +1561,21 @@ export function mentorApi(app: AppState, send?: SendFn) {
      * vez) la fecha de los temas que ya están completos: es el registro de temas completados. `items` es lo que
      * toca hoy en TODOS los planes activos.
      */
-    mentor_scope_review(opts: unknown) {
+    mentor_scope_review(opts: unknown): {
+      methodology?: string;
+      updatedAt?: string;
+      planReview?: string;
+      planUpdatedAt?: string;
+      plan?: Plan;
+      applied?: { changed: boolean; reordered: number; added: string[]; total: number };
+    } {
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, unknown>;
       const planId = String(o.planId ?? ""), subplanId = String(o.subplanId ?? ""), groupId = String(o.groupId ?? "");
       if (!PLAN_ID_RE.test(planId)) throw new ApiError("Plan inválido.");
-      const plan = new PlanStore(app.root).load(planId);
+      const st = new PlanStore(app.root);
+      const plan = st.load(planId);
       const subplan = plan?.subplans.find((s) => s.id === subplanId);
-      if (!subplan || (groupId && !subplan.groups?.some((g) => g.id === groupId))) throw new ApiError("Área o asignatura inválida.");
+      if (!plan || !subplan || (groupId && !subplan.groups?.some((g) => g.id === groupId))) throw new ApiError("Área o asignatura inválida.");
       const key = Buffer.from(`${subplanId}\0${groupId}`).toString("base64url");
       const dir = path.join(app.root, ".notevault", "mentor", "scope-reviews", planId);
       const file = path.join(dir, `${key}.json`);
@@ -1562,13 +1588,32 @@ export function mentorApi(app: AppState, send?: SendFn) {
         previous = { ...previous, methodology, updatedAt: new Date().toISOString() };
         fs.writeFileSync(file, JSON.stringify(previous, null, 2), "utf8");
       }
-      if (typeof o.planReview === "string") {
-        if (!previous.methodology) throw new ApiError("Verifica primero la metodología.");
-        const planReview = o.planReview.trim();
+      const savingPlanReview = typeof o.planReview === "string";
+      if (savingPlanReview) {
+        const planReview = String(o.planReview).trim();
         if (!planReview || planReview.length > 100000) throw new ApiError("Escribe un plan revisado válido.");
         fs.mkdirSync(dir, { recursive: true });
         previous = { ...previous, planReview, planUpdatedAt: new Date().toISOString() };
         fs.writeFileSync(file, JSON.stringify(previous, null, 2), "utf8");
+      }
+      const shouldApply = (savingPlanReview && o.applyPlanReview !== false) || o.applyPlanReview === true;
+      if (shouldApply && previous.planReview && !plan.archived) {
+        const applied = applyScopePlanReview(plan, {
+          subplanId,
+          ...(groupId ? { groupId } : {}),
+          planReview: previous.planReview,
+          today: localDate(),
+        });
+        if (applied.changed) {
+          const saved = st.save(applied.plan);
+          try {
+            writeMasterSyllabus(app, { spaces: [...new Set(saved.subplans.flatMap((s) => s.topics.map((t) => t.folder.split("/")[0] ?? "")).filter(Boolean))] });
+          } catch {
+            /* el temario general es una ayuda: si falla, la actualización sigue */
+          }
+          return { ...previous, plan: saved, applied: { changed: true, reordered: applied.reordered, added: applied.added, total: applied.total } };
+        }
+        return { ...previous, applied: { changed: false, reordered: 0, added: [] as string[], total: applied.total } };
       }
       return previous;
     },
@@ -1587,17 +1632,23 @@ export function mentorApi(app: AppState, send?: SendFn) {
       if (studyIndexCold(app)) return { loading: true as const };
       const st = new PlanStore(app.root);
       const plans = st.list();
+      const scan = vaultScan(app);
       const snapMap = new Map(topicSnaps(app).map((t) => [t.folder, t]));
       const rows = sortRows(plans.map((p) => planRow(p, today, (f) => snapMap.get(f))));
       const aiConfigured = aiUnavailableReason(AIConfig.fromDict(AppConfig.get_ai_config())) === null;
-      let plan = wanted ? st.load(wanted) : defaultPlan(plans, today);
+      let plan = wanted ? plans.find((p) => p.id === wanted) ?? st.load(wanted) : defaultPlan(plans, today);
 
       const snaps = snapMap;
       const lookup = (folder: string) => snaps.get(folder);
       const active = activePlans(plans, today);
       const done = new Set(active.flatMap((p) => p.subplans.flatMap((s) => s.topics.filter((t) => topicState(lookup(t.folder) ?? null) === "completo").map((t) => t.folder))));
       const items = planItemsFor(today, active, (f) => done.has(f), true);
-      const practiceItems = todaysPracticeItems(app, today);
+      const sl = log();
+      const needsPracticeShared = active.some((p) => p.programmingPractice) || !!plan?.programmingPractice;
+      const sharedPractice = needsPracticeShared
+        ? { projects: readPpProjects(app.root), kata: kataDates(loadAllAttempts(app.root)) }
+        : undefined;
+      const practiceItems = todaysPracticeItems(app, today, { plans, log: sl, ...(sharedPractice ? { shared: sharedPractice } : {}) });
       const months = st.months();
       if (!plan) {
         return { loading: false as const, id: wanted || null, month: wanted && MONTH_RE.test(wanted) ? wanted : today.slice(0, 7), today, plan: null, derived: null, goals: {}, projects: {}, items, practiceItems, practice: null, months, plans: rows, aiConfigured };
@@ -1605,10 +1656,10 @@ export function mentorApi(app: AppState, send?: SendFn) {
 
       const refreshed = refreshPlanProgress(plan, lookup, today);
       if (refreshed.changed) plan = st.save(refreshed.plan);
-      const practice = practiceStatusOf(app, plan, today, log());
+      const practice = practiceStatusOf(app, plan, today, sl, sharedPractice);
       const derived = deriveView(plan, lookup, today);
       const plannedFolders = plan.subplans.flatMap((s) => s.topics.map((t) => t.folder));
-      const freshness = outdatedByFolder(app.root, plannedFolders);
+      const freshness = cachedOutdatedByFolder(app.root, plannedFolders, { scan, onlyPractice: true });
       const practiceOutdated = Object.fromEntries(plannedFolders.flatMap((folder) => {
         const stale = freshness.get(folder);
         const snap = lookup(folder);
@@ -2398,27 +2449,32 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const areas = curriculumAreas();
       const items: AddTopicItem[] = [];
       const rejected: Array<{ folder: string; reason: string }> = [];
+      const allowUncreated = o.allowUncreated === true;
       for (const folder of wanted) {
         const snap = snaps.get(folder);
-        if (!snap) {
+        if (!snap && !(allowUncreated && isValidTopicFolder(folder))) {
           rejected.push({ folder, reason: "no es un tema de la vault (falta su manifiesto de práctica)" });
           continue;
         }
+        const title = snap?.title ?? (folder.split("/").pop() || folder);
         const minutes = est.get(folder) ?? 45;
         const place = placements[folder];
         const placeSub = place && typeof place.subplanId === "string" && plan.subplans.some((x) => x.id === place.subplanId) ? place.subplanId : "";
         if (placeSub) {
-          items.push({ folder, title: snap.title, estMinutes: minutes, subplanId: placeSub, ...(typeof place!.groupId === "string" && place!.groupId ? { groupId: place!.groupId } : {}) });
+          items.push({ folder, title, estMinutes: minutes, subplanId: placeSub, ...(typeof place!.groupId === "string" && place!.groupId ? { groupId: place!.groupId } : {}) });
           continue;
         }
         if (forced) {
-          items.push({ folder, title: snap.title, estMinutes: minutes, subplanId: forced });
+          items.push({ folder, title, estMinutes: minutes, subplanId: forced });
           continue;
         }
         const areaId = curriculumAreaOfFolder(folder, areas);
         const target = (areaId ? CURRICULUM_PLAN_TARGET[areaId] : undefined) ?? knowledgeTargetOfFolder(folder);
-        if (!target) rejected.push({ folder, reason: "no es de un área de referencia: elige el área del plan donde añadirlo" });
-        else items.push({ folder, title: snap.title, estMinutes: minutes, target });
+        const sibling = !target && allowUncreated ? siblingPlacement(plan, folder) : undefined;
+        if (sibling) {
+          items.push({ folder, title, estMinutes: minutes, subplanId: sibling.subplanId, ...(sibling.groupId ? { groupId: sibling.groupId } : {}) });
+        } else if (!target) rejected.push({ folder, reason: "no es de un área de referencia: elige el área del plan donde añadirlo" });
+        else items.push({ folder, title, estMinutes: minutes, target });
       }
       if (!items.length) throw new ApiError(`No se añadió nada: ${rejected[0]!.reason}.`);
       const res = addTopicsToPlan(plan, items);
@@ -2539,6 +2595,53 @@ export function mentorApi(app: AppState, send?: SendFn) {
         if (place) placements[f] = place;
       }
       const res = api.mentor_plan_add_topics({ planId: id, folders: fresh, placements }) as { added?: string[]; message?: string };
+      // Ubicar piezas recién sincronizadas de lenguajes/hermanos junto a su capítulo padre (ej. 2.1.1.1 detrás de 2.1.1)
+      // en lugar de dejarlas colgadas al final del área.
+      const addedPlaced = (res.added ?? []).filter((f) => !!placements[f]);
+      if (addedPlaced.length) {
+        const st = new PlanStore(app.root);
+        const latest = st.load(id);
+        if (latest) {
+          let moved = false;
+          for (const folder of addedPlaced) {
+            const place = placements[folder]!;
+            const sub = latest.subplans.find((s) => s.id === place.subplanId);
+            if (!sub) continue;
+            const curIdx = sub.topics.findIndex((t) => t.folder === folder);
+            if (curIdx < 0) continue;
+            const base = folder.split("/").pop() ?? "";
+            const num = /^(\d+(?:\.\d+)+)\s/.exec(base)?.[1];
+            if (!num) continue;
+            const parentPrefix = num.split(".").slice(0, -1).join(".");
+            const areaPrefix = `${folder.split("/").slice(0, 2).join("/")}/`;
+            const parentIdx = sub.topics.findIndex(
+              (t, i) =>
+                i !== curIdx &&
+                (!place.groupId || t.group === place.groupId) &&
+                t.folder.startsWith(areaPrefix) &&
+                (t.folder.split("/").pop() ?? "").startsWith(`${parentPrefix} `),
+            );
+            if (parentIdx >= 0) {
+              let anchor = parentIdx;
+              while (anchor + 1 < sub.topics.length) {
+                const next = sub.topics[anchor + 1]!;
+                if (next.folder === folder) break;
+                if (place.groupId && next.group !== place.groupId) break;
+                if (!next.folder.startsWith(areaPrefix)) break;
+                if (!(next.folder.split("/").pop() ?? "").startsWith(`${parentPrefix}.`)) break;
+                anchor++;
+              }
+              if (anchor + 1 !== curIdx) {
+                const [item] = sub.topics.splice(curIdx, 1);
+                const insertAt = anchor >= curIdx ? anchor : anchor + 1;
+                sub.topics.splice(insertAt, 0, item!);
+                moved = true;
+              }
+            }
+          }
+          if (moved) st.save(latest);
+        }
+      }
       // solo se da por OFRECIDO lo que se intentó (el tope de 400 por vuelta deja el resto para la siguiente; antes se marcaban todos y los que no cabían se perdían)
       for (const f of fresh) offered.add(f);
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -2651,6 +2754,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       if (!sub) throw new ApiError("El área indicada no existe en el plan.");
       const existingFolders = new Set(plan.subplans.flatMap((s) => s.topics.map((t) => t.folder)));
       let addedCount = 0;
+      const foldersToCreate: string[] = [];
       let maxWeek = sub.phase?.fromWeek ?? 1;
       for (const t of sub.topics) {
         if (Number(t.targetWeek) > maxWeek) maxWeek = Number(t.targetWeek);
@@ -2660,6 +2764,17 @@ export function mentorApi(app: AppState, send?: SendFn) {
         if (!title) continue;
         const folder = String(item?.folder ?? "").trim() || `${sub.area}/${groupId}/${title}`;
         if (existingFolders.has(folder)) continue;
+        if (o.createFolders === true) {
+          const abs = app.resolve(folder, { mustExist: false });
+          const parent = path.dirname(abs);
+          if (!fs.existsSync(parent) || !fs.statSync(parent).isDirectory()) throw new ApiError(`No existe la carpeta padre: ${app.rel(parent)}.`);
+          const actualRoot = fs.realpathSync(app.root);
+          const actualParent = fs.realpathSync(parent);
+          const relParent = path.relative(actualRoot, actualParent);
+          if (relParent === ".." || relParent.startsWith(`..${path.sep}`) || path.isAbsolute(relParent)) throw new ApiError("La carpeta padre sale de la bóveda.");
+          if (fs.existsSync(abs) && (!fs.statSync(abs).isDirectory() || fs.lstatSync(abs).isSymbolicLink())) throw new ApiError(`La ruta del tema no es una carpeta normal: ${folder}.`);
+          if (!fs.existsSync(abs)) foldersToCreate.push(abs);
+        }
         existingFolders.add(folder);
         const tw = Number(item?.targetWeek) > 0 ? Math.round(Number(item.targetWeek)) : maxWeek;
         sub.topics.push({
@@ -2673,7 +2788,16 @@ export function mentorApi(app: AppState, send?: SendFn) {
         addedCount++;
       }
       if (!addedCount) throw new ApiError("Los temas indicados ya están en el plan.");
-      const saved = st.save(plan);
+      const created: string[] = [];
+      let saved: Plan;
+      try {
+        for (const dir of foldersToCreate) { fs.mkdirSync(dir); created.push(dir); }
+        saved = st.save(plan);
+      } catch (error) {
+        for (const dir of created.reverse()) { try { fs.rmdirSync(dir); } catch { /* Nunca eliminar contenido creado por otra operación. */ } }
+        throw error;
+      }
+      if (created.length) invalidateVaultCaches(app.root);
       return { plan: saved, added: addedCount };
     },
 
@@ -2755,6 +2879,20 @@ export function mentorApi(app: AppState, send?: SendFn) {
       if (!sub) throw new ApiError("El área indicada no existe en el plan.");
       const topic = sub.topics.find((t) => t.folder === folder);
       if (!topic) throw new ApiError("El tema indicado no existe en el área.");
+
+      if (o.move === "up" || o.move === "down") {
+        const index = sub.topics.indexOf(topic);
+        const step = o.move === "up" ? -1 : 1;
+        let otherIndex = index + step;
+        while (otherIndex >= 0 && otherIndex < sub.topics.length && sub.topics[otherIndex]!.group !== topic.group) otherIndex += step;
+        const other = sub.topics[otherIndex];
+        if (other) {
+          // Exchange calendar slots as well as list positions so the schedule follows the edit.
+          [topic.targetWeek, other.targetWeek] = [other.targetWeek, topic.targetWeek];
+          [topic.pinned, other.pinned] = [other.pinned, topic.pinned];
+          [sub.topics[index], sub.topics[otherIndex]] = [other, topic];
+        }
+      }
 
       const totalWeeks = Math.max(1, weekRangesOf(plan.start, plan.end).length);
       if (o.targetWeek !== undefined) {
@@ -3023,7 +3161,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const plan = coveragePlan(opts);
       if (studyIndexCold(app)) return { loading: true as const };
       const snaps = topicSnaps(app);
-      const planTopics = plan.subplans.flatMap((s) => s.topics.map((t) => ({ folder: t.folder, title: t.title, area: s.area, targetWeek: t.targetWeek, ...(t.completedAt ? { completedAt: t.completedAt } : {}), ...(t.route ? { route: t.route } : {}) })));
+      const planTopics = plan.subplans.flatMap((s) => s.topics.map((t) => ({ folder: t.folder, title: t.title, area: s.area, targetWeek: t.targetWeek, ...(t.completedAt ? { completedAt: t.completedAt } : {}), ...(t.route ? { route: t.route } : {}) }))).map((t, planOrder) => ({ ...t, planOrder }));
       const subjectOf = new Map(snaps.map((t) => [t.folder, t.subject] as const));
       const titles = new Map<string, string>([...planTopics.map((t) => [t.folder, t.title] as const), ...snaps.map((t) => [t.folder, t.title] as const)]);
       const designs = designsOf(app, [...titles].map(([folder, title]) => ({ folder, title, ...(subjectOf.get(folder) ? { subject: subjectOf.get(folder)! } : {}) })));
@@ -3033,7 +3171,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
         designs,
       );
       // piezas hechas con una versión anterior de su skill (sin IA: huella de la skill contra la fecha de cada archivo)
-      const outdated = outdatedByFolder(app.root, [...new Set([...rows.filter((r) => r.exists).map((r) => r.folder), ...planTopics.map((t) => t.folder)])]);
+      const outdated = cachedOutdatedByFolder(app.root, [...new Set([...rows.filter((r) => r.exists).map((r) => r.folder), ...planTopics.map((t) => t.folder)])], { scan: vaultScan(app) });
       return { loading: false as const, rows: rows.map((r) => {
         const stale = outdated.get(r.folder);
         return { ...r, ...(stale ? { outdated: stale } : {}), ...(r.exists && (!r.manifest || r.exercises === 0) ? { practiceMismatch: true } : {}) };
@@ -3376,10 +3514,78 @@ export function mentorApi(app: AppState, send?: SendFn) {
       hist.save(id, { ...last, status: "undone" });
       return { plan: restored, history: hist.list(id).map(viewOf) };
     },
+
+    /** Ruta rápida IA — inspección compacta y verificación instantánea de invariantes de un plan o asignatura. */
+    mentor_plan_ai_inspect(opts: unknown) {
+      const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, any>;
+      const id = String(o.planId ?? o.id ?? "");
+      if (!PLAN_ID_RE.test(id)) throw new ApiError("Plan inválido.");
+      const plan = new PlanStore(app.root).load(id);
+      if (!plan) throw new ApiError("Ese plan ya no existe.");
+      const subplanId = String(o.subplanId ?? "").trim() || undefined;
+      const groupId = String(o.groupId ?? "").trim() || undefined;
+      const existsOnDisk = (folder: string) => fs.existsSync(path.join(app.root, ...folder.replace(/\\/g, "/").split("/")));
+      const brief = buildAiPlanBrief(plan, { subplanId, groupId, includeTopics: Boolean(o.includeTopics ?? (subplanId || groupId)), existsOnDisk });
+      const verification = verifyPlanInvariants(plan, { existsOnDisk });
+      return { brief, verification };
+    },
+
+    /** Ruta rápida IA — aplica un parche JSON declarativo (add/move/reorder/remove/setRoute/rename/redistributeWeeks/applyScopeReview) de forma atómica con respaldo y actualización del temario maestro. */
+    mentor_plan_ai_patch(opts: unknown) {
+      const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, any>;
+      const id = String(o.planId ?? o.id ?? "");
+      if (!PLAN_ID_RE.test(id)) throw new ApiError("Plan inválido.");
+      const st = new PlanStore(app.root);
+      const plan = st.load(id);
+      if (!plan) throw new ApiError("Ese plan ya no existe.");
+      if (plan.archived) throw new ApiError("Ese plan está archivado.");
+      const ops = Array.isArray(o.ops) ? (o.ops as AiPlanOp[]) : [];
+      if (!ops.length) throw new ApiError("El parche IA no contiene operaciones en «ops».");
+      const label = String(o.label ?? "Parche rápido IA").trim().slice(0, 140) || "Parche rápido IA";
+      const dryRun = o.dryRun === true;
+      const existsOnDisk = (folder: string) => fs.existsSync(path.join(app.root, ...folder.replace(/\\/g, "/").split("/")));
+      const res = applyAiPlanPatch(plan, { label, ops }, { today: localDate(), existsOnDisk });
+      if (!res.changed || dryRun) {
+        return { dryRun, changed: res.changed, appliedCount: res.appliedCount, added: res.added, removed: res.removed, moved: res.moved, warnings: res.warnings, summary: res.summary, verification: res.verification, ...(dryRun ? {} : { plan }) };
+      }
+      const saved = st.save(res.plan);
+      const hist = new ChangeStore(app.root);
+      hist.append(id, {
+        at: new Date().toISOString(),
+        comment: label,
+        status: "applied",
+        kind: "adjust",
+        source: "rules",
+        summary: res.summary,
+        delta: { added: res.added.length, removed: res.removed.length, moved: res.moved.length, deliverables: 0 },
+        changed: [...res.added, ...res.moved, ...res.removed],
+        warnings: res.warnings,
+        fixOptions: [],
+        before: plan,
+      });
+      try {
+        writeMasterSyllabus(app, { spaces: [...new Set(saved.subplans.flatMap((s) => s.topics.map((t) => t.folder.split("/")[0] ?? "")).filter(Boolean))] });
+      } catch {
+        /* el temario general es una ayuda: si falla, el parche sigue guardado */
+      }
+      return { dryRun: false, plan: saved, changed: true, appliedCount: res.appliedCount, added: res.added, removed: res.removed, moved: res.moved, warnings: res.warnings, summary: res.summary, verification: res.verification };
+    },
   };
   acceptRef = api.mentor_plan_draft_accept;
   return {
     ...api,
+    async mentor_repository_consult(raw: unknown) {
+      const turns: ChatMessage[] = Array.isArray(raw) ? raw.slice(-16).flatMap((turn: unknown) => {
+        if (!turn || typeof turn !== "object") return [];
+        const { role, content } = turn as Record<string, unknown>;
+        if ((role !== "user" && role !== "assistant") || typeof content !== "string") return [];
+        return [{ role, content: content.slice(0, 4000) }];
+      }) : [];
+      return { reply: await aiSendRaw([
+        { role: "system", content: repositoryPreparationPrompt + "\nActúa como guía conversacional. Solo tienes la información escrita por el usuario, sin herramientas de archivos." },
+        ...(turns.length ? turns : [{ role: "user", content: "Quiero preparar mi repositorio de práctica. Hazme las primeras preguntas." } as ChatMessage]),
+      ]) };
+    },
     // faltantes de la revisión de cobertura añadidos a la propuesta (ver `mentorCoverage.ts`)
     ...mentorCoverageApi(app),
     // «Ejecutar plan» (informe, cola en segundo plano, pausa/cancelación) y Sistema de práctica por área (ver mentorExecute.ts y mentorAreaPractice.ts)

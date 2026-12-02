@@ -6,6 +6,7 @@ import type { ChainMonth } from "../../lib/planChain";
 import type { MentorPlan } from "../../lib/types";
 import { cn } from "../ui";
 import { useModuleVisible } from "../ModuleHost";
+import { useRouteReview } from "../../store/routeReview";
 import { ProgressBar } from "./parts";
 
 /** Mapa interactivo de prácticas diarias vinculadas a los proyectos semanales y mensuales del plan. */
@@ -43,7 +44,8 @@ export function DailyPracticeMap({
   const rafId = useRef<number | null>(null);
   const visible = useModuleVisible();
 
-  const isMonthUnlocked = (index: number) => months.slice(0, index).every((month) => month.status === "hecho");
+  const reviewMode = useRouteReview((s) => s.enabled);
+  const isMonthUnlocked = (index: number) => reviewMode || months.slice(0, index).every((month) => month.status === "hecho");
   const selectedMonth = months.find((month, index) => month.id === monthFilter && isMonthUnlocked(index)) ?? months[0];
   const selectedWeek = selectedMonth?.weeks.find((week) => week.id === weekFilter) ?? selectedMonth?.weeks[0];
   useEffect(() => {
@@ -332,7 +334,7 @@ export function DailyPracticeMap({
     <section className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-panel" data-testid="daily-practice-map">
       <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-card px-4 py-2.5">
         <div className="min-w-40 flex-1">
-          <h2 className="font-bold text-text">Mapa de prácticas diarias</h2>
+          <h2 className="font-bold text-text">Mapa de prácticas diarias {reviewMode && <span className="text-xs font-medium text-accent-text">· Modo editor</span>}</h2>
           <p className="text-xs text-dim">Centro: proyecto mensual · elige un proyecto semanal para ver sus áreas · Arrastra para explorar</p>
         </div>
         <nav className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface/60 p-1" aria-label="Elegir mes del proyecto">

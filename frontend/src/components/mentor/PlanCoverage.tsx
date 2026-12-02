@@ -265,7 +265,7 @@ export function AreaCoverageDetail({ area, review, reviewAt, groupTitle, areaNam
         <ClipboardCheck size={16} aria-hidden className="text-accent-text" /> Cobertura de notas y práctica
       </h5>
       <p className="mt-0.5 text-[13.5px] text-dim">
-        Calculada con tu vault: un tema tiene teoría si su carpeta tiene alguna nota que no es ejercicio, y práctica si tiene ejercicios. Además cada tema se mide contra el sistema de diseño de la vault (nota de teoría con su estructura, canvas, manifiesto de práctica con skills acordes y ejercicios por skill y dificultad).
+        Se cuentan archivos y se comprueba la estructura de teoría, canvas, manifiesto y ejercicios por competencia y dificultad. Esta revisión no comprueba si las explicaciones, soluciones o ejemplos son correctos: deben revisarse antes de dar por validado un tema.
       </p>
       <CoverageLine area={area} className="mt-1.5" />
       {nothing ? (

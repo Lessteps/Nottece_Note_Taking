@@ -12,6 +12,7 @@ import { api } from "../../lib/bridge";
 import { clock, FOCUS_CHOICES, remainingMs } from "../../lib/pomodoro";
 import { dateLabel, longDateLabel, type ScheduleDay } from "../../lib/planSchedule";
 import { usePomodoro } from "../../store/pomodoro";
+import { useRouteReview } from "../../store/routeReview";
 import { Chip, GhostButton, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { useModuleVisible } from "../ModuleHost";
@@ -28,22 +29,24 @@ const EYEBROW = "font-mono text-[11px] font-semibold uppercase tracking-[0.12em]
 
 export function DayTopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: string; areaKey?: string; planId?: string }) {
   const locked = !!r.unlockOn;
+  const reviewMode = useRouteReview((s) => s.enabled);
   return (
-    <li className={cn("flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5", locked && "opacity-60")} data-testid="day-topic" data-state={locked ? "bloqueado" : r.done ? "completo" : r.state}>
+    <li className={cn("flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5", locked && !reviewMode && "opacity-60")} data-testid="day-topic" data-state={locked ? "bloqueado" : r.done ? "completo" : r.state}>
       <span aria-hidden className="grid h-[18px] w-[18px] flex-none place-items-center rounded-[5px] border text-[11px] font-bold text-white" style={r.done ? { background: colour, borderColor: colour } : { borderColor: "var(--nv-line, currentColor)" }}>
         {r.done ? "✓" : null}
       </span>
       <span className="min-w-0 flex-1">
-        {locked ? (
+        {locked && !reviewMode ? (
           <span className="block truncate text-[14.5px] font-semibold">{r.title}</span>
         ) : (
           <TopicMenu folder={r.folder} title={r.title} areaKey={areaKey} planId={planId} trigger={<span className={cn("block truncate text-[14.5px] font-semibold", r.done && "text-faint line-through decoration-faint/60")}>{r.title}</span>} className="w-full rounded-md hover:text-accent-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" />
         )}
         {r.sub && <span className="block truncate text-[12.5px] text-dim">{r.sub}</span>}
-        <span className="sr-only">{locked ? "bloqueado" : r.done ? "completado" : STATE_LABEL[r.state]}</span>
+        <span className="sr-only">{locked ? (reviewMode ? "accesible para revisión; bloqueado en la ruta" : "bloqueado") : r.done ? "completado" : STATE_LABEL[r.state]}</span>
       </span>
       {r.time && <TimeChip time={r.time} />}
-      {!locked && <TopicNoteLinks folder={r.folder} title={r.title} />}
+      {(!locked || reviewMode) && <TopicNoteLinks folder={r.folder} title={r.title} />}
+      {locked && reviewMode && <span className="text-[11px] text-accent-text">Revisión</span>}
       {r.minutes ? <span className="flex-none whitespace-nowrap rounded-md bg-hover px-2 py-0.5 font-mono text-[12px] text-dim">{r.minutes} min</span> : null}
     </li>
   );

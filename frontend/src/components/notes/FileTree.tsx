@@ -125,15 +125,15 @@ export async function openFolderView(entry: TreeEntry, toggle: (path: string) =>
   toggle(entry.path);
 }
 
-/** Un clic abre en la pestaña de vista previa; `pin` (Ctrl+clic, rueda, menú) la abre como pestaña permanente. */
-function openEntry(entry: TreeEntry, pin = false) {
+/** Abre el archivo en su propia pestaña (o la enfoca si ya está abierta) sin cerrar las demás. */
+function openEntry(entry: TreeEntry, _pin = false) {
   const s = useApp.getState();
   if (entry.kind === "canvas") {
     // A canvas is a tab like any other target; NotesModule loads it.
-    s.openTab({ kind: "canvas", path: entry.path }, pin ? undefined : { preview: true });
+    s.openTab({ kind: "canvas", path: entry.path });
     return;
   }
-  void s.openNote(entry.path, pin ? { pin: true } : undefined);
+  void s.openNote(entry.path);
 }
 
 /** Doble clic: la pestaña de vista previa del archivo pasa a ser permanente. */

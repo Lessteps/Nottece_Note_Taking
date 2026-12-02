@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import type { AngleBackend, GpuStatus, RenderingMode, RenderingSettings } from "../../lib/types";
 import { applyRenderingSettings, useApp } from "../../store/app";
+import { useRouteReview } from "../../store/routeReview";
 import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 
@@ -43,6 +44,8 @@ export function SettingsDialog() {
   const theme = useApp((s) => s.theme);
   const setTheme = useApp((s) => s.setTheme);
   const toast = useApp((s) => s.toast);
+  const reviewMode = useRouteReview((s) => s.enabled);
+  const setReviewMode = useRouteReview((s) => s.setEnabled);
 
   const [rendering, setRenderingState] = useState<RenderingSettings>(DEFAULT_RENDERING);
   const [initialLaunchSettings, setInitialLaunchSettings] = useState<RenderingSettings | null>(null);
@@ -114,6 +117,14 @@ export function SettingsDialog() {
         <GhostButton onClick={() => setOpen(false)}>Cerrar</GhostButton>
       </>}>
       <div className="space-y-6">
+        <section className="space-y-3" aria-label="Modo editor de rutas">
+          <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Revisión de rutas</h2>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--nv-accent)]" checked={reviewMode} onChange={(e) => setReviewMode(e.target.checked)} />
+            <span><span className="block text-[13px] font-medium text-text">Modo editor de rutas</span>
+              <span className="mt-1 block text-[11.5px] text-dim">Permite abrir temas y meses bloqueados para revisar su teoría y práctica. Abrirlos no los completa ni cambia el plan. Si entregas ejercicios o editas notas, esos cambios sí se guardan. El ajuste queda activo en este equipo hasta desactivarlo.</span></span>
+          </label>
+        </section>
         {/* Rendimiento */}
         <section className="space-y-4">
           <div className="flex items-center gap-2 border-b border-line pb-2">

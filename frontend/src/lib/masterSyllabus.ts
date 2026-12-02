@@ -150,7 +150,8 @@ export function buildMasterSyllabus(input: MasterInput): { markdown: string; jso
       });
       const subjectOf = (t: PlanTopicRef): string => (t.group && ids.includes(t.group) ? t.group : (ids[0] ?? "core"));
       const subjects = (groupDefs.length ? groupDefs : [{ id: "core", title: s.area, kind: "knowledge" }]).map((g) => {
-        const mine = live.filter((t) => subjectOf(t) === g.id).sort((a, b) => compareKeys(numberKey(a.folder) ?? [], numberKey(b.folder) ?? []) || a.folder.localeCompare(b.folder));
+        // Conserva el orden pedagógico guardado en el plan (p. ej. 2.1.0 → 2.1.2 Variables → … → 2.1.1 Packages), sin reordenar por número de carpeta.
+        const mine = live.filter((t) => subjectOf(t) === g.id);
         for (const t of mine) inPlan.add(t.folder);
         return { id: g.id, title: g.title, kind: g.kind ?? "knowledge", minutes: mine.reduce((n, t) => n + t.estMinutes, 0), topics: mine.map(topicJson) };
       });
@@ -193,7 +194,25 @@ export function buildMasterSyllabus(input: MasterInput): { markdown: string; jso
     const done = t.done ? " ✓ done" : "";
     return `${"  ".repeat(depth)}- \`${t.number}\` [[${base(t.folder)}]]${where} · ${flag(t)}${done}`;
   };
-  const tree = (topics: readonly MasterTopicJson[]): string[] => {
+  const tree = (topics: readonly MasterTopicJson[], preserveOrder = false): string[] => {
+    if (preserveOrder) {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      let activeParent: string | null = null;
+      for (const t of topics) {
+        // Anida una pieza bajo su capítulo padre solo cuando aparece inmediatamente después de él en la ruta; si se reordenó pedagógicamente antes, se mantiene en su posición exacta.
+        if (t.parent && (t.parent === activeParent || seen.has(t.parent))) {
+          const depth = t.parent === activeParent ? 1 : 0;
+          out.push(line(t, depth));
+          if (depth === 0) activeParent = t.folder;
+        } else {
+          out.push(line(t, 0));
+          activeParent = t.folder;
+        }
+        seen.add(t.folder);
+      }
+      return out;
+    }
     const present = new Set(topics.map((t) => t.folder));
     const kids = new Map<string, MasterTopicJson[]>();
     const roots: MasterTopicJson[] = [];
@@ -225,7 +244,7 @@ export function buildMasterSyllabus(input: MasterInput): { markdown: string; jso
       L.push(`### Area: ${a.area}`, "");
       if (a.objective) L.push(`*${a.objective}*`, "");
       for (const g of a.subjects) {
-        L.push(`#### Subject: ${g.title} (${g.kind}) — ${g.topics.length} topics · ${hours(g.minutes)}`, "", ...tree(g.topics), "");
+        L.push(`#### Subject: ${g.title} (${g.kind}) — ${g.topics.length} topics · ${hours(g.minutes)}`, "", ...tree(g.topics, true), "");
       }
     }
   }

@@ -159,9 +159,10 @@ export function AddExtraPractice({ planId, date, area, lockSession, minDate, max
     }
   };
   const openKata = async (k: MentorKataAhead): Promise<void> => {
+    const origin = useApp.getState().activeTabId;
     try {
       const r = await api.mentorAreaKataOpen(planId, k.areaId, k.date);
-      await useApp.getState().openNote(r.rel);
+      await useApp.getState().openNote(r.rel, { focusIfTabId: origin });
       if (r.projectWarning) toast("error", r.projectWarning);
       else if (r.projectRepo) toast("info", `Repositorio mensual: ${r.projectRepo}`);
     } catch (e) {

@@ -85,11 +85,11 @@ export function areaTopicRows(sub: MentorSubplan, catalog: ReadonlyArray<PlanTop
       const soA = schedOrder.get(a.t.folder);
       const soB = schedOrder.get(b.t.folder);
       if (soA && soB) {
-        return soA.dayIndex - soB.dayIndex || soA.orderInDay - soB.orderInDay || naturalCmp(a.t.folder, b.t.folder);
+        return soA.dayIndex - soB.dayIndex || soA.orderInDay - soB.orderInDay || a.i - b.i;
       }
       if (soA) return -1;
       if (soB) return 1;
-      return a.t.targetWeek - b.t.targetWeek || naturalCmp(a.t.folder, b.t.folder) || a.i - b.i;
+      return a.t.targetWeek - b.t.targetWeek || a.i - b.i;
     })
     .map(({ t }) => {
       const c = by.get(t.folder);
@@ -156,12 +156,12 @@ export function groupTabsOf(sub: MentorSubplan, rows: ReadonlyArray<AreaTopicRow
   return [all, ...tabs];
 }
 
-/** Las filas de un grupo (`""` = todas, en orden progresivo de ejecución; un grupo concreto, en su orden natural). */
+/** Las filas de un grupo conservan el orden de ejecución del plan. */
 export function rowsOfGroup(sub: MentorSubplan, rows: ReadonlyArray<AreaTopicRow>, groupId: string): AreaTopicRow[] {
   if (!groupId) return [...rows];
   if (groupId === "__otros") {
     const known = new Set((sub.groups ?? []).map((g) => g.id));
-    return rows.filter((r) => !known.has(r.group)).sort((a, b) => naturalCmp(a.folder, b.folder));
+    return rows.filter((r) => !known.has(r.group));
   }
-  return rows.filter((r) => r.group === groupId).sort((a, b) => naturalCmp(a.folder, b.folder));
+  return rows.filter((r) => r.group === groupId);
 }

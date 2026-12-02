@@ -230,7 +230,16 @@ export const DEFAULT_CURRENCY = "USD";
 export const ATTACHMENT_EXTS = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".pdf"] as const;
 
 export const SYNC_CONFLICT_MARKER = ".sync-conflict-";
+export const MENTOR_PLAN_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 export function isSyncConflict(name: string): boolean {
   return String(name).includes(SYNC_CONFLICT_MARKER);
+}
+
+/** A plan file or the plans directory itself (which can be moved or replaced). */
+export function isMentorPlanPath(relPath: string): boolean {
+  const dir = LAYOUT.mentor_plans_dir;
+  if (relPath === dir) return true;
+  if (!relPath.startsWith(`${dir}/`) || !relPath.endsWith(".json")) return false;
+  return MENTOR_PLAN_ID_RE.test(relPath.slice(dir.length + 1, -5));
 }

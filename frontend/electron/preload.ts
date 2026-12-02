@@ -16,9 +16,8 @@ contextBridge.exposeInMainWorld("nv", {
       ipcRenderer.removeListener("vault-watch-event", handler);
     };
   },
-  /** The vault content changed outside the app (an agent, git…): caches were already cleared in the main process. */
-  onVaultContentChanged: (cb: () => void) => {
-    const handler = () => cb();
+  onVaultContentChanged: (cb: (plansOnly: boolean) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, plansOnly = false) => cb(plansOnly);
     ipcRenderer.on("vault-content-changed", handler);
     return () => {
       ipcRenderer.removeListener("vault-content-changed", handler);

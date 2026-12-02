@@ -99,9 +99,14 @@ export type ProjectKind = "language" | "bases" | "backend" | "frontend" | "datab
 const shortOf = (t: string): string => t.replace(/^[\d.\s_-]+/, "").trim() || t;
 
 type Maker = (t: string, lang: string) => { title: string; description: string };
+const languageMicro: Maker = (t, l) => {
+  if (/virtual environment|\bvenv\b/i.test(t)) return { title: `Prepara un entorno virtual (${l})`, description: `Crea y activa un entorno aislado para un proyecto pequeño, comprueba qué intérprete usa y anota cómo salir de él.` };
+  if (/modules?|imports?|packages?|__init__|project structure/i.test(t)) return { title: `Organiza y reutiliza código (${l})`, description: `Crea una estructura pequeña para «${t}», utiliza el mecanismo que enseña el tema y comprueba el resultado.` };
+  return { title: `Ejemplo mínimo de «${t}»`, description: `En ${l}, crea un ejemplo pequeño que demuestre «${t}» y comprueba su resultado. Usa solo conceptos que ya conozcas.` };
+};
 const TEMPLATES: Record<ProjectKind, Record<ProjectLevel, Maker>> = {
   language: {
-    micro: (t, l) => ({ title: `Imprime tu nombre con 3 formatos (${l})`, description: `Un programa de pocas líneas en ${l} que use «${t}» para mostrar tu nombre de tres maneras distintas.` }),
+    micro: languageMicro,
     guiado: (t, l) => ({ title: `Convertidor de unidades con «${t}»`, description: `En ${l}, un programa que pida un número y lo convierta (km a millas, °C a °F) usando «${t}»; sigue los pasos del tema.` }),
     aplicado: (t, l) => ({ title: `Calculadora de consola en ${l}`, description: `Suma, resta, multiplica y divide con entrada del usuario, validando los errores, aplicando «${t}».` }),
     integrador: (t, l) => ({ title: `Gestor de tareas en consola (${l})`, description: `Una pequeña aplicación de consola que guarda tareas en un archivo, con menús, validación y pruebas; aplica «${t}» y lo anterior.` }),

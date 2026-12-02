@@ -5,26 +5,42 @@ import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { PrimaryButton } from "../common/forms";
 
+type SyncStatus = {
+  needsSync: boolean;
+  relocatedCount: number;
+  missingCanvasCount: number;
+};
+
+const syncInflight = new Map<string, Promise<SyncStatus>>();
+
+function fetchVaultCheck(planId: string, version: number): Promise<SyncStatus> {
+  const key = `${planId}:${version}`;
+  let p = syncInflight.get(key);
+  if (!p) {
+    p = api.mentorPlanVaultCheck(planId)
+      .then((res) => ({
+        needsSync: res.needsSync,
+        relocatedCount: res.relocatedCount,
+        missingCanvasCount: res.missingCanvasCount,
+      }))
+      .finally(() => {
+        if (syncInflight.get(key) === p) syncInflight.delete(key);
+      });
+    syncInflight.set(key, p);
+  }
+  return p;
+}
+
 export function VaultSyncBanner({ planId }: { planId: string }) {
-  const [syncStatus, setSyncStatus] = useState<{
-    needsSync: boolean;
-    relocatedCount: number;
-    missingCanvasCount: number;
-  } | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [running, setRunning] = useState(false);
   const planVersion = useMentor((s) => s.planVersion);
 
   useEffect(() => {
     let alive = true;
-    void api.mentorPlanVaultCheck(planId)
+    void fetchVaultCheck(planId, planVersion)
       .then((res) => {
-        if (alive) {
-          setSyncStatus({
-            needsSync: res.needsSync,
-            relocatedCount: res.relocatedCount,
-            missingCanvasCount: res.missingCanvasCount,
-          });
-        }
+        if (alive) setSyncStatus(res);
       })
       .catch(() => {
         // En caso de error o inicialización fría, no bloquear la vista

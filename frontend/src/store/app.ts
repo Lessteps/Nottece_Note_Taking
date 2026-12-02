@@ -187,18 +187,18 @@ interface State {
   setCursor: (c: { line: number; col: number } | null) => void;
 
   // ── Tab actions ────────────────────────────────────────────────────
-  /** Notes and canvases opened with `preview` reuse the preview tab; the rest are permanent. */
-  openTab: (tab: TabSpec, opts?: { preview?: boolean }) => void;
+  /** Opens a tab (or focuses it if already open) without closing already-open tabs. */
+  openTab: (tab: TabSpec, opts?: { preview?: boolean; focusIfTabId?: string | null }) => void;
   closeTab: (tabId: string) => Promise<void>;
   setActiveTab: (tabId: string) => void;
-  /** Makes the preview tab a permanent one (double-click, edit). */
+  /** Makes a tab permanent (kept for back-compat; all opened tabs stay open). */
   keepTab: (tabId: string) => void;
   pinTab: (tabId: string) => void;
   unpinTab: (tabId: string) => void;
 
   // ── Note actions ───────────────────────────────────────────────────
-  /** Opens in the preview tab; `pin: true` opens (or keeps) it as a permanent tab ("Abrir en pestaña nueva"). */
-  openNote: (path: string, opts?: { line?: number; pin?: boolean }) => Promise<void>;
+  /** Opens a note in its own tab (or focuses it if already open) without closing other tabs. */
+  openNote: (path: string, opts?: { line?: number; pin?: boolean; focusIfTabId?: string | null }) => Promise<void>;
   /** Close a note tab by note path (legacy alias used by EditorArea). */
   closeNoteTab: (path: string) => Promise<void>;
   setActive: (path: string) => void;
@@ -318,47 +318,23 @@ function pickSurvivor(before: AppTab[], remaining: AppTab[], closedId: string): 
 }
 
 /**
- * Puts `tab` in the strip the way a desktop editor does. A *preview* tab (what a
- * single click in the explorer, a link or a Mentor action opens) takes the place
- * of the previous preview instead of piling up; a permanent one is just added.
- * A tab that is already open is only focused (and made permanent if asked to).
- * The preview is never replaced when it is locked, edited or unsaved: it stays.
+ * Places `tab` in the strip without closing or replacing already-open tabs.
+ * If `tab` is already open, it stays in place and is simply focused by the caller.
  */
 function placeTab(
   st: Pick<State, "openTabs" | "previewTabId" | "pinnedTabIds" | "notes" | "side">,
   tab: AppTab,
-  preview: boolean,
 ): Pick<State, "openTabs" | "previewTabId" | "notes" | "side"> {
   const { openTabs, previewTabId } = st;
   if (openTabs.some((t) => t.tabId === tab.tabId)) {
     return {
       openTabs,
-      previewTabId: !preview && previewTabId === tab.tabId ? null : previewTabId,
+      previewTabId: previewTabId === tab.tabId ? null : previewTabId,
       notes: st.notes,
       side: st.side,
     };
   }
-  if (!preview) return { openTabs: [...openTabs, tab], previewTabId, notes: st.notes, side: st.side };
-  const old = previewTabId ? openTabs.find((t) => t.tabId === previewTabId) : undefined;
-  const replaceable =
-    old &&
-    !st.pinnedTabIds.has(old.tabId) &&
-    (old.kind === "note" || old.kind === "canvas") &&
-    !(old.kind === "note" && (st.notes[old.path]?.dirty || st.notes[old.path]?.saving));
-  if (!old || !replaceable) {
-    return { openTabs: [...openTabs, tab], previewTabId: tab.tabId, notes: st.notes, side: st.side };
-  }
-  let notes = st.notes;
-  if (old.kind === "note") {
-    notes = { ...st.notes };
-    delete notes[old.path];
-  }
-  return {
-    openTabs: openTabs.map((t) => (t.tabId === old.tabId ? tab : t)),
-    previewTabId: tab.tabId,
-    notes,
-    side: old.kind === "note" && st.side === old.path ? null : st.side,
-  };
+  return { openTabs: [...openTabs, tab], previewTabId, notes: st.notes, side: st.side };
 }
 
 /** A state update: a partial state, or a function of the current state. */
@@ -387,13 +363,21 @@ export const useApp = create<State>((setState, get) => {
   // re-derives them here, which also keeps `module` (the view App renders) from
   // ever disagreeing with the active tab: a note/canvas tab always shows Notes.
   const set = (patch: Patch): void => {
-    setState(patch);
-    const st = get();
-    const tab = st.openTabs.find((t) => t.tabId === st.activeTabId);
-    setState({
-      active: activePathOf(st),
-      tabs: noteTabPaths(st),
-      module: tab ? tabModuleId(tab) : st.module,
+    setState((prev) => {
+      const partial = typeof patch === "function" ? patch(prev) : patch;
+      const next = { ...prev, ...partial };
+      const tab = next.openTabs.find((t) => t.tabId === next.activeTabId);
+      const nextActive = activePathOf(next);
+      const nextTabs = noteTabPaths(next);
+      const sameTabs =
+        nextTabs.length === prev.tabs.length &&
+        nextTabs.every((p, i) => p === prev.tabs[i]);
+      return {
+        ...partial,
+        active: nextActive,
+        tabs: sameTabs ? prev.tabs : nextTabs,
+        module: tab ? tabModuleId(tab) : next.module,
+      };
     });
   };
 
@@ -586,12 +570,11 @@ export const useApp = create<State>((setState, get) => {
     const { openTabs } = get();
     const exists = openTabs.find((t) => t.tabId === id);
     const file = newTab.kind === "note" || newTab.kind === "canvas";
-    const placed = placeTab(get(), newTab, file && opts?.preview === true);
+    const placed = placeTab(get(), newTab);
+    const focus = opts?.focusIfTabId === undefined || get().activeTabId === opts.focusIfTabId;
     set({
       ...placed,
-      activeTabId: id,
-      module: tabModuleId(exists ?? newTab),
-      ...(file ? { explorerOpen: true, explorerTab: "files" } : {}),
+      ...(focus ? { activeTabId: id, module: tabModuleId(exists ?? newTab), ...(file ? { explorerOpen: true, explorerTab: "files" as const } : {}) } : {}),
     });
   },
 
@@ -617,8 +600,11 @@ export const useApp = create<State>((setState, get) => {
         void api.browserDestroy().catch(() => undefined);
       }
     }
-    const nextId = pickNext(s.openTabs, tabIdToClose, s.activeTabId);
-    const nextTab = nextId ? get().openTabs.find((t) => t.tabId === nextId) : null;
+    // Saving may take time: respect the tab the user selected while it ran.
+    const latest = get();
+    if (!latest.openTabs.some((t) => t.tabId === tabIdToClose)) return;
+    const nextId = pickNext(latest.openTabs, tabIdToClose, latest.activeTabId);
+    const nextTab = nextId ? latest.openTabs.find((t) => t.tabId === nextId) : null;
     set((st) => {
       const newTabs = st.openTabs.filter((t) => t.tabId !== tabIdToClose);
       const newNotes = { ...st.notes };
@@ -661,22 +647,20 @@ export const useApp = create<State>((setState, get) => {
 
   // ── Note actions ─────────────────────────────────────────────────────
   openNote: async (path, opts) => {
-    pathEvents.opened.forEach((f) => f(path));
     const s = get();
+    // A late file read must not take focus away from a tab the user selected meanwhile.
+    const origin = opts?.focusIfTabId === undefined ? s.activeTabId : opts.focusIfTabId;
     const noteTabId = `note:${path}`;
-    const preview = opts?.pin !== true;
     const newTab: AppTab = { kind: "note", path, tabId: noteTabId };
     if (s.notes[path]) {
       set((st) => {
-        const placed = placeTab(st, newTab, preview);
+        const placed = placeTab(st, newTab);
         const notes = placed.notes[path] ? placed.notes : st.notes;
+        const focus = st.activeTabId === origin;
         return {
           ...placed,
-          activeTabId: noteTabId,
-          module: "notas",
-          explorerOpen: true,
-          explorerTab: "files",
-          side: placed.side === path ? st.active : placed.side,
+          ...(focus ? { activeTabId: noteTabId, module: "notas" as const, explorerOpen: true, explorerTab: "files" as const } : {}),
+          side: focus && placed.side === path ? st.active : placed.side,
           notes: opts?.line !== undefined
             ? { ...notes, [path]: { ...notes[path]!, revealLine: opts.line } }
             : notes,
@@ -688,14 +672,12 @@ export const useApp = create<State>((setState, get) => {
       const data = await api.readNote(path);
       set((st) => {
         // The note may have been opened while the file was being read.
-        const placed = placeTab(st, newTab, preview);
+        const placed = placeTab(st, newTab);
+        const focus = st.activeTabId === origin;
         return {
           ...placed,
-          module: "notas",
-          explorerOpen: true,
-          explorerTab: "files",
+          ...(focus ? { module: "notas" as const, explorerOpen: true, explorerTab: "files" as const, activeTabId: noteTabId } : {}),
           notes: { ...placed.notes, [path]: st.notes[path] ?? fromData(data, opts?.line) },
-          activeTabId: noteTabId,
         };
       });
     } catch (e) {

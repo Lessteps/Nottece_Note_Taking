@@ -166,6 +166,7 @@ export function planeacionLinks(plan: Pick<MentorPlan, "programmingPractice" | "
 
 /** Las vistas de la Ejecución: «Hoy», una por área, «Bases» (si el plan las tiene), «Proyectos» y «Registros». */
 export const RUN_TAB_GENERAL = "general";
+export const RUN_TAB_INTERACTIVE = "ruta-general";
 export const RUN_TAB_RECORDS = "registros";
 export const runAreaTab = (subplanId: string): string => `area:${subplanId}`;
 export const runAreaInteractiveTab = (subplanId: string): string => `area:${subplanId}:interactiva`;
@@ -220,6 +221,7 @@ export function ejecucionLinks(plan: Pick<MentorPlan, "subplans">, opts: RunLink
   };
   return [
     link(RUN_TAB_GENERAL, "Hoy"),
+    link(RUN_TAB_INTERACTIVE, "Ruta interactiva general"),
     ...orderedAreas(plan).map((a) => link(runAreaTab(a.subplanId), a.area, a.areaId ? { areaId: a.areaId } : {})),
     ...(hasBasesRoute(plan) || opts.basesToday ? [link("bases", "Bases")] : []),
     link("practicas-diarias", "Prácticas diarias"),

@@ -1,4 +1,4 @@
-import { ensureDailyProjectBinding, saveDailyProjectAnswer } from "../../core/mentor/dailyProjectRepo.js";
+import { assertDailyPracticeAccess, ensureDailyProjectBinding, saveDailyProjectAnswer } from "../../core/mentor/dailyProjectRepo.js";
 // Ported from notevault_app/webapp/modules/practice.py
 // Práctica: exercise notes (frontmatter `type: exercise`) answered in the
 // app and graded by an AI teacher (HTTP, a web chat through the clipboard, or
@@ -167,6 +167,7 @@ function practiceApply(
   seconds: number,
   seen: boolean,
 ): Record<string, unknown> {
+  if (ex.mode === "pp_kata") assertDailyPracticeAccess(app.root, ex.note_id, app.rel(p), String(ex.frontmatter.area ?? ""), Number(ex.frontmatter.kata_day));
   const attempt = applyResult(app.root, ex, app.rel(p), {
     answer,
     hints_used: hints,
@@ -278,6 +279,7 @@ export function practiceApi(app: AppState) {
     },
     practice_load(rel: string) {
       const [p, ex] = getExercise(app, rel);
+      if (ex.mode === "pp_kata") assertDailyPracticeAccess(app.root, ex.note_id, app.rel(p), String(ex.frontmatter.area ?? ""), Number(ex.frontmatter.kata_day));
       if (ex.mode === "pp_kata" || ex.discipline === "programming_practice" || rel.includes("/katas/")) {
         try { ensureKataWorkspace(app.root, rel, ex); } catch { /* ok */ }
       }
@@ -341,7 +343,8 @@ export function practiceApi(app: AppState) {
     },
 
     practice_solution(rel: string) {
-      const [, ex] = getExercise(app, rel);
+      const [p, ex] = getExercise(app, rel);
+      if (ex.mode === "pp_kata") assertDailyPracticeAccess(app.root, ex.note_id, app.rel(p), String(ex.frontmatter.area ?? ""), Number(ex.frontmatter.kata_day));
       return { solution: ex.solution };
     },
 
@@ -379,6 +382,7 @@ export function practiceApi(app: AppState) {
       const seen = Boolean(solution_seen);
 
       const [p, ex] = getExercise(app, rel);
+      if (ex.mode === "pp_kata") assertDailyPracticeAccess(app.root, ex.note_id, app.rel(p), String(ex.frontmatter.area ?? ""), Number(ex.frontmatter.kata_day));
       new PracticeAttemptStore(app.root).saveDraft(ex.note_id, app.rel(p), ans);
       let projectWarning = "";
       if (ex.mode === "pp_kata") {
@@ -446,6 +450,7 @@ export function practiceApi(app: AppState) {
         throw new ApiError("Solicitud inválida.");
       }
       const [p, ex] = getExercise(app, rel);
+      if (ex.mode === "pp_kata") assertDailyPracticeAccess(app.root, ex.note_id, app.rel(p), String(ex.frontmatter.area ?? ""), Number(ex.frontmatter.kata_day));
       const req = readRequest(app.root, reqId);
       if (!req || req.note_id !== ex.note_id) {
         throw new ApiError("Esa solicitud ya no está pendiente.");

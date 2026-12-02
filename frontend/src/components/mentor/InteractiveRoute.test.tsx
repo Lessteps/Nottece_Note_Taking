@@ -31,6 +31,19 @@ it("explica cómo comenzar cuando no hay temas", async () => {
   act(() => root.unmount()); host.remove();
 });
 
+it("muestra las rutas de varias áreas y permite volver a Hoy", async () => {
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); const back = vi.fn();
+  const bases = [row("Concepto", { done: true })];
+  const backend = [row("API")];
+  const frontend = [row("HTML")];
+  await act(async () => { root.render(<InteractiveRoute area="Todas las áreas" rows={[...bases, ...backend, ...frontend]} routes={[{ area: "Bases", rows: bases }, { area: "Backend", rows: backend }, { area: "Frontend", rows: frontend }]} returnLabel="Volver a Hoy" onInformative={back} />); });
+  expect(host.textContent).toContain("1 de 3 temas completados");
+  for (const area of ["Bases", "Backend", "Frontend"]) expect(host.querySelector(`[aria-label="Ruta de ${area}"]`)).not.toBeNull();
+  await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Volver a Hoy")!.click(); });
+  expect(back).toHaveBeenCalledOnce();
+  act(() => root.unmount()); host.remove();
+});
+
 it("desplaza el lienzo arrastrando con el puntero sin requerir la barra espaciadora", async () => {
   const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
   const rows = [row("Uno", { done: true }), row("Dos")];
@@ -58,5 +71,27 @@ it("desplaza el lienzo arrastrando con el puntero sin requerir la barra espaciad
   });
   expect(rail.className).toContain("cursor-grab");
 
+  act(() => root.unmount()); host.remove();
+});
+
+it("el modo editor permite revisar un tema bloqueado sin cambiar su estado y vuelve a bloquearlo al desactivarse", async () => {
+  const { useRouteReview } = await import("../../store/routeReview");
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+  const rows = [row("Uno"), row("Dos", { unlockOn: "2026-12-01" }), row("No creado", { unlockOn: "2026-12-01", found: false })];
+  await act(async () => { useRouteReview.getState().setEnabled(false); root.render(<InteractiveRoute area="Backend" rows={rows} onInformative={() => {}} />); });
+  const nodes = () => host.querySelectorAll('[data-testid="route-node"] button');
+  const practice = () => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Practicar"))!;
+  await act(async () => { (nodes()[1] as HTMLButtonElement).click(); });
+  expect(practice().disabled).toBe(true);
+  await act(async () => { useRouteReview.getState().setEnabled(true); });
+  expect(practice().disabled).toBe(false);
+  expect(host.querySelectorAll('[data-testid="route-node"]')[1]!.getAttribute("data-state")).toBe("locked");
+  expect(host.textContent).toContain("Modo editor: acceso de revisión");
+  await act(async () => { practice().click(); });
+  expect(openTopic).toHaveBeenCalledWith("Dos");
+  await act(async () => { (nodes()[2] as HTMLButtonElement).click(); });
+  expect(practice().disabled).toBe(false);
+  await act(async () => { (nodes()[1] as HTMLButtonElement).click(); useRouteReview.getState().setEnabled(false); });
+  expect(practice().disabled).toBe(true);
   act(() => root.unmount()); host.remove();
 });

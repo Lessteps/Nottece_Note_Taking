@@ -87,6 +87,19 @@ export interface AreaDef {
 
 export const AREA_DEFS: readonly AreaDef[] = [
   {
+    id: "software-engineering",
+    name: "Software Engineering",
+    objective: "Aprender requisitos, documentación y estructura de repositorios para construir software",
+    knowledgeTitle: "Ingeniería de software",
+    goalRe: /software engineering|ingenier[ií]a de software/,
+    focus: "requisitos y documentación de software",
+    deliverable: {
+      title: "Repositorio de práctica preparado",
+      description: "Preparar y documentar un repositorio para aplicar la ingeniería de software en prácticas reales.",
+      criteria: ["El repositorio tiene una estructura explicada", "Los requisitos y criterios de aceptación son verificables", "El README explica cómo trabajar en el proyecto"],
+    },
+  },
+  {
     id: "backend",
     name: "Backend",
     objective: "Construir servicios y APIs sólidos y seguros",
@@ -193,7 +206,7 @@ export const AREA_DEFS: readonly AreaDef[] = [
 ];
 
 /** Orden de secuencia por defecto (lo que va antes en el plan). */
-export const SEQUENCE_ORDER: readonly string[] = ["backend", "databases", "frontend", "logic", "automation", "tooling", "desktop", "mobile"];
+export const SEQUENCE_ORDER: readonly string[] = ["software-engineering", "backend", "databases", "frontend", "logic", "automation", "tooling", "desktop", "mobile"];
 export const MAX_PARALLEL_AREAS = 2;
 
 const AREA_BY_ID = new Map(AREA_DEFS.map((a) => [a.id, a]));
@@ -209,6 +222,7 @@ export const isCustomArea = (id: string): boolean => id.startsWith("x-");
 
 /** Clase de la rama → área elemental fija (grupo «Conocimientos»). `fundamentals` y `language` dependen del alcance y van aparte. */
 export const BRANCH_AREA_TABLE: ReadonlyArray<{ klass: BranchClass; areaId: string }> = [
+  { klass: "software-engineering", areaId: "software-engineering" },
   { klass: "backend", areaId: "backend" },
   { klass: "frontend", areaId: "frontend" },
   { klass: "databases", areaId: "databases" },
@@ -361,14 +375,14 @@ export function placeBranches(branches: readonly string[]): Map<string, BranchPl
   const langArea = new Map<string, string>();
   for (const b of languages) {
     const chain = LANGUAGE_AREA_CHAIN[languageKey(b)] ?? DEFAULT_LANGUAGE_CHAIN;
-    const hit = chain.find((a) => scope.has(a)) ?? order(scope)[0] ?? chain[0]!;
+    const hit = chain.find((a) => scope.has(a)) ?? order([...scope].filter((a) => a !== "software-engineering"))[0] ?? chain[0]!;
     langArea.set(b, hit);
   }
   for (const a of langArea.values()) scope.add(a);
   const customOf = (b: string): string => `x-${slug(b)}`;
   const all = new Set<string>(scope);
   for (const b of real) if (!direct.has(b) && !langArea.has(b) && classifyBranch(b) !== "fundamentals") all.add(customOf(b));
-  const firstArea = order([...all].filter((a) => !isCustomArea(a)))[0] ?? [...all].sort()[0] ?? "backend";
+  const firstArea = order([...all].filter((a) => !isCustomArea(a) && a !== "software-engineering"))[0] ?? [...all].filter((a) => a !== "software-engineering").sort()[0] ?? "backend";
   languages.forEach((b, i) => {
     const areaId = langArea.get(b)!;
     out.set(b, { areaId, areaName: areaNameOf(areaId), group: { id: `lang-${languageKey(b)}`, title: `Lenguaje: ${languageName(b)}`, kind: "language", order: 10 + i } });

@@ -173,6 +173,17 @@ describe("buildConceptCanvas", () => {
     for (const e of doc.edges) expect(e.label.trim().length).toBeGreaterThan(2);
   });
 
+  it("conecta cada ejemplo directamente con la explicación", () => {
+    const { root, concepto } = makeVault();
+    const doc = buildConceptCanvas(readConcept(concepto, root));
+    const starts = doc.nodes.filter((n) => n.type === "text" && (n.text ?? "").startsWith("### Contexto"));
+    expect(starts.length).toBeGreaterThan(1);
+    const incoming = starts.map((n) => doc.edges.find((e) => e.toNode === n.id && e.fromSide === "right"));
+    expect(incoming.every(Boolean)).toBe(true);
+    expect(new Set(incoming.map((e) => e!.fromNode)).size).toBe(1);
+    expect(verifyCanvas(doc)).toEqual([]);
+  });
+
   it("keeps every label clear of the cards, and no two labels on top of each other", () => {
     const { root, concepto } = makeVault();
     const doc = buildConceptCanvas(readConcept(concepto, root));

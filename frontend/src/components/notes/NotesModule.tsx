@@ -30,7 +30,7 @@ export function NotesModule() {
 
   useEffect(() => {
     if (activeCanvas === canvasPath) return;
-    if (activeCanvas) void openCanvas(activeCanvas);
+    if (activeCanvas) void openCanvas(activeCanvas, () => useApp.getState().activeTabId === `canvas:${activeCanvas}`);
     else if (canvasPath) void closeCanvas();
   }, [activeCanvas, canvasPath, openCanvas, closeCanvas]);
 

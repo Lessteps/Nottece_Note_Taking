@@ -394,6 +394,18 @@ describe("validar lo que escribió el agente", () => {
     } finally { clock.mockRestore(); }
   });
 
+  it("rechaza un lote con enunciados duplicados sin guardar ejercicios parciales", async () => {
+    put(`${A}/4.1 Uno.practica.md`, PRACTICA(["implement"], "mixed", 'plan: "implement=4/0/0"\n'));
+    const api = make();
+    const h = await api.study_topic_regenerate_handoff(A, "exercises", true, { missingOnly: true });
+    put(`${h.resultDir}/01 4.1 Uno/ejercicios_implement_d1.json`, JSON.stringify([ex(1), ex(1), ex(2)]));
+    const result = await api.study_topic_regenerate_validate(h.id);
+    expect(result.status).toBe("failed");
+    expect(result.topics[0]!.problems.join(" ")).toContain("incompletos o repetidos");
+    expect(result.topics[0]!.created).toHaveLength(0);
+    expect(exists(`${A}/Ejercicios/implement/ej_implement_d1_1_0.md`)).toBe(true);
+  });
+
   it("ejercicios: valida el esquema, escribe las notas y archiva los anteriores", async () => {
     put(`${A}/4.1 Uno.practica.md`, PRACTICA(["implement"], "mixed", 'plan: "implement=4/2/0"\n'));
     const api = make();
@@ -468,5 +480,16 @@ describe("invariante: todo id que la app crea, la app lo puede reabrir", () => {
     const h = await api.study_topic_regenerate_handoff(folder, "theory", true);
     expect(api.study_topic_regenerate_handoff_status(h.id).id).toBe(h.id);
     expect(api.study_topic_regenerate_handoff_list().some((x) => x.id === h.id)).toBe(true);
+  });
+
+  it("permite crear una tarea missingOnly para un tema planificado cuya carpeta aún no existe en disco", async () => {
+    const missing = `${AREA}/4.0 Nuevo desde cero`;
+    const api = make();
+    const h = await api.study_topic_regenerate_handoff(missing, "theory+practice", true, { missingOnly: true, work: [{ folder: missing, steps: ["theory", "practice"] }] });
+    expect(h.topics).toHaveLength(1);
+    expect(h.topics[0]!.folder).toBe(missing);
+    const taskMd = read(h.task);
+    expect(taskMd).toContain("Create `Programación/4 Backend/4.0 Nuevo desde cero/4.0 Nuevo desde cero.md`");
+    expect(taskMd).not.toContain("The file must differ from the current one.");
   });
 });

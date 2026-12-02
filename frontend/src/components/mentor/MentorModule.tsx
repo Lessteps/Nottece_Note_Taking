@@ -42,6 +42,13 @@ export function MentorModule() {
     void loadBuilds().then(() => setBuildsLoaded(true));
   }, [loadPlans, loadBuilds, planVersion]);
   const route = resolveRoute({ stored, plans, plansLoaded, builds, buildsLoaded });
+  const resolvedPlanId = route.kind === "plan" ? route.planId : undefined;
+  useEffect(() => {
+    if (!plansLoaded || !resolvedPlanId) return;
+    const view = `${PLAN_PREFIX}${resolvedPlanId}`;
+    // Keep the displayed plan selected when a refresh changes the default ordering.
+    if (stored !== view) setView(view);
+  }, [plansLoaded, resolvedPlanId, stored, setView]);
   const [mode, setMode] = useMentorMode(route.kind === "plan" ? plans.find((p) => p.id === route.planId) : undefined, route.kind === "plan" ? route.planId : undefined);
   // el plan al que vuelven «Volver a mi plan» y el interruptor de modo desde fuera de un plan: el que está en curso, o el primero
   const home = plansLoaded ? plans.find((p) => p.status === "activo") ?? plans[0] : undefined;

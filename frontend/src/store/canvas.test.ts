@@ -246,3 +246,16 @@ describe("path events", () => {
     expect(useCanvas.getState()).toMatchObject({ path: null, dirty: false, past: [] });
   });
 });
+
+it("descarta la lectura tardía de un canvas cuando se cambió de pestaña", async () => {
+  let release!: (value: ReturnType<typeof read>) => void;
+  apiMock.canvasRead.mockReset();
+  apiMock.canvasRead.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+  let active = true;
+  const opening = useCanvas.getState().open("tardio.canvas", () => active);
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+  active = false;
+  release(read({path: "tardio.canvas"}));
+  await opening;
+  expect(useCanvas.getState().path).toBeNull();
+});

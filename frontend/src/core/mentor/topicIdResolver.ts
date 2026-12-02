@@ -274,15 +274,20 @@ export function saveTopicIdIndex(vaultRoot: string, indexFile: TopicIdIndexFile)
 const TOPIC_INDEX_TTL_MS = 300_000;
 const _topicIndexCache = new Map<string, { index: ScannedVaultIndex; ts: number }>();
 const _topicIndexInflight = new Map<string, Promise<ScannedVaultIndex>>();
+const _syncCheckCache = new Map<string, { indexRef: ScannedVaultIndex; updatedAt: string; status: PlanVaultSyncStatus }>();
 
 export function clearTopicIndexCache(vaultRoot?: string): void {
   if (vaultRoot) {
     const key = path.resolve(vaultRoot);
     _topicIndexCache.delete(key);
     _topicIndexInflight.delete(key);
+    for (const k of _syncCheckCache.keys()) {
+      if (k.startsWith(`${key}::`)) _syncCheckCache.delete(k);
+    }
   } else {
     _topicIndexCache.clear();
     _topicIndexInflight.clear();
+    _syncCheckCache.clear();
   }
 }
 
@@ -619,7 +624,15 @@ export function checkPlanVaultSync(vaultRoot: string, plan: Plan): PlanVaultSync
 /** Versión no bloqueante de `checkPlanVaultSync` para no congelar Electron al abrir el Mentor. */
 export async function checkPlanVaultSyncAsync(vaultRoot: string, plan: Plan): Promise<PlanVaultSyncStatus> {
   const index = await scanVaultTopicsAsync(vaultRoot);
-  return computePlanVaultSync(index, plan);
+  const cacheKey = `${path.resolve(vaultRoot)}::${plan.id}`;
+  const updatedAt = plan.updatedAt ?? "";
+  const hit = _syncCheckCache.get(cacheKey);
+  if (hit && hit.indexRef === index && hit.updatedAt === updatedAt) {
+    return hit.status;
+  }
+  const status = computePlanVaultSync(index, plan);
+  _syncCheckCache.set(cacheKey, { indexRef: index, updatedAt, status });
+  return status;
 }
 
 /** Versión no bloqueante de `reconcilePlanWithVault` que resuelve por IDs vivos de la vault. */

@@ -22,7 +22,7 @@ export function useModuleVisible(): boolean {
   return useContext(ModuleVisible);
 }
 
-const MAX_RETAINED_MODULES = 2;
+const MAX_RETAINED_MODULES = 6;
 
 export function ModuleHost({
   module,

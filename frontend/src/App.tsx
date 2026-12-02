@@ -248,10 +248,11 @@ function useFileWatcherListener() {
 /** Cambios en la vault hechos fuera de la app (un agente, git…): lo que depende del contenido —temas, cobertura, plan— se vuelve a leer SOLO, sin reindexar ni cerrar pestañas. */
 function useVaultContentListener(): void {
   useEffect(() => {
-    return api.onVaultContentChanged(() => {
+    return api.onVaultContentChanged((plansOnly) => {
       // import dinámico: estos almacenes viven en módulos pesados que no deben entrar en el arranque
-      void import("./store/studyVersion").then((m) => m.useStudyVersion.getState().bump());
       void import("./store/mentor").then((m) => m.useMentor.setState((st) => ({ planVersion: st.planVersion + 1 })));
+      if (plansOnly) return;
+      void import("./store/studyVersion").then((m) => m.useStudyVersion.getState().bump());
       void import("./store/curriculum").then((m) => {
         if (m.useCurriculum.getState().loaded) void m.useCurriculum.getState().refresh();
       });

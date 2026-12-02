@@ -28,9 +28,10 @@ function KataRow({ planId, area, d, mark, showDates = true }: { planId: string; 
   const late = !d.today && d.state === "pending";
   const skipOk = area.kata.skip.allowed;
   const open = async (): Promise<void> => {
+    const origin = useApp.getState().activeTabId;
     try {
       const r = await api.mentorAreaKataOpen(planId, area.areaId, d.date);
-      await useApp.getState().openNote(r.rel);
+      await useApp.getState().openNote(r.rel, { focusIfTabId: origin });
       if (r.projectWarning) toast("error", r.projectWarning);
       else if (r.projectRepo) toast("info", `Repositorio mensual: ${r.projectRepo}`);
       else if (r.created) toast("info", "Kata creado en tu vault y abierto.");

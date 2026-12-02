@@ -6,6 +6,7 @@ import { BookOpen, CalendarDays, Compass, Dumbbell, LayoutDashboard, Lock, Netwo
 import { useId, useState } from "react";
 import { usePomodoro } from "../../store/pomodoro";
 import { useApp } from "../../store/app";
+import { useRouteReview } from "../../store/routeReview";
 import { mentorAssignment } from "../../lib/pomodoro";
 import type { WorkKind } from "../../lib/timeLog";
 import { dateLabel } from "../../lib/planSchedule";
@@ -58,16 +59,16 @@ export interface BoardRow {
   outdated?: boolean;
 }
 
-const TIME_COLOUR: Record<TopicTimeTag["status"], string> = { done: "var(--nv-mint)", scheduled: "var(--nv-faint, #888)", current: "var(--nv-accent)", pending: "var(--nv-warn)" };
+const TIME_COLOUR: Record<TopicTimeTag["status"], string> = { done: "var(--nv-mint)", scheduled: "var(--nv-faint, #888)", current: "var(--nv-accent)", pending: "var(--nv-warn)", overflow: "var(--nv-warn)" };
 
 /** La etiqueta de tiempo de un tema: «Programado · 22 oct», «En su tiempo · 20 oct» o «Pendiente · 15 – 16 oct» (la fecha es la de su reparto). */
 export function TimeChip({ time, onClick }: { time: TopicTimeTag; onClick?: () => void }) {
   if (time.status === "done") return null;
   const c = TIME_COLOUR[time.status];
-  if (onClick) return <button type="button" onClick={onClick} className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 text-left font-mono text-[11px] font-semibold tracking-wide hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" style={{ color: c, borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status} title="Abrir el calendario de planeación para este tema">{time.text} · {time.label}</button>;
+  if (onClick) return <button type="button" onClick={onClick} className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 text-left font-mono text-[11px] font-semibold tracking-wide hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" style={{ color: c, borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status} title="Abrir el calendario de planeación para este tema">{time.text}{time.label && ` · ${time.label}`}</button>;
   return (
     <span className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide" style={{ color: c, borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status}>
-      {time.text} · {time.label}
+      {time.text}{time.label && ` · ${time.label}`}
     </span>
   );
 }
@@ -103,6 +104,7 @@ export function TopicMenu({ folder, title, trigger, className, work, areaKey, pl
 
 export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: string; /** área del Mentor de la lista que la pinta (para el Pomodoro) */ areaKey?: string; planId?: string }) {
   const locked = !!r.unlockOn;
+  const reviewMode = useRouteReview((s) => s.enabled);
   const assigned = usePomodoro((s) => s.p.assignedTopics.some((t) => t.folder === r.folder));
   const working = !r.done && !locked && r.state !== "sin_tratar";
   // detalle del tema (teoría, ejercicios, última práctica, repaso) desplegado bajo la fila; no lee nada hasta abrirse
@@ -110,30 +112,30 @@ export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: 
   const insightId = useId();
   return (
     <li
-      className={cn("flex flex-wrap items-center gap-2.5 rounded-xl border px-2.5 py-1.5 transition-colors", locked ? "border-transparent opacity-55" : "border-transparent hover:border-line hover:bg-surface", working && "border-line bg-surface")}
+      className={cn("flex flex-wrap items-center gap-2.5 rounded-xl border px-2.5 py-1.5 transition-colors", locked && !reviewMode ? "border-transparent opacity-55" : "border-transparent hover:border-line hover:bg-surface", working && "border-line bg-surface")}
       data-testid="board-topic"
       data-state={locked ? "bloqueado" : r.done ? "completo" : r.state}
     >
-      {!locked && <InsightToggle open={insight} onToggle={() => setInsight((v) => !v)} title={r.title} controls={insightId} className="-mr-1" />}
+      {(!locked || reviewMode) && <InsightToggle open={insight} onToggle={() => setInsight((v) => !v)} title={r.title} controls={insightId} className="-mr-1" />}
       <span
         aria-hidden
         className="grid h-5 w-5 flex-none place-items-center rounded-md border text-[12px] font-bold text-white"
         style={r.done ? { background: colour, borderColor: colour } : { borderColor: "var(--nv-line, currentColor)" }}
       >
-        {r.done ? "✓" : locked ? <Lock size={11} className="text-faint" /> : null}
+        {r.done ? "✓" : locked && !reviewMode ? <Lock size={11} className="text-faint" /> : null}
       </span>
       {(() => {
         const label = (
           <>
             {r.title}
             {r.meta ? <span className="text-[13.5px] font-normal text-dim"> · {r.meta}</span> : null}
-            <span className="sr-only">, {locked ? `bloqueado hasta terminar el ${dateLabel(r.unlockOn!)}` : r.done ? "completado" : STATE_LABEL[r.state]}</span>
+            <span className="sr-only">, {locked ? (reviewMode ? `accesible para revisión; en la ruta se desbloquea al terminar el ${dateLabel(r.unlockOn!)}` : `bloqueado hasta terminar el ${dateLabel(r.unlockOn!)}`) : r.done ? "completado" : STATE_LABEL[r.state]}</span>
           </>
         );
         // basis fija: en una ventana estrecha la fila pasa los chips a la línea de abajo en vez de dejar el título en una palabra por línea
         const cls = cn("min-w-0 flex-1 basis-[13rem] break-words text-[15px] leading-snug", r.done && "text-faint line-through decoration-faint/60");
         // pulsar el tema abre sus opciones: apunte (.md), archivo de práctica, canvas, Pomodoro y planeación
-        return locked ? <span className={cls}>{label}</span> : <span className={cls}><TopicMenu folder={r.folder} title={r.title} trigger={label} {...(r.work ? { work: r.work } : {})} {...(areaKey ? { areaKey } : {})} planId={planId} className="w-full rounded-md hover:text-accent-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" /></span>;
+        return locked && !reviewMode ? <span className={cls}>{label}</span> : <span className={cls}><TopicMenu folder={r.folder} title={r.title} trigger={label} {...(r.work ? { work: r.work } : {})} {...(areaKey ? { areaKey } : {})} planId={planId} className="w-full rounded-md hover:text-accent-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" /></span>;
       })()}
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {r.outdated && (
@@ -144,7 +146,8 @@ export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: 
         )}
         {!r.outdated && r.time && <TimeChip time={r.time} onClick={r.time.status === "current" && planId && r.agendaDate ? () => { openAgendaAt(planId, r.agendaDate!, "dia"); useApp.getState().toast("info", `Agenda abierta para hoy: ${r.title} está en su tiempo (${r.time!.label}).`); } : undefined} />}
         {r.extra && <ExtraTag title={r.title} {...(r.extra.remove ? { onRemove: r.extra.remove } : {})} />}
-        {!locked && <TopicNoteLinks folder={r.folder} title={r.title} />}
+        {(!locked || reviewMode) && <TopicNoteLinks folder={r.folder} title={r.title} />}
+        {locked && reviewMode && <span className="text-[11px] text-accent-text">Revisión</span>}
         {!r.done && !locked && (r.pct ?? 0) > 0 && (
           <span className="flex-none font-mono text-[12px] text-dim" data-testid="board-pct" title="Nivel de avance del tema">{r.pct} %</span>
         )}
@@ -163,7 +166,7 @@ export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: 
             {r.state === "practicando" ? "Activo" : STATE_LABEL[r.state]}
           </span>
         )}
-        {locked ? (
+        {locked && !reviewMode ? (
           <span className="flex-none text-[12.5px] text-faint" title={`Termina antes los temas del ${dateLabel(r.unlockOn!)}`}>
             <span className="sr-only">Bloqueado</span>
             <Lock size={14} aria-hidden />
@@ -172,7 +175,7 @@ export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: 
           <TopicMenu folder={r.folder} title={r.title} {...(r.work ? { work: r.work } : {})} {...(areaKey ? { areaKey } : {})} planId={planId} />
         )}
       </div>
-      {insight && !locked && (
+      {insight && (!locked || reviewMode) && (
         <div id={insightId} className="basis-full pb-1 pl-8" data-testid="board-topic-insight">
           <TopicInsight folder={r.folder} title={r.title} {...(planId ? { planId } : {})} compact />
         </div>

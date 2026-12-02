@@ -72,6 +72,22 @@ export interface AreaPracticeState {
   mark: (areaId: string, date: string, status: "done" | "skipped" | null) => Promise<void>;
 }
 
+const areaPracticeInflight = new Map<string, Promise<MentorAreaPractice>>();
+
+function fetchAreaPractice(planId: string, version: number): Promise<MentorAreaPractice> {
+  const key = `${planId}:${version}`;
+  let p = areaPracticeInflight.get(key);
+  if (!p) {
+    p = api.mentorAreaPractice(planId)
+      .then((r) => (r && Array.isArray(r.areas) ? r : { today: "", ppReady: false, ppBase: "", areas: [] }))
+      .finally(() => {
+        if (areaPracticeInflight.get(key) === p) areaPracticeInflight.delete(key);
+      });
+    areaPracticeInflight.set(key, p);
+  }
+  return p;
+}
+
 /** Carga el sistema de práctica por área del plan; se recarga cuando cambia el plan. */
 export function usePlanAreaPractice(planId: string | undefined): AreaPracticeState {
   const planVersion = useMentor((s) => s.planVersion);
@@ -90,8 +106,8 @@ export function usePlanAreaPractice(planId: string | undefined): AreaPracticeSta
     setLoading(true);
     setError("");
     try {
-      const r = await api.mentorAreaPractice(planId);
-      if (alive.current) setData(r && Array.isArray(r.areas) ? r : { today: "", ppReady: false, ppBase: "", areas: [] });
+      const r = await fetchAreaPractice(planId, useMentor.getState().planVersion);
+      if (alive.current) setData(r);
     } catch (e) {
       if (alive.current) setError((e as Error).message || "No se pudo leer la práctica por área.");
     } finally {

@@ -27,6 +27,21 @@ const BASE = "Programación/4 Backend";
 const skills = ["pg_true_false", "design", "implement"];
 
 describe("lectura del contrato de la nota de teoría", () => {
+  it("marca para revisión la plantilla CSS conocida aunque tenga todas las secciones", () => {
+    const text = THEORY().replace("## Explanation", "## Explanation\nstandard CSS specification property, value, or selector syntax. Values: standard. Default: initial.");
+    const result = contractProblems(readTheory(text));
+    expect(result).toEqual([expect.stringContaining("plantilla CSS genérica")]);
+    expect(contractProblems(readTheory(THEORY()))).toEqual([]);
+  });
+  it("no marca como teoría creada una nota vacía o que solo contiene metadatos", () => {
+    for (const text of ["", "---\ntitle: Tema\n---\n"]) {
+      const folder = `Programación/4 Backend/${text ? "Metadatos" : "Vacía"}`;
+      put(`${folder}/${folder.split("/").pop()}.md`, text);
+      const result = scanTopicDesigns([{ folder, title: "Tema", subject: "programming" }], { root: dir, exercises: [] }).get(folder)!;
+      expect(result.items.find((item) => item.id === "theory")?.ok).toBe(false);
+      expect(result.gaps.some((gap) => gap.text.includes("vacía"))).toBe(true);
+    }
+  });
   it("cuenta ejemplos, errores y tarjetas e ignora los # de dentro de los bloques de código", () => {
     const r = readTheory(THEORY());
     expect(r).toMatchObject({ topicType: "mixed", examples: 3, mistakes: 4, cards: 6 });

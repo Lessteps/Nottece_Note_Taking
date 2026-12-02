@@ -41,8 +41,9 @@ export function mentorAskApi(app: AppState, deps: AskDeps) {
      */
     async mentor_methodology_review(opts: unknown): Promise<{ aiConfigured: boolean; text: string }> {
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, unknown>;
-      const prompt = String(o.prompt ?? "").trim().slice(0, 60_000);
+      const prompt = String(o.prompt ?? "").trim();
       if (!prompt) throw new ApiError("No hay nada que revisar.");
+      if (prompt.length > 60_000) throw new ApiError("La revisión supera el tamaño permitido; divídela en bloques para no omitir contenido.");
       if (!aiOn()) return { aiConfigured: false, text: "" };
       const text = await deps.withJob("methodology", "Revisando la metodología de tus temas…", (job) =>
         job.send(

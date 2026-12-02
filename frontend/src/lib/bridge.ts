@@ -26,7 +26,7 @@ declare global {
       onOpenReview?: (cb: () => void) => () => void;
       onCaptureRequest?: (cb: () => void) => () => void;
       onCaptureDone?: (cb: (data: { rel: string; name: string }) => void) => () => void;
-      onVaultContentChanged?: (cb: () => void) => () => void;
+      onVaultContentChanged?: (cb: (plansOnly: boolean) => void) => () => void;
       onWatchEvent?: (cb: (data: { eventType: string; relPath: string; fullPath: string }) => void) => () => void;
       onBrowserState?: (cb: (data: BrowserState) => void) => () => void;
       onWindowState?: (cb: (data: { maximized: boolean }) => void) => () => void;
@@ -362,7 +362,11 @@ export const api = {
   mentorChatClear: () => call<import("./types").MentorChatState>("mentor_chat_clear"),
   mentorChat: (message: string, chatId?: string, mode?: "plan") => call<import("./types").MentorChatResult>("mentor_chat", { message, chatId, mode }),
   mentorPlanList: () => call<import("./types").MentorPlanListRow[]>("mentor_plan_list"),
-  mentorScopeReview: (opts: { planId: string; subplanId: string; groupId?: string; methodology?: string; planReview?: string }) => call<{ methodology?: string; updatedAt?: string; planReview?: string; planUpdatedAt?: string }>("mentor_scope_review", opts),
+  mentorScopeReview: (opts: { planId: string; subplanId: string; groupId?: string; methodology?: string; planReview?: string; applyPlanReview?: boolean }) => call<{ methodology?: string; updatedAt?: string; planReview?: string; planUpdatedAt?: string; plan?: import("./types").MentorPlan; applied?: { changed: boolean; reordered: number; added: string[]; total: number } }>("mentor_scope_review", opts),
+  mentorPlanAiInspect: (opts: { planId: string; subplanId?: string; groupId?: string; includeTopics?: boolean }) =>
+    call<{ brief: import("./aiPlanOps").AiPlanBrief; verification: import("./aiPlanOps").AiPlanVerification }>("mentor_plan_ai_inspect", opts),
+  mentorPlanAiPatch: (opts: { planId: string; label?: string; ops: import("./aiPlanOps").AiPlanOp[]; dryRun?: boolean }) =>
+    call<{ dryRun: boolean; plan?: import("./types").MentorPlan; changed: boolean; appliedCount: number; added: string[]; removed: string[]; moved: string[]; warnings: string[]; summary: string; verification: import("./aiPlanOps").AiPlanVerification }>("mentor_plan_ai_patch", opts),
   mentorPlanGet: (id?: string) => call<import("./types").MentorPlanGet>("mentor_plan_get", { id }),
   mentorPlanOptions: () => call<import("./types").MentorPlanOptions>("mentor_plan_options"),
   mentorPlanGenerate: (preconditions: import("./planTime").PlanPreconditions) => call<import("./types").MentorPlanGenerateResult>("mentor_plan_generate", { preconditions }),
@@ -435,13 +439,17 @@ export const api = {
   mentorProjectsList: (id: string) => call<import("./projectTemplates").ProjectsListing>("mentor_projects_list", { id }),
   /** Crea la estructura de carpetas de proyectos de la ruta y, si se pasa un proyecto, su carpeta con la plantilla de archivos (nunca sobrescribe). */
   mentorProjectsScaffold: (opts: { id: string; areaKeys?: string[]; project?: Record<string, unknown> }) =>
-    call<{ route: string; skeleton: string[]; projects: Array<{ areaKey: string; area: string; dir: string; readme: string; created: string[]; existed: string[] }>; created: string[]; existed: string[] }>("mentor_projects_scaffold", opts),
+    call<{ route: string; skeleton: string[]; projects: Array<{ areaKey: string; area: string; dir: string; readme: string; created: string[]; existed: string[]; repoDir?: string }>; created: string[]; existed: string[] }>("mentor_projects_scaffold", opts),
+  mentorDailyWorkdirReveal: (id: string, dir: string) => call<{ ok: boolean }>("mentor_daily_workdir_reveal", { id, dir }),
   mentorExecutionCancel: (id: string) => call<{ execution: import("./types").MentorExecutionView | null }>("mentor_execution_cancel", { id }),
   /** Sistema de práctica por área: katas, habilidades y proyectos de cada área del plan. */
   /** «Áreas» del Mentor: avance de solo lectura por espacio / área / tema (una llamada por nivel). */
   mentorAreasOverview: (opts: { level?: "spaces" | "areas" | "topics"; space?: string; area?: string } = {}) =>
     call<{ level: string; space?: string; area?: string; rows: unknown[]; areas?: unknown[]; loading?: boolean }>("mentor_areas_overview", opts),
   mentorAreaPractice: (id: string) => call<import("./types").MentorAreaPractice>("mentor_area_practice", { id }),
+  mentorDailyRepositoryPrepare: (id: string, folder: string) => call<{ ready: boolean; repo: string | null; reason: string }>("mentor_daily_repository_prepare", { id, folder }),
+  mentorRepositoryConsult: (turns: { role: "user" | "assistant"; content: string }[]) =>
+    call<{ reply: string }>("mentor_repository_consult", turns),
   mentorAreaPracticeOn: (id: string, date: string) => call<{ items: Array<{ areaId: string; label: string; day: number; rel: string; title: string; skill: string; level: number; minutes: number }> }>("mentor_area_practice_on", { id, date }),
   /** Acceso directo al kata de un área: lo crea si falta (nunca sobrescribe) y devuelve su ruta en la vault. */
   mentorAreaKatasAhead: (id: string, area?: string) => call<{ katas: import("./types").MentorKataAhead[] }>("mentor_area_katas_ahead", { id, ...(area ? { area } : {}) }),
@@ -466,7 +474,7 @@ export const api = {
     call<{ plan: import("./types").MentorPlan; subplan: import("./types").MentorSubplan }>("mentor_plan_area_update", opts),
   mentorPlanFixMethodology: (opts: { planId: string; subplanId: string; groupId?: string }) =>
     call<{ plan: import("./types").MentorPlan; addedCount: number }>("mentor_plan_fix_methodology", opts),
-  mentorPlanTopicUpdate: (opts: { planId: string; subplanId?: string; folder: string; targetWeek?: number; completed?: boolean; route?: "core" | "optional" | "skipped"; tags?: string[] }) =>
+  mentorPlanTopicUpdate: (opts: { planId: string; subplanId?: string; folder: string; targetWeek?: number; completed?: boolean; route?: "core" | "optional" | "skipped"; tags?: string[]; move?: "up" | "down" }) =>
     call<{ plan: import("./types").MentorPlan; topic: import("./types").MentorPlannedTopic }>("mentor_plan_topic_update", opts),
   mentorTopicResolve: (opts: { folder: string; topicId?: string; title?: string; areaId?: string; ensureCanvas?: boolean }) =>
     call<{ found: boolean; folder: string; topicId: string; relocated: boolean; theoryNote: string | null; practiceNote: string | null; canvasFile: string | null; canvasGenerated: boolean }>("mentor_topic_resolve", opts),
@@ -474,7 +482,7 @@ export const api = {
     call<{ planId: string; needsSync: boolean; relocatedCount: number; missingCanvasCount: number; unindexedCount: number; relocated: Array<{ oldFolder: string; newFolder: string; title: string; topicId: string }>; missingCanvases: Array<{ folder: string; title: string; topicId: string }> }>("mentor_plan_vault_check", { planId }),
   mentorPlanVaultReconcile: (planId: string, generateCanvases = true) =>
     call<{ plan: import("./types").MentorPlan; changedPlan: boolean; relocatedCount: number; generatedCanvases: number; indexedCount: number }>("mentor_plan_vault_reconcile", { planId, generateCanvases }),
-  mentorPlanSubjectAddTopics: (opts: { planId: string; subplanId: string; groupId: string; topics: Array<{ folder?: string; title: string; estMinutes?: number; targetWeek?: number }> }) =>
+  mentorPlanSubjectAddTopics: (opts: { planId: string; subplanId: string; groupId: string; createFolders?: boolean; topics: Array<{ folder?: string; title: string; estMinutes?: number; targetWeek?: number }> }) =>
     call<{ plan: import("./types").MentorPlan; added: number }>("mentor_plan_subject_add_topics", opts),
   mentorPlanGroupCreate: (opts: { planId: string; subplanId: string; title: string }) => call<{ plan: import("./types").MentorPlan; group: import("./planAreas").AreaGroup }>("mentor_plan_group_create", opts),
   mentorPlanGroupRename: (opts: { planId: string; subplanId: string; groupId: string; title: string }) => call<{ plan: import("./types").MentorPlan; group: import("./planAreas").AreaGroup }>("mentor_plan_group_rename", opts),
@@ -946,8 +954,8 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     if (typeof window !== "undefined" && window.nv?.onCaptureDone) return window.nv.onCaptureDone(cb);
     return () => undefined;
   },
-  /** El contenido de la vault cambió fuera de la app: las cachés ya se limpiaron; la interfaz solo vuelve a leer. */
-  onVaultContentChanged: (cb: () => void): (() => void) => {
+  /** Los cambios de planes solo necesitan refrescar el Mentor. */
+  onVaultContentChanged: (cb: (plansOnly: boolean) => void): (() => void) => {
     if (typeof window !== "undefined" && window.nv?.onVaultContentChanged) return window.nv.onVaultContentChanged(cb);
     return () => undefined;
   },

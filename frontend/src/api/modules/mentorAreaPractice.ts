@@ -16,6 +16,7 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 import { parseExercise } from "../../core/practice/exerciseNote.js";
 import { bindDailyProject } from "../../core/mentor/dailyProjectRepo.js";
+import { dailyFoundationStatus, prepareDailyRepository } from "../../core/mentor/practiceFoundation.js";
 import { ensureKataWorkspace } from "../../core/practice/kataWorkspace.js";
 import { planChain } from "../../lib/planChain.js";
 import { buildSchedule, progressPlan } from "../../lib/planSchedule.js";
@@ -45,6 +46,7 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
     return {
       today: hooks.today(),
       ppReady: !!ppDir,
+      foundation: dailyFoundationStatus(app.root, plan),
       /** ruta de `programming_practice` en la vault (para abrir un kata: `<ppBase>/<área>/katas/<archivo>`) */
       ppBase: ppDir ? app.rel(ppDir).replace(/\\/g, "/") : "",
       areas: deriveAreaPractice({
@@ -57,6 +59,10 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
     };
   };
   return {
+    mentor_daily_repository_prepare(opts: unknown) {
+      const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, unknown>;
+      return prepareDailyRepository(app.root, planOf(o), String(o.folder ?? ""));
+    },
     mentor_area_practice(opts: unknown) {
       return viewOf(planOf(opts));
     },
@@ -110,6 +116,8 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
     mentor_area_kata_open(opts: unknown) {
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, any>;
       const plan = planOf(o);
+      const foundation = dailyFoundationStatus(app.root, plan);
+      if (!foundation.ready) throw new ApiError(foundation.reason);
       const areaId = String(o.areaId ?? "");
       if (!isPracticeAreaId(areaId) || !practiceAreasOf(plan).some((a) => a.areaId === areaId)) throw new ApiError("Esa área no está en el plan.");
       const ppDir = ppAreaDir(app.root);
@@ -139,7 +147,7 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
       if (r.failed.length && !r.created.length && !r.skipped.length) throw new ApiError(`No se pudo crear el kata: ${r.failed[0]!.reason}`);
       const chain = planChain(plan as never, buildSchedule(progressPlan(plan as never, { today: hooks.today() })));
       const contains = (m: (typeof chain.months)[number]) => m.weeks.some((w) => found.date >= w.start && found.date <= w.end);
-      const month = chain.months.find(contains) ?? planChain(plan as never, buildSchedule(plan as never)).months.find(contains);
+      const month = chain.months.find(contains) ?? planChain(plan as never, buildSchedule(plan as never)).months.find(contains) ?? (foundation.required ? { id: `m-${found.date.slice(0, 7)}`, title: `Práctica ${found.date.slice(0, 7)}` } : undefined);
       let projectRepo: string | null = null;
       let projectWarning = "";
       try {
@@ -154,6 +162,9 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
         }
       } catch (e) { projectWarning = `No se pudo preparar el repositorio del proyecto: ${(e as Error).message}`; }
       if (!month) projectWarning = "Esta práctica no tiene un proyecto mensual asociado en la planificación.";
+      if (foundation.required && !projectRepo) {
+        throw new ApiError(projectWarning || "No se pudo vincular el espacio de trabajo del kata al repositorio de práctica.");
+      }
       return { rel, created: r.created.includes(found.rel), date: found.date, projectRepo, projectWarning };
     },
 

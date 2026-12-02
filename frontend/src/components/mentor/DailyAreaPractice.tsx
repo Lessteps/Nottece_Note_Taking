@@ -17,6 +17,8 @@ import { AreaPracticeBlock } from "./AreaPracticeBlock";
 import { DailyPracticeMap } from "./DailyPracticeMap";
 import { ProgressBar } from "./parts";
 import { usePersistedNav } from "../../store/navState";
+import { openRunView, runAreaTab } from "./mentorNav";
+import { RepositoryPreparation } from "./RepositoryPreparation";
 
 export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { plan: MentorPlan; data: Loaded; m: AgendaModel; practice: AreaPracticeState; onProjects: () => void }) {
   const [selected, setSelected] = useState("");
@@ -136,10 +138,11 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
 
   const dates = area ? areaKataDates(plan, area.areaId) : [];
   const openKata = async (date: string, areaId = area?.areaId) => {
+    const origin = useApp.getState().activeTabId;
     if (!areaId) return;
     try {
       const result = await api.mentorAreaKataOpen(plan.id, areaId, date);
-      await useApp.getState().openNote(result.rel);
+      await useApp.getState().openNote(result.rel, { focusIfTabId: origin });
       if (result.projectWarning) toast("error", result.projectWarning);
       else if (result.projectRepo) toast("info", `Repositorio mensual: ${result.projectRepo}`);
     } catch (error) { toast("error", (error as Error).message || "No se pudo abrir el reto."); }
@@ -160,6 +163,38 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
       toast("error", (err as Error).message || "No se pudo añadir el mes.");
     }
   };
+
+  const foundation = practice.data?.foundation;
+  if (foundation?.required && !foundation.ready) {
+    const refreshStatus = async () => {
+      try {
+        const result = await api.mentorPlanGet(plan.id);
+        if (result.loading) { toast("info", "El índice de estudio aún se está cargando; inténtalo de nuevo en un momento."); return; }
+        practice.reload();
+      } catch (error) { toast("error", (error as Error).message || "No se pudo actualizar el avance."); }
+    };
+    const prepare = async () => {
+      try {
+        const picked = await api.pickFolder();
+        if (!picked.path) return;
+        await api.mentorDailyRepositoryPrepare(plan.id, picked.path);
+        practice.reload();
+        toast("info", "Repositorio de práctica preparado.");
+      } catch (error) { toast("error", (error as Error).message || "No se pudo preparar el repositorio."); }
+    };
+    return <section className="mx-auto w-full max-w-4xl space-y-4 p-5" data-testid="daily-foundation-required">
+      <h1 className="text-2xl font-bold">Prepara tu práctica diaria</h1>
+      <p className="text-dim">{foundation.reason} Las prácticas de los temas siguen disponibles.</p>
+      <p className="text-sm">Fundamentos: {foundation.total - foundation.remaining.length} de {foundation.total} completados.</p>
+      {foundation.remaining.length > 0 && <ul className="list-disc pl-5 text-sm">{foundation.remaining.map((title) => <li key={title}>{title}</li>)}</ul>}
+      <div className="flex flex-wrap gap-2">
+        {foundation.subplanId && <button type="button" onClick={() => openRunView(plan.id, runAreaTab(foundation.subplanId!))} className="rounded-lg border border-line px-3 py-2">Abrir Software Engineering</button>}
+        <button type="button" onClick={() => void refreshStatus()} className="rounded-lg border border-line px-3 py-2">Actualizar estado</button>
+      </div>
+      {foundation.total > 0 && foundation.remaining.length === 0 && <RepositoryPreparation key={plan.id} onPrepare={prepare} />}
+      <p className="text-sm text-dim">Al seleccionar una carpeta se inicia Git si hace falta y se preparan docs, src y tests; no se sobrescriben archivos existentes.</p>
+    </section>;
+  }
 
   if (view === "interactiva" && areas.length > 0) {
     return (

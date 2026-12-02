@@ -76,6 +76,8 @@ export interface NoteFacts {
   path: string;
   rel: string;
   frontmatter: Record<string, any>;
+  /** Last modified timestamp in ms, captured during the scan's stat call. */
+  mtimeMs?: number;
 }
 
 export class VaultScan {
@@ -200,12 +202,69 @@ export function exerciseRef(
 type CacheStamp = [number, number]; // [mtimeMs, size]
 type CacheEntry = [Record<string, any>, string]; // [frontmatter, textIfCards]
 const _cache = new Map<string, [CacheStamp, CacheEntry]>();
+const _diskHydrated = new Set<string>();
+const DISK_CACHE_MIN_NOTES = 200;
 
 export function clearExerciseIndexCache(): void {
   _cache.clear();
+  _diskHydrated.clear();
 }
 
-async function _readAsync(filePath: string): Promise<CacheEntry | null> {
+function diskCachePath(resolvedRoot: string): string {
+  return path.join(resolvedRoot, ".notevault", "cache", "exercise_index_v1.json");
+}
+
+async function hydrateDiskCache(resolvedRoot: string): Promise<void> {
+  if (_diskHydrated.has(resolvedRoot)) return;
+  _diskHydrated.add(resolvedRoot);
+  try {
+    const raw = await fs.promises.readFile(diskCachePath(resolvedRoot), "utf-8");
+    const parsed = JSON.parse(raw) as { v?: number; entries?: Record<string, [number, number, Record<string, any>, boolean]> };
+    if (parsed?.v !== 1 || !parsed.entries || typeof parsed.entries !== "object") return;
+    for (const [filePath, row] of Object.entries(parsed.entries)) {
+      if (!Array.isArray(row) || row.length < 4) continue;
+      const [mtimeMs, size, fm, hasCards] = row;
+      // Only hydrate notes without cards (card notes need their full text loaded on demand).
+      if (hasCards || _cache.has(filePath)) continue;
+      _cache.set(filePath, [[mtimeMs, size], [fm && typeof fm === "object" ? fm : {}, ""]]);
+    }
+  } catch {
+    /* missing or corrupt cache: fall back to normal scan */
+  }
+}
+
+function persistDiskCacheSoon(resolvedRoot: string, scannedPaths: readonly string[]): void {
+  if (scannedPaths.length < DISK_CACHE_MIN_NOTES) return;
+  const entries: Record<string, [number, number, Record<string, any>, boolean]> = {};
+  for (const p of scannedPaths) {
+    const abs = path.resolve(p);
+    const hit = _cache.get(abs);
+    if (!hit) continue;
+    const [[mtimeMs, size], [fm, text]] = hit;
+    entries[abs] = [mtimeMs, size, fm, text.length > 0];
+  }
+  const file = diskCachePath(resolvedRoot);
+  void fs.promises
+    .mkdir(path.dirname(file), { recursive: true })
+    .then(() => fs.promises.writeFile(file, JSON.stringify({ v: 1, entries }), "utf-8"))
+    .catch(() => {
+      /* read-only vault or transient I/O error: cache is optional */
+    });
+}
+
+function extractFrontmatterFast(text: string): Record<string, any> {
+  if (!text.startsWith("---")) return {};
+  try {
+    const end = text.indexOf("\n---", 3);
+    const head = end >= 0 ? text.slice(0, end + 6) : text.slice(0, 8192);
+    const [data] = parseFrontmatter(head);
+    return typeof data === "object" && data !== null ? (data as Record<string, any>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function _readAsync(filePath: string): Promise<{ entry: CacheEntry; mtimeMs: number; missed: boolean } | null> {
   let st: fs.Stats;
   try {
     st = await fs.promises.stat(filePath);
@@ -215,7 +274,7 @@ async function _readAsync(filePath: string): Promise<CacheEntry | null> {
   const stamp: CacheStamp = [st.mtimeMs, st.size];
   const hit = _cache.get(filePath);
   if (hit && hit[0][0] === stamp[0] && hit[0][1] === stamp[1]) {
-    return hit[1];
+    return { entry: hit[1], mtimeMs: st.mtimeMs, missed: false };
   }
 
   let text: string;
@@ -225,23 +284,11 @@ async function _readAsync(filePath: string): Promise<CacheEntry | null> {
     return null;
   }
 
-  let fm: Record<string, any> = {};
-  if (text.startsWith("---")) {
-    try {
-      const [data] = parseFrontmatter(text);
-      fm = (data as Record<string, any>) || {};
-    } catch {
-      fm = {};
-    }
-  }
-
+  const fm = extractFrontmatterFast(text);
   const hasCards = _CARDS_RE.test(text);
-  const entry: CacheEntry = [
-    typeof fm === "object" && fm !== null ? fm : {},
-    hasCards ? text : "",
-  ];
+  const entry: CacheEntry = [fm, hasCards ? text : ""];
   _cache.set(filePath, [stamp, entry]);
-  return entry;
+  return { entry, mtimeMs: st.mtimeMs, missed: true };
 }
 
 /**
@@ -249,7 +296,7 @@ async function _readAsync(filePath: string): Promise<CacheEntry | null> {
  * `fs.promises` runs on libuv's worker pool, keeping Electron's main thread responsive
  * without paying Windows' 15.6ms `setTimeout(0)` timer penalty per batch.
  */
-export async function warmNoteCache(paths: Iterable<string>, batch = 64): Promise<number> {
+export async function warmNoteCache(paths: Iterable<string>, batch = 128): Promise<number> {
   const list = Array.isArray(paths) ? paths : Array.from(paths);
   let read = 0;
   for (let i = 0; i < list.length; i += batch) {
@@ -264,24 +311,29 @@ export async function warmNoteCache(paths: Iterable<string>, batch = 64): Promis
 export async function scanVaultAsync(
   vaultRoot: string,
   paths: Iterable<string>,
-  batch = 64
+  batch = 128
 ): Promise<VaultScan> {
   const resolvedRoot = path.resolve(vaultRoot);
   const scan = new VaultScan();
   const list = Array.isArray(paths) ? paths : Array.from(paths);
+  if (list.length >= DISK_CACHE_MIN_NOTES) {
+    await hydrateDiskCache(resolvedRoot);
+  }
+  let dirty = false;
 
   for (let i = 0; i < list.length; i += batch) {
     const chunk = list.slice(i, i + batch);
     const entries = await Promise.all(
       chunk.map(async (p) => {
         const absPath = path.resolve(p);
-        const entry = await _readAsync(absPath);
-        return entry ? { absPath, entry } : null;
+        const res = await _readAsync(absPath);
+        return res ? { absPath, ...res } : null;
       })
     );
     for (const item of entries) {
       if (!item) continue;
-      const { absPath, entry } = item;
+      if (item.missed) dirty = true;
+      const { absPath, entry, mtimeMs } = item;
       const [fm, text] = entry;
       const rel = (() => {
         try {
@@ -290,7 +342,7 @@ export async function scanVaultAsync(
           return absPath.replace(/\\/g, "/");
         }
       })();
-      scan.notes.push({ path: absPath, rel, frontmatter: fm });
+      scan.notes.push({ path: absPath, rel, frontmatter: fm, mtimeMs });
       if (isPracticeFrontmatter(fm)) {
         if (!isTrue(fm.archived)) scan.exercises.push(exerciseRef(absPath, resolvedRoot, fm));
       } else if (text) {
@@ -310,10 +362,11 @@ export async function scanVaultAsync(
 
   scan.exercises.sort((a, b) => a.rel.toLowerCase().localeCompare(b.rel.toLowerCase()));
   scan.card_notes.sort((a, b) => a.rel.toLowerCase().localeCompare(b.rel.toLowerCase()));
+  if (dirty) persistDiskCacheSoon(resolvedRoot, list);
   return scan;
 }
 
-function _read(filePath: string): CacheEntry | null {
+function _read(filePath: string): { entry: CacheEntry; mtimeMs: number } | null {
   let st: fs.Stats;
   try {
     st = fs.statSync(filePath);
@@ -323,7 +376,7 @@ function _read(filePath: string): CacheEntry | null {
   const stamp: CacheStamp = [st.mtimeMs, st.size];
   const hit = _cache.get(filePath);
   if (hit && hit[0][0] === stamp[0] && hit[0][1] === stamp[1]) {
-    return hit[1];
+    return { entry: hit[1], mtimeMs: st.mtimeMs };
   }
 
   let text: string;
@@ -333,23 +386,11 @@ function _read(filePath: string): CacheEntry | null {
     return null;
   }
 
-  let fm: Record<string, any> = {};
-  if (text.startsWith("---")) {
-    try {
-      const [data] = parseFrontmatter(text);
-      fm = (data as Record<string, any>) || {};
-    } catch {
-      fm = {};
-    }
-  }
-
+  const fm = extractFrontmatterFast(text);
   const hasCards = _CARDS_RE.test(text);
-  const entry: CacheEntry = [
-    typeof fm === "object" && fm !== null ? fm : {},
-    hasCards ? text : "",
-  ];
+  const entry: CacheEntry = [fm, hasCards ? text : ""];
   _cache.set(filePath, [stamp, entry]);
-  return entry;
+  return { entry, mtimeMs: st.mtimeMs };
 }
 
 export function scanVault(vaultRoot: string, paths: Iterable<string>): VaultScan {
@@ -358,9 +399,10 @@ export function scanVault(vaultRoot: string, paths: Iterable<string>): VaultScan
 
   for (const p of paths) {
     const absPath = path.resolve(p);
-    const entry = _read(absPath);
-    if (!entry) continue;
+    const res = _read(absPath);
+    if (!res) continue;
 
+    const { entry, mtimeMs } = res;
     const [fm, text] = entry;
     const rel = (() => {
       try {
@@ -369,7 +411,7 @@ export function scanVault(vaultRoot: string, paths: Iterable<string>): VaultScan
         return absPath.replace(/\\/g, "/");
       }
     })();
-    scan.notes.push({ path: absPath, rel, frontmatter: fm });
+    scan.notes.push({ path: absPath, rel, frontmatter: fm, mtimeMs });
     if (isPracticeFrontmatter(fm)) {
       if (!isTrue(fm.archived)) scan.exercises.push(exerciseRef(absPath, resolvedRoot, fm));
     } else if (text) {

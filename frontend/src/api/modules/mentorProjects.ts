@@ -11,8 +11,15 @@ import * as path from "node:path";
 import { ApiError } from "../../core/errors.js";
 import { PLAN_ID_RE, PlanStore, type Plan } from "../../core/mentor/plan.js";
 import { areaDirs, areaReadme, projectFiles, projectFolderName, routeDirName, routeReadme, sanitizeProject, type AreaRef, type ProjectKind, type ProjectListArea, type ProjectListItem } from "../../lib/projectTemplates.js";
+import { createDailyWorkdir, dailyFoundationStatus, resolveDailyWorkdir } from "../../core/mentor/practiceFoundation.js";
 import { orderedAreas } from "../../lib/planTopicsByArea.js";
 import type { AppState } from "../appState.js";
+
+// La numeración histórica de carpetas no debe cambiar al añadir el área previa de estudio.
+function projectAreas(plan: Plan) {
+  const areas = orderedAreas(plan);
+  return [...areas.filter((a) => a.areaId !== "software-engineering"), ...areas.filter((a) => a.areaId === "software-engineering")];
+}
 
 export interface ProjectResult {
   areaKey: string;
@@ -22,6 +29,8 @@ export interface ProjectResult {
   readme: string;
   created: string[];
   existed: string[];
+  /** Carpeta para código, relativa al repositorio vinculado; la planificación permanece en la vault. */
+  repoDir?: string;
 }
 
 /**
@@ -34,7 +43,7 @@ export function dailyProjectDoneOf(root: string, plan: Plan): Record<string, str
     const space = plan.subplans.flatMap((s) => s.topics)[0]?.folder.split("/")[0] ?? "Programación";
     const base = `${space}/Mentor/${routeDirName(plan.name ?? "", plan.id)}`;
     const abs = path.resolve(root);
-    orderedAreas(plan).forEach((a, i) => {
+    projectAreas(plan).forEach((a, i) => {
       const d = areaDirs(i, a.area);
       const dir = path.resolve(abs, ...`${base}/${d.dir}/${d.kinds.daily}`.split("/"));
       if (!dir.startsWith(abs + path.sep) || !fs.existsSync(dir)) return;
@@ -104,11 +113,20 @@ export function mentorProjectsApi(app: AppState) {
   };
 
   return {
+    async mentor_daily_workdir_reveal(opts: unknown) {
+      const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, unknown>;
+      const folder = resolveDailyWorkdir(app.root, planOf(o), String(o.dir ?? ""));
+      const electron = require("electron") as { shell?: { openPath(p: string): Promise<string> } };
+      if (!electron?.shell) throw new ApiError("Solo disponible en la app de escritorio.");
+      const error = await electron.shell.openPath(folder);
+      if (error) throw new ApiError(error);
+      return { ok: true };
+    },
     /** Lo que ya hay en disco bajo la carpeta de la ruta: áreas → tipos → proyectos con su avance (casillas marcadas). No escribe nada. */
     mentor_projects_list(opts: unknown) {
       const plan = planOf(opts);
       const space = plan.subplans.flatMap((s) => s.topics)[0]?.folder.split("/")[0] ?? "Programación";
-      const areas = orderedAreas(plan).map((a) => ({ key: a.areaId ?? a.subplanId, name: a.area }));
+      const areas = projectAreas(plan).map((a) => ({ key: a.areaId ?? a.subplanId, name: a.area }));
       const route = routeDirName(plan.name ?? "", plan.id);
       const base = `${space}/Mentor/${route}`;
       const exists = fs.existsSync(abs(base));
@@ -135,8 +153,14 @@ export function mentorProjectsApi(app: AppState) {
     mentor_projects_scaffold(opts: unknown) {
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, any>;
       const plan = planOf(o);
+      let dailyRepoRequired = false;
+      if (o.project?.kind === "daily") {
+        const foundation = dailyFoundationStatus(app.root, plan);
+        if (!foundation.ready) throw new ApiError(foundation.reason);
+        dailyRepoRequired = foundation.required;
+      }
       const space = plan.subplans.flatMap((s) => s.topics)[0]?.folder.split("/")[0] ?? "Programación";
-      const areas: AreaRef[] = orderedAreas(plan).map((a) => ({ key: a.areaId ?? a.subplanId, name: a.area }));
+      const areas: AreaRef[] = projectAreas(plan).map((a) => ({ key: a.areaId ?? a.subplanId, name: a.area }));
       const route = routeDirName(plan.name ?? "", plan.id);
       const base = `${space}/Mentor/${route}`;
       const skeleton: string[] = [];
@@ -174,6 +198,9 @@ export function mentorProjectsApi(app: AppState) {
           const d = areaDirs(i, area.name);
           const dir = `${base}/${d.dir}/${d.kinds[proj.kind]}/${projectFolderName(proj)}`;
           const res: ProjectResult = { areaKey: key, area: area.name, dir, readme: `${dir}/README.md`, created: [], existed: [] };
+          if (dailyRepoRequired && proj.kind === "daily") {
+            res.repoDir = createDailyWorkdir(app.root, plan, { date: proj.date ?? "", areaKey: key, title: proj.title, description: proj.description, vaultNotes: dir });
+          }
           for (const f of projectFiles(proj)) (writeNew(`${dir}/${f.name}`, f.text) ? res.created : res.existed).push(`${dir}/${f.name}`);
           created.push(...res.created);
           existed.push(...res.existed);

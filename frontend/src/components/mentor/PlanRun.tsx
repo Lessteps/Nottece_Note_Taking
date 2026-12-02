@@ -45,7 +45,7 @@ import { InteractiveRoute } from "./InteractiveRoute";
 import { AreaFolds, CatchUpCard, FocusCard, foldItemOf, ReviewIntervals, UpcomingCard, type FoldItem, type LateArea } from "./PlanRunGeneral";
 import { SectionHeading } from "./planKit";
 import { DAY_LONG, openAgendaAt, type Loaded } from "./planShared";
-import { hasBasesRoute as planHasBasesRoute, RUN_TAB_GENERAL, RUN_TAB_RECORDS, runAreaTab, runAreaInteractiveTab, runAreaInformativeTab, runTabKey } from "./mentorNav";
+import { hasBasesRoute as planHasBasesRoute, RUN_TAB_GENERAL, RUN_TAB_INTERACTIVE, RUN_TAB_RECORDS, runAreaTab, runAreaInteractiveTab, runAreaInformativeTab, runTabKey } from "./mentorNav";
 import { PlanRecords } from "./PlanRecords";
 import { DailyAreaPractice } from "./DailyAreaPractice";
 
@@ -179,7 +179,7 @@ export function PlanRun({ data, plan }: { data: Loaded; plan: MentorPlan }) {
   const hasBasesRoute = planHasBasesRoute(plan);
   // la vista de la Ejecución la elige la barra lateral (ítems de `ejecucionLinks`) y se recuerda por plan
   const [tabSel, setTabSel] = usePersistedNav<string>(runTabKey(plan.id), RUN_TAB_GENERAL);
-  const tab = tabSel === RUN_TAB_GENERAL || tabSel === RUN_TAB_RECORDS || tabSel === "practicas-diarias" || tabSel === "proyectos" || (tabSel === "bases" && (basesRows.length > 0 || hasBasesRoute)) || areaList.some((a) => [runAreaTab(a.subplanId), runAreaInteractiveTab(a.subplanId), runAreaInformativeTab(a.subplanId)].includes(tabSel)) ? tabSel : RUN_TAB_GENERAL;
+  const tab = tabSel === RUN_TAB_GENERAL || tabSel === RUN_TAB_INTERACTIVE || tabSel === RUN_TAB_RECORDS || tabSel === "practicas-diarias" || tabSel === "proyectos" || (tabSel === "bases" && (basesRows.length > 0 || hasBasesRoute)) || areaList.some((a) => [runAreaTab(a.subplanId), runAreaInteractiveTab(a.subplanId), runAreaInformativeTab(a.subplanId)].includes(tabSel)) ? tabSel : RUN_TAB_GENERAL;
   const go = (id: string): void => setTabSel(id);
   const areaTab = tab.startsWith("area:") ? areaList.find((a) => [runAreaTab(a.subplanId), runAreaInteractiveTab(a.subplanId), runAreaInformativeTab(a.subplanId)].includes(tab)) : undefined;
   const isGeneral = tab === RUN_TAB_GENERAL;
@@ -368,6 +368,14 @@ export function PlanRun({ data, plan }: { data: Loaded; plan: MentorPlan }) {
   });
 
   if (tab === "practicas-diarias") return <DailyAreaPractice plan={plan} data={data} m={m} practice={ap} onProjects={() => go("proyectos")} />;
+
+  if (tab === RUN_TAB_INTERACTIVE) {
+    const routes = areaList.map((a) => ({ area: a.area, rows: areaRouteTopics(plan, a.subplanId).map(routeRowOf) }));
+    const bases = basesRouteTopics(plan).map(routeRowOf);
+    if (bases.length) routes.unshift({ area: "Bases", rows: bases });
+    const visibleRoutes = routes.filter((route) => route.rows.length > 0);
+    return <InteractiveRoute area="Todas las áreas" rows={visibleRoutes.flatMap((route) => route.rows)} routes={visibleRoutes} returnLabel="Volver a Hoy" onInformative={() => go(RUN_TAB_GENERAL)} />;
+  }
 
   if (areaTab && areaView && tab === runAreaInteractiveTab(areaTab.subplanId)) {
     const subplan = plan.subplans.find((s) => s.id === areaTab.subplanId);

@@ -16,6 +16,7 @@ export interface ScopeTopic {
   folder: string;
   title: string;
   group?: string;
+  route?: "core" | "optional" | "skipped";
 }
 
 const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

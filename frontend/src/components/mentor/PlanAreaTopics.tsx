@@ -42,6 +42,7 @@ import { TopicInsight } from "./TopicInsight";
 import { RegeneratePanel } from "./TopicRegenerate";
 import { AddToPlanDialog } from "./AddToPlanDialog";
 import { PlanReviewScreen } from "./PlanReviewScreen";
+import { topicFolderName } from "../../lib/topicFolderName";
 import type { PlanReview } from "../../lib/types";
 
 /** Una sub-barra de pestañas (botones con `aria-pressed`) con scroll horizontal, soporte de rueda de ratón y flechas de navegación si desborda. */
@@ -114,7 +115,7 @@ function TabBar<T extends { key: string; label: string; hint?: string; hintLabel
           type="button"
           aria-label="Desplazar pestañas hacia la izquierda"
           onClick={() => scrollByDelta(-200)}
-          className="absolute left-0 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/95 text-text shadow-md backdrop-blur hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="absolute left-0 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface text-text shadow-md hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <ChevronLeft size={14} aria-hidden />
         </button>
@@ -167,7 +168,7 @@ function TabBar<T extends { key: string; label: string; hint?: string; hintLabel
           type="button"
           aria-label="Desplazar pestañas hacia la derecha"
           onClick={() => scrollByDelta(200)}
-          className="absolute right-0 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/95 text-text shadow-md backdrop-blur hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="absolute right-0 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface text-text shadow-md hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <ChevronRight size={14} aria-hidden />
         </button>
@@ -275,8 +276,9 @@ function Mark({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 }
 
 const TITLE_W_KEY = "nv.areaTable.titleW";
-const TITLE_W_MIN = 220;
-const TITLE_W_MAX = 900;
+const TITLE_W_MIN = 260;
+const TITLE_W_MAX = 1200;
+const TITLE_W_DEFAULT = 440;
 const clampTitleW = (n: number): number => Math.min(TITLE_W_MAX, Math.max(TITLE_W_MIN, Math.round(n)));
 
 /** Ancho de la columna «Tema» (arrastrable, se recuerda en el navegador): el nombre del tema siempre se lee entero. */
@@ -284,9 +286,9 @@ function useTitleWidth(): [number, (n: number) => void, (e: React.PointerEvent<H
   const [w, setW] = useState<number>(() => {
     try {
       const v = Number(localStorage.getItem(TITLE_W_KEY));
-      return v ? clampTitleW(v) : 384;
+      return v ? clampTitleW(v) : TITLE_W_DEFAULT;
     } catch {
-      return 384;
+      return TITLE_W_DEFAULT;
     }
   });
   const set = (n: number): void => {
@@ -300,16 +302,25 @@ function useTitleWidth(): [number, (n: number) => void, (e: React.PointerEvent<H
   };
   const start = (e: React.PointerEvent<HTMLElement>): void => {
     e.preventDefault();
+    e.stopPropagation();
+    const target = e.currentTarget;
+    try { target.setPointerCapture(e.pointerId); } catch { /* opcional */ }
     const x0 = e.clientX;
     const w0 = w;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.cursor = "col-resize";
     const move = (ev: PointerEvent): void => setW(clampTitleW(w0 + ev.clientX - x0));
     const up = (ev: PointerEvent): void => {
+      document.body.style.cursor = prevCursor;
+      try { target.releasePointerCapture(ev.pointerId); } catch { /* opcional */ }
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       set(w0 + ev.clientX - x0);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
   return [w, set, start];
 }
@@ -330,6 +341,9 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
   // selección para el lote, filtro por estado, modo puente de la IA y la cola
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  // Render progresivo de filas: en áreas grandes (p. ej. Frontend con >600 temas) evita montar >30 000 nodos DOM al cambiar de pestaña.
+  const ROW_PAGE_SIZE = 60;
+  const [rowLimit, setRowLimit] = useState(ROW_PAGE_SIZE);
   const [asking, setAsking] = useState<BulkPlan | null>(null);
   const [genChain, setGenChain] = useState<AreaTopicRow[]>([]);
   const [missingBatch, setMissingBatch] = useState<AreaTopicRow[] | null>(null);
@@ -345,6 +359,8 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addTopicsOpen, setAddTopicsOpen] = useState(false);
   const [newTopicsText, setNewTopicsText] = useState("");
+  const [newTopicsParent, setNewTopicsParent] = useState("");
+  const [createNewFolders, setCreateNewFolders] = useState(false);
   const [addingTopics, setAddingTopics] = useState(false);
 
   useEffect(() => {
@@ -392,6 +408,16 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
   const selectedRows = useMemo(() => visible.filter((r) => selected.has(r.folder)), [visible, selected]);
   const allOn = visible.length > 0 && selectedRows.length === visible.length;
   const statusCounts = useMemo(() => new Map(STATUS_FILTERS.map((f) => [f.key, shown.filter((r) => matchesStatus(r, f.key)).length])), [shown]);
+  const renderedRows = useMemo(() => {
+    if (visible.length <= rowLimit) return visible;
+    const hlIdx = highlighted ? visible.findIndex((r) => r.folder === highlighted) : -1;
+    const end = hlIdx >= rowLimit ? hlIdx + 10 : rowLimit;
+    return visible.slice(0, end);
+  }, [visible, rowLimit, highlighted]);
+
+  useEffect(() => {
+    setRowLimit(ROW_PAGE_SIZE);
+  }, [active?.key, group?.id, statusFilter]);
 
   useEffect(() => {
     if (highlighted) {
@@ -445,9 +471,9 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
   };
   const createMissingBatch = async (): Promise<void> => {
     if (!missingBatch?.length || missingBusy) return;
-    const invalid = missingBatch.find((r) => !r.exists || !r.manifest || (r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch)));
+    const invalid = missingBatch.find((r) => r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch));
     if (invalid) {
-      useApp.getState().toast("error", `No se creó la tarea: «${invalid.title}» necesita ${!invalid.exists ? "crear la carpeta del tema" : !invalid.manifest ? "un manifiesto de práctica" : "revisar sus ejercicios desactualizados"}.`);
+      useApp.getState().toast("error", `No se creó la tarea: «${invalid.title}» necesita revisar sus ejercicios desactualizados.`);
       return;
     }
     setMissingBusy(true);
@@ -462,19 +488,42 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
 
   // «Agregar nuevos temas» + «Verificar metodología» del alcance donde estás (la asignatura, o el área si no hay asignaturas); arriba y abajo de la tabla
   const planReviewGroup = sub?.groups?.some((g) => g.id === group?.id) ? group?.id : undefined;
-  const planReviewTopics = (sub?.topics ?? []).filter((t) => t.route !== "skipped" && (!planReviewGroup || t.group === planReviewGroup)).map((t) => ({ folder: t.folder, title: t.title, group: t.group }));
+  // Usa el MISMO orden que la tabla (`shown`) para que el modal «Plan · <Asignatura>» y la tabla siempre coincidan al 100 %.
+  const planReviewTopics = useMemo(() => {
+    const raw = (sub?.topics ?? []).filter((t) => !planReviewGroup || t.group === planReviewGroup);
+    const byFolder = new Map(raw.map((t) => [t.folder, t] as const));
+    const ordered: Array<{ folder: string; title: string; group?: string; route?: "optional" | "skipped" }> = [];
+    const seen = new Set<string>();
+    for (const r of shown) {
+      const t = byFolder.get(r.folder);
+      if (!t || seen.has(t.folder)) continue;
+      seen.add(t.folder);
+      ordered.push({ folder: t.folder, title: t.title, group: t.group, route: t.route });
+    }
+    for (const t of raw) {
+      if (seen.has(t.folder)) continue;
+      seen.add(t.folder);
+      ordered.push({ folder: t.folder, title: t.title, group: t.group, route: t.route });
+    }
+    return ordered;
+  }, [sub, planReviewGroup, shown]);
+  const openAddTopics = (): void => {
+    const parents = new Set(shown.map((r) => r.folder.split("/").slice(0, -1).join("/")).filter(Boolean));
+    setNewTopicsParent(parents.size === 1 ? [...parents][0]! : "");
+    setAddTopicsOpen(true);
+  };
   const addTopicsBar = (testid: string) => (
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        onClick={() => setAddTopicsOpen(true)}
+        onClick={openAddTopics}
         className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-dashed border-accent/60 bg-accent-soft/20 px-3.5 py-1.5 text-[13.5px] font-medium text-accent-text transition-colors hover:border-accent hover:bg-accent-soft"
         data-testid={testid}
       >
         <Plus size={15} aria-hidden /> Agregar nuevos temas...
       </button>
 
-      {active && sub && <ScopePlanReview planId={plan.id} subplanId={sub.id} groupId={planReviewGroup} title={planReviewGroup && group ? group.title : active.area} objective={sub.objective} topics={planReviewTopics} plan={plan} />}
+      {active && sub && <ScopePlanReview planId={plan.id} subplanId={sub.id} groupId={planReviewGroup} title={planReviewGroup && group ? group.title : active.area} objective={sub.objective} topics={planReviewTopics} plan={plan} rows={areaRows} times={times} today={day} started={begun} onAddTopics={openAddTopics} onSetRoute={handleUpdateTopicRoute} onPlanUpdated={() => { useMentor.setState((st) => ({ planVersion: st.planVersion + 1 })); reload(); }} onMove={async (folder, move) => { await api.mentorPlanTopicUpdate({ planId: plan.id, subplanId: sub.id, folder, move }); useMentor.setState((st) => ({ planVersion: st.planVersion + 1 })); reload(); }} />}
     </div>
   );
 
@@ -545,29 +594,36 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
   };
 
   const handleAddTopicsToSubject = async (): Promise<void> => {
-    if (!sub || !newTopicsText.trim()) return;
+    if (!sub || !newTopicsText.trim() || !newTopicsParent.trim()) return;
     const lines = newTopicsText
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
     if (!lines.length) return;
+    const parent = newTopicsParent.trim().replace(/\\/g, "/").replace(/\/+$/, "");
+    if (parent.startsWith("/") || parent.split("/").some((part) => !part || part === "." || part === "..") || lines.some((title) => !topicFolderName(title))) {
+      useApp.getState().toast("error", "Indica una carpeta relativa válida y títulos que permitan crear una carpeta.");
+      return;
+    }
     setAddingTopics(true);
     try {
       const topics = lines.map((title) => ({
         title,
-        folder: `${sub.area}/${group?.id || "core"}/${title}`,
+        folder: `${parent}/${topicFolderName(title)}`,
         estMinutes: 45,
       }));
       const res = await api.mentorPlanSubjectAddTopics({
         planId: plan.id,
         subplanId: sub.id,
         groupId: group?.id || "core",
+        createFolders: createNewFolders,
         topics,
       });
       useApp.getState().toast("info", `Se agregaron ${res.added} temas a «${group?.title || "la asignatura"}»`);
       setNewTopicsText("");
       setAddTopicsOpen(false);
       useMentor.setState((st) => ({ planVersion: st.planVersion + 1 }));
+      useApp.getState().refreshTree();
       reload();
     } catch (err: any) {
       useApp.getState().toast("error", err?.message || "No se pudieron agregar los temas");
@@ -763,7 +819,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
           ) : (
             <>
             <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full min-w-[74rem] border-collapse text-left text-[14px]" data-testid="area-table">
+              <table className="w-max min-w-full border-collapse text-left text-[14px]" data-testid="area-table">
                 <caption className="sr-only">Temas de {active.area}{group.id ? `, grupo ${group.title}` : ""}</caption>
                 <thead className="bg-card text-[12.5px] uppercase tracking-wide text-faint">
                   <tr>
@@ -781,31 +837,34 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
                     </th>
                     {["Sem.", "Tema", "Avance", "Previsto", "Nota", "Mapa", ".practica", "Ejercicios", "Estado", "Regenerar", "Generar"].map((h) =>
                       h === "Tema" ? (
-                        <th key={h} scope="col" className="relative px-3 py-2 font-semibold" style={{ width: titleW, minWidth: titleW, maxWidth: titleW }}>
+                        <th key={h} scope="col" className="group/resize relative px-3 py-2 pr-4 font-semibold" style={{ width: titleW, minWidth: titleW, maxWidth: titleW }}>
                           {h}
                           <span
                             role="separator"
                             aria-orientation="vertical"
                             aria-label="Arrastra para cambiar el ancho de la columna Tema"
-                            title="Arrastra para cambiar el ancho"
+                            title="Arrastra para cambiar el ancho (doble clic para restablecer)"
                             tabIndex={0}
                             data-testid="topic-col-resize"
-                            className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none hover:bg-accent/40"
+                            className="absolute right-0 top-0 flex h-full w-3 cursor-col-resize touch-none select-none items-center justify-center hover:bg-accent/25"
                             onPointerDown={startTitleResize}
+                            onDoubleClick={() => setTitleWidth(TITLE_W_DEFAULT)}
                             onKeyDown={(e) => {
                               if (e.key === "ArrowRight") setTitleWidth(titleW + 24);
                               if (e.key === "ArrowLeft") setTitleWidth(titleW - 24);
                             }}
-                          />
+                          >
+                            <span className="h-4 w-[2px] rounded-full bg-line transition-colors group-hover/resize:bg-accent" aria-hidden />
+                          </span>
                         </th>
                       ) : (
-                        <th key={h} scope="col" className="px-3 py-2 font-semibold">{h}</th>
+                        <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">{h}</th>
                       ),
                     )}
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((r) => (
+                  {renderedRows.map((r) => (
                     <Fragment key={r.folder}>
                     <tr
                       ref={(el) => {
@@ -852,7 +911,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
                         </select>
                       </td>
                       <th scope="row" className="min-w-0 px-3 py-2 font-normal" style={{ width: titleW, minWidth: titleW, maxWidth: titleW }}>
-                        <span className="flex min-w-0 items-start gap-1">
+                        <div className="flex min-w-0 items-start gap-1.5">
                         <button
                           type="button"
                           className="mt-0.5 inline-grid h-6 w-6 flex-none place-items-center rounded-md text-dim hover:bg-hover hover:text-text"
@@ -863,28 +922,49 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
                         >
                           {openRows.has(r.folder) ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
                         </button>
-                        <span className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <TopicMenu folder={r.folder} title={r.title} trigger={<span className="block whitespace-normal break-words text-left" title={r.folder} data-testid="area-open">{r.title}</span>} className="font-semibold text-accent-text underline-offset-2 hover:underline" />{r.revisionAddedAt && <span className="ml-2 rounded-full border border-mint/40 bg-mint/10 px-2 py-0.5 text-[10px] font-semibold text-mint" title={`Añadido en la revisión ${r.revisionAddedAt}`}>Nuevo</span>}
-                            {sub && groups.length > 1 && (
-                              <select
-                                value={r.group || "core"}
-                                onChange={(e) => void handleSingleMove(r.folder, e.target.value)}
-                                title="Cambiar sub-asignatura de este tema"
-                                aria-label={`Sub-asignatura de ${r.title}`}
-                                data-testid={`select-group-${r.folder}`}
-                                className="rounded border border-line bg-card px-1 py-0.5 text-[11px] text-dim hover:border-accent hover:text-text cursor-pointer"
-                              >
-                                {groups.filter((g) => g.id !== "" && g.id !== "__otros").map((g) => (
-                                  <option key={g.id} value={g.id}>{g.title}</option>
-                                ))}
-                              </select>
-                            )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="min-w-0">
+                            <TopicMenu
+                              folder={r.folder}
+                              title={r.title}
+                              trigger={
+                                <span className="block whitespace-normal [overflow-wrap:anywhere] text-left leading-snug" title={r.folder} data-testid="area-open">
+                                  {r.title}
+                                </span>
+                              }
+                              className="block max-w-full font-semibold text-accent-text underline-offset-2 hover:underline"
+                            />
                           </div>
-                          {!r.exists && <span className="block text-[12.5px] text-faint">Aún no existe en la vault</span>}
+                          {(r.revisionAddedAt || (sub && groups.length > 1) || !r.exists) && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {r.revisionAddedAt && (
+                                <span
+                                  className="inline-flex flex-none rounded-full border border-mint/40 bg-mint/10 px-2 py-0.5 text-[10px] font-semibold text-mint"
+                                  title={`Añadido en la revisión ${r.revisionAddedAt}`}
+                                >
+                                  Nuevo
+                                </span>
+                              )}
+                              {sub && groups.length > 1 && (
+                                <select
+                                  value={r.group || "core"}
+                                  onChange={(e) => void handleSingleMove(r.folder, e.target.value)}
+                                  title="Cambiar sub-asignatura de este tema"
+                                  aria-label={`Sub-asignatura de ${r.title}`}
+                                  data-testid={`select-group-${r.folder}`}
+                                  className="max-w-full rounded border border-line bg-card px-1.5 py-0.5 text-[11px] text-dim hover:border-accent hover:text-text cursor-pointer"
+                                >
+                                  {groups.filter((g) => g.id !== "" && g.id !== "__otros").map((g) => (
+                                    <option key={g.id} value={g.id}>{g.title}</option>
+                                  ))}
+                                </select>
+                              )}
+                              {!r.exists && <span className="text-[12px] text-faint">Aún no existe en la vault</span>}
+                            </div>
+                          )}
                           <OutdatedButtons row={r} busy={queueBusy} onAsk={(w, row) => ask(w, [row])} />
-                        </span>
-                        </span>
+                        </div>
+                        </div>
                       </th>
                       <td className="px-3 py-2"><Ring pct={progress?.get(r.folder) ?? 0} done={r.completed} /></td>
                       <td className="px-3 py-2">{(() => { const t = timeTagOf(times.get(r.folder), r.completed, day, begun); return t && t.status !== "done" ? <TimeChip time={t} /> : <span className="text-dim">—</span>; })()}</td>
@@ -942,6 +1022,19 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
                 </tbody>
               </table>
             </div>
+            {renderedRows.length < visible.length && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2" data-testid="area-rows-more">
+                <span className="text-[13px] text-dim">
+                  Mostrando {renderedRows.length} de {visible.length} temas
+                </span>
+                <GhostButton onClick={() => setRowLimit((n) => n + ROW_PAGE_SIZE)}>
+                  Mostrar {Math.min(ROW_PAGE_SIZE, visible.length - renderedRows.length)} más
+                </GhostButton>
+                <GhostButton onClick={() => setRowLimit(visible.length)}>
+                  Mostrar todos ({visible.length})
+                </GhostButton>
+              </div>
+            )}
             </>
           )}
         </>
@@ -949,7 +1042,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
 
       {missingBatch && (
         <Modal title="Generar y actualizar temas seleccionados" onClose={() => { setMissingBatch(null); setMissingHandoff(null); }} width={760} footer={<><GhostButton onClick={() => { setMissingBatch(null); setMissingHandoff(null); }}>Cerrar</GhostButton>{!missingHandoff && <GhostButton disabled={missingBusy || missingBatch.some(isOutdated)} title={missingBatch.some(isOutdated) ? "La IA de la app todavía no actualiza piezas desactualizadas en este flujo" : undefined} onClick={() => { setGenChain(missingBatch); setMissingBatch(null); }} data-testid="batch-missing-internal">Usar IA de la app</GhostButton>}{!missingHandoff && <PrimaryButton disabled={missingBusy} onClick={() => void createMissingBatch()} data-testid="batch-missing-create">{missingBusy ? "Creando…" : "Crear prompt para todos"}</PrimaryButton>}</>}>
-          {missingHandoff ? <RegenHandoffPanel handoff={handoffs[missingHandoff.id] ?? missingHandoff} /> : <div data-testid="batch-missing-review" className="space-y-2"><p>Se creará una sola tarea con las piezas indicadas para cada tema. Los ejercicios existentes se conservan.</p><ul className="list-disc pl-5">{missingBatch.map((r) => <li key={r.folder}>{r.title}: {missingSteps(r).join(", ") || "revisar"}{(!r.exists || !r.manifest || (r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch))) && " — requiere revisión antes de crear la tarea"}</li>)}</ul></div>}
+          {missingHandoff ? <RegenHandoffPanel handoff={handoffs[missingHandoff.id] ?? missingHandoff} /> : <div data-testid="batch-missing-review" className="space-y-2"><p>Se creará una sola tarea con las piezas indicadas para cada tema (incluidos los temas todavía no creados en la bóveda). Los ejercicios existentes se conservan.</p><ul className="list-disc pl-5">{missingBatch.map((r) => <li key={r.folder}>{r.title}: {missingSteps(r).join(", ") || "revisar"}{!r.exists && " (se creará la carpeta al validar)"}{(r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch)) && " — requiere revisión antes de crear la tarea"}</li>)}</ul></div>}
         </Modal>
       )}
       {asking && <BulkConfirm plan={asking} onCancel={() => setAsking(null)} onConfirm={confirmBulk} />}
@@ -1009,6 +1102,13 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
               <p className="mt-1 text-[12.5px] text-faint">Si es una materia de patrones (HTML, CSS, funciones…), añade <strong>un tema por elemento, propiedad o función</strong>, no uno que los junte todos. «Verificar metodología» te dice cuáles faltan.</p>
             </section>
 
+            <Field label="Carpeta de la asignatura (relativa a la bóveda)">
+              <input value={newTopicsParent} onChange={(e) => setNewTopicsParent(e.target.value)} placeholder="Programación/2.1 Python" className={input} />
+            </Field>
+            <label className="flex items-center gap-2 text-xs text-dim cursor-pointer">
+              <input type="checkbox" checked={createNewFolders} onChange={(e) => setCreateNewFolders(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--nv-accent)]" />
+              Crear carpetas vacías en la bóveda ahora (si lo dejas desmarcado, los temas entran al plan como pendientes por generar)
+            </label>
             <Field label="Títulos de los temas (uno por línea)">
               <textarea
                 value={newTopicsText}
@@ -1024,7 +1124,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
               <GhostButton onClick={() => setAddTopicsOpen(false)}>Cancelar</GhostButton>
               <PrimaryButton
                 onClick={handleAddTopicsToSubject}
-                disabled={addingTopics || !newTopicsText.trim()}
+                disabled={addingTopics || !newTopicsText.trim() || !newTopicsParent.trim()}
                 data-testid="btn-confirm-add-topics"
               >
                 {addingTopics ? "Agregando…" : "Agregar temas"}

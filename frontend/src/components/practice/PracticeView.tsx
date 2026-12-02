@@ -12,6 +12,7 @@ import { display, initialTimer, tick, type TimerState } from "../../lib/practice
 import { DEFAULT_CODE, useCodePanel } from "../../store/codePanel";
 import type { PracticeExercise, PracticeGraded, PracticeWaiting } from "../../lib/types";
 import { useApp, type OpenNote } from "../../store/app";
+import { useRouteReview } from "../../store/routeReview";
 import { cn, confirmAction } from "../ui";
 import { useStudyVersion } from "../study/StudyPanel";
 import { AudioClip } from "./AudioClip";
@@ -46,6 +47,7 @@ const PLACEHOLDERS: Record<string, string> = {
 
 export function PracticeView({ note }: { note: OpenNote }) {
   const toast = useApp((s) => s.toast);
+  const reviewMode = useRouteReview((s) => s.enabled);
   const [ex, setEx] = useState<PracticeExercise | null>(null);
   const [error, setError] = useState("");
   const [answer, setAnswer] = useState("");
@@ -354,6 +356,7 @@ export function PracticeView({ note }: { note: OpenNote }) {
   return (
     <div className="h-full overflow-y-auto nv-practice-view">
       <div className={cn("mx-auto flex min-w-0 flex-col gap-4 py-4 w-full", isWideLayout ? "max-w-7xl px-3 sm:px-6 lg:px-8" : "max-w-[860px] px-3 sm:px-6")}>
+        {reviewMode && <p role="status" className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-[13px] text-text">Modo editor activo: abrir este ejercicio no cambia el avance. Las respuestas, entregas y calificaciones sí se guardan.</p>}
         <header className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1">
             <h1 className="break-words text-[22px] font-bold tracking-tight text-text">{ex.title}</h1>

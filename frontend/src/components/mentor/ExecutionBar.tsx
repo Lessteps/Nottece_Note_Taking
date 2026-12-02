@@ -79,7 +79,7 @@ export function ExecutionBar({ planId, onOpenPlan }: { planId: string; /** lleva
   const colour = st.status === "failed" ? "var(--nv-danger)" : st.status === "done" ? "var(--nv-mint)" : st.status === "paused" ? "var(--nv-warn)" : "var(--nv-accent)";
   const btn = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[13.5px] text-dim hover:bg-hover hover:text-text disabled:opacity-50";
   return (
-    <div className="sticky bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur @3xl:px-6" role="region" aria-label="Progreso de la ejecución del plan" data-testid="exec-bar">
+    <div className="sticky bottom-0 z-30 border-t border-line bg-surface px-4 py-2.5 @3xl:px-6" role="region" aria-label="Progreso de la ejecución del plan" data-testid="exec-bar">
       <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-baseline gap-x-2 text-[14px]">

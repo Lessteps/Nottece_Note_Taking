@@ -17,6 +17,8 @@ export interface PlanTopicRow {
   /** área del plan (solo si está en el plan) */
   area?: string;
   targetWeek?: number;
+  /** índice de posición dentro del plan (para preservar el orden pedagógico al empatar semana) */
+  planOrder?: number;
   completedAt?: string;
   route?: TopicRoute;
   /** la carpeta del tema existe en la vault */
@@ -72,6 +74,7 @@ export interface CatalogPlanTopicInput {
   title: string;
   area: string;
   targetWeek: number;
+  planOrder?: number;
   completedAt?: string;
   route?: string;
 }
@@ -95,7 +98,7 @@ export function buildPlanTopicRows(
   designs: ReadonlyMap<string, TopicDesign>,
 ): PlanTopicRow[] {
   const byFolder = new Map<string, PlanTopicRow>();
-  const planOf = new Map(plan.map((p) => [p.folder, p] as const));
+  const planOf = new Map(plan.map((p, i) => [p.folder, { ...p, planOrder: p.planOrder ?? i }] as const));
   const make = (folder: string, title: string, snap?: CatalogSnapInput): PlanTopicRow => {
     const d = designs.get(folder);
     const item = (id: string) => d?.items.find((i) => i.id === id);
@@ -109,7 +112,7 @@ export function buildPlanTopicRows(
       title,
       branch: branchOfFolder(folder),
       inPlan: !!p,
-      ...(p ? { area: p.area, targetWeek: p.targetWeek, route: routeOf(p), ...(p.completedAt ? { completedAt: p.completedAt } : {}) } : {}),
+      ...(p ? { area: p.area, targetWeek: p.targetWeek, planOrder: p.planOrder, route: routeOf(p), ...(p.completedAt ? { completedAt: p.completedAt } : {}) } : {}),
       exists: !!snap || (d ? !d.gaps.some((g) => g.fix === "topic") : false),
       topicType: d?.topicType ?? "unknown",
       theory: theoryItem ? theoryItem.ok : (snap?.theoryNotes ?? 0) > 0,
@@ -194,7 +197,9 @@ export function sortCatalog(rows: ReadonlyArray<PlanTopicRow>, by: CatalogSort):
   return out.sort((a, b) => {
     if (a.inPlan !== b.inPlan) return a.inPlan ? -1 : 1;
     const w = (a.targetWeek ?? 0) - (b.targetWeek ?? 0);
-    return w || folderCompare(a.folder, b.folder);
+    if (w) return w;
+    if (a.planOrder !== undefined && b.planOrder !== undefined) return a.planOrder - b.planOrder;
+    return folderCompare(a.folder, b.folder);
   });
 }
 

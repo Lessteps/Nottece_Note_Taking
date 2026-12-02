@@ -13,7 +13,7 @@ import { EXTRA_AREA_LABEL, EXTRA_SUBPLAN_ID } from "./planPace.js";
 import { weekRangesOf } from "./planTime.js";
 
 /** Orden fijo de las áreas en todas las vistas por área: Backend · Frontend · Databases · Tooling and Quality · Automation (y luego las demás). */
-export const AREA_DISPLAY_ORDER: readonly string[] = ["backend", "frontend", "databases", "logic", "tooling", "automation", "desktop", "mobile"];
+export const AREA_DISPLAY_ORDER: readonly string[] = ["software-engineering", "backend", "frontend", "databases", "logic", "tooling", "automation", "desktop", "mobile"];
 
 /** Posición de un área en el orden fijo (las propias del usuario van después, en el orden del plan). */
 export const areaRank = (areaId: string | undefined): number => {

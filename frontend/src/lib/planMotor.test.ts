@@ -185,7 +185,7 @@ describe("proyecto de tema calibrado al nivel", () => {
     const p = calibrateTopicProject(topic, "empezando", { required: [] });
     expect(p.level).toBe("micro");
     expect(p.basis).toBe("declarado");
-    expect(p.title).toMatch(/Imprime tu nombre/);
+    expect(p.title).toContain("Funciones");
   });
   it("sin actividad medida y nivel avanzado, un tema sin previos nunca pasa de guiado", () => {
     expect(calibrateTopicProject(topic, "avanzado", { required: [] }).level).toBe("guiado");

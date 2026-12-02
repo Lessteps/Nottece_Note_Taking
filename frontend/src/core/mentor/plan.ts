@@ -55,7 +55,7 @@ import { areaKeyOf, sanitizeCoverageReview, type CoverageReview } from "../../li
 import { sanitizePracticeTrack, type PracticeTrack } from "../../lib/practiceTrack.js";
 import { sanitizeExtraPractice, sanitizeExtraTopics, sanitizePace, type ExtraPractice, type ExtraTopic, type DailyPace } from "../../lib/planPace.js";
 import * as store from "../store.js";
-import { formatLayout, isSyncConflict, LAYOUT } from "../vaultFormat.js";
+import { formatLayout, isSyncConflict, LAYOUT, MENTOR_PLAN_ID_RE } from "../vaultFormat.js";
 import type { TopicProgressSnap } from "./topics.js";
 
 // ── Tipos ────────────────────────────────────────────────────────────────
@@ -269,7 +269,7 @@ export type TopicLiteLookup = (folder: string) => TopicLite | null | undefined;
 // ── Fechas y semanas ─────────────────────────────────────────────────────
 
 export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-export const PLAN_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+export const PLAN_ID_RE = MENTOR_PLAN_ID_RE;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const two = (n: number): string => String(n).padStart(2, "0");
 
@@ -604,10 +604,10 @@ export function buildPlan(seeds: readonly SubplanSeed[], opts: BuildOpts): Built
     const win = byAreas ? phases.get(i)! : undefined;
     const shareAt = byAreas
       ? (date: string): number => {
-          const w = weekOfDate(date);
-          const all = activeWeight(w);
-          return win && w >= win.fromWeek && w <= win.toWeek && all > 0 ? weightOf(seed) / all : 0;
-        }
+        const w = weekOfDate(date);
+        const all = activeWeight(w);
+        return win && w >= win.fromWeek && w <= win.toWeek && all > 0 ? weightOf(seed) / all : 0;
+      }
       : undefined;
     // un subplan sin temas (solo entregable) no consume horas: se le da un mínimo simbólico para poder calcular
     const cap: Capacity = byAreas
@@ -616,12 +616,12 @@ export function buildPlan(seeds: readonly SubplanSeed[], opts: BuildOpts): Built
         : { hoursPerWeek: Math.max(0.1, Number(opts.hoursPerWeek)), shareAt }
       : perDayMode
         ? {
-            minutesPerDay: Math.max(0.5, opts.minutesPerDay! * share),
-            studyDays: opts.studyDays,
-            blockedDates: opts.blockedDates,
-            pace: opts.pace,
-            ...(opts.reservedMinutes ? { reservedMinutes: (d: string) => opts.reservedMinutes!(d) * share } : {}),
-          }
+          minutesPerDay: Math.max(0.5, opts.minutesPerDay! * share),
+          studyDays: opts.studyDays,
+          blockedDates: opts.blockedDates,
+          pace: opts.pace,
+          ...(opts.reservedMinutes ? { reservedMinutes: (d: string) => opts.reservedMinutes!(d) * share } : {}),
+        }
         : { hoursPerWeek: Math.max(0.1, Number(opts.hoursPerWeek) * share) };
     const liveTopics = seed.topics.filter(isLive);
     const dist = distributeTopics({ ...cap, start: period.start, end: period.end, topics: liveTopics, from: opts.from, spread: opts.spread ?? perDayMode, ...(win ? { window: win } : {}) });
@@ -930,6 +930,53 @@ export function subplanLabel(s: Pick<Subplan, "area" | "objective"> & { areaId?:
  * `isDone` permite descartar temas ya completos en vivo. `byProgress` (cuando `date` es HOY) usa el reparto por avance: lo que toca hoy es
  * lo primero que falta de la ruta de cada área (el mismo que enseñan la Agenda y la Ejecución).
  */
+const _planItemsScheduleCache = new Map<string, ReturnType<typeof buildSchedule>>();
+
+function planItemsScheduleKey(plan: Plan, date: string, byProgress: boolean, isDone?: (folder: string) => boolean): string {
+  let totalTopics = 0;
+  let completedCount = 0;
+  const liveDone: string[] = [];
+  for (const s of plan.subplans) {
+    totalTopics += s.topics.length;
+    for (const t of s.topics) {
+      if (t.completedAt) completedCount++;
+      else if (byProgress && isDone?.(t.folder)) liveDone.push(t.folder);
+    }
+  }
+  const extraLen = plan.extraTopics?.length ?? 0;
+  const extraPracLen = plan.extraPractice?.length ?? 0;
+  return [
+    plan.id,
+    plan.updatedAt ?? "",
+    plan.start,
+    plan.end,
+    plan.structure ?? "",
+    plan.areaMode ?? "",
+    plan.subplans.length,
+    totalTopics,
+    completedCount,
+    extraLen,
+    extraPracLen,
+    plan.pace ? JSON.stringify(plan.pace) : "",
+    date,
+    byProgress ? "1" : "0",
+    liveDone.join(","),
+  ].join("|");
+}
+
+function cachedScheduleForItems(plan: Plan, date: string, byProgress: boolean, isDone?: (folder: string) => boolean): ReturnType<typeof buildSchedule> {
+  const key = planItemsScheduleKey(plan, date, byProgress, isDone);
+  const hit = _planItemsScheduleCache.get(key);
+  if (hit) return hit;
+  const sch = buildSchedule(byProgress ? progressPlan(plan, { today: date, ...(isDone ? { isDone } : {}) }) : plan);
+  if (_planItemsScheduleCache.size >= 16) {
+    const oldest = _planItemsScheduleCache.keys().next().value;
+    if (oldest !== undefined) _planItemsScheduleCache.delete(oldest);
+  }
+  _planItemsScheduleCache.set(key, sch);
+  return sch;
+}
+
 export function planItemsFor(date: string, plans: readonly Plan[], isDone?: (folder: string) => boolean, byProgress = false): PlanItem[] {
   const out: PlanItem[] = [];
   const seenTopics = new Set<string>();
@@ -947,7 +994,7 @@ export function planItemsFor(date: string, plans: readonly Plan[], isDone?: (fol
     // temas extra de hoy que no son de la ruta (de la vault): los añade el estudiante a mano y también se asignan
     const vaultExtras: Array<{ folder: string; title: string; minutes: number; subplanId: string; area: string }> = [];
     try {
-      const sch = buildSchedule(byProgress ? progressPlan(plan, { today: date, ...(isDone ? { isDone } : {}) }) : plan);
+      const sch = cachedScheduleForItems(plan, date, byProgress, isDone);
       const day = sch.byDate.get(date);
       for (const b of day?.blocks ?? []) for (const it of b.items) roleOf.set(it.folder, roleOf.has(it.folder) && roleOf.get(it.folder) !== b.kind ? "both" : b.kind);
       focusToday = day?.focus?.label ?? "";

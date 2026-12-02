@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildPlan, type Plan } from "../core/mentor/plan.js";
 import { applyOps } from "../core/mentor/planChange.js";
-import { compareKeys, numberKey, organizeTopics } from "./planOrganize.js";
+import { compareKeys, numberKey, organizeTopics, planNeedsOrganize } from "./planOrganize.js";
 import { addDays } from "./planTime.js";
 
 const P = "Programación/5 Frontend";
@@ -88,5 +88,46 @@ describe("applyOps organize", () => {
     const ai = applyOps(make(), [{ op: "organize", order: ["no/existe", html("5.18.4.3", "piece 3"), html("5.18.4.1", "piece 1")] }], { today: start, all: [] });
     const html1 = ai.plan.subplans[0]!.topics.filter((t) => t.group === "html").map((t) => t.folder.split("/").pop());
     expect(html1.slice(0, 2)).toEqual(["5.18.4.3 piece 3", "5.18.4.1 piece 1"]);
+  });
+
+  it("no entra en bucle infinito con temas fijados ni pisa el orden pedagógico de cursos como Backend o Databases", () => {
+    const groups = [
+      { id: "bases", title: "Bases", kind: "bases" as const, order: 0 },
+      { id: "lang-python", title: "Lenguaje: Python", kind: "language" as const, order: 10 },
+      { id: "backend-fundamentals", title: "Backend fundamentals", kind: "knowledge" as const, order: 110 },
+      { id: "arch", title: "Architecture", kind: "knowledge" as const, order: 120 },
+    ];
+    const built = buildPlan(
+      [{
+        area: "Backend",
+        areaId: "backend",
+        objective: "APIs",
+        groups,
+        topics: [
+          { folder: "Programación/1 Fundamentals/1.1 Intro", title: "1.1 Intro", estMinutes: 60, group: "bases" },
+          { folder: "Programación/2.1 Python/2.1.2 Variables", title: "2.1.2 Variables", estMinutes: 60, group: "lang-python" },
+          { folder: "Programación/2.1 Python/2.1.1 Packages", title: "2.1.1 Packages", estMinutes: 60, group: "lang-python" },
+          { folder: "Programación/4 Backend/4.6 Python API", title: "4.6 Python API", estMinutes: 60, group: "arch" },
+          { folder: "Programación/4 Backend/4.1 HTTP", title: "4.1 HTTP", estMinutes: 60, group: "backend-fundamentals" },
+        ],
+      }],
+      { id: `${start}_${end}`, start, end, minutesPerDay: 60, studyDays: [1, 2, 3, 4, 5], pace: "normal", from: start, name: "t" },
+    ).plan;
+    // Simular tema fijado en grupo posterior con semana anterior (lo que antes disparaba el bucle infinito)
+    const scrambled: Plan = {
+      ...built,
+      structure: "areas",
+      areaMode: "together",
+      subplans: [{
+        ...built.subplans[0]!,
+        topics: built.subplans[0]!.topics.map((t) => (t.group === "arch" ? { ...t, targetWeek: 1, pinned: true } : t)),
+      }],
+    };
+    const r1 = applyOps(scrambled, [{ op: "organize" }], { today: start, all: [] });
+    expect(r1.applied).toBe(1);
+    expect(planNeedsOrganize(r1.plan)).toBe(false);
+    // El orden pedagógico de Python (2.1.2 antes que 2.1.1) se conserva intacto
+    const py = r1.plan.subplans[0]!.topics.filter((t) => t.group === "lang-python");
+    expect(py.map((t) => t.title)).toEqual(["2.1.2 Variables", "2.1.1 Packages"]);
   });
 });

@@ -12,9 +12,11 @@ import { dateLabel } from "./planSchedule.js";
 export interface TopicTime {
   first: string;
   last: string;
+  /** Alguna parte quedó fuera de la capacidad del periodo. */
+  overflow?: boolean;
 }
 
-export type TimeStatus = "done" | "scheduled" | "current" | "pending";
+export type TimeStatus = "done" | "scheduled" | "current" | "pending" | "overflow";
 
 export interface TopicTimeTag {
   status: TimeStatus;
@@ -25,16 +27,21 @@ export interface TopicTimeTag {
 }
 
 /** Los días de reparto de cada tema todavía por hacer (primer y último día). Los completados no entran: su día es el de la finalización. */
-export function topicTimes(days: ReadonlyArray<{ date: string; topics: ReadonlyArray<{ folder: string; done: boolean }> }>): Map<string, TopicTime> {
+export function topicTimes(days: ReadonlyArray<{ date: string; topics: ReadonlyArray<{ folder: string; done: boolean; overflow?: boolean }> }>): Map<string, TopicTime> {
   const out = new Map<string, TopicTime>();
   for (const d of days) {
     for (const t of d.topics) {
       if (t.done) continue;
       const cur = out.get(t.folder);
+      if (t.overflow) {
+        if (cur) cur.overflow = true;
+        else out.set(t.folder, { first: "", last: "", overflow: true });
+        continue;
+      }
       if (!cur) out.set(t.folder, { first: d.date, last: d.date });
       else {
-        if (d.date < cur.first) cur.first = d.date;
-        if (d.date > cur.last) cur.last = d.date;
+        if (!cur.first || d.date < cur.first) cur.first = d.date;
+        if (!cur.last || d.date > cur.last) cur.last = d.date;
       }
     }
   }
@@ -54,6 +61,7 @@ const rangeLabel = (t: TopicTime): string => (t.first === t.last ? dateLabel(t.f
 export function timeTagOf(time: TopicTime | undefined, done: boolean, today: string, started: boolean): TopicTimeTag | undefined {
   if (done) return { status: "done", label: "", text: "Hecho" };
   if (!time) return undefined;
+  if (time.overflow) return { status: "overflow", label: time.first ? `${rangeLabel(time)} (parcial)` : "", text: "No cabe en el periodo" };
   const label = rangeLabel(time);
   if (!started || today < time.first) return { status: "scheduled", label, text: "Programado" };
   if (today <= time.last) return { status: "current", label, text: "En su tiempo" };

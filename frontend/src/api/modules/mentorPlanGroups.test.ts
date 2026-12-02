@@ -51,6 +51,56 @@ afterEach(() => {
 });
 
 describe("Gestión de sub-asignaturas y reasignación de temas en el plan", () => {
+  it("crea las carpetas de los temas añadidos en la rama indicada y actualiza el plan", () => {
+    const parent = path.join(dir, "Programación", "2.1 Python");
+    fs.mkdirSync(parent, { recursive: true });
+    const api = mentorApi(app, vi.fn());
+    const result = api.mentor_plan_subject_add_topics({ planId: PLAN_ID, subplanId: "frontend", groupId: "lang-javascript", createFolders: true, topics: [{ title: "Introducción", folder: "Programación/2.1 Python/Introducción" }] });
+    expect(result.added).toBe(1);
+    expect(fs.statSync(path.join(parent, "Introducción")).isDirectory()).toBe(true);
+    expect(planStore.load(PLAN_ID)!.subplans[0]!.topics.some((t) => t.folder === "Programación/2.1 Python/Introducción")).toBe(true);
+  });
+
+  it("rechaza rutas inválidas sin crear carpetas ni guardar un plan parcial", () => {
+    const parent = path.join(dir, "Programación", "2.1 Python");
+    fs.mkdirSync(parent, { recursive: true });
+    const api = mentorApi(app, vi.fn());
+    expect(() => api.mentor_plan_subject_add_topics({ planId: PLAN_ID, subplanId: "frontend", groupId: "lang-javascript", createFolders: true, topics: [{ title: "Válido", folder: "Programación/2.1 Python/Válido" }, { title: "Inseguro", folder: "../fuera" }] })).toThrow();
+    expect(fs.existsSync(path.join(parent, "Válido"))).toBe(false);
+    expect(planStore.load(PLAN_ID)!.subplans[0]!.topics.some((t) => t.title === "Válido")).toBe(false);
+  });
+  it("guarda el orden editado y conserva los temas de otras asignaturas", () => {
+    const api = mentorApi(app, vi.fn());
+    api.mentor_plan_topic_update({ planId: PLAN_ID, subplanId: "frontend", folder: "Programación/5 Frontend/5.2 CSS", move: "up" });
+    const topics = planStore.load(PLAN_ID)!.subplans[0]!.topics;
+    expect(topics.map((t) => t.title)).toEqual(["5.2 CSS", "5.1 The browser", "2.2.1 Intro"]);
+    expect(topics[0]!.targetWeek).toBe(1);
+  });
+
+  it("permite guardar un plan revisado antes de la metodología y conserva ambos", () => {
+    const api = mentorApi(app, vi.fn());
+    const scope = { planId: PLAN_ID, subplanId: "frontend", groupId: "core" };
+    expect(api.mentor_scope_review({ ...scope, planReview: "Plan desde cero" }).planReview).toBe("Plan desde cero");
+    const saved = api.mentor_scope_review({ ...scope, methodology: "Ejercicios y proyectos" });
+    expect(saved).toMatchObject({ planReview: "Plan desde cero", methodology: "Ejercicios y proyectos" });
+  });
+
+  it("al guardar planReview reorganiza los temas existentes e inserta temas aún no creados en el plan", () => {
+    const api = mentorApi(app, vi.fn());
+    const scope = { planId: PLAN_ID, subplanId: "frontend", groupId: "core" };
+    const review = [
+      "- **5.2 CSS** — `Programación/5 Frontend/5.2 CSS`",
+      "- **5.1 The browser** — `Programación/5 Frontend/5.1 The browser`",
+      "- **5.3 Accesibilidad desde cero** — `Programación/5 Frontend/5.3 Accesibilidad desde cero`",
+    ].join("\n");
+    const res = api.mentor_scope_review({ ...scope, planReview: review });
+    expect(res.applied?.changed).toBe(true);
+    expect(res.applied?.added).toEqual(["Programación/5 Frontend/5.3 Accesibilidad desde cero"]);
+    const loaded = planStore.load(PLAN_ID)!;
+    const coreTopics = loaded.subplans[0]!.topics.filter((t) => t.group === "core");
+    expect(coreTopics.map((t) => t.title)).toEqual(["5.2 CSS", "5.1 The browser", "5.3 Accesibilidad desde cero"]);
+    expect(fs.existsSync(path.join(dir, "Programación", "5 Frontend", "5.3 Accesibilidad desde cero"))).toBe(false);
+  });
   it("crea una nueva sub-asignatura / grupo en el subplan", () => {
     const api = mentorApi(app, vi.fn());
     const r = api.mentor_plan_group_create({
@@ -130,5 +180,28 @@ describe("Gestión de sub-asignaturas y reasignación de temas en el plan", () =
     sub = loaded.subplans.find((s) => s.id === "frontend")!;
     expect(sub.groups?.some((g) => g.id === "testing")).toBe(false);
     expect(sub.topics.find((t) => t.folder === "Programación/5 Frontend/5.1 The browser")!.group).toBe("core");
+  });
+
+  it("ruta rápida IA: mentor_plan_ai_inspect y mentor_plan_ai_patch simulan y aplican parches atómicos con temas sin crear", () => {
+    const api = mentorApi(app, vi.fn());
+    const inspected = api.mentor_plan_ai_inspect({ planId: PLAN_ID, subplanId: "frontend", groupId: "core" });
+    // BASE_PLAN tiene core (order 100) antes que lang-javascript (order 10): el verificador lo detecta al instante.
+    expect(inspected.verification.ok).toBe(false);
+    expect(inspected.brief.areas[0]!.groups[0]!.topics).toHaveLength(2);
+
+    const ops = [
+      { op: "add" as const, subplanId: "frontend", groupId: "core", folder: "Programación/5 Frontend/5.0 Intro desde cero", atStart: true },
+      { op: "redistributeWeeks" as const, subplanId: "frontend", clearPinned: true },
+    ];
+    const dry = api.mentor_plan_ai_patch({ planId: PLAN_ID, ops, dryRun: true });
+    expect(dry.dryRun).toBe(true);
+    expect(dry.changed).toBe(true);
+    expect(planStore.load(PLAN_ID)!.subplans[0]!.topics).toHaveLength(3); // no escribió en dryRun
+
+    const applied = api.mentor_plan_ai_patch({ planId: PLAN_ID, label: "Añadir intro", ops });
+    expect(applied.changed).toBe(true);
+    expect(applied.added).toEqual(["Programación/5 Frontend/5.0 Intro desde cero"]);
+    expect(applied.verification.ok).toBe(true);
+    expect(planStore.load(PLAN_ID)!.subplans[0]!.topics.some((t) => t.folder === "Programación/5 Frontend/5.0 Intro desde cero")).toBe(true);
   });
 });
