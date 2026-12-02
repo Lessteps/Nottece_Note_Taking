@@ -15,7 +15,7 @@ const UNMEASURED_DIRECT_LIMIT = 80;
 /** Un recorrido visual que utiliza los mismos temas y estados de la ruta del Mentor. */
 export function InteractiveRoute({ area, rows, onInformative, routes, returnLabel = "Ruta informativa" }: { area: string; rows: readonly BoardRow[]; onInformative: () => void; returnLabel?: string; routes?: { area: string; rows: readonly BoardRow[]; startDay?: number; nodeDays?: (number | undefined)[] }[] }) {
   const current = useMemo(
-    () => rows.find((r) => !r.done && !r.unlockOn) ?? rows.find((r) => !r.done) ?? rows[rows.length - 1],
+    () => rows.find((r) => r.found !== false && !r.done && !r.unlockOn) ?? rows.find((r) => !r.done && !r.unlockOn) ?? rows.find((r) => !r.done) ?? rows[rows.length - 1],
     [rows],
   );
   const [selectedPath, setSelectedPath] = useState(current?.folder ?? "");
@@ -50,7 +50,7 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
 
     for (let index = 0; index < paths.length; index++) {
       const path = paths[index]!;
-      const trackCurrent = path.rows.find((item) => !item.done && !item.unlockOn) ?? path.rows.find((item) => !item.done);
+      const trackCurrent = path.rows.find((item) => item.found !== false && !item.done && !item.unlockOn) ?? path.rows.find((item) => !item.done && !item.unlockOn) ?? path.rows.find((item) => !item.done);
       trackCurrents.push(trackCurrent?.folder);
       doneCounts.push(path.rows.filter((r) => r.done).length);
       if (index < 2 || path.startDay === undefined) {
@@ -237,10 +237,36 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
       Math.min(b.fromY, b.toY) <= svgWorldTop + svgWorldH + 40,
   );
   const selectedIndex = useMemo(() => (selected ? allRows.findIndex((r) => r.folder === selected.folder) : -1), [allRows, selected]);
+  const missingCount = useMemo(() => allRows.filter((r) => r.found === false).length, [allRows]);
+  const theoryOnlyCount = useMemo(() => allRows.filter((r) => r.found !== false && r.hasTheory === true && r.hasPractice === false).length, [allRows]);
+
+  const selectedMissing = selected?.found === false;
+  const selectedTheoryOnly = !!selected && selected.found !== false && selected.hasTheory === true && selected.hasPractice === false;
+  const selectedPracticeOnly = !!selected && selected.found !== false && selected.hasTheory === false && selected.hasPractice === true;
+  const selectedLocked = !!selected?.unlockOn;
+  const canOpenTheory = !!selected && (reviewMode || (!selectedLocked && !selectedMissing && !selectedPracticeOnly));
+  const canOpenPractice = !!selected && (reviewMode || (!selectedLocked && !selectedMissing && !selectedTheoryOnly));
 
   return (
     <section className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-panel" data-testid="interactive-route">
-      <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-card px-3 py-2"><div className="min-w-[130px] flex-1"><h2 className="font-bold text-text">Sincronía · {area}</h2><p className="text-xs text-dim">{completed} de {rows.length} temas completados · Arrastra para moverte</p></div><button type="button" onClick={onInformative} className="rounded-lg border border-line px-3 py-2 text-sm text-text">{returnLabel}</button><button type="button" onClick={() => setZoom(z => Math.max(.25, +(z - .25).toFixed(2)))} aria-label="Alejar" className="p-2"><ZoomOut size={18}/></button><button type="button" onClick={() => setZoom(1)} aria-label="Restablecer zoom" className="p-2"><Maximize2 size={18}/></button><button type="button" onClick={() => setZoom(z => Math.min(2.5, +(z + .25).toFixed(2)))} aria-label="Acercar" className="p-2"><ZoomIn size={18}/></button></header>
+      <header className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-card px-3 py-2">
+        <div className="min-w-[130px] flex-1">
+          <h2 className="font-bold text-text">Sincronía · {area}</h2>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-dim">
+            <span>{completed} de {rows.length} temas completados · Arrastra para moverte</span>
+            {(missingCount > 0 || theoryOnlyCount > 0) && (
+              <span className="inline-flex flex-wrap items-center gap-1.5" data-testid="route-health-summary">
+                {missingCount > 0 && <span className="rounded-full bg-danger/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-danger">{missingCount} sin crear</span>}
+                {theoryOnlyCount > 0 && <span className="rounded-full bg-warn/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-warn">{theoryOnlyCount} solo teoría</span>}
+              </span>
+            )}
+          </p>
+        </div>
+        <button type="button" onClick={onInformative} className="rounded-lg border border-line px-3 py-2 text-sm text-text">{returnLabel}</button>
+        <button type="button" onClick={() => setZoom(z => Math.max(.25, +(z - .25).toFixed(2)))} aria-label="Alejar" className="p-2"><ZoomOut size={18}/></button>
+        <button type="button" onClick={() => setZoom(1)} aria-label="Restablecer zoom" className="p-2"><Maximize2 size={18}/></button>
+        <button type="button" onClick={() => setZoom(z => Math.min(2.5, +(z + .25).toFixed(2)))} aria-label="Acercar" className="p-2"><ZoomIn size={18}/></button>
+      </header>
       {allRows.length === 0 ? <p className="p-28 text-dim">Esta área todavía no tiene temas en su ruta.</p> : <>
         <div ref={rail} tabIndex={0} role="region" aria-label={`Lienzo del recorrido de ${area}. Arrastra para desplazarte`} onScroll={scheduleViewportSync} onPointerDown={startPan} onPointerMove={pan} onPointerUp={endPan} onPointerCancel={endPan} className={cn("relative min-h-0 flex-1 overflow-auto bg-panel focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent", isPanning ? "cursor-grabbing select-none" : "cursor-grab")} data-testid="route-rail">
           <div className="relative" style={{ width: (layout.canvasWidth + 128) * zoom, height: layout.canvasHeight * zoom }}>
@@ -287,7 +313,30 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
                       const active = row.folder === selected?.folder;
                       const isCurrent = row.folder === trackCurrentFolder;
                       const locked = !!row.unlockOn;
-                      const label = row.found === false ? "No creado todavía" : row.done ? "Completado" : locked ? (reviewMode ? "Revisión" : "Bloqueado") : isCurrent ? "Continuar" : "Pendiente";
+                      const isMissing = row.found === false;
+                      const isTheoryOnly = !isMissing && row.hasTheory === true && row.hasPractice === false;
+                      const isPracticeOnly = !isMissing && row.hasTheory === false && row.hasPractice === true;
+                      const contentState = isMissing ? "missing" : isTheoryOnly ? "theory-only" : isPracticeOnly ? "practice-only" : "ready";
+                      const label = isMissing
+                        ? "No creado todavía"
+                        : isTheoryOnly && !row.done
+                          ? "Solo teoría"
+                          : row.done
+                            ? "Completado"
+                            : locked
+                              ? (reviewMode ? "Revisión" : "Bloqueado")
+                              : isCurrent
+                                ? "Continuar"
+                                : "Pendiente";
+                      const subLabel = isMissing
+                        ? "Sin archivos en la bóveda"
+                        : isTheoryOnly && !row.done
+                          ? "Falta práctica"
+                          : isPracticeOnly && !row.done
+                            ? "Sin nota de teoría"
+                            : row.done
+                              ? "Completado"
+                              : `${Math.max(0, Math.min(100, row.pct ?? 0))}% de avance`;
                       const nodeLeft = laneLeft + index * NODE_WIDTH;
                       const nodeTop = laneTop + 56;
                       return (
@@ -304,12 +353,13 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
                           }}
                           data-testid="route-node"
                           data-state={row.done ? "done" : locked ? "locked" : isCurrent ? "current" : "pending"}
+                          data-content={contentState}
                         >
                           {index < path.rows.length - 1 && <span aria-hidden className={cn("absolute left-1/2 top-[54px] h-1 w-full rounded-full", row.done ? "bg-accent" : "bg-line-strong")} />}
-                          <span className={cn("relative z-10 mb-2 min-h-5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide", row.found === false ? "text-danger" : isCurrent && !row.done ? "bg-accent-soft text-accent-text" : "text-faint")}>{row.title.match(/^2\.1\.3(?:\s|$)/) && row.found !== false ? "Aviso · " : ""}{label}</span>
-                          <button type="button" aria-pressed={active} aria-current={isCurrent ? "step" : undefined} aria-label={`${index + 1} de ${path.rows.length}: ${row.title}. ${label}${row.pct ? `, ${row.pct}% de avance` : ""}`} onClick={() => setSelectedPath(row.folder)} className={cn("relative z-10 grid h-16 w-16 place-items-center rounded-full border-4 shadow-sm transition-transform hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent", row.found === false ? "border-danger/60 bg-panel text-danger" : row.done ? "border-mint/50 bg-mint text-bg" : isCurrent && !locked ? "border-accent/45 bg-accent text-white" : "border-line-strong bg-panel text-faint", active && "ring-4 ring-accent/30")}>{row.found === false ? <X size={26} aria-hidden /> : row.done ? <Check size={26} strokeWidth={3} aria-hidden /> : locked && !reviewMode ? <Lock size={22} aria-hidden /> : <Star size={25} fill="currentColor" aria-hidden />}</button>
+                          <span className={cn("relative z-10 mb-2 min-h-5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide", isMissing ? "text-danger" : isTheoryOnly && !row.done ? "bg-warn/15 text-warn" : isCurrent && !row.done ? "bg-accent-soft text-accent-text" : "text-faint")}>{row.title.match(/^2\.1\.3(?:\s|$)/) && !isMissing ? "Aviso · " : ""}{label}</span>
+                          <button type="button" aria-pressed={active} aria-current={isCurrent ? "step" : undefined} aria-label={`${index + 1} de ${path.rows.length}: ${row.title}. ${label}${row.pct ? `, ${row.pct}% de avance` : ""}`} onClick={() => setSelectedPath(row.folder)} className={cn("relative z-10 grid h-16 w-16 place-items-center rounded-full border-4 shadow-sm transition-transform hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent", isMissing ? "border-danger/60 bg-panel text-danger" : isTheoryOnly && !row.done ? "border-warn/60 bg-panel text-warn" : row.done ? "border-mint/50 bg-mint text-bg" : isCurrent && !locked ? "border-accent/45 bg-accent text-white" : "border-line-strong bg-panel text-faint", active && "ring-4 ring-accent/30")}>{isMissing ? <X size={26} aria-hidden /> : isTheoryOnly && !row.done ? <BookOpen size={24} aria-hidden /> : row.done ? <Check size={26} strokeWidth={3} aria-hidden /> : locked && !reviewMode ? <Lock size={22} aria-hidden /> : <Star size={25} fill="currentColor" aria-hidden />}</button>
                           <span className="mt-3 px-2 text-[12.5px] font-semibold leading-snug text-text">{row.title}{row.revisionAddedAt && <span className="ml-1 rounded bg-mint/10 px-1 text-[10px] text-mint">Nuevo</span>}</span>
-                          <span className="mt-1 font-mono text-[10px] text-faint">{row.done ? "Completado" : `${Math.max(0, Math.min(100, row.pct ?? 0))}% de avance`}</span>
+                          <span className={cn("mt-1 font-mono text-[10px]", isMissing ? "text-danger/80" : isTheoryOnly && !row.done ? "text-warn" : "text-faint")}>{subLabel}</span>
                         </li>
                       );
                     })}
@@ -321,8 +371,30 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
         </div>
         {selected && <section className="relative z-20 flex max-h-[35%] shrink-0 flex-wrap items-center gap-2 overflow-y-auto border-t border-line bg-card px-3 py-2" aria-live="polite" data-testid="route-selected">
           <span className="hidden h-10 w-10 flex-none sm:grid place-items-center rounded-2xl bg-accent-soft text-accent-text"><Flag size={22} aria-hidden /></span>
-          <div className="min-w-0 flex-1 basis-40"><p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-faint">Estación {selectedIndex + 1} de {allRows.length}</p><h3 className="mt-1 break-words text-[17px] font-bold text-text">{selected.title}</h3><p className="mt-1 text-[13px] text-dim">{selected.unlockOn ? (reviewMode ? `Modo editor: acceso de revisión; sigue bloqueado hasta completar ${selected.unlockOn}.` : `Disponible cuando se complete la ruta anterior (${selected.unlockOn}).`) : selected.done ? "Tema completado. Puedes repasarlo cuando quieras." : `${Math.max(0, Math.min(100, selected.pct ?? 0))}% de avance en este tema.`}</p></div>
-          <div className="flex flex-wrap gap-2"><button type="button" disabled={!reviewMode && (!!selected.unlockOn || selected.found === false)} onClick={() => void openTopicNote(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line-strong px-4 text-[13px] font-semibold text-text hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"><BookOpen size={16} aria-hidden /> Ver teoría</button><button type="button" disabled={!reviewMode && (!!selected.unlockOn || selected.found === false)} onClick={() => void openTopic(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"><Dumbbell size={16} aria-hidden /> Practicar</button></div>
+          <div className="min-w-0 flex-1 basis-40">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-faint">
+              Estación {selectedIndex + 1} de {allRows.length}
+              {selected.outdated && !selectedMissing && <span className="ml-2 rounded bg-warn/15 px-1.5 py-0.5 text-warn">Práctica desactualizada</span>}
+            </p>
+            <h3 className="mt-1 break-words text-[17px] font-bold text-text">{selected.title}</h3>
+            <p className="mt-1 text-[13px] text-dim">
+              {selectedMissing
+                ? "Todavía no tiene archivos en la bóveda (ni nota de teoría ni práctica). Créalo desde Planeación → Temas por área."
+                : selectedTheoryOnly
+                  ? "Ya tiene nota de teoría en la bóveda: puedes leerla ahora. Falta generar su archivo .practica para practicar."
+                  : selectedPracticeOnly
+                    ? "Tiene archivo de práctica, pero todavía falta la nota de teoría (.md)."
+                    : selected.unlockOn
+                      ? (reviewMode ? `Modo editor: acceso de revisión; sigue bloqueado hasta completar ${selected.unlockOn}.` : `Disponible cuando se complete la ruta anterior (${selected.unlockOn}).`)
+                      : selected.done
+                        ? "Tema completado. Puedes repasarlo cuando quieras."
+                        : `${Math.max(0, Math.min(100, selected.pct ?? 0))}% de avance en este tema.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={!canOpenTheory} title={selectedPracticeOnly ? "Falta crear la nota de teoría (.md) de este tema" : undefined} onClick={() => void openTopicNote(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line-strong px-4 text-[13px] font-semibold text-text hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"><BookOpen size={16} aria-hidden /> Ver teoría</button>
+            <button type="button" disabled={!canOpenPractice} title={selectedTheoryOnly ? "Falta crear el archivo de práctica (.practica) de este tema" : undefined} onClick={() => void openTopic(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"><Dumbbell size={16} aria-hidden /> Practicar</button>
+          </div>
         </section>}
       </>}
     </section>

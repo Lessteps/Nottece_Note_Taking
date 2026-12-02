@@ -1637,7 +1637,7 @@ export interface MentorHandoffScheme {
 export type MentorExecutionStartResult = { loading: true } | { loading: false; execution: MentorExecutionView | null };
 /** Sistema de práctica por área de un plan (`mentor_area_practice`); ver `lib/areaPracticeView.ts`. */
 export interface MentorAreaPractice { today: string; ppReady: boolean; ppBase: string; areas: import("./areaPracticeView").AreaPracticeView[]; foundation?: { required: boolean; ready: boolean; total: number; remaining: string[]; reason: string; repo: string | null; subplanId?: string } }
-export interface MentorTopicView extends MentorPlannedTopic { state: MentorTopicState; pct: number; found: boolean; lastAttemptAt?: string | null; exercises?: number }
+export interface MentorTopicView extends MentorPlannedTopic { state: MentorTopicState; pct: number; found: boolean; hasTheory?: boolean; hasPractice?: boolean; lastAttemptAt?: string | null; exercises?: number }
 export interface MentorSubplanView { id: string; topics: MentorTopicView[]; total: number; done: number; pct: number; currentWeek: number }
 export interface MentorPlanDerived {
   subplans: MentorSubplanView[];

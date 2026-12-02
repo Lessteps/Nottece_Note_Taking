@@ -201,10 +201,11 @@ export function PlanRun({ data, plan }: { data: Loaded; plan: MentorPlan }) {
   }, [isGeneral, m.schedule, m.topicByFolder]);
 
   const routeRowOf = useCallback((t: { folder: string; title: string; targetWeek: number; completedAt?: string; revisionAddedAt?: string }): BoardRow => {
-    const state = topicByFolder.get(t.folder)?.state ?? "sin_tratar";
+    const view = topicByFolder.get(t.folder);
+    const state = view?.state ?? "sin_tratar";
     const isDone = state === "completo" || !!t.completedAt;
     const time = timeTagOf(times.get(t.folder), isDone, date, started);
-    return { ...(time ? { time } : {}), agendaDate: date, folder: t.folder, revisionAddedAt: t.revisionAddedAt, found: topicByFolder.get(t.folder)?.found, title: t.title, week: t.targetWeek, state, done: isDone, exercises: topicByFolder.get(t.folder)?.exercises ?? 0, pct: topicByFolder.get(t.folder)?.pct ?? 0, unlockOn: gate.locked.get(t.folder), ...(data.practiceOutdated?.[t.folder] ? { outdated: true } : {}) };
+    return { ...(time ? { time } : {}), agendaDate: date, folder: t.folder, revisionAddedAt: t.revisionAddedAt, found: view?.found, hasTheory: view?.hasTheory, hasPractice: view?.hasPractice, title: t.title, week: t.targetWeek, state, done: isDone, exercises: view?.exercises ?? 0, pct: view?.pct ?? 0, unlockOn: gate.locked.get(t.folder), ...(data.practiceOutdated?.[t.folder] ? { outdated: true } : {}) };
   }, [topicByFolder, times, date, started, gate, data.practiceOutdated]);
 
   // Cache por subplanId para que alternar pestañas o hacer clic en la vista no recalcule toda la ruta ni los repasos

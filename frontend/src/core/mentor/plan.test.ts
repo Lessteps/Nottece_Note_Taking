@@ -415,3 +415,22 @@ describe("distributeTopics con spread (planes por precondiciones)", () => {
     expect(d.weeks[0]!.topics.length).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe("deriveView — detección de temas con solo teoría (sin .practica)", () => {
+  it("marca found=true, hasTheory=true y hasPractice=false cuando ya existe nota de teoría aunque falte .practica.md", () => {
+    const { plan } = buildPlan([{ area: "Backend", objective: "API", topics: [T(1), T(2), T(3)] }], { start: "2026-10-05", end: "2026-10-18", minutesPerDay: 60 });
+    const snap = (folder: string) =>
+      folder === "P/T1"
+        ? { progress: { completenessPct: 20, skills: {}, topic: { mastery: { exam: "none" as const } }, examPassed: false } as never, attemptCount: 1, theoryNotes: 1 }
+        : null;
+    const hasTheory = (folder: string) => folder === "P/T1" || folder === "P/T2";
+    const view = deriveView(plan, snap, "2026-10-06", hasTheory);
+    const topics = view.subplans[0]!.topics;
+    // T1: teoría + práctica
+    expect(topics[0]).toMatchObject({ folder: "P/T1", found: true, hasTheory: true, hasPractice: true });
+    // T2: solo teoría (antes daba found: false y salía «No creado todavía»)
+    expect(topics[1]).toMatchObject({ folder: "P/T2", found: true, hasTheory: true, hasPractice: false });
+    // T3: realmente no creado
+    expect(topics[2]).toMatchObject({ folder: "P/T3", found: false, hasTheory: false, hasPractice: false });
+  });
+});

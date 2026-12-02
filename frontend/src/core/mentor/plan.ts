@@ -263,6 +263,8 @@ export interface TopicLite {
   lastAttemptAt?: string | null;
   /** ejercicios que el tema ya tiene en la vault */
   exerciseCount?: number;
+  /** notas de teoría de la carpeta (sin ejercicios ni ficheros internos) */
+  theoryNotes?: number;
 }
 export type TopicLiteLookup = (folder: string) => TopicLite | null | undefined;
 
@@ -776,7 +778,12 @@ export interface TopicView extends PlannedTopic {
   state: TopicState;
   /** 0..100 */
   pct: number;
+  /** El tema existe en la bóveda (tiene nota de teoría y/o práctica) */
   found: boolean;
+  /** El tema tiene su nota de teoría (.md) en la bóveda */
+  hasTheory?: boolean;
+  /** El tema tiene su archivo de práctica (.practica.md) en la bóveda */
+  hasPractice?: boolean;
   lastAttemptAt?: string | null;
   /** ejercicios que el tema ya tiene en la vault (la práctica del plan los prioriza) */
   exercises?: number;
@@ -809,7 +816,7 @@ export interface PlanDerived {
   summary: PlanSummary;
 }
 
-export function deriveView(plan: Plan, lookup: TopicLiteLookup, today: string): PlanDerived {
+export function deriveView(plan: Plan, lookup: TopicLiteLookup, today: string, hasTheoryLookup?: (folder: string) => boolean): PlanDerived {
   const weeks = weekRangesOf(plan.start, plan.end).length;
   const cur = Math.min(weeks, Math.max(1, weekIndex(today, plan.start, plan.end) || 1));
   const subplans: SubplanView[] = plan.subplans.map((s) => {
@@ -817,7 +824,12 @@ export function deriveView(plan: Plan, lookup: TopicLiteLookup, today: string): 
       const snap = lookup(t.folder) ?? null;
       const state = topicState(snap);
       const pct = snap ? Math.max(0, Math.min(100, Math.round(snap.progress.completenessPct))) : 0;
-      return { ...t, state, pct: state === "completo" ? 100 : pct, found: !!snap, lastAttemptAt: snap?.lastAttemptAt ?? null, ...(snap?.exerciseCount ? { exercises: snap.exerciseCount } : {}) };
+      const hasPractice = !!snap;
+      const theoryFromScan = hasTheoryLookup ? hasTheoryLookup(t.folder) : undefined;
+      const hasTheory = hasPractice ? ((snap.theoryNotes ?? 0) > 0 || theoryFromScan === true) : theoryFromScan === true;
+      const found = hasPractice || hasTheory;
+      const contentFlags = hasTheoryLookup !== undefined || snap?.theoryNotes !== undefined ? { hasTheory, hasPractice } : {};
+      return { ...t, state, pct: state === "completo" ? 100 : pct, found, ...contentFlags, lastAttemptAt: snap?.lastAttemptAt ?? null, ...(snap?.exerciseCount ? { exercises: snap.exerciseCount } : {}) };
     });
     // los temas fuera de ruta se muestran pero no cuentan en el avance
     const counted = topics.filter(isLive);

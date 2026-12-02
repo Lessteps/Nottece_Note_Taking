@@ -1633,6 +1633,19 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const st = new PlanStore(app.root);
       const plans = st.list();
       const scan = vaultScan(app);
+      const exerciseRels = new Set(scan.exercises.map((e) => e.rel.replace(/\\/g, "/")));
+      const theoryFolders = new Set<string>();
+      for (const n of scan.notes) {
+        const r = n.rel.replace(/\\/g, "/");
+        if (exerciseRels.has(r) || r.includes("/Ejercicios/")) continue;
+        const slash = r.lastIndexOf("/");
+        if (slash <= 0) continue;
+        const base = r.slice(slash + 1);
+        const low = base.toLowerCase();
+        if (base.startsWith("_") || base.startsWith(".") || low.endsWith(".practica.md") || low.endsWith(".ejercicios.md") || low.endsWith(".resumen.md")) continue;
+        theoryFolders.add(r.slice(0, slash));
+      }
+      const hasTheoryOf = (folder: string): boolean => theoryFolders.has(folder);
       const snapMap = new Map(topicSnaps(app).map((t) => [t.folder, t]));
       const rows = sortRows(plans.map((p) => planRow(p, today, (f) => snapMap.get(f))));
       const aiConfigured = aiUnavailableReason(AIConfig.fromDict(AppConfig.get_ai_config())) === null;
@@ -1657,14 +1670,14 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const refreshed = refreshPlanProgress(plan, lookup, today);
       if (refreshed.changed) plan = st.save(refreshed.plan);
       const practice = practiceStatusOf(app, plan, today, sl, sharedPractice);
-      const derived = deriveView(plan, lookup, today);
+      const derived = deriveView(plan, lookup, today, hasTheoryOf);
       const plannedFolders = plan.subplans.flatMap((s) => s.topics.map((t) => t.folder));
       const freshness = cachedOutdatedByFolder(app.root, plannedFolders, { scan, onlyPractice: true });
       const practiceOutdated = Object.fromEntries(plannedFolders.flatMap((folder) => {
         const stale = freshness.get(folder);
         const snap = lookup(folder);
-        const hasTheory = !!snap && snap.theoryNotes > 0;
-        return stale?.exercises || stale?.practica || (hasTheory && snap.exerciseCount === 0) ? [[folder, true]] : [];
+        const hasTheory = (!!snap && snap.theoryNotes > 0) || hasTheoryOf(folder);
+        return stale?.exercises || stale?.practica || (hasTheory && (!snap || snap.exerciseCount === 0)) ? [[folder, true]] : [];
       }));
 
       const m = app.mgrs();

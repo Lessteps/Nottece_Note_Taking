@@ -31,6 +31,10 @@ import type { AreaPracticeView } from "../../lib/areaPracticeView";
 export interface BoardRow {
   folder: string;
   found?: boolean;
+  /** El tema tiene su nota de teoría (.md) en la bóveda */
+  hasTheory?: boolean;
+  /** El tema tiene su archivo de práctica (.practica.md) en la bóveda */
+  hasPractice?: boolean;
   revisionAddedAt?: string;
   /** grupo del área al que pertenece (Bases, Lenguaje: Python, Conocimientos…) */
   group?: string;

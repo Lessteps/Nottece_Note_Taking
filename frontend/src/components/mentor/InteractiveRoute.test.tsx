@@ -95,3 +95,44 @@ it("el modo editor permite revisar un tema bloqueado sin cambiar su estado y vue
   expect(practice().disabled).toBe(true);
   act(() => root.unmount()); host.remove();
 });
+
+it("distingue visualmente temas «Solo teoría» (sin .practica) de temas realmente «No creado todavía»", async () => {
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+  const rows = [
+    row("Con teoría solamente", { found: true, hasTheory: true, hasPractice: false }),
+    row("Sin archivos", { found: false, hasTheory: false, hasPractice: false }),
+    row("Solo práctica", { found: true, hasTheory: false, hasPractice: true }),
+  ];
+  await act(async () => { root.render(<InteractiveRoute area="Backend" rows={rows} onInformative={() => {}} />); });
+  const nodes = [...host.querySelectorAll('[data-testid="route-node"]')];
+  expect(nodes.map((n) => n.getAttribute("data-content"))).toEqual(["theory-only", "missing", "practice-only"]);
+  expect(nodes[0]!.textContent).toContain("Solo teoría");
+  expect(nodes[0]!.textContent).toContain("Falta práctica");
+  expect(nodes[0]!.textContent).not.toContain("No creado todavía");
+  expect(nodes[1]!.textContent).toContain("No creado todavía");
+  expect(nodes[1]!.textContent).toContain("Sin archivos en la bóveda");
+  expect(nodes[2]!.textContent).toContain("Sin nota de teoría");
+
+  const summary = host.querySelector('[data-testid="route-health-summary"]')!.textContent!;
+  expect(summary).toContain("1 sin crear");
+  expect(summary).toContain("1 solo teoría");
+
+  const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(name)) as HTMLButtonElement;
+  // Estación 1 seleccionada inicialmente (Solo teoría): puede abrir teoría, pero Practicar está desactivado
+  expect(button("Ver teoría").disabled).toBe(false);
+  expect(button("Practicar").disabled).toBe(true);
+  await act(async () => { button("Ver teoría").click(); });
+  expect(openTopicNote).toHaveBeenCalledWith("Con teoría solamente");
+
+  // Estación 2 (Sin archivos): ambos desactivados
+  await act(async () => { (nodes[1]!.querySelector("button") as HTMLButtonElement).click(); });
+  expect(button("Ver teoría").disabled).toBe(true);
+  expect(button("Practicar").disabled).toBe(true);
+
+  // Estación 3 (Solo práctica): puede practicar, Ver teoría desactivado
+  await act(async () => { (nodes[2]!.querySelector("button") as HTMLButtonElement).click(); });
+  expect(button("Ver teoría").disabled).toBe(true);
+  expect(button("Practicar").disabled).toBe(false);
+
+  act(() => root.unmount()); host.remove();
+});
