@@ -148,7 +148,15 @@ describe("Antigravity -> validar -> vault -> Mentor", () => {
     // las cachés se limpiaron: se vuelve a leer la vault
     expect(hasVaultScan(app.root)).toBe(false);
 
-    const dash: any = await studyApi(app).study_topic_dashboard();
+    const study = studyApi(app);
+    // Validar enfría el índice: como la vista, se reintenta el payload provisional,
+    // sin forzar un escaneo desde el test ni confundir «cargando» con «sin temas».
+    expect(await study.study_topic_dashboard()).toMatchObject({ loading: true, topics: [] });
+    const dash: any = await vi.waitFor(async () => {
+      const data = await study.study_topic_dashboard();
+      expect(data.loading).not.toBe(true);
+      return data;
+    });
     const folders = dash.topics.map((t: any) => t.folder);
     expect(folders).toEqual(expect.arrayContaining(h.entries.map((e) => e.folder)));
     expect(dash.areas).toContain("HTML");

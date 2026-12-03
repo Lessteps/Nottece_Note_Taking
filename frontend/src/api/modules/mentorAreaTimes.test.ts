@@ -69,8 +69,33 @@ describe("MentorCalendarSource con horario por área", () => {
     expect(be.every((o) => o.start === "19:00" && o.duration_min === 60)).toBe(true);
   });
 
-  it("proyecta los temas de Backend según la sesión real de Full Stack Junior", () => {
-    const src = new MentorCalendarSource("/home/drawn/projects/Lessteps/knowledge-base");
+  it("proyecta los temas de Backend de Full Stack Junior con el horario guardado en la bóveda", () => {
+    const titles = [
+      "2.1.1 Project structure, virtual environments and imports",
+      "4.1 What the backend is",
+      "4.1.1 The client-server model and the trust boundary",
+    ];
+    new PlanStore(dir).save({
+      ...PLAN,
+      preconditions: { minutesPerDay: 360, studyDays: [1, 2, 3, 4, 5, 6, 7], pace: "intenso" },
+      subplans: [{
+        ...PLAN.subplans[1],
+        groups: [
+          { id: "lang-python", title: "Lenguaje: Python", kind: "language", order: 10 },
+          { id: "core", title: "Conocimientos de backend", kind: "knowledge", order: 30 },
+        ],
+        topics: titles.map((title, i) => ({
+          folder: `Programación/${i === 0 ? "2 Python" : "4 Backend"}/${title}`,
+          title,
+          estMinutes: 60,
+          targetWeek: 1,
+          group: i === 0 ? "lang-python" : "core",
+        })),
+      }],
+    } as never);
+    mentorAreaTimesApi(app).mentor_area_time_set({ planId: PLAN_ID, subplanId: "backend", start: "06:30" });
+
+    const src = new MentorCalendarSource(dir);
     const occs = src.occurrences(new Date("2026-11-08T00:00:00"), new Date("2026-11-08T23:59:59"));
     const dayOccs = occs["2026-11-08"];
     expect(dayOccs).toBeDefined();
@@ -82,9 +107,6 @@ describe("MentorCalendarSource con horario por área", () => {
     expect(blockLink).toBeDefined();
     expect(blockLink.topics).toBeDefined();
     expect(blockLink.topics.length).toBe(3);
-    const titles = blockLink.topics.map((t: any) => t.title);
-    expect(titles).toContain("2.1.1 Project structure, virtual environments and imports");
-    expect(titles).toContain("4.1 What the backend is");
-    expect(titles).toContain("4.1.1 The client-server model and the trust boundary");
+    expect(blockLink.topics.map((t: any) => t.title)).toEqual(expect.arrayContaining(titles));
   });
 });
