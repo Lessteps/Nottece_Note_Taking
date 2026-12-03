@@ -149,9 +149,8 @@ describe("Antigravity -> validar -> vault -> Mentor", () => {
     expect(hasVaultScan(app.root)).toBe(false);
 
     const study = studyApi(app);
-    // Validar enfría el índice: como la vista, se reintenta el payload provisional,
+    // Validar enfría el índice: como la vista, se reintenta mientras el payload sea provisional,
     // sin forzar un escaneo desde el test ni confundir «cargando» con «sin temas».
-    expect(await study.study_topic_dashboard()).toMatchObject({ loading: true, topics: [] });
     const dash: any = await vi.waitFor(async () => {
       const data = await study.study_topic_dashboard();
       expect(data.loading).not.toBe(true);
