@@ -140,6 +140,11 @@ export async function startCapture(requester: WebContents, folderRel: string): P
   return { ok: true };
 }
 
+/** True when `wc` is the capture overlay of the running capture session. */
+export function isCaptureOverlay(wc: Electron.WebContents): boolean {
+  return !!session && !session.overlay.isDestroyed() && session.overlay.webContents.id === wc.id;
+}
+
 export function cancelCapture(): { ok: boolean } {
   closeSession();
   return { ok: true };

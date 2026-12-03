@@ -1,16 +1,28 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { getRegistry } from "../src/api/registry";
 import { browserManager, type BrowserBounds } from "./browserManager";
-import { openSecondaryWindow } from "./windowFactory";
-import { cancelCapture, commitCapture, startCapture, type CaptureCommit } from "./screenCapture";
+import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
+import { isIpcAllowed } from "./urlPolicy";
+import { cancelCapture, commitCapture, isCaptureOverlay, startCapture, type CaptureCommit } from "./screenCapture";
 
-/** The window the app is drawing its own title bar for. */
-function appWindow(): BrowserWindow | null {
-  return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
+/** The window that sent the call: its own title-bar buttons act on itself, never on whichever window has focus. */
+function senderWindow(sender: Electron.WebContents): BrowserWindow | null {
+  return BrowserWindow.fromWebContents(sender);
 }
 
 export function registerIpc(): void {
   ipcMain.handle("nv", async (e, method: string, args: unknown[]) => {
+    const allowed = isIpcAllowed(
+      {
+        frameUrl: e.senderFrame?.url ?? "",
+        isTopFrame: !!e.senderFrame && e.senderFrame === e.sender.mainFrame,
+        isOverlay: isCaptureOverlay(e.sender),
+        method: String(method),
+      },
+      { devUrl: process.env.VITE_DEV_SERVER_URL, indexFileUrl: appIndexFileUrl() },
+    );
+    if (!allowed) throw new Error("Llamada IPC no autorizada.");
+    const appWindow = () => senderWindow(e.sender);
     switch (method) {
       case "window_minimize":
         appWindow()?.minimize();

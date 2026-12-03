@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl } from "../../electron/urlPolicy";
+import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isIpcAllowed } from "../../electron/urlPolicy";
 
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, "..", "..", rel), "utf-8");
 
@@ -35,4 +35,44 @@ describe("every app window is hardened", () => {
       expect(src).not.toMatch(/shell\.openExternal/);
     });
   }
+});
+
+describe("isIpcAllowed", () => {
+  const index = "file:///app/dist/index.html";
+  const packaged = { devUrl: undefined, indexFileUrl: index };
+  const dev = { devUrl: "http://localhost:5173", indexFileUrl: index };
+  const call = (over: Partial<Parameters<typeof isIpcAllowed>[0]>) => ({ frameUrl: index, isTopFrame: true, isOverlay: false, method: "notes_list", ...over });
+
+  it("accepts the app's own top frame, with or without a query", () => {
+    expect(isIpcAllowed(call({}), packaged)).toBe(true);
+    expect(isIpcAllowed(call({ frameUrl: `${index}?note=a.md` }), packaged)).toBe(true);
+    expect(isIpcAllowed(call({ frameUrl: "http://localhost:5173/?note=a" }), dev)).toBe(true);
+  });
+
+  it("refuses iframes, other local pages and other origins", () => {
+    expect(isIpcAllowed(call({ isTopFrame: false }), packaged)).toBe(false);
+    expect(isIpcAllowed(call({ frameUrl: "file:///tmp/evil.html" }), packaged)).toBe(false);
+    expect(isIpcAllowed(call({ frameUrl: `${index}.evil/x` }), packaged)).toBe(false);
+    expect(isIpcAllowed(call({ frameUrl: "https://example.com" }), packaged)).toBe(false);
+    expect(isIpcAllowed(call({ frameUrl: "http://localhost:5173.evil.com/" }), dev)).toBe(false);
+    expect(isIpcAllowed(call({ frameUrl: index }), dev)).toBe(false);
+    expect(isIpcAllowed(call({ frameUrl: "" }), packaged)).toBe(false);
+  });
+
+  it("lets the capture overlay call only its two capture methods", () => {
+    const overlay = { frameUrl: "file:///tmp/nv-capture-x/overlay.html", isOverlay: true };
+    expect(isIpcAllowed(call({ ...overlay, method: "capture_commit" }), packaged)).toBe(true);
+    expect(isIpcAllowed(call({ ...overlay, method: "capture_cancel" }), packaged)).toBe(true);
+    expect(isIpcAllowed(call({ ...overlay, method: "notes_list" }), packaged)).toBe(false);
+    expect(isIpcAllowed(call({ ...overlay, method: "window_close" }), packaged)).toBe(false);
+  });
+});
+
+describe("ipc.ts wiring", () => {
+  it("checks the caller and acts on the sender's window, not the focused one", () => {
+    const src = read("electron/ipc.ts");
+    expect(src).toMatch(/isIpcAllowed\(/);
+    expect(src).not.toMatch(/getFocusedWindow/);
+    expect(src).toMatch(/BrowserWindow\.fromWebContents/);
+  });
 });

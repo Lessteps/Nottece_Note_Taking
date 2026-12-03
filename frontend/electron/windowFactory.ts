@@ -8,7 +8,7 @@
 import { BrowserWindow } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { installZoom } from "./zoom";
 import { hardenWindow } from "./windowGuards";
 
@@ -16,6 +16,11 @@ import { hardenWindow } from "./windowGuards";
 // main.ts).
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
+
+/** file:// URL of the packaged UI: the only local page allowed to call the IPC. */
+export function appIndexFileUrl(): string {
+  return pathToFileURL(path.join(here, "../dist/index.html")).href;
+}
 
 /** The preload the renderer needs; it is built next to the main bundle. */
 export function getPreloadPath(): string {
