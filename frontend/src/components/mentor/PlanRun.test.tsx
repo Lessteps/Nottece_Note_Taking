@@ -110,7 +110,7 @@ describe("vista de ejecución", () => {
     expect(byTest("run-today")!.textContent).toContain("Semana 1");
     expect(byTest("run-today")!.textContent).toContain("12 de octubre");
     // la barra lateral (modo Ejecución): Hoy, una por área, Proyectos y Registros; la página no repite la barra
-    expect([...host.querySelectorAll("aside nav > div > button")].map((b) => b.getAttribute("data-testid"))).toEqual(["nav-ej:general", "nav-ej:area:s1", "nav-ej:area:s2", "nav-ej:practicas-diarias", "nav-ej:proyectos", "nav-ej:registros"]);
+    expect([...host.querySelectorAll("aside nav > div > button")].map((b) => b.getAttribute("data-testid"))).toEqual(["nav-ej:general", "nav-ej:ruta-general", "nav-ej:area:s1", "nav-ej:area:s2", "nav-ej:practicas-diarias", "nav-ej:proyectos", "nav-ej:registros"]);
     expect(byTest("run-nav")).toBeNull();
     expect(runTab("general")!.getAttribute("aria-current")).toBe("page");
     // General: solo el avance de cada área en la columna lateral, sin listas de temas ni «Cómo voy»
