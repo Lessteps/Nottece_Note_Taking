@@ -15,19 +15,26 @@ const rail = () => win.locator("nav[aria-label='Módulos']");
 
 /** El panel de hábitos, con sus casillas de una en una. */
 const panelHabitos = () =>
-  win
-    .getByRole("heading", { name: "Hábitos de hoy" })
-    .locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
+  win.locator("#habits-section");
 
-/** El contador "3 / 15" de la cabecera del panel. */
-const contadorHabitos = () => panelHabitos().locator("span.rounded-full").last();
+/** El resumen "3/15 Done" del panel, sin depender de sus estilos. */
+const contadorHabitos = () => panelHabitos().getByText(/^\d+\/\d+ Done$/);
 
 const casilla = (name: string) => panelHabitos().getByRole("button", { name, exact: true });
 /** El nombre del hábito, dentro del panel: el tachado es lo que marca "hecho". */
-const fila = (name: string) => panelHabitos().locator("span").filter({ hasText: new RegExp(`^${name}$`) });
+const fila = (name: string) => panelHabitos().getByRole("heading", { name, exact: true });
 
 function habitsConfig(): string {
   return join(home, "NoteVault", ".notevault", "habits", "habits_config.json");
+}
+
+/** Comprueba el hábito concreto, no el estado de otro hábito del mismo día. */
+async function expectHabitPersisted(name: string, done: boolean) {
+  const config = JSON.parse(readFileSync(habitsConfig(), "utf-8"));
+  const habit = config.habits.find((h: { id: string; name: string }) => h.name === name);
+  expect(habit).toBeDefined();
+  await expect.poll(() => readFileSync(todayDayFile(), "utf-8"))
+    .toContain(`\n  ${habit.id}: ${done}\n`);
 }
 
 function todayDayFile(): string {
@@ -75,15 +82,15 @@ test.afterAll(async () => {
   await app?.close();
 });
 
-test("NV-VG-001 carga con las cinco tarjetas y los dos paneles", async () => {
+test("NV-VG-001 carga con las cinco tarjetas y los paneles de la vista", async () => {
   for (const card of [
     "HÁBITOS DE HOY", "EJERCICIO", "PROYECTOS", "TAREAS PARA HOY", "FINANZAS",
   ]) {
     await expect(win.getByText(card, { exact: true })).toBeVisible();
   }
   await expect(win.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
-  await expect(win.getByRole("heading", { name: "Analítica Semanal" })).toBeVisible();
-  await expect(win.getByRole("heading", { name: "Progreso de Objetivos" })).toBeVisible();
+  await expect(win.locator("#agenda-section").getByText("Agenda Diaria • Rutina", { exact: true })).toBeVisible();
+  await expect(win.getByRole("heading", { name: "Metas de Proyectos & Progreso Interactivo" })).toBeVisible();
 });
 
 test("NV-VG-002 el encabezado dice la fecha de hoy", async () => {
@@ -97,13 +104,13 @@ test("NV-VG-002 el encabezado dice la fecha de hoy", async () => {
 
 test("NV-VG-003 volver desde otro módulo relee los datos (no se queda obsoleta)", async () => {
   const name = `E2E VG ${Date.now()}`;
-  const antes = Number((await contadorHabitos().textContent())!.split("/")[1]!.trim());
+  const antes = Number((await contadorHabitos().textContent())!.split("/")[1]!.replace("Done", "").trim());
 
   await createHabit(name);
   await expect(casilla(name)).toBeVisible({ timeout: 15_000 });
 
   // El panel cuenta los de hoy, no solo los que se ven: sube en uno.
-  const total = Number((await contadorHabitos().textContent())!.split("/")[1]!.trim());
+  const total = Number((await contadorHabitos().textContent())!.split("/")[1]!.replace("Done", "").trim());
   expect(total).toBe(antes + 1);
   expect(readFileSync(habitsConfig(), "utf-8")).toContain(name);
 });
@@ -117,7 +124,7 @@ test("NV-VG-004 marcar un hábito desde la vista lo persiste en el día", async 
   await expect(fila(name)).toHaveClass(/line-through/, { timeout: 15_000 });
   const dayFile = todayDayFile();
   await expect.poll(() => existsSync(dayFile)).toBe(true);
-  await expect.poll(() => readFileSync(dayFile, "utf-8")).toContain("true");
+  await expectHabitPersisted(name, true);
 });
 
 test("NV-VG-005 desmarcar lo revierte, también en disco", async () => {
@@ -127,11 +134,11 @@ test("NV-VG-005 desmarcar lo revierte, también en disco", async () => {
 
   await box.click();
   await expect(fila(name)).toHaveClass(/line-through/, { timeout: 15_000 });
-  await expect.poll(() => readFileSync(todayDayFile(), "utf-8")).toContain("true");
+  await expectHabitPersisted(name, true);
 
   await box.click();
   await expect(fila(name)).not.toHaveClass(/line-through/, { timeout: 15_000 });
-  await expect.poll(() => readFileSync(todayDayFile(), "utf-8")).toContain("false");
+  await expectHabitPersisted(name, false);
 });
 
 test("NV-VG-006 los filtros del focus engine se pueden cambiar", async () => {
