@@ -20,7 +20,7 @@ import { ApiError } from "../../core/errors.js";
 import { generateConcept } from "../../../tools/kb_canvas";
 import { AIConfig } from "../../core/aiClient.js";
 import { diskExercises, readRawManifest, scanTopicDesigns } from "../../core/mentor/topicDesignScan.js";
-import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { keyOf } from "../../core/practice/domain.js";
 import { learningPromptLines } from "../../core/practice/learningLog.js";
 import { applyPlanToPractica, buildReevaluationMessages, fitPlanToArchetype, parsePracticePlan } from "../../core/practice/practicePlan.js";
@@ -36,7 +36,8 @@ import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { withGenerationLock } from "./generationLock.js";
 import { regenEngines, type RegenEnginesView } from "./regenEngines.js";
-import { classifyForTopic, clearStudySnapshotCache, findTopicManifest, readTheoryNotes, skillTemplates, vocabularyWords } from "./study.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
+import { classifyForTopic, findTopicManifest, readTheoryNotes, skillTemplates, vocabularyWords } from "./study.js";
 import { isCompleteTheory, sanitizeRequires, theoryMessagesFor } from "./studySpace.js";
 import { copyInto, posix, sameFile, stamp, type RegenWhat } from "./topicRegenerate.js";
 
@@ -65,6 +66,16 @@ const WHAT_LABEL: Record<HandoffWhat, string> = {
 const PER_CELL = 4;
 /** válidos mínimos para dar por buena una celda */
 const MIN_PER_CELL = 3;
+
+const yieldLoop = (): Promise<void> => new Promise((ok) => setImmediate(ok));
+
+/** Prefijo extended-length en Windows para rutas >= 248 caracteres (temas largos bajo MAX_PATH). */
+function winPath(p: string): string {
+  if (process.platform !== "win32") return p;
+  if (p.length < 248 || p.startsWith("\\\\?\\") || p.startsWith("\\\\.\\")) return p;
+  const resolved = path.resolve(p);
+  return resolved.startsWith("\\\\") ? `\\\\?\\UNC\\${resolved.slice(2)}` : `\\\\?\\${resolved}`;
+}
 
 export type HandoffTopicState = "pending" | "ok" | "error" | "restored";
 export interface RegenHandoffTopic {
@@ -446,8 +457,8 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         folders = activeFolders;
         const signatures = new Set(activeFolders.map((f) => keptByFolder.get(f)!.join("+")));
         if (signatures.size === 1) {
-          const onlySig = [...signatures][0]! as HandoffWhat;
-          const narrowed = onlySig === "theory+practice+exercises" ? "all" : onlySig;
+          const onlySig = [...signatures][0]!;
+          const narrowed = (onlySig === "theory+practice+exercises" ? "all" : onlySig) as HandoffWhat;
           if (HANDOFF_WHATS.includes(narrowed)) what = narrowed;
           else {
             for (const f of activeFolders) work.set(f, keptByFolder.get(f)!);
@@ -702,15 +713,18 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
           if (t.state === "ok" || t.state === "restored") continue;
           if (restore === true) {
             restoreTopic(s, t);
+            evictExerciseIndexPrefix(topicAbsOf(t.folder));
+            await yieldLoop();
             continue;
           }
           await validateTopic(s, t);
+          evictExerciseIndexPrefix(topicAbsOf(t.folder));
+          await yieldLoop();
         }
         s.status = s.topics.every((t) => t.state === "ok") ? "validated" : s.topics.every((t) => t.state === "ok" || t.state === "restored") ? "restored" : "failed";
         s.log.push(restore === true ? "Se restauraron las copias de seguridad de los temas con error." : s.status === "validated" ? "✓ Todo validado." : "✗ Hay temas con problemas.");
         save(s);
-        clearExerciseIndexCache();
-        clearStudySnapshotCache();
+        invalidateVaultCaches(app.root);
       });
       return view(s);
     },
@@ -779,17 +793,17 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     const topicAbs = topicAbsOf(t.folder);
     const name = path.basename(topicAbs);
     const noteAbs = path.join(topicAbs, NOTE_NAME(name));
-    if (!fs.existsSync(noteAbs)) return [`Falta la nota «${name}.md».`];
+    if (!fs.existsSync(winPath(noteAbs))) return [`Falta la nota «${name}.md».`];
     const backup = t.saved.map((f) => path.join(app.root, ...f.split("/"))).find((f) => path.basename(f) === NOTE_NAME(name));
     // Una nota igual a la copia NO es un error por sí sola: si ya se reconstruyó (a mano, o en una tarea anterior) antes de crear esta tarea, la copia ya es la
     // nota buena. Se juzga por lo que la nota ES: si no cumple la skill (estructura, longitud) falla con SUS motivos, no con «no ha cambiado».
     const unchanged = !!backup && sameFile(backup, noteAbs);
     // …pero una nota que sigue desactualizada (más vieja que su skill, sin el formato o demasiado larga) y no cambió sí es «el agente no hizo nada»
     if (unchanged && outdatedByFolder(app.root, [t.folder]).get(t.folder)?.theory) return ["La nota no ha cambiado y sigue desactualizada: el agente aún no escribió la teoría nueva."];
-    let text = fs.readFileSync(noteAbs, "utf-8");
+    let text = fs.readFileSync(winPath(noteAbs), "utf-8");
     if (!frontmatterOf(text) && backup) {
       // el agente la escribió sin frontmatter: se le devuelve el de siempre
-      text = frontmatterOf(fs.readFileSync(backup, "utf-8")) + text.replace(/^\s+/, "");
+      text = frontmatterOf(fs.readFileSync(winPath(backup), "utf-8")) + text.replace(/^\s+/, "");
     }
     const fm = frontmatterOf(text);
     const body = text.slice(fm.length);
@@ -801,7 +815,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     }
     const known = new Set(siblings(t.folder));
     const cleaned = fm + sanitizeRequires(body, known);
-    if (cleaned !== text || text !== fs.readFileSync(noteAbs, "utf-8")) fs.writeFileSync(noteAbs, cleaned.endsWith("\n") ? cleaned : `${cleaned}\n`, "utf-8");
+    if (cleaned !== text || text !== fs.readFileSync(winPath(noteAbs), "utf-8")) fs.writeFileSync(winPath(noteAbs), cleaned.endsWith("\n") ? cleaned : `${cleaned}\n`, "utf-8");
     // la estructura que exige el generador del mapa (menos los prerrequisitos sin nota)
     try {
       const dry = generateConcept(topicAbs, { dryRun: true });
@@ -836,8 +850,8 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     if (!fs.existsSync(practicaAbs)) ensureTopicViewFiles(app.root, ctx.topicAbs);
     if (!fs.existsSync(practicaAbs)) return ["No se pudo crear el archivo .practica del tema."];
     const labels = Object.fromEntries(ctx.catalog.map((c) => [c.id, c.label]));
-    fs.writeFileSync(practicaAbs, applyPlanToPractica(fs.readFileSync(practicaAbs, "utf-8"), plan, labels), "utf-8");
-    clearExerciseIndexCache();
+    fs.writeFileSync(winPath(practicaAbs), applyPlanToPractica(fs.readFileSync(winPath(practicaAbs), "utf-8"), plan, labels), "utf-8");
+    evictExerciseIndexPrefix(ctx.topicAbs);
     return [];
   }
 
@@ -892,13 +906,13 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     const written: string[] = [];
     try {
       for (const ex of prepared) {
-        fs.mkdirSync(path.dirname(ex.abs), { recursive: true });
-        fs.writeFileSync(ex.abs, ex.content, missingOnly ? { encoding: "utf-8", flag: "wx" } : "utf-8");
+        fs.mkdirSync(winPath(path.dirname(ex.abs)), { recursive: true });
+        fs.writeFileSync(winPath(ex.abs), ex.content, missingOnly ? { encoding: "utf-8", flag: "wx" } : "utf-8");
         written.push(rel(ex.abs));
       }
     } catch (error) {
       // En modo completar solo borramos los archivos creados en este intento, nunca los anteriores.
-      if (missingOnly) for (const file of written) { try { fs.unlinkSync(path.join(app.root, ...file.split("/"))); } catch { /* se informa el fallo */ } }
+      if (missingOnly) for (const file of written) { try { fs.unlinkSync(winPath(path.join(app.root, ...file.split("/")))); } catch { /* se informa el fallo */ } }
       return [`No se pudo guardar el lote de ejercicios: ${(error as Error).message}`];
     }
     t.created.push(...written);
@@ -907,12 +921,12 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       const abs = path.join(app.root, ...f.split("/"));
       const copy = path.join(app.root, ...t.backup.split("/"), "Ejercicios", path.basename(path.dirname(abs)), path.basename(abs));
       try {
-        if (fs.existsSync(abs) && fs.existsSync(copy) && sameFile(abs, copy)) fs.unlinkSync(abs);
+        if (fs.existsSync(winPath(abs)) && fs.existsSync(winPath(copy)) && sameFile(abs, copy)) fs.unlinkSync(winPath(abs));
       } catch {
         /* se queda donde estaba */
       }
     }
-    clearExerciseIndexCache();
+    evictExerciseIndexPrefix(topicAbsOf(t.folder));
     return [];
   }
 
@@ -929,7 +943,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         const noteName = NOTE_NAME(path.basename(topicAbs));
         const noteAbs = path.join(topicAbs, noteName);
         const backup = t.saved.map((f) => path.join(app.root, ...f.split("/"))).find((f) => path.basename(f) === noteName);
-        if (t.done.includes("theory") || (fs.existsSync(noteAbs) && !(backup && sameFile(backup, noteAbs)))) found += 1;
+        if (t.done.includes("theory") || (fs.existsSync(winPath(noteAbs)) && !(backup && sameFile(backup, noteAbs)))) found += 1;
       }
       if (steps.includes("practice")) {
         expected += 1;

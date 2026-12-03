@@ -282,6 +282,13 @@ export interface ExplorerTreeNode {
   children?: ExplorerTreeNode[];
 }
 
+function winLongPath(p: string): string {
+  if (process.platform !== "win32") return p;
+  if (p.length < 248 || p.startsWith("\\\\?\\") || p.startsWith("\\\\.\\")) return p;
+  const resolved = path.resolve(p);
+  return resolved.startsWith("\\\\") ? `\\\\?\\UNC\\${resolved.slice(2)}` : `\\\\?\\${resolved}`;
+}
+
 export class VaultManager {
   vaultRoot: string;
   private excludedTop: Set<string> = new Set();
@@ -328,7 +335,7 @@ export class VaultManager {
       const folder = stack.pop()!;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(folder, { withFileTypes: true });
+        entries = fs.readdirSync(winLongPath(folder), { withFileTypes: true });
       } catch {
         continue;
       }
@@ -379,7 +386,7 @@ export class VaultManager {
       const results = await Promise.all(
         batch.map(async (folder) => {
           try {
-            const entries = await fs.promises.readdir(folder, { withFileTypes: true });
+            const entries = await fs.promises.readdir(winLongPath(folder), { withFileTypes: true });
             return { folder, entries };
           } catch {
             return null;
@@ -424,7 +431,7 @@ export class VaultManager {
       const folder = stack.pop()!;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(folder, { withFileTypes: true });
+        entries = fs.readdirSync(winLongPath(folder), { withFileTypes: true });
       } catch {
         continue;
       }
@@ -462,7 +469,7 @@ export class VaultManager {
       const folder = stack.pop()!;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(folder, { withFileTypes: true });
+        entries = fs.readdirSync(winLongPath(folder), { withFileTypes: true });
       } catch {
         continue;
       }

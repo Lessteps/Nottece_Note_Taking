@@ -3,6 +3,8 @@
 
 import * as fs from "node:fs";
 import { markOwnWrite } from "../../core/ownWrites.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
 import { archiveCanvasAlternates } from "../../core/canvas/canvasVersions.js";
 import * as path from "node:path";
 import { ApiError } from "../../core/errors.js";
@@ -187,7 +189,12 @@ export function notesApi(app: AppState) {
       fs.writeFileSync(p, raw, "utf-8");
       app.service.noteWritten(p, raw);
       // editar una nota que ya existía no cambia la estructura de la vault: su eco en el vigilante no debe disparar la relectura de planes y temas
-      if (existed) markOwnWrite(p);
+      if (existed) {
+        markOwnWrite(p);
+      } else {
+        evictExerciseIndexPrefix(path.dirname(p));
+        invalidateVaultCaches(app.root);
+      }
       return { ok: true, conflict: false, modified: fs.statSync(p).mtimeMs / 1000 };
     },
 
@@ -201,6 +208,8 @@ export function notesApi(app: AppState) {
         throw new ApiError("No es una carpeta.");
       }
       const note = app.service.createNote(t, folder);
+      evictExerciseIndexPrefix(folder);
+      invalidateVaultCaches(app.root);
       return { path: app.rel(note.path) };
     },
 
@@ -211,6 +220,7 @@ export function notesApi(app: AppState) {
       }
       const parent = app.resolve(parent_rel, { allowRoot: true });
       const folder = app.service.createFolder(n, parent);
+      invalidateVaultCaches(app.root);
       return { path: app.rel(folder) };
     },
 
@@ -226,6 +236,9 @@ export function notesApi(app: AppState) {
         try { syncPlanFolderMove(app.root, app.rel(p), app.rel(target)); }
         catch (error) { fs.renameSync(target, p); throw error; }
       }
+      evictExerciseIndexPrefix(p);
+      evictExerciseIndexPrefix(target);
+      invalidateVaultCaches(app.root);
       return { path: app.rel(target) };
     },
 

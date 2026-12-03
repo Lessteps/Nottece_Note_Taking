@@ -14,7 +14,7 @@ import { AIConfig } from "../../core/aiClient.js";
 import { curriculumAreas } from "../../core/curriculum/catalog.js";
 import { ApiError } from "../../core/errors.js";
 import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
-import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { generateConcept } from "../../../tools/kb_canvas";
 import type { CurriculumArea } from "../../lib/curriculum.js";
 import { appendTemarioLine, autoFixMessage, autoNoteMessages, cleanNoteReply } from "../../lib/curriculumAuto.js";
@@ -23,7 +23,8 @@ import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { curriculumCoverageFor } from "./curriculumCoverage.js";
 import { engineBlockedReason } from "./regenEngines.js";
-import { askStructured, clearStudySnapshotCache } from "./study.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
+import { askStructured } from "./study.js";
 import { isCompleteTheory, sanitizeRequires } from "./studySpace.js";
 import { stampSkillVersion } from "./skillFreshness.js";
 
@@ -85,9 +86,9 @@ export function curriculumAutoApi(app: AppState, hooks: AutoHooks = {}) {
     }
   };
 
-  const caches = (): void => {
-    clearExerciseIndexCache();
-    clearStudySnapshotCache();
+  const caches = (prefixAbs?: string): void => {
+    if (prefixAbs) evictExerciseIndexPrefix(prefixAbs);
+    invalidateVaultCaches(app.root);
   };
 
   async function writeTopic(p: PlannedEntry, area: CurriculumArea, cfg: AIConfig, skills: CurriculumSkills, linkable: string[], signal: AbortSignal, say: (l: string) => void): Promise<void> {

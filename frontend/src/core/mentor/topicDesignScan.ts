@@ -29,9 +29,16 @@ export interface DesignScanContext {
 
 const MAX_THEORY_CHARS = 400_000;
 
+/** On Windows, paths >= 248 chars need the `\\?\` extended-length prefix for fs calls not to fail with ENOENT. */
+function winPath(p: string): string {
+  if (process.platform !== "win32" || p.startsWith("\\\\?\\")) return p;
+  const resolved = path.resolve(p);
+  return resolved.length >= 248 ? `\\\\?\\${resolved}` : resolved;
+}
+
 function readText(p: string): string | undefined {
   try {
-    return fs.readFileSync(p, "utf-8").slice(0, MAX_THEORY_CHARS);
+    return fs.readFileSync(winPath(p), "utf-8").slice(0, MAX_THEORY_CHARS);
   } catch {
     return undefined;
   }
@@ -91,7 +98,7 @@ export function scanTopicDesigns(topics: readonly DesignScanTopic[], ctx: Design
     let files: string[] = [];
     let exists = false;
     try {
-      files = fs.readdirSync(abs, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name);
+      files = fs.readdirSync(winPath(abs), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name);
       exists = true;
     } catch {
       exists = false;

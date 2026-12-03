@@ -210,6 +210,23 @@ export function clearExerciseIndexCache(): void {
   _diskHydrated.clear();
 }
 
+/**
+ * Evict only cached entries inside `prefixAbs` (e.g. one regenerated topic folder) instead of
+ * wiping the entire 12,000+ note cache and forcing a full synchronous disk re-read on Electron's main thread.
+ */
+export function evictExerciseIndexPrefix(prefixAbs: string): void {
+  if (!prefixAbs) return;
+  const resolved = path.resolve(prefixAbs);
+  const norm = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  const withSep = norm.endsWith(path.sep) ? norm : norm + path.sep;
+  for (const key of _cache.keys()) {
+    const k = process.platform === "win32" ? key.toLowerCase() : key;
+    if (k === norm || k.startsWith(withSep)) {
+      _cache.delete(key);
+    }
+  }
+}
+
 function diskCachePath(resolvedRoot: string): string {
   return path.join(resolvedRoot, ".notevault", "cache", "exercise_index_v1.json");
 }
@@ -264,10 +281,17 @@ function extractFrontmatterFast(text: string): Record<string, any> {
   }
 }
 
+function winLongPath(p: string): string {
+  if (process.platform !== "win32" || p.startsWith("\\\\?\\")) return p;
+  const resolved = path.resolve(p);
+  return resolved.length >= 248 ? `\\\\?\\${resolved}` : resolved;
+}
+
 async function _readAsync(filePath: string): Promise<{ entry: CacheEntry; mtimeMs: number; missed: boolean } | null> {
+  const fsPath = winLongPath(filePath);
   let st: fs.Stats;
   try {
-    st = await fs.promises.stat(filePath);
+    st = await fs.promises.stat(fsPath);
   } catch {
     return null;
   }
@@ -279,7 +303,7 @@ async function _readAsync(filePath: string): Promise<{ entry: CacheEntry; mtimeM
 
   let text: string;
   try {
-    text = await fs.promises.readFile(filePath, "utf-8");
+    text = await fs.promises.readFile(fsPath, "utf-8");
   } catch {
     return null;
   }
@@ -367,9 +391,10 @@ export async function scanVaultAsync(
 }
 
 function _read(filePath: string): { entry: CacheEntry; mtimeMs: number } | null {
+  const fsPath = winLongPath(filePath);
   let st: fs.Stats;
   try {
-    st = fs.statSync(filePath);
+    st = fs.statSync(fsPath);
   } catch {
     return null;
   }
@@ -381,7 +406,7 @@ function _read(filePath: string): { entry: CacheEntry; mtimeMs: number } | null 
 
   let text: string;
   try {
-    text = fs.readFileSync(filePath, "utf-8");
+    text = fs.readFileSync(fsPath, "utf-8");
   } catch {
     return null;
   }

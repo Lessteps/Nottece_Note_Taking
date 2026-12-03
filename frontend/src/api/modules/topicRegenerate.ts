@@ -22,12 +22,13 @@ import { engineBlockedReason, REGEN_ENGINES, type RegenEngine } from "./regenEng
 import { generateConcept } from "../../../tools/kb_canvas";
 import { diskExercises, readRawManifest, scanTopicDesigns } from "../../core/mentor/topicDesignScan.js";
 import { parseExercise } from "../../core/practice/exerciseNote.js";
-import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { practiceCells } from "../../lib/planExecution.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { withGenerationLock } from "./generationLock.js";
-import { clearStudySnapshotCache, reevaluateTopic, studyApi } from "./study.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
+import { reevaluateTopic, studyApi } from "./study.js";
 import { studySpaceApi } from "./studySpace.js";
 
 export type RegenWhat = "theory" | "map" | "practice" | "exercises" | "all";
@@ -88,9 +89,16 @@ export function moveInto(file: string, destDir: string): string {
   return dest;
 }
 
+function winPath(p: string): string {
+  if (process.platform !== "win32") return p;
+  if (p.length < 248 || p.startsWith("\\\\?\\") || p.startsWith("\\\\.\\")) return p;
+  const resolved = path.resolve(p);
+  return resolved.startsWith("\\\\") ? `\\\\?\\UNC\\${resolved.slice(2)}` : `\\\\?\\${resolved}`;
+}
+
 export const sameFile = (a: string, b: string): boolean => {
   try {
-    return fs.readFileSync(a).equals(fs.readFileSync(b));
+    return fs.readFileSync(winPath(a)).equals(fs.readFileSync(winPath(b)));
   } catch {
     return false;
   }
@@ -159,9 +167,9 @@ export function topicRegenerateApi(app: AppState, hooks: RegenHooks = {}) {
   const reevaluate = hooks.reevaluate ?? defaults.reevaluate;
   const buildExercises = hooks.buildExercises ?? defaults.buildExercises;
 
-  const caches = (): void => {
-    clearExerciseIndexCache();
-    clearStudySnapshotCache();
+  const caches = (topicAbs?: string): void => {
+    if (topicAbs) evictExerciseIndexPrefix(topicAbs);
+    invalidateVaultCaches(app.root);
   };
 
   async function run(job: RegenJob, folder: string, topicAbs: string, what: RegenWhat, signal: AbortSignal): Promise<void> {
@@ -303,7 +311,7 @@ export function topicRegenerateApi(app: AppState, hooks: RegenHooks = {}) {
         }
       }
     }
-    caches();
+    caches(topicAbs);
     say(moved.length ? `${moved.length} ejercicio(s) archivados en ${job.backup}/Ejercicios.` : "No había ejercicios generados que archivar.");
     const design = scanTopicDesigns([{ folder, title: name }], { root: app.root, exercises: diskExercises(app.root, folder) }).get(folder)!;
     const cells = practiceCells(design, true);
@@ -318,7 +326,7 @@ export function topicRegenerateApi(app: AppState, hooks: RegenHooks = {}) {
           /* queda en el archivo */
         }
       }
-      caches();
+      caches(topicAbs);
       job.restored = moved.length > 0;
     };
     if (!cells.length) {
@@ -343,7 +351,7 @@ export function topicRegenerateApi(app: AppState, hooks: RegenHooks = {}) {
         lastError = (e as Error).message;
         say(`  ✗ ${c.skill} d${c.difficulty}: ${lastError}`);
       }
-      caches();
+      caches(topicAbs);
       job.finished += 1;
     }
     if (made === 0) {
@@ -386,7 +394,7 @@ export function topicRegenerateApi(app: AppState, hooks: RegenHooks = {}) {
           job.log.push(`✗ ${job.error}`);
         })
         .finally(() => {
-          caches();
+          caches(topicAbs);
           job.done = true;
           running.delete(key);
         });

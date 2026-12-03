@@ -20,12 +20,13 @@ import { ENGLISH_DEFAULT_SKILLS } from "../../core/englishDefaultSkills.js";
 import { domainOfSubject } from "../../core/practice/domain.js";
 import { branchFromPath, ENGLISH_BRANCH_BRIEF, ENGLISH_BRANCHES, ENGLISH_VOCABULARY_FOLDER, LEGACY_VOCABULARY_FOLDER, type EnglishBranch } from "../../lib/englishSkillData.js";
 import { ApiError } from "../../core/errors.js";
-import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { curriculumGapsPrompt } from "./curriculumCoverage.js";
-import { askStructured, clearStudySnapshotCache, reevaluateTopic } from "./study.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
+import { askStructured, reevaluateTopic } from "./study.js";
 import { stampSkillVersion } from "./skillFreshness.js";
 
 /** Huecos de las áreas de referencia (catálogo de currículo) para el prompt del temario de Programación; vacío si no hay. */
@@ -467,8 +468,8 @@ export function studySpaceApi(app: AppState) {
     }
 
     if (req.steps.practice) {
-      clearExerciseIndexCache();
-      clearStudySnapshotCache();
+      evictExerciseIndexPrefix(path.join(app.root, folder));
+      invalidateVaultCaches(app.root);
       for (const { area, topic } of allTopics) {
         say(`Eligiendo la matriz de competencias de «${topic}»…`);
         const asked = `Lee la teoría de «${topic}» y decide su tipo y su matriz de competencias (skill × dificultad).`;
@@ -537,8 +538,8 @@ export function studySpaceApi(app: AppState) {
       fs.writeFileSync(path.join(app.root, folder, `00 Mapa de ${folder}.canvas`), JSON.stringify(buildSpaceMapCanvas(all, domainOfSubject(subjectId) === "programming" ? "en" : "es"), null, "\t") + "\n", "utf-8");
       say(`Mapa de «${folder}» con ${all.length} bloque(s).`);
     }
-    clearExerciseIndexCache();
-    clearStudySnapshotCache();
+    evictExerciseIndexPrefix(path.join(app.root, folder));
+    invalidateVaultCaches(app.root);
     chat.note("Terminé. Todo está en el explorador; los cambios los puedes ajustar aquí en el chat.");
     say("Listo.");
   };

@@ -20,7 +20,7 @@ import { noteWeight } from "../../lib/noteWeight.js";
 import { parseFrontmatter } from "../../core/frontmatter.js";
 import { curriculumAreas } from "../../core/curriculum/catalog.js";
 import { parseExercise } from "../../core/practice/exerciseNote.js";
-import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { catalogFor } from "../../core/practice/skillSelection.js";
 import { generateConcept, readConcept } from "../../../tools/kb_canvas";
@@ -29,7 +29,7 @@ import { planBatches, type CurriculumArea, type CurriculumEntry } from "../../li
 import { buildCurriculumTask, isValidTopicFolderName, itemCovered, planEntries, topicFolderName, type CurriculumSkills, type PlannedEntry } from "../../lib/curriculumPrompt.js";
 import type { AppState } from "../appState.js";
 import { withGenerationLock } from "./generationLock.js";
-import { clearStudySnapshotCache } from "./study.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
 import { isCompleteTheory } from "./studySpace.js";
 import { posix, stamp } from "./topicRegenerate.js";
 import { curriculumCoverageFor } from "./curriculumCoverage.js";
@@ -670,12 +670,13 @@ export function curriculumHandoffApi(app: AppState, hooks: CurriculumHandoffHook
             stampSkillVersion(app.root, sub, "practica", path.join(app.root, ...e.folder.split("/"), `${e.name}.practica.md`));
           }
           s.log.push(r.problems.length ? `✗ «${e.name}»: ${r.problems[0]}` : `✓ «${e.name}»: tema creado y validado.`);
+          evictExerciseIndexPrefix(path.join(app.root, ...e.folder.split("/")));
+          await new Promise<void>((res) => setImmediate(res));
         }
         s.status = s.entries.every((e) => e.state === "created") ? "validated" : "failed";
         s.log.push(s.status === "validated" ? "✓ Todo validado." : "✗ Hay temas con problemas.");
         save(s);
-        clearExerciseIndexCache();
-        clearStudySnapshotCache();
+        invalidateVaultCaches(app.root);
       });
       return view(s);
     },
