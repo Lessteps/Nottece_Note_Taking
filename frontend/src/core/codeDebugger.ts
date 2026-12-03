@@ -120,6 +120,11 @@ export function findPython(): Runtime | null {
   return null;
 }
 
+/** Node 26 removed `--experimental-transform-types`; passing it there makes the process exit with "bad option". */
+export function supportsTransformTypes(): boolean {
+  return process.allowedNodeEnvironmentFlags.has("--experimental-transform-types");
+}
+
 /** Node itself: inside Electron the app binary runs as a plain Node when asked to. */
 export function nodeRuntime(): Runtime {
   return { command: process.execPath, prefix: [], env: { ELECTRON_RUN_AS_NODE: "1" }, label: `Node ${process.versions.node}` };
@@ -423,7 +428,7 @@ export async function runCode(languageRaw: string, code: string, opts: RunOption
       fs.writeFileSync(runner, SQL_RUNNER, "utf-8");
       return result(await collect(launch(node, ["--disable-warning=ExperimentalWarning", runner, file], dir), "", timeoutMs), "SQLite (memoria)", timeoutMs);
     }
-    const args = language === "typescript" ? [...(needsTransform(code) ? ["--experimental-transform-types"] : []), "--disable-warning=ExperimentalWarning", file] : [file];
+    const args = language === "typescript" ? [...(needsTransform(code) && supportsTransformTypes() ? ["--experimental-transform-types"] : []), "--disable-warning=ExperimentalWarning", file] : [file];
     return result(await collect(launch(node, args, dir), opts.stdin ?? "", timeoutMs), language === "typescript" ? `${node.label} (TypeScript)` : node.label, timeoutMs);
   } finally {
     cleanUp(dir);

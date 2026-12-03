@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableRuntimes, findPython, normalizeLanguage, runCode, traceCode } from "./codeDebugger.js";
+import { availableRuntimes, findPython, normalizeLanguage, runCode, supportsTransformTypes, traceCode } from "./codeDebugger.js";
 
 const hasPython = findPython() !== null;
 const py = hasPython ? it : it.skip;
@@ -19,12 +19,25 @@ describe("code runner", () => {
     expect(out.stdout.trim()).toBe("HOLA");
   });
 
-  it("runs TypeScript with types, enums and reports errors", async () => {
-    const ok = await runCode("typescript", "enum Color { Red, Green }\nconst n: number = Color.Green + 41;\nconsole.log(n);");
+  it("runs TypeScript with types and reports errors", async () => {
+    const ok = await runCode("typescript", "const n: number = 41 + 1;\nconsole.log(n);");
     expect(ok.stdout.trim()).toBe("42");
     const bad = await runCode("typescript", "const x: number = 1;\nthrow new Error('boom');");
     expect(bad.ok).toBe(false);
     expect(bad.stderr).toContain("boom");
+  });
+
+  // Enums need `--experimental-transform-types`, which Node 26 removed. The Electron runtime the app ships (checked by the E2E NV-G-005) still has it.
+  it.runIf(supportsTransformTypes())("runs TypeScript enums", async () => {
+    const ok = await runCode("typescript", "enum Color { Red, Green }\nconst n: number = Color.Green + 41;\nconsole.log(n);");
+    expect(ok.stdout.trim()).toBe("42");
+  });
+
+  it.runIf(!supportsTransformTypes())("reports an enum as unsupported instead of failing on a missing Node option", async () => {
+    const out = await runCode("typescript", "enum Color { Red }\nconsole.log(Color.Red);");
+    expect(out.ok).toBe(false);
+    expect(out.stderr).toContain("enum");
+    expect(out.stderr).not.toContain("bad option");
   });
 
   it("stops an infinite loop with a clear message", async () => {
@@ -108,7 +121,7 @@ describe("step debugger", { timeout: 40000 }, () => {
     expect(t.stdout.trim()).toBe("12497500");
   });
 
-  it("says why an enum cannot be stepped, but still runs it", async () => {
+  it.runIf(supportsTransformTypes())("says why an enum cannot be stepped, but still runs it", async () => {
     const t = await traceCode("typescript", "enum C { A }\nconsole.log(C.A);");
     expect(t.ok).toBe(false);
     expect(t.stderr).toContain("enum");
