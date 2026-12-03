@@ -572,12 +572,32 @@ export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
   /* ── Panel 4 — Errores comunes: one panel per error, below the examples ── */
   const errorCards: cf.CanvasNode[] = [];
   const errorGroups: cf.CanvasNode[] = [];
-  let yErr = (c.examples.length ? y3 + BLOCK_GAP : 0);
-
-  for (const err of c.errors) {
+  const appliedSrc = moduleNodes[moduleNodes.length - 1] ?? modelo;
+  const appliedMidYs = exampleFirst.map((ex) => Number(edgePath(appliedSrc, "right", ex, "left").mid[1]));
+  const errDrafts = c.errors.map((err) => {
     const md =
       `**${err.title}**\n\n` +
       err.fields.map((f) => `- **${f.label}:** ${f.text}`).join("\n");
+    return { err, md, h: Math.ceil(requiredTextHeight(md, col3W)) };
+  });
+  let yErr = (c.examples.length ? y3 + BLOCK_GAP : 0);
+  // Evita que la etiqueta «fails when» (desde «que») coincida en Y con «applied in» (desde el último módulo) en el hueco entre columnas 2 y 3.
+  for (let shift = 0; shift < 40 && appliedMidYs.length && errDrafts.length; shift++) {
+    let probeY = yErr;
+    let collides = false;
+    for (const d of errDrafts) {
+      const midY = Number(edgePath(que, "right", { x: x3, y: probeY, width: col3W, height: d.h }, "left").mid[1]);
+      if (appliedMidYs.some((ay) => Math.abs(ay - midY) < LABEL_H + 6)) {
+        collides = true;
+        break;
+      }
+      probeY += d.h + GROUP_GAP;
+    }
+    if (!collides) break;
+    yErr += 40;
+  }
+
+  for (const { err, md } of errDrafts) {
     const card = b.text(x3, yErr, col3W, md, C_ERROR);
     errorCards.push(card);
     errorGroups.push(b.add(group(err.title, [card], C_ERROR, -2)));
@@ -586,7 +606,7 @@ export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
   if (errorGroups.length) b.add(group(L.errors, errorGroups, C_ERROR, -10));
 
   /* ── Arrows ────────────────────────────────────────────────────────────── */
-  for (const example of exampleFirst) b.edge(moduleNodes[moduleNodes.length - 1] ?? modelo, example, L.appliedIn);
+  for (const example of exampleFirst) b.edge(appliedSrc, example, L.appliedIn);
   for (const card of errorCards) b.edge(que, card, L.failsWhen);
 
   return b.doc;
