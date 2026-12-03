@@ -21,6 +21,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { FileWatcherService, type WatchEvent } from "./fileWatcher";
 
+// Estos tests esperan eventos reales del sistema de ficheros: `nextEvent` admite 4 s por evento y algunos casos encadenan varios, así que el
+// límite por defecto de vitest (5 s) era menor que el presupuesto del propio test y fallaba en runners cargados (CI) sin que hubiera un fallo.
+vi.setConfig({ testTimeout: 20_000 });
+
 let dir: string;
 let svc: FileWatcherService;
 let events: WatchEvent[];
