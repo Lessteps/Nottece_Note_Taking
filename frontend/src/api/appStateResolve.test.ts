@@ -200,8 +200,8 @@ describe("resolve: no devuelve rutas absolutas cuando rechaza", () => {
 });
 
 describe("resolve: enlaces simbolicos", () => {
-  it("un symlink que apunta fuera del vault se rechaza al no existir el destino", () => {
-    // En Windows crear symlinks requiere privilege de developer; si falla, el
+  it("un symlink de fichero que apunta fuera del vault se rechaza", () => {
+    // En Windows crear symlinks requiere privilegio de developer; si falla, el
     // test se salta en vez de dar un falso verde.
     const link = join(root, "notas", "enlace.md");
     try {
@@ -209,27 +209,28 @@ describe("resolve: enlaces simbolicos", () => {
     } catch {
       return;
     }
-    // El enlace existe y resuelve DENTRO del vault por su propio path, asi que
-    // resolve lo acepta: documenta que la barrera es lexical, no de inodos.
-    // El riesgo real queda anotado abajo.
-    expect(attempt("notas/enlace.md")).toBe(link);
+    expect(() => app.resolve("notas/enlace.md")).toThrow(/dentro del vault/);
+  });
+
+  it("tambien se rechaza cuando el destino fuera del vault no existe", () => {
+    const link = join(root, "notas", "colgante.md");
+    try {
+      symlinkSync(join(outside, "no-existe.md"), link, "file");
+    } catch {
+      return;
+    }
+    expect(() => app.resolve("notas/colgante.md", { mustExist: false })).toThrow(/dentro del vault/);
   });
 });
 
 describe("resolve: notas de seguridad", () => {
-  it("la barrera es lexical: no comprueba el destino real del fichero", () => {
-    // resolve() rechaza rutas malformadas por分析 de la cadena. No resuelve
-    // enlaces simbolicos ni comprueba inodos. Un symlink dentro del vault que
-    // apunte fuera permitiria leer el destino. Constante, no regresion: este
-    // test falla si alguien 'arregla' la documentacion al reves.
+  it("la barrera sigue los enlaces: comprueba el destino real del fichero", () => {
     const link = join(root, "notas", "sonda.md");
     try {
       symlinkSync(join(outside, "secreto.md"), link, "file");
     } catch {
       return;
     }
-    const res = app.resolve("notas/sonda.md");
-    expect(res).toBe(link);
-    expect(res.startsWith(root)).toBe(true);
+    expect(() => app.resolve("notas/sonda.md")).toThrow(/dentro del vault/);
   });
 });

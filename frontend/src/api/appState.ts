@@ -172,6 +172,10 @@ export class AppState {
     if (abs !== this.root && !isInside(this.root, abs)) {
       throw new ApiError("Solo se aceptan rutas dentro del vault.");
     }
+    // The checks above are textual: a link inside the vault could still lead out of it.
+    if (!realPathInside(this.root, abs)) {
+      throw new ApiError("Solo se aceptan rutas dentro del vault.");
+    }
     if (mustExist && !fs.existsSync(abs)) {
       throw new ApiError(`No existe: ${rel}`);
     }
@@ -202,4 +206,30 @@ export class AppState {
 function isInside(root: string, child: string): boolean {
   const rel = path.relative(root, child);
   return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/**
+ * Does `abs` stay inside `root` once every symbolic link on the way is followed? The deepest part that exists
+ * is resolved (a path to be created has none of its own yet); a link that cannot be resolved counts as outside.
+ */
+function realPathInside(root: string, abs: string): boolean {
+  try {
+    let probe = abs;
+    for (;;) {
+      try {
+        fs.lstatSync(probe);
+        break;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") return false;
+        const parent = path.dirname(probe);
+        if (parent === probe) return false;
+        probe = parent;
+      }
+    }
+    const realRoot = fs.realpathSync(root);
+    const real = fs.realpathSync(probe);
+    return real === realRoot || isInside(realRoot, real);
+  } catch {
+    return false;
+  }
 }
