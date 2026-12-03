@@ -435,6 +435,15 @@ export function IconRail() {
   const explorerOpen = useApp((s) => s.explorerOpen);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
+  const [compact, setCompact] = useState(() => window.innerWidth < 1100);
+
+  useEffect(() => {
+    // Leave room for the note explorer, editor and inspector on small windows,
+    // without overwriting the student's preference when the window grows again.
+    const resize = () => setCompact(window.innerWidth < 1100);
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
 
   // Dynamic metrics from actual app stores
   const habits = useHabits((s) => s.habits);
@@ -489,7 +498,7 @@ export function IconRail() {
     }
   };
 
-  if (explorerOpen) {
+  if (explorerOpen && !compact) {
     return (
       <aside
         aria-label="Barra lateral de navegación"
@@ -536,7 +545,7 @@ export function IconRail() {
               Módulos del Sistema
             </span>
 
-            <nav className="space-y-0.5 text-xs text-dim" id="sidebarLinks">
+            <nav aria-label="Módulos" className="space-y-0.5 text-xs text-dim" id="sidebarLinks">
               {MODULES.map(({ id, label, badge: defaultBadge, Icon }) => {
                 const isActive = activeModuleId === id;
                 const badge = getBadge(id, defaultBadge);
@@ -544,6 +553,7 @@ export function IconRail() {
                   <button
                     key={id}
                     type="button"
+                    aria-label={label}
                     onClick={() => setModule(id)}
                     className={cn(
                       "flex w-full items-center space-x-2.5 rounded-md px-2.5 py-1.5 text-left font-medium transition text-xs",

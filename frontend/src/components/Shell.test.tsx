@@ -56,6 +56,7 @@ afterEach(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  window.innerWidth = 1400;
   useApp.setState({
     vault: "C:/vault-a",
     module: "notas",
@@ -235,6 +236,41 @@ describe("StatusBar", () => {
 });
 
 describe("IconRail", () => {
+  it.each([true, false])("uses the compact rail on narrow windows without changing explorerOpen=%s", (explorerOpen) => {
+    act(() => {
+      useApp.setState({ explorerOpen });
+      root.render(<IconRail />);
+    });
+    expect(container.textContent?.includes("Módulos del Sistema")).toBe(explorerOpen);
+
+    act(() => {
+      window.innerWidth = 900;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(container.textContent).not.toContain("Módulos del Sistema");
+    expect(container.querySelector('nav[aria-label="Módulos"]')).not.toBeNull();
+    expect(useApp.getState().explorerOpen).toBe(explorerOpen);
+
+    act(() => {
+      window.innerWidth = 1400;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(container.textContent?.includes("Módulos del Sistema")).toBe(explorerOpen);
+  });
+
+  it.each([false, true])("keeps module navigation and button names accessible when expanded=%s", (expanded) => {
+    act(() => {
+      useApp.setState({ explorerOpen: expanded });
+      root.render(<IconRail />);
+    });
+
+    const nav = container.querySelector('nav[aria-label="Módulos"]');
+    expect(nav).not.toBeNull();
+    for (const label of ["Notas", "Tareas", "Calendario", "Mentor"]) {
+      expect(nav!.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
+    }
+  });
+
   it("renders collapsed initially and expands to Notion sidebar on toggle", () => {
     useApp.setState({ explorerOpen: false });
     const el = document.createElement("div");

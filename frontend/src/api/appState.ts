@@ -114,6 +114,8 @@ export class AppState {
   window: unknown = null;
   unsaved = 0;
   closeOk = false;
+  /** Host lifecycle hook, e.g. to move a file watcher when the active vault changes. */
+  onVaultOpened?: (root: string) => void;
   private managers: Managers | null = null;
 
   constructor(vaultPath: string) {
@@ -125,6 +127,7 @@ export class AppState {
     this.service = new NotesService(this.vault);
     this.root = path.resolve(this.vault.vaultRoot);
     this.managers = null;
+    this.onVaultOpened?.(this.root);
   }
 
   mgrs(): Managers {

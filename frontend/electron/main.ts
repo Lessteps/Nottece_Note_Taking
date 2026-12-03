@@ -13,6 +13,15 @@ import { getPreloadPath } from "./windowFactory";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { installZoom } from "./zoom";
 
+// The E2E vault is isolated by appConfig; Chromium storage, sessions and logs
+// must use the same sandbox rather than the user's real Electron profile.
+if (process.env.NV_E2E_HOME) {
+  const profile = path.resolve(process.env.NV_E2E_HOME, "electron");
+  fs.mkdirSync(profile, { recursive: true });
+  app.setPath("userData", profile);
+  app.setPath("sessionData", profile);
+}
+
 // Allow HTML5 video and audio autoplay in embedded views
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
@@ -77,6 +86,13 @@ import { isOwnWriteEcho } from "../src/core/ownWrites";
 let win: BrowserWindow | null = null;
 let fileWatcher: FileWatcherService | null = null;
 
+/** Vault events reach every window, secondary ones included, not only the main one. */
+function broadcast(channel: string, ...args: unknown[]): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, ...args);
+  }
+}
+
 export function restartFileWatcher(root?: string) {
   if (fileWatcher) {
     fileWatcher.stop();
@@ -88,7 +104,7 @@ export function restartFileWatcher(root?: string) {
       if (fileWatcher !== watcher) return;
       const plansOnly = rels.every(isMentorPlanPath);
       if (!plansOnly) invalidateVaultCaches(target);
-      if (win && !win.isDestroyed()) win.webContents.send("vault-content-changed", plansOnly);
+      broadcast("vault-content-changed", plansOnly);
     });
     const watcher = new FileWatcherService(target, (event: WatchEvent) => {
       if (isMentorPlanPath(event.relPath)) {
@@ -96,9 +112,7 @@ export function restartFileWatcher(root?: string) {
         notify(event.relPath);
         return;
       }
-      if (win && !win.isDestroyed()) {
-        win.webContents.send("vault-watch-event", event);
-      }
+      broadcast("vault-watch-event", event);
       // el eco del autoguardado de una nota que se está editando no es un cambio de fuera: no invalida índices ni manda releer planes y temas
       if (event.eventType === "change" && isOwnWriteEcho(event.fullPath)) return;
       notify(event.relPath);
@@ -186,7 +200,8 @@ app.whenReady().then(() => {
   if (!gotInstanceLock) return;
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
-  initRegistry();
+  const state = initRegistry();
+  state.onVaultOpened = restartFileWatcher;
   registerIpc();
   createWindow();
   startReviewNotifier();
