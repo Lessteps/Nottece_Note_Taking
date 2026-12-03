@@ -52,6 +52,8 @@ function git(root: string, args: string[], strict = false): string | null {
       timeout: 15000,
       maxBuffer: 8 * 1024 * 1024,
       windowsHide: true,
+      // A vault without a repository is a normal state: keep git's "fatal" off the console.
+      stdio: ["ignore", "pipe", "ignore"],
     });
     return out;
   } catch {
