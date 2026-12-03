@@ -54,6 +54,7 @@ import { sanitizeCurriculum, scopeOfPlan, type PracticeCurriculum } from "../../
 import { areaKeyOf, sanitizeCoverageReview, type CoverageReview } from "../../lib/planCoverage.js";
 import { sanitizePracticeTrack, type PracticeTrack } from "../../lib/practiceTrack.js";
 import { sanitizeExtraPractice, sanitizeExtraTopics, sanitizePace, type ExtraPractice, type ExtraTopic, type DailyPace } from "../../lib/planPace.js";
+import { markOwnWrite } from "../ownWrites.js";
 import * as store from "../store.js";
 import { formatLayout, isSyncConflict, LAYOUT, MENTOR_PLAN_ID_RE } from "../vaultFormat.js";
 import type { TopicProgressSnap } from "./topics.js";
@@ -1227,7 +1228,9 @@ export class PlanStore {
   save(plan: Plan): Plan {
     const clean = sanitizePlan(plan, plan.id);
     if (!clean) throw new Error("Plan inválido: falta el periodo (inicio y fin AAAA-MM-DD).");
-    store.writeJson(this._path(clean.id), clean);
+    const target = this._path(clean.id);
+    markOwnWrite(target);
+    store.writeJson(target, clean);
     return clean;
   }
 

@@ -34,3 +34,23 @@ describe("usePomodoro.assignTopic desde el Mentor", () => {
     expect(usePomodoro.getState().p).toMatchObject({ work: "practice" });
   });
 });
+
+describe("usePomodoro.assignTopics batching", () => {
+  it("assigns multiple topics in a single store update and deduplicates", () => {
+    let notifications = 0;
+    const unsub = usePomodoro.subscribe(() => { notifications += 1; });
+    try {
+      usePomodoro.getState().assignTopics([
+        { folder: "P/A/1", title: "1", areaKey: "backend", work: "theory" },
+        { folder: "P/A/2", title: "2", areaKey: "backend", work: "theory" },
+        { folder: "P/A/1", title: "1", areaKey: "backend", work: "theory" },
+      ]);
+      expect(notifications).toBe(1);
+      expect(usePomodoro.getState().p.assignedTopics.map((t) => t.folder)).toEqual(["P/A/1", "P/A/2"]);
+      expect(usePomodoro.getState().p.areaKey).toBe("backend");
+      expect(usePomodoro.getState().p.work).toBe("theory");
+    } finally {
+      unsub();
+    }
+  });
+});

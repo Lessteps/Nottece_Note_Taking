@@ -92,6 +92,7 @@ export function restartFileWatcher(root?: string) {
     });
     const watcher = new FileWatcherService(target, (event: WatchEvent) => {
       if (isMentorPlanPath(event.relPath)) {
+        if (isOwnWriteEcho(event.fullPath)) return;
         notify(event.relPath);
         return;
       }

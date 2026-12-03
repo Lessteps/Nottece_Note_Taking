@@ -15,6 +15,7 @@ interface PomodoroStore {
   setMode: (mode: PomodoroTimerMode) => void;
   setDurations: (focusMin: number, breakMin: number) => void;
   assignTopic: (topic: AssignedTopic) => void;
+  assignTopics: (topics: readonly AssignedTopic[]) => void;
   removeAssignedTopic: (folder: string) => void;
   clearAssignedTopics: () => void;
   /** el tipo de trabajo del próximo bloque (o `null`) */
@@ -46,6 +47,34 @@ export const usePomodoro = create<PomodoroStore>((set, get) => ({
       return Object.keys(prefill).length ? { p: { ...s.p, ...prefill, assignedTopics: s.p.assignedTopics.map((t) => (t.folder === topic.folder ? { ...t, ...topic } : t)) } } : s;
     }
     return { p: { ...s.p, ...prefill, assignedTopics: [...s.p.assignedTopics, topic] } };
+  }),
+  assignTopics: (topics) => set((s) => {
+    if (!topics.length) return s;
+    const idle = s.p.phase === "idle";
+    const byFolder = new Map(s.p.assignedTopics.map((t, i) => [t.folder, i]));
+    const next = [...s.p.assignedTopics];
+    let changed = false;
+    let work = s.p.work;
+    let areaKey = s.p.areaKey;
+    for (const topic of topics) {
+      if (idle) {
+        if (topic.work && topic.work !== work) { work = topic.work; changed = true; }
+        if (topic.areaKey && topic.areaKey !== areaKey) { areaKey = topic.areaKey; changed = true; }
+      }
+      const existing = byFolder.get(topic.folder);
+      if (existing !== undefined) {
+        if (idle && (topic.work || topic.areaKey)) {
+          next[existing] = { ...next[existing]!, ...topic };
+          changed = true;
+        }
+      } else {
+        byFolder.set(topic.folder, next.length);
+        next.push(topic);
+        changed = true;
+      }
+    }
+    if (!changed) return s;
+    return { p: { ...s.p, work, areaKey, assignedTopics: next } };
   }),
   removeAssignedTopic: (folder) => set((s) => ({
     p: { ...s.p, assignedTopics: s.p.assignedTopics.filter((t) => t.folder !== folder) },

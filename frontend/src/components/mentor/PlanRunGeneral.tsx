@@ -7,7 +7,8 @@
 //  · `ReviewIntervals`: los intervalos del repaso espaciado.
 
 import { AlertTriangle, ChevronDown, Pause, Play, Settings2, Timer } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { api } from "../../lib/bridge";
 import { clock, FOCUS_CHOICES, remainingMs } from "../../lib/pomodoro";
 import { dateLabel, longDateLabel, type ScheduleDay } from "../../lib/planSchedule";
@@ -27,7 +28,7 @@ const EYEBROW = "font-mono text-[11px] font-semibold uppercase tracking-[0.12em]
 
 // ── Un tema dentro de una tarjeta de área ───────────────────────────────
 
-export function DayTopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: string; areaKey?: string; planId?: string }) {
+export const DayTopicRow = memo(function DayTopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: string; areaKey?: string; planId?: string }) {
   const locked = !!r.unlockOn;
   const reviewMode = useRouteReview((s) => s.enabled);
   return (
@@ -50,7 +51,7 @@ export function DayTopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colou
       {r.minutes ? <span className="flex-none whitespace-nowrap rounded-md bg-hover px-2 py-0.5 font-mono text-[12px] text-dim">{r.minutes} min</span> : null}
     </li>
   );
-}
+});
 
 // ── Una tarjeta de área plegable ────────────────────────────────────────
 
@@ -239,7 +240,19 @@ export function ReviewIntervals() {
 // ── Pomodoro & Práctica ─────────────────────────────────────────────────
 
 export function FocusCard({ areaKey, planId, session, loggedMinutes, goalMinutes, onBusy }: { areaKey: string; planId: string; session: number; loggedMinutes: number; goalMinutes: number; onBusy: () => void }) {
-  const p = usePomodoro((s) => s.p);
+  // Seleccionamos solo campos de reloj/estado (no `assignedTopics` ni `work`) para no re-renderizar la tarjeta al asignar tareas.
+  const p = usePomodoro(useShallow((s) => ({
+    phase: s.p.phase,
+    running: s.p.running,
+    endsAt: s.p.endsAt,
+    leftMs: s.p.leftMs,
+    focusMin: s.p.focusMin,
+    breakMin: s.p.breakMin,
+    mode: s.p.mode,
+    startedAt: s.p.startedAt,
+    elapsedMs: s.p.elapsedMs,
+    pendingAssessment: s.p.pendingAssessment,
+  })));
   const { start, pause, resume, setDurations } = usePomodoro.getState();
   const [now, setNow] = useState(() => Date.now());
   const visible = useModuleVisible();
@@ -250,7 +263,7 @@ export function FocusCard({ areaKey, planId, session, loggedMinutes, goalMinutes
     return () => clearInterval(t);
   }, [p.phase, p.running, visible]);
   const idle = p.phase === "idle";
-  const left = idle ? p.focusMin * 60_000 : remainingMs(p, now);
+  const left = idle ? p.focusMin * 60_000 : remainingMs(usePomodoro.getState().p, now);
   const status = idle ? `Bloque de ${p.focusMin} min listo` : p.phase === "break" ? "Descanso" : p.running ? "En foco" : "En pausa";
   const dot = idle ? "var(--nv-mint)" : p.running ? "var(--nv-accent)" : "var(--nv-warn)";
   const cycle = (): void => {

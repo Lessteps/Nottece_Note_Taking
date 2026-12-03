@@ -5,7 +5,7 @@
 // campo para escribir a mano solo aparecen al abrirlo (en la barra superior viene abierto, porque ahí es un formulario de empezar).
 
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ASSIGN_KIND_LABEL, manualAssignment, type AssignedTopic } from "../../lib/pomodoro";
 import { usePomodoro } from "../../store/pomodoro";
 import { cn } from "../ui";
@@ -20,12 +20,13 @@ export function AssignPanel({ suggestions = [], todayTopics = [], defaultOpen = 
   children?: React.ReactNode;
 }) {
   const assigned = usePomodoro((s) => s.p.assignedTopics);
-  const { assignTopic, removeAssignedTopic } = usePomodoro.getState();
+  const { assignTopic, assignTopics, removeAssignedTopic } = usePomodoro.getState();
   const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState("");
   const [kind, setKind] = useState<"task" | "project">("task");
-  const free = suggestions.filter((s) => !assigned.some((a) => a.folder === s.folder));
-  const freeToday = todayTopics.filter((s) => !assigned.some((a) => a.folder === s.folder));
+  const assignedSet = useMemo(() => new Set(assigned.map((a) => a.folder)), [assigned]);
+  const free = useMemo(() => suggestions.filter((s) => !assignedSet.has(s.folder)), [suggestions, assignedSet]);
+  const freeToday = useMemo(() => todayTopics.filter((s) => !assignedSet.has(s.folder)), [todayTopics, assignedSet]);
 
   const add = (): void => {
     if (!text.trim()) return;
@@ -66,7 +67,7 @@ export function AssignPanel({ suggestions = [], todayTopics = [], defaultOpen = 
             <div className="space-y-1.5" data-testid="assign-suggestions">
               <p className="text-[12.5px] font-medium text-dim">Sugerencias</p>
               {freeToday.length > 0 && (
-                <button type="button" onClick={() => freeToday.forEach((t) => assignTopic(t))} className={row} data-testid="assign-today">
+                <button type="button" onClick={() => assignTopics(freeToday)} className={row} data-testid="assign-today">
                   <Plus size={14} aria-hidden className="flex-none text-accent-text" /> Los {freeToday.length} temas de hoy
                 </button>
               )}

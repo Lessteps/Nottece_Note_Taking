@@ -3,7 +3,7 @@
 // Respeta la ruta sólida (`lib/planGate.ts`): los temas repartidos después del primer día sin terminar salen bloqueados.
 
 import { BookOpen, CalendarDays, Compass, Dumbbell, LayoutDashboard, Lock, Network, Target, Timer } from "lucide-react";
-import { useId, useState } from "react";
+import { memo, useId, useState } from "react";
 import { usePomodoro } from "../../store/pomodoro";
 import { useApp } from "../../store/app";
 import { useRouteReview } from "../../store/routeReview";
@@ -106,7 +106,7 @@ export function TopicMenu({ folder, title, trigger, className, work, areaKey, pl
   );
 }
 
-export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: string; /** área del Mentor de la lista que la pinta (para el Pomodoro) */ areaKey?: string; planId?: string }) {
+export const TopicRow = memo(function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: string; /** área del Mentor de la lista que la pinta (para el Pomodoro) */ areaKey?: string; planId?: string }) {
   const locked = !!r.unlockOn;
   const reviewMode = useRouteReview((s) => s.enabled);
   const assigned = usePomodoro((s) => s.p.assignedTopics.some((t) => t.folder === r.folder));
@@ -186,7 +186,7 @@ export function TopicRow({ r, colour, areaKey, planId }: { r: BoardRow; colour: 
       )}
     </li>
   );
-}
+});
 
 /** La práctica diaria de cada área, que se pinta DENTRO de la tarjeta del área. */
 export interface BoardPractice {

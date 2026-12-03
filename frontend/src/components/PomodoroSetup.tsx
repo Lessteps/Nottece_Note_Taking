@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/bridge";
 import { BREAK_CHOICES, FOCUS_CHOICES, assignedAreaKey, inferWork } from "../lib/pomodoro";
 import { useApp } from "../store/app";
+import { useMentor } from "../store/mentor";
 import { usePomodoro } from "../store/pomodoro";
 import { AssignPanel } from "./mentor/AssignPanel";
 import { WorkPicker } from "./mentor/WorkPicker";
@@ -19,18 +20,35 @@ interface PlanTopic { folder: string; title: string; week: number; area: string 
 interface PlanAreaOpt { key: string; name: string; topics: PlanTopic[] }
 interface ActivePlan { id: string; name: string; areas: PlanAreaOpt[] }
 
+let cachedActivePlan: { id: string; version: number; getFn: typeof api.mentorPlanGet; plan: ActivePlan } | null = null;
+export function clearActivePlanCache(): void {
+  cachedActivePlan = null;
+}
+
 /** El plan activo (el primero en curso) con sus áreas y los temas por hacer de cada una. */
 export function useActivePlan(enabled: boolean): { plan: ActivePlan | null; loading: boolean } {
-  const [state, setState] = useState<{ plan: ActivePlan | null; loading: boolean }>({ plan: null, loading: false });
+  const planVersion = useMentor((s) => s.planVersion);
+  const [state, setState] = useState<{ plan: ActivePlan | null; loading: boolean }>(() => ({
+    plan: cachedActivePlan && cachedActivePlan.version === planVersion && cachedActivePlan.getFn === api.mentorPlanGet ? cachedActivePlan.plan : null,
+    loading: false,
+  }));
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    setState((s) => ({ ...s, loading: true }));
+    const hit = cachedActivePlan && cachedActivePlan.version === planVersion && cachedActivePlan.getFn === api.mentorPlanGet ? cachedActivePlan : null;
+    if (!hit) setState((s) => ({ ...s, loading: true }));
     void (async () => {
       try {
         const rows = await api.mentorPlanList();
         const row = rows.find((r) => r.status === "activo" && !r.archived) ?? rows.find((r) => !r.archived);
-        if (!row) return alive && setState({ plan: null, loading: false });
+        if (!row) {
+          cachedActivePlan = null;
+          return alive && setState({ plan: null, loading: false });
+        }
+        if (hit && hit.id === row.id) {
+          if (alive) setState({ plan: hit.plan, loading: false });
+          return;
+        }
         const got = await api.mentorPlanGet(row.id);
         if (!alive) return;
         if (got.loading || !got.plan) return setState({ plan: null, loading: false });
@@ -39,7 +57,9 @@ export function useActivePlan(enabled: boolean): { plan: ActivePlan | null; load
           name: s.area,
           topics: s.topics.filter((t) => t.route !== "skipped" && !t.completedAt).map((t) => ({ folder: t.folder, title: t.title, week: t.targetWeek, area: s.area })).sort((a, b) => a.week - b.week),
         }));
-        setState({ plan: { id: row.id, name: row.name, areas }, loading: false });
+        const nextPlan: ActivePlan = { id: row.id, name: row.name, areas };
+        cachedActivePlan = { id: row.id, version: planVersion, getFn: api.mentorPlanGet, plan: nextPlan };
+        setState({ plan: nextPlan, loading: false });
       } catch {
         if (alive) setState({ plan: null, loading: false });
       }
@@ -47,7 +67,7 @@ export function useActivePlan(enabled: boolean): { plan: ActivePlan | null; load
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, planVersion]);
   return state;
 }
 
@@ -62,13 +82,14 @@ export function PomodoroSetup() {
   const [query, setQuery] = useState("");
 
   const area = plan?.areas.find((a) => a.key === areaKey);
+  const assignedSet = useMemo(() => new Set(p.assignedTopics.map((x) => x.folder)), [p.assignedTopics]);
   const options = useMemo(() => {
     if (!plan) return [];
     const pool = area ? area.topics : plan.areas.flatMap((a) => a.topics);
     const q = query.trim().toLowerCase();
     const list = q ? pool.filter((t) => t.title.toLowerCase().includes(q) || t.area.toLowerCase().includes(q)) : pool;
-    return list.filter((t) => !p.assignedTopics.some((x) => x.folder === t.folder)).slice(0, 6);
-  }, [plan, area, query, p.assignedTopics]);
+    return list.filter((t) => !assignedSet.has(t.folder)).slice(0, 6);
+  }, [plan, area, query, assignedSet]);
 
   const begin = (): void => {
     if (!plan) return;
