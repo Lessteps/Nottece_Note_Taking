@@ -218,14 +218,14 @@ export function HomeModule() {
       ? ((f.month.gasto - f.prev.gasto) / f.prev.gasto) * 100
       : 0;
 
-  const streak = stats?.streak && stats.streak > 0 ? stats.streak : 14;
+  const streak = stats?.streak && stats.streak > 0 ? stats.streak : 0;
 
   const exCategory = data.exercise.rows[0]?.how_to?.toLowerCase().includes("agarre")
     ? "fuerza de agarre"
     : "rutina física";
   const reviewsCount =
     data.tasks.today.filter((t) => t.subject?.toLowerCase().includes("revis") || t.name.toLowerCase().includes("revis"))
-      .length || (sprintIssues > 0 ? Math.min(sprintIssues, 2) : 2);
+      .length;
 
   // Filtered task items from NoteVault
   const allRealTasks = [

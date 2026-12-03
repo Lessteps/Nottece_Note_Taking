@@ -100,6 +100,18 @@ describe("HomeModule", () => {
     document.body.removeChild(container);
   });
 
+  it("shows real review count and no sample streak when there is no activity", async () => {
+    vi.spyOn(api, "habitsStats").mockResolvedValue({
+      today: "2026-09-26", day: 0, week: 0, month: 0, year: 0, streak: 0, habits: {},
+    });
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(<HomeModule />);
+    });
+    expect(container.textContent).not.toContain("Días de Racha activa");
+    expect(container.textContent).toContain("1 revisiones");
+  });
+
   it("renders header, focus engine banner, stat cards, and panels", async () => {
     const root = createRoot(container);
     await act(async () => {
