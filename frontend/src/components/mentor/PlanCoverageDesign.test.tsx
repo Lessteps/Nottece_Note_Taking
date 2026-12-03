@@ -76,7 +76,7 @@ describe("diseño de temas en la cobertura", () => {
     expect(topics[1]!.textContent).toContain("4.2 SinCanvas");
     expect(topics[1]!.textContent).toContain("Falta el canvas del tema");
     expect(topics[1]!.textContent).toContain("Sin práctica en la skill implement");
-    expect(host.querySelector("[data-testid=area-coverage]")!.textContent).toContain("sistema de diseño de la vault");
+    expect(host.querySelector("[data-testid=area-coverage]")!.textContent).toContain("checklist de la vault");
   });
 
   it("el juicio de la IA: veredicto de diseño por tema (con texto y glifo) y qué hay que crear", async () => {
