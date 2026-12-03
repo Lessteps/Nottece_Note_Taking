@@ -5,11 +5,12 @@
 // that note, follows the vault's file events, and its own title-bar buttons act
 // on itself (see `appWindow()` in ipc.ts).
 
-import { BrowserWindow, shell } from "electron";
+import { BrowserWindow } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installZoom } from "./zoom";
+import { hardenWindow } from "./windowGuards";
 
 // The main bundle is an ES module, where __dirname is undefined (same trick as
 // main.ts).
@@ -41,10 +42,7 @@ export function openSecondaryWindow(noteRel = ""): { ok: boolean } {
   win.on("maximize", () => win.webContents.send("nv-window-state", { maximized: true }));
   win.on("unmaximize", () => win.webContents.send("nv-window-state", { maximized: false }));
   installZoom(win);
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
-    return { action: "deny" };
-  });
+  hardenWindow(win, DEV_URL);
   const query = noteRel ? { note: noteRel } : undefined;
   if (DEV_URL) {
     const url = noteRel ? `${DEV_URL}?note=${encodeURIComponent(noteRel)}` : DEV_URL;

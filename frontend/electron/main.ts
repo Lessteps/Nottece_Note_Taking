@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, Menu, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, Menu } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
@@ -10,6 +10,7 @@ import { AppConfig } from "../src/api/appConfig";
 import { readGpuStatus } from "../src/api/gpuStatus";
 import { browserManager } from "./browserManager";
 import { getPreloadPath } from "./windowFactory";
+import { hardenWindow } from "./windowGuards";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { installZoom } from "./zoom";
 
@@ -144,36 +145,10 @@ function createWindow() {
   const state = getAppState();
   if (state) state.window = win;
   browserManager.setWindow(win);
-  // El <webview> es contenido de terceros: nunca con Node, sin preload propio y solo con la partición del navegador de la app (y solo orígenes web)
-  win.webContents.on("will-attach-webview", (_event, webPreferences, params) => {
-    delete (webPreferences as { preload?: string }).preload;
-    webPreferences.nodeIntegration = false;
-    webPreferences.nodeIntegrationInSubFrames = false;
-    webPreferences.contextIsolation = true;
-    webPreferences.webSecurity = true;
-    webPreferences.allowRunningInsecureContent = false;
-    // En vez de impedir que se acople (eso deja el navegador en negro), se corrige: siempre la partición de la app y solo orígenes web
-    params.partition = "persist:nvweb";
-    if (params.src && !/^(?:https?:|about:blank|data:text\/html)/i.test(params.src)) params.src = "about:blank";
-  });
-  win.webContents.on("did-attach-webview", (_event, guestContents) => {
-    browserManager.attachGuest(guestContents);
-  });
+  hardenWindow(win, DEV_URL);
   watchWindowHealth(win);
   installZoom(win);
   restartFileWatcher();
-  // The window must never navigate away; external links open in the OS browser.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) void shell.openExternal(url);
-    return { action: "deny" };
-  });
-  win.webContents.on("will-navigate", (e, url) => {
-    const base = DEV_URL ?? "file://";
-    if (!url.startsWith(base)) {
-      e.preventDefault();
-      if (/^https?:/i.test(url)) void shell.openExternal(url);
-    }
-  });
   if (DEV_URL) void win.loadURL(DEV_URL);
   else void win.loadFile(path.join(__dirname, "../dist/index.html"));
 }
