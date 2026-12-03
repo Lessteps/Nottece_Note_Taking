@@ -79,6 +79,7 @@ odd/
 # ── Claude / agent tooling (local, not source) ───────────────────
 .claude/
 .codegraph/
+.atl/
 
 # Salida de la build de Vercel
 /public/
