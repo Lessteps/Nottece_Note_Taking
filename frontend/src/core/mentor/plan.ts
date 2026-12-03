@@ -956,6 +956,8 @@ function planItemsScheduleKey(plan: Plan, date: string, byProgress: boolean, isD
       else if (byProgress && isDone?.(t.folder)) liveDone.push(t.folder);
     }
   }
+  // los temas extra de la vault no están en ningún subplan: su estado «hecho en vivo» también debe invalidar la agenda guardada
+  if (byProgress) for (const x of plan.extraTopics ?? []) if (isDone?.(x.folder)) liveDone.push(x.folder);
   const extraLen = plan.extraTopics?.length ?? 0;
   const extraPracLen = plan.extraPractice?.length ?? 0;
   return [
