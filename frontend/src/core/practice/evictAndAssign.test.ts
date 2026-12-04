@@ -2,7 +2,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { clearExerciseIndexCache, evictExerciseIndexPrefix, scanVault } from "./exerciseIndex.js";
+import { clearExerciseIndexCache, evictExerciseIndexPrefix, extractCardsSection, scanVault } from "./exerciseIndex.js";
+import { parseCards } from "./cards.js";
 import { AppState } from "../../api/appState.js";
 import { notesApi } from "../../api/modules/notes.js";
 import { hasVaultScan, vaultScan } from "../../api/vaultScan.js";
@@ -58,5 +59,30 @@ describe("evictExerciseIndexPrefix & notes cache invalidation", () => {
 
     notesApi(app).create_note("1.1 New", "Programación/Area/1.1 New");
     expect(hasVaultScan(app.root)).toBe(false);
+  });
+
+  it("extractCardsSection keeps only the Cards section while preserving identical parseCards output", () => {
+    const note = [
+      "---",
+      "title: Demo",
+      "---",
+      "# Demo",
+      "## Explanation",
+      "A very long explanation paragraph ".repeat(120),
+      "## Cards",
+      "### T1 · definition",
+      "**Q:** What is X?",
+      "**A:** X is Y.",
+      "### T2 · mistake",
+      "**Q:** Why does Z fail?",
+      "**A:** Because of W.",
+      "## Extra",
+      "Trailing notes that are not cards.",
+    ].join("\n");
+
+    const sliced = extractCardsSection(note);
+    expect(sliced.length).toBeLessThan(note.length / 10);
+    expect(parseCards(sliced)).toEqual(parseCards(note));
+    expect(parseCards(sliced)).toHaveLength(2);
   });
 });

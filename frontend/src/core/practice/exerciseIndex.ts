@@ -43,6 +43,34 @@ export const DRILL_SKILLS: Record<string, string> = {
 };
 
 const _CARDS_RE = /^##\s+(tarjetas|cards|flashcards)\s*$/im;
+const _FENCE_RE = /^\s*(```|~~~)/;
+
+/**
+ * Extract only the `## Cards` / `## Tarjetas` / `## Flashcards` section instead of retaining the
+ * entire 8–12 KB theory note in `_cache` and `VaultScan.card_notes` (~90% memory reduction).
+ */
+export function extractCardsSection(text: string): string {
+  if (!_CARDS_RE.test(text)) return "";
+  const lines = text.split(/\r?\n/);
+  const out: string[] = [];
+  let inside = false;
+  let fence = false;
+  for (const line of lines) {
+    if (_FENCE_RE.test(line)) fence = !fence;
+    if (!fence && line.startsWith("## ") && !line.startsWith("### ")) {
+      if (inside) break;
+      const head = line.slice(3).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      if (head === "tarjetas" || head === "cards" || head === "flashcards") {
+        inside = true;
+        out.push(line);
+      }
+      continue;
+    }
+    if (!fence && line.startsWith("# ") && inside) break;
+    if (inside) out.push(line);
+  }
+  return out.length > 1 ? out.join("\n") : "";
+}
 const _TRUE = new Set(["true", "yes", "si", "s\u00ed", "1"]);
 
 export interface ExerciseRef {
@@ -309,8 +337,8 @@ async function _readAsync(filePath: string): Promise<{ entry: CacheEntry; mtimeM
   }
 
   const fm = extractFrontmatterFast(text);
-  const hasCards = _CARDS_RE.test(text);
-  const entry: CacheEntry = [fm, hasCards ? text : ""];
+  const cardsText = extractCardsSection(text);
+  const entry: CacheEntry = [fm, cardsText];
   _cache.set(filePath, [stamp, entry]);
   return { entry, mtimeMs: st.mtimeMs, missed: true };
 }
@@ -412,8 +440,8 @@ function _read(filePath: string): { entry: CacheEntry; mtimeMs: number } | null 
   }
 
   const fm = extractFrontmatterFast(text);
-  const hasCards = _CARDS_RE.test(text);
-  const entry: CacheEntry = [fm, hasCards ? text : ""];
+  const cardsText = extractCardsSection(text);
+  const entry: CacheEntry = [fm, cardsText];
   _cache.set(filePath, [stamp, entry]);
   return { entry, mtimeMs: st.mtimeMs };
 }

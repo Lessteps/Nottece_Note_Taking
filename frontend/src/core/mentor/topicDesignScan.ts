@@ -28,12 +28,37 @@ export interface DesignScanContext {
 }
 
 const MAX_THEORY_CHARS = 400_000;
+const _designByAbs = new Map<string, { sig: string; design: TopicDesign }>();
+
+export function clearTopicDesignMtimeCache(): void {
+  _designByAbs.clear();
+}
 
 /** On Windows, paths >= 248 chars need the `\\?\` extended-length prefix for fs calls not to fail with ENOENT. */
 function winPath(p: string): string {
   if (process.platform !== "win32" || p.startsWith("\\\\?\\")) return p;
   const resolved = path.resolve(p);
   return resolved.length >= 248 ? `\\\\?\\${resolved}` : resolved;
+}
+
+function statSig(p: string | undefined): string {
+  if (!p) return "";
+  try {
+    const st = fs.statSync(winPath(p));
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "missing";
+  }
+}
+
+function exercisesSig(exercises: ReadonlyArray<{ skill: string; difficulty: number }>): string {
+  if (!exercises.length) return "0";
+  const counts = new Map<string, number>();
+  for (const e of exercises) {
+    const k = `${e.skill}:${e.difficulty}`;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => `${k}=${n}`).join(",");
 }
 
 function readText(p: string): string | undefined {
@@ -103,35 +128,46 @@ export function scanTopicDesigns(topics: readonly DesignScanTopic[], ctx: Design
     } catch {
       exists = false;
     }
+    const theoryName = files.filter((f) => hasTheoryFile([f])).sort((a, b) => Number(b === `${path.basename(abs)}.md`) - Number(a === `${path.basename(abs)}.md`))[0];
+    const theoryPath = theoryName ? path.join(abs, theoryName) : undefined;
+    const mfile = exists && !t.manifestFrontmatter
+      ? (t.manifestPath ?? (() => {
+          const name = path.basename(abs);
+          for (const c of [`${name}.practica.md`, "_tema.md", "tema.md"]) if (files.includes(c)) return path.join(abs, c);
+          return undefined;
+        })())
+      : undefined;
+    const exercises = exercisesByFolder.get(normFolder) ?? [];
+    const manifestSig = t.manifestFrontmatter ? JSON.stringify([t.manifestFrontmatter.topic_type, t.manifestFrontmatter.skills, t.manifestFrontmatter.plan, t.manifestFrontmatter.target_difficulty]) : statSig(mfile);
+    const sig = `${exists ? 1 : 0}|${t.title}|${t.subject ?? ""}|${files.join("\0")}|${statSig(theoryPath)}|${manifestSig}|${exercisesSig(exercises)}`;
+    const cached = _designByAbs.get(abs);
+    if (cached && cached.sig === sig) {
+      out.set(t.folder, cached.design);
+      continue;
+    }
+
     let manifest: TopicDesignInput["manifest"] = null;
     if (exists) {
       if (t.manifestFrontmatter) {
         manifest = manifestFromFrontmatter(t.manifestFrontmatter);
-      } else {
-        const mfile = t.manifestPath ?? (() => {
-          const name = path.basename(abs);
-          for (const c of [`${name}.practica.md`, "_tema.md", "tema.md"]) if (files.includes(c)) return path.join(abs, c);
-          return undefined;
-        })();
-        if (mfile) manifest = readRawManifest(mfile);
+      } else if (mfile) {
+        manifest = readRawManifest(mfile);
       }
     }
-    const theoryName = files.filter((f) => hasTheoryFile([f])).sort((a, b) => Number(b === `${path.basename(abs)}.md`) - Number(a === `${path.basename(abs)}.md`))[0];
-    const theoryText = theoryName ? readText(path.join(abs, theoryName)) : undefined;
-    const exercises = exercisesByFolder.get(normFolder) ?? [];
-    out.set(
-      t.folder,
-      evaluateTopicDesign({
-        folder: t.folder,
-        title: t.title,
-        ...(t.subject ? { subject: t.subject } : {}),
-        exists,
-        files,
-        ...(theoryText !== undefined ? { theoryText } : {}),
-        manifest,
-        exercises,
-      }),
-    );
+    const theoryText = theoryPath ? readText(theoryPath) : undefined;
+    const design = evaluateTopicDesign({
+      folder: t.folder,
+      title: t.title,
+      ...(t.subject ? { subject: t.subject } : {}),
+      exists,
+      files,
+      ...(theoryText !== undefined ? { theoryText } : {}),
+      manifest,
+      exercises,
+    });
+    if (_designByAbs.size > 4000) _designByAbs.clear();
+    _designByAbs.set(abs, { sig, design });
+    out.set(t.folder, design);
   }
   return out;
 }
@@ -147,7 +183,7 @@ export function diskExercises(root: string, folder: string, maxFiles = 600): Arr
     if (depth > 4 || out.length >= maxFiles) return;
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = fs.readdirSync(winPath(dir), { withFileTypes: true });
     } catch {
       return;
     }

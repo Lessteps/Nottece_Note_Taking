@@ -44,6 +44,24 @@ let _catalogCache: {
   snaps: readonly unknown[];
   result: { loading: false; rows: any[] };
 } | null = null;
+
+let _coverageCache: {
+  root: string;
+  planId: string;
+  updatedAt: string;
+  scan: object;
+  snaps: readonly unknown[];
+  result: { coverage: ReturnType<typeof computeCoverage>; snaps: readonly any[]; designs: Map<string, any> };
+} | null = null;
+
+const _derivedCache = new Map<string, {
+  updatedAt: string;
+  today: string;
+  scan: object;
+  snaps: readonly unknown[];
+  derived: ReturnType<typeof deriveView>;
+  practiceOutdated: Record<string, boolean>;
+}>();
 import { cachedOutdatedByFolder } from "./skillFreshness.js";
 import { hubSnapshot } from "../../core/practice/recommender.js";
 import { FILTER_ACTIVE, ITEM_DONE } from "../../core/goalManager.js";
@@ -937,8 +955,18 @@ export function mentorApi(app: AppState, send?: SendFn) {
   };
   /** Cobertura determinista del plan contra TODOS los temas de la vault (notas de teoría y ejercicios por tema). */
   const coverageOf = (plan: Plan) => {
-    const snaps = topicSnaps(app);
-    const snapByFolder = new Map(snaps.map((x) => [x.folder, x] as const));
+    const scan = vaultScan(app);
+    const { snaps, byFolder: snapByFolder } = topicSnapsRef(app);
+    if (
+      _coverageCache &&
+      _coverageCache.root === app.root &&
+      _coverageCache.planId === plan.id &&
+      _coverageCache.updatedAt === (plan.updatedAt ?? "") &&
+      _coverageCache.scan === scan &&
+      _coverageCache.snaps === snaps
+    ) {
+      return _coverageCache.result;
+    }
     // diseño de cada tema del plan contra el checklist de la vault (solo lee; ver `lib/topicDesign.ts`)
     const designs = designsOf(
       app,
@@ -950,7 +978,9 @@ export function mentorApi(app: AppState, send?: SendFn) {
       ),
     );
     const topics = snaps.map((t) => ({ folder: t.folder, title: t.title, theoryNotes: t.theoryNotes, exerciseCount: t.exerciseCount, ...(t.planExercises ? { planExercises: t.planExercises } : {}), completenessPct: t.progress.completenessPct, ...(designs.get(t.folder) ? { design: designs.get(t.folder)! } : {}) }));
-    return { coverage: computeCoverage(plan, topics, { ppReady: !!ppAreaDir(app.root) }), snaps, designs };
+    const result = { coverage: computeCoverage(plan, topics, { ppReady: !!ppAreaDir(app.root) }), snaps, designs };
+    _coverageCache = { root: app.root, planId: plan.id, updatedAt: plan.updatedAt ?? "", scan, snaps, result };
+    return result;
   };
   let acceptRef: (opts: unknown) => any = () => {
     throw new ApiError("No disponible.");
@@ -1664,7 +1694,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const scan = vaultScan(app);
       const theoryFolders = theoryFoldersOfScan(scan);
       const hasTheoryOf = (folder: string): boolean => theoryFolders.has(folder);
-      const snapMap = topicSnapsRef(app).byFolder;
+      const { snaps: snapsArr, byFolder: snapMap } = topicSnapsRef(app);
       const rows = sortRows(plans.map((p) => planRow(p, today, (f) => snapMap.get(f))));
       const aiConfigured = aiUnavailableReason(AIConfig.fromDict(AppConfig.get_ai_config())) === null;
       let plan = wanted ? plans.find((p) => p.id === wanted) ?? st.load(wanted) : defaultPlan(plans, today);
@@ -1689,15 +1719,32 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const refreshed = refreshPlanProgress(plan, lookup, today);
       if (refreshed.changed) plan = st.save(refreshed.plan);
       const practice = practiceStatusOf(app, plan, today, sl, sharedPractice);
-      const derived = deriveView(plan, lookup, today, hasTheoryOf);
-      const plannedFolders = plan.subplans.flatMap((s) => s.topics.map((t) => t.folder));
-      const freshness = cachedOutdatedByFolder(app.root, plannedFolders, { scan, onlyPractice: true });
-      const practiceOutdated = Object.fromEntries(plannedFolders.flatMap((folder) => {
-        const stale = freshness.get(folder);
-        const snap = lookup(folder);
-        const hasTheory = (!!snap && snap.theoryNotes > 0) || hasTheoryOf(folder);
-        return stale?.exercises || stale?.practica || (hasTheory && (!snap || snap.exerciseCount === 0)) ? [[folder, true]] : [];
-      }));
+      const derivedKey = `${app.root}::${plan.id}`;
+      const derivedHit = _derivedCache.get(derivedKey);
+      let derived: ReturnType<typeof deriveView>;
+      let practiceOutdated: Record<string, boolean>;
+      if (
+        derivedHit &&
+        derivedHit.updatedAt === (plan.updatedAt ?? "") &&
+        derivedHit.today === today &&
+        derivedHit.scan === scan &&
+        derivedHit.snaps === snapsArr
+      ) {
+        derived = derivedHit.derived;
+        practiceOutdated = derivedHit.practiceOutdated;
+      } else {
+        derived = deriveView(plan, lookup, today, hasTheoryOf);
+        const plannedFolders = plan.subplans.flatMap((s) => s.topics.map((t) => t.folder));
+        const freshness = cachedOutdatedByFolder(app.root, plannedFolders, { scan, onlyPractice: true });
+        practiceOutdated = Object.fromEntries(plannedFolders.flatMap((folder) => {
+          const stale = freshness.get(folder);
+          const snap = lookup(folder);
+          const hasTheory = (!!snap && snap.theoryNotes > 0) || hasTheoryOf(folder);
+          return stale?.exercises || stale?.practica || (hasTheory && (!snap || snap.exerciseCount === 0)) ? [[folder, true]] : [];
+        }));
+        if (_derivedCache.size >= 2) _derivedCache.clear();
+        _derivedCache.set(derivedKey, { updatedAt: plan.updatedAt ?? "", today, scan, snaps: snapsArr, derived, practiceOutdated });
+      }
 
       const m = app.mgrs();
       const dayStart = midnight();
