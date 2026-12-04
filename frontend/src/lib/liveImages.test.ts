@@ -14,7 +14,8 @@ it("muestra imágenes locales al salir de la línea y no interpreta bloques de c
   await Promise.resolve(); await Promise.resolve();
   const img = host.querySelector(".cm-nv-image img") as HTMLImageElement;
   expect(img?.width).toBe(120); expect(img?.alt).toBe("attachments/foto.png");
-  expect(host.querySelectorAll(".cm-nv-image")).toHaveLength(1);
+  // under load the markdown parse can finish after the first paint: the code-block embed must disappear once it does
+  await vi.waitFor(() => expect(host.querySelectorAll(".cm-nv-image")).toHaveLength(1), { timeout: 3000 });
   view.dispatch({ selection: { anchor: 3 } });
   expect(host.querySelector(".cm-nv-image")).toBeNull();
 });

@@ -25,7 +25,8 @@ export function liveImages(notePath: string) {
   return ViewPlugin.fromClass(class {
     decorations: DecorationSet;
     constructor(view: EditorView) { this.decorations = this.build(view); }
-    update(update: ViewUpdate) { if (update.docChanged || update.viewportChanged || update.selectionSet) this.decorations = this.build(update.view); }
+    // the markdown parse can finish after the first paint: rebuild then too, or an embed inside a code block stays rendered as an image
+    update(update: ViewUpdate) { if (update.docChanged || update.viewportChanged || update.selectionSet || syntaxTree(update.startState) !== syntaxTree(update.state)) this.decorations = this.build(update.view); }
     build(view: EditorView) {
       const ranges = [];
       const seen = new Set<number>();
