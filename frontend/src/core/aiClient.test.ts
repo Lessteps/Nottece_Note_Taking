@@ -6,6 +6,7 @@ import {
   PROVIDERS,
   buildBridgePrompt,
   buildMessages,
+  isTransientAiError,
   sendChat,
   sendMultimodalChat,
   streamChat,
@@ -119,6 +120,83 @@ describe("sendMultimodalChat: solo habla el formato OpenAI", () => {
       expect(supportsImageInput(cfg)).toBe(true);
       await expect(sendMultimodalChat(cfg, msgs)).resolves.toBe("ok");
       expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
+describe("sendChat: el plazo y la cancelación duran hasta leer el cuerpo entero", () => {
+  /** A provider that sends the headers, then stalls the body until the request is aborted. */
+  const stalledBody = () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        text: () =>
+          new Promise<string>((_ok, no) => {
+            init?.signal?.addEventListener("abort", () => no(Object.assign(new Error("aborted"), { name: "AbortError" })));
+          }),
+      })) as unknown as typeof fetch;
+    return () => { globalThis.fetch = original; };
+  };
+  const cfg = () => new AIConfig({ provider: "deepseek", api_key: "k", model: "m" });
+
+  it("cancelar con el cuerpo a medias rechaza con «Cancelado» en vez de quedarse esperando", async () => {
+    const restore = stalledBody();
+    try {
+      const ctl = new AbortController();
+      const p = sendChat(cfg(), [{ role: "user", content: "hola" }], { signal: ctl.signal });
+      setTimeout(() => ctl.abort(), 10);
+      await expect(p).rejects.toThrow(/Cancelado/);
+    } finally {
+      restore();
+    }
+  });
+
+  it("el plazo también corta un cuerpo que no termina, y ese fallo es transitorio", async () => {
+    const restore = stalledBody();
+    try {
+      const err = await sendChat(cfg(), [{ role: "user", content: "hola" }], { timeoutMs: 30 }).catch((e) => e);
+      expect(String(err.message)).toMatch(/tardó demasiado/);
+      expect(isTransientAiError(err)).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("clasificación de errores del proveedor", () => {
+  const reply = (status: number) => {
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("nope", { status })) as typeof fetch;
+    return () => { globalThis.fetch = original; };
+  };
+  const cfg = () => new AIConfig({ provider: "deepseek", api_key: "k", model: "m" });
+
+  it.each([[401, false], [403, false], [400, false], [408, true], [429, true], [500, true], [503, true]])(
+    "HTTP %i: transitorio = %s",
+    async (status, transient) => {
+      const restore = reply(status);
+      try {
+        const err = await sendChat(cfg(), [{ role: "user", content: "x" }]).catch((e) => e);
+        expect(err.status).toBe(status);
+        expect(isTransientAiError(err)).toBe(transient);
+      } finally {
+        restore();
+      }
+    },
+  );
+
+  it("un fallo de red es transitorio; una cancelación del usuario no", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => { throw new Error("ECONNRESET"); }) as unknown as typeof fetch;
+    try {
+      expect(isTransientAiError(await sendChat(cfg(), [{ role: "user", content: "x" }]).catch((e) => e))).toBe(true);
+      const ctl = new AbortController();
+      ctl.abort();
+      expect(isTransientAiError(await sendChat(cfg(), [{ role: "user", content: "x" }], { signal: ctl.signal }).catch((e) => e))).toBe(false);
     } finally {
       globalThis.fetch = original;
     }

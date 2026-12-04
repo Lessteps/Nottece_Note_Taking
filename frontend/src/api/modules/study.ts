@@ -53,7 +53,7 @@ import {
 } from "../../core/practice/exams.js";
 import { loadAllAttempts } from "../../core/practice/ledger.js";
 import { clearExerciseIndexCache, scanVaultAsync } from "../../core/practice/exerciseIndex.js";
-import { AIConfig, sendChat } from "../../core/aiClient.js";
+import { AIConfig, isTransientAiError, sendChat } from "../../core/aiClient.js";
 import { currentAiSignal } from "../../core/aiAbort.js";
 import {
   applyPlanToPractica,
@@ -463,21 +463,29 @@ export async function topicSkillOptions(app: AppState, folder: string) {
   };
 }
 
-/** The AI client the session builders share: two tries, then nothing (never a crash). */
-function makeSessionAiClient(): SessionAIClient {
+/**
+ * The AI client the session builders share. A model now and then returns nothing usable, so an empty answer gets one
+ * more try; a failure only gets it when it can pass by itself (network, timeout, 429/5xx). A bad key is not retried.
+ * An empty answer returns `[]`; a failure THROWS its cause, so "no exercises" and "the service failed" stay apart
+ * (the session builder catches it, falls back, and reports it as `aiError`).
+ */
+export function makeSessionAiClient(): SessionAIClient {
   return {
     async generateExercises(messages) {
       const cfg = AIConfig.fromDict(AppConfig.get_ai_config());
       if (cfg.is_bridge) return [];
-      // A model now and then returns nothing usable: one more try before giving up.
+      let failure: unknown = null;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const found = parseExerciseArray(await askStructured(cfg, messages as any));
           if (found.length) return found;
-        } catch {
-          /* network or provider error: retry once */
+          failure = null;
+        } catch (e) {
+          failure = e;
+          if (!isTransientAiError(e)) break;
         }
       }
+      if (failure) throw failure;
       return [];
     },
   };
@@ -1078,6 +1086,7 @@ export function studyApi(app: AppState) {
           is_new: e.isNew,
         })),
         first_exercise: plan.exercises[0]?.path ?? "",
+        ...(plan.aiError ? { ai_error: plan.aiError } : {}),
       };
     },
 
@@ -1131,7 +1140,7 @@ export function studyApi(app: AppState) {
         clearExerciseIndexCache();
         clearStudySnapshotCache();
       }
-      return { ok: true, skill: sk, exercises: plan.exercises.map((e) => ({ id: e.id, title: e.title, path: e.path, is_new: e.isNew })), first_exercise: plan.exercises[0]?.path ?? "" };
+      return { ok: true, skill: sk, exercises: plan.exercises.map((e) => ({ id: e.id, title: e.title, path: e.path, is_new: e.isNew })), first_exercise: plan.exercises[0]?.path ?? "", ...(plan.aiError ? { ai_error: plan.aiError } : {}) };
     },
 
     /** How a topic is classified: its type (maths, programming) or its branch (English), or why it is not. */

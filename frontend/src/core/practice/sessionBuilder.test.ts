@@ -157,6 +157,16 @@ describe("Session Builder", () => {
     expect(content).toContain("## Rúbrica");
   });
 
+  it("reports why the AI produced nothing when it FAILED, and stays silent when it merely answered empty", async () => {
+    const run = (client: SessionAIClient) =>
+      buildTopicSession(sampleManifest, "Matematicas/01 Induccion", { skill: "prove", difficulty: 2, quantity: "all", assistance: "no_help", planCount: 2 }, [], [], client);
+    const failed = await run({ generateExercises: async () => { throw new Error("HTTP 401: bad key"); } });
+    expect(failed.aiError).toMatch(/401/);
+    expect(failed.exercises.length).toBeGreaterThan(0); // still falls back to the deterministic exercise
+    const empty = await run({ generateExercises: async () => [] });
+    expect(empty.aiError).toBeUndefined();
+  });
+
   it("builds session using existing exercises when sufficient", async () => {
     const aiStub: SessionAIClient = {
       generateExercises: vi.fn(),

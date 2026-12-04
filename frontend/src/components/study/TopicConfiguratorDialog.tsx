@@ -147,7 +147,8 @@ export function TopicConfiguratorDialog({
         setMode("read");
         onStarted?.(res.first_exercise);
         onClose();
-        toast("info", `Sesión iniciada: ${res.exercises.length} ejercicios listos.`);
+        if (res.ai_error) toast("error", `La IA no pudo generar ejercicios nuevos (${res.ai_error}). Se usaron los que ya había.`);
+        else toast("info", `Sesión iniciada: ${res.exercises.length} ejercicios listos.`);
       } else {
         toast("error", "No se encontraron ejercicios en la vault para esta competencia. Usa «Generar lo que falta» o el asistente para crearlos.");
       }
