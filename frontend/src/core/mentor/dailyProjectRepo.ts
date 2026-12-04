@@ -23,7 +23,7 @@ const nativeRoot = (root: string): string => {
 };
 const bindingPath = (root: string, noteId: string) => path.join(root, ".notevault", "mentor", "kata-project-bindings", `${key(noteId)}.json`);
 function safeDir(base: string, parts: string[]): string {
-  let dir = fs.realpathSync(base);
+  let dir = fs.realpathSync.native(base);
   for (const part of parts) {
     dir = path.join(dir, segment(part));
     try { fs.mkdirSync(dir); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; }
@@ -47,7 +47,7 @@ export function bindDailyProject(root: string, ppDir: string, input: { planId: s
   if (fs.existsSync(previousFile)) {
     const previous = JSON.parse(fs.readFileSync(previousFile, "utf8")) as Binding;
     if (previous.planId === input.planId && previous.notePath === input.notePath && previous.area === area && previous.day === input.day) {
-      const expectedParent = path.join(fs.realpathSync(ppDir), "projects", "daily-practice", segment(input.planId));
+      const expectedParent = path.join(fs.realpathSync.native(ppDir), "projects", "daily-practice", segment(input.planId));
       const existingRepo = path.resolve(nativeRoot(root), previous.repo);
       if ((selectedRepo ? existingRepo === selectedRepo : path.dirname(existingRepo) === expectedParent) && fs.existsSync(path.join(existingRepo, ".git"))) return path.relative(nativeRoot(root), existingRepo).split(path.sep).join("/");
     }
