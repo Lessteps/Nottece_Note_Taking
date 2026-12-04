@@ -355,52 +355,77 @@ export function PlanRun({ data, plan }: { data: Loaded; plan: MentorPlan }) {
   const hoyFolds = todayFolds;
   const pendingToday = hoyFolds.flatMap((f) => f.rows).filter((r) => !r.done);
   const assignToday = (): void => {
-    const { assignTopic } = usePomodoro.getState();
-    for (const r of pendingToday) assignTopic({ folder: r.folder, title: r.title, kind: "topic" });
+    usePomodoro.getState().assignTopics(pendingToday.map((r) => ({ folder: r.folder, title: r.title, kind: "topic" as const })));
     useApp.getState().toast("info", `${plural(pendingToday.length, "tema asignado", "temas asignados")} al Pomodoro.`);
   };
   const firstPending = cards.find((c) => c.rows.some((r) => !r.done));
   const focusAreaKey = firstPending?.entry.areaId ?? firstPending?.entry.subplanId ?? "libre";
-  const overflowByArea = [...new Set(overflow.map((o) => o.area))].map((area) => ({ area, count: overflow.filter((o) => o.area === area).length }));
-  const lateAreas: LateArea[] = overflowByArea.map((a) => {
-    const topics = overflow.filter((l) => l.area === a.area);
-    const sp = plan.subplans.find((x) => x.area === a.area);
-    return { area: a.area, subplanId: sp?.id, planId: plan.id, colour: focusColour(sp?.areaId), topics: topics.map((t) => ({ folder: t.folder, title: t.title })), minutes: Math.round(topics.reduce((n, t) => n + (lateMinutes.get(t.folder) ?? 0), 0)) };
-  });
+  const lateAreas: LateArea[] = useMemo(() => {
+    if (!isGeneral || !overflow.length) return [];
+    const byArea = new Map<string, Array<{ folder: string; title: string }>>();
+    for (const o of overflow) {
+      let arr = byArea.get(o.area);
+      if (!arr) byArea.set(o.area, (arr = []));
+      arr.push({ folder: o.folder, title: o.title });
+    }
+    const subByArea = new Map(plan.subplans.map((x) => [x.area, x] as const));
+    return [...byArea.entries()].map(([area, topics]) => {
+      const sp = subByArea.get(area);
+      return { area, subplanId: sp?.id, planId: plan.id, colour: focusColour(sp?.areaId), topics, minutes: Math.round(topics.reduce((n, t) => n + (lateMinutes.get(t.folder) ?? 0), 0)) };
+    });
+  }, [isGeneral, overflow, plan.subplans, plan.id, lateMinutes]);
 
-  if (tab === "practicas-diarias") return <DailyAreaPractice plan={plan} data={data} m={m} practice={ap} onProjects={() => go("proyectos")} />;
-
-  if (tab === RUN_TAB_INTERACTIVE) {
-    const routes = areaList.map((a) => ({ area: a.area, rows: areaRouteTopics(plan, a.subplanId).map(routeRowOf) }));
+  const allInteractive = useMemo(() => {
+    if (tab !== RUN_TAB_INTERACTIVE) return null;
+    const routes = areaList.map((a) => ({ area: a.area, rows: routeOf(a.subplanId) }));
     const bases = basesRouteTopics(plan).map(routeRowOf);
     if (bases.length) routes.unshift({ area: "Bases", rows: bases });
     const visibleRoutes = routes.filter((route) => route.rows.length > 0);
-    return <InteractiveRoute area="Todas las áreas" rows={visibleRoutes.flatMap((route) => route.rows)} routes={visibleRoutes} returnLabel="Volver a Hoy" onInformative={() => go(RUN_TAB_GENERAL)} />;
-  }
+    return { visibleRoutes, allRows: visibleRoutes.flatMap((route) => route.rows) };
+  }, [tab, areaList, routeOf, plan, routeRowOf]);
 
-  if (areaTab && areaView && tab === runAreaInteractiveTab(areaTab.subplanId)) {
+  const areaInteractive = useMemo(() => {
+    if (!areaTab || !areaView || tab !== runAreaInteractiveTab(areaTab.subplanId)) return null;
     const subplan = plan.subplans.find((s) => s.id === areaTab.subplanId);
     const topics = areaRouteTopics(plan, areaTab.subplanId);
-    const interactiveRows = topics.map(routeRowOf);
+    const interactiveRows = areaView.routeRows;
     const topicGroups = new Map(topics.map((topic) => [topic.folder, topic.group]));
-    const sections: { area: string; rows: BoardRow[]; startDay?: number; nodeDays?: (number | undefined)[] }[] = [];
+    const groupById = new Map((subplan?.groups ?? []).map((g) => [g.id, g] as const));
+    const hasNonBasesGroup = subplan?.groups?.some((g) => g.kind !== "bases") ?? false;
     const scheduledDay = new Map<string, number>();
-    m.schedule.days.forEach((day, index) => day.topics.forEach((topic) => {
+    m.schedule.days.forEach((d, index) => d.topics.forEach((topic) => {
       if (!scheduledDay.has(topic.folder)) scheduledDay.set(topic.folder, index);
     }));
+    const sections: { area: string; rows: BoardRow[]; startDay?: number; nodeDays?: (number | undefined)[] }[] = [];
+    const byTitle = new Map<string, (typeof sections)[number]>();
     for (const row of interactiveRows) {
-      const group = subplan?.groups?.find((g) => g.id === topicGroups.get(row.folder));
-      const title = group?.title ?? (subplan?.groups?.some((g) => g.kind !== "bases") ? "Otros temas" : areaTab.area);
-      const existing = sections.find((s) => s.area === title);
-      if (existing) existing.rows.push(row);
-      else sections.push({ area: title, rows: [row] });
+      const group = groupById.get(topicGroups.get(row.folder) ?? "");
+      const title = group?.title ?? (hasNonBasesGroup ? "Otros temas" : areaTab.area);
+      let existing = byTitle.get(title);
+      if (!existing) {
+        existing = { area: title, rows: [] };
+        byTitle.set(title, existing);
+        sections.push(existing);
+      }
+      existing.rows.push(row);
     }
     for (const section of sections) {
       section.nodeDays = section.rows.map((row) => scheduledDay.get(row.folder));
-      const days = section.nodeDays.filter((day): day is number => day !== undefined);
-      if (days.length) section.startDay = Math.min(...days);
+      let minDay = Infinity;
+      for (const d of section.nodeDays) if (d !== undefined && d < minDay) minDay = d;
+      if (minDay !== Infinity) section.startDay = minDay;
     }
-    return <InteractiveRoute area={areaTab.area} rows={interactiveRows} routes={sections} onInformative={() => go(runAreaInformativeTab(areaTab.subplanId))} />;
+    return { interactiveRows, sections };
+  }, [tab, areaTab, areaView, plan, m.schedule]);
+
+  if (tab === "practicas-diarias") return <DailyAreaPractice plan={plan} data={data} m={m} practice={ap} onProjects={() => go("proyectos")} />;
+
+  if (tab === RUN_TAB_INTERACTIVE && allInteractive) {
+    return <InteractiveRoute area="Todas las áreas" rows={allInteractive.allRows} routes={allInteractive.visibleRoutes} returnLabel="Volver a Hoy" onInformative={() => go(RUN_TAB_GENERAL)} />;
+  }
+
+  if (areaTab && areaInteractive) {
+    return <InteractiveRoute area={areaTab.area} rows={areaInteractive.interactiveRows} routes={areaInteractive.sections} onInformative={() => go(runAreaInformativeTab(areaTab.subplanId))} />;
   }
   return (
     <div className="space-y-6 pb-4" data-testid="plan-run">

@@ -101,6 +101,28 @@ describe("ModuleHost", () => {
     const { container } = mount(<Harness module="ejercicio" />);
     expect(container.querySelector('[data-module="tareas"]')).toBeNull();
   });
+
+  it("preserves stable DOM order on tab switches and evicts LRU modules beyond the cap", () => {
+    const { container, root } = mount(<Harness module="ejercicio" />);
+    act(() => root.render(<Harness module="tareas" />));
+    act(() => root.render(<Harness module="mentor" />));
+    const orderBefore = [...container.querySelectorAll("[data-module]")].map((el) => el.getAttribute("data-module"));
+    expect(orderBefore).toEqual(["ejercicio", "tareas", "mentor"]);
+
+    // Switching back to ejercicio keeps DOM order stable (no reparenting) and marks ejercicio as recent.
+    act(() => root.render(<Harness module="ejercicio" />));
+    const orderAfter = [...container.querySelectorAll("[data-module]")].map((el) => el.getAttribute("data-module"));
+    expect(orderAfter).toEqual(["ejercicio", "tareas", "mentor"]);
+
+    // Opening a 4th module evicts the least-recently-used one ("tareas"), capping mounted DOM to 3 modules.
+    act(() => root.render(<Harness module="finanzas" />));
+    const afterEvict = [...container.querySelectorAll("[data-module]")].map((el) => el.getAttribute("data-module"));
+    expect(afterEvict).toHaveLength(3);
+    expect(afterEvict).not.toContain("tareas");
+    expect(afterEvict).toEqual(["ejercicio", "mentor", "finanzas"]);
+    act(() => root.unmount());
+    container.remove();
+  });
 });
 
 describe("usePersistedNav", () => {

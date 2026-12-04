@@ -7,13 +7,17 @@ import { planNeedsOrganize } from "../../lib/planOrganize";
 import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
 
+const organizedKeys = new Set<string>();
+
 export function useAutoOrganize(plan: MentorPlan | null | undefined, onChanged: (p: MentorPlan) => void): void {
-  const tried = useRef(new Set<string>());
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
   useEffect(() => {
     if (!plan || plan.archived || plan.proposed) return;
     const key = `${plan.id}:${plan.updatedAt ?? ""}`;
-    if (tried.current.has(key) || !planNeedsOrganize(plan)) return;
-    tried.current.add(key);
+    if (organizedKeys.has(key) || !planNeedsOrganize(plan)) return;
+    if (organizedKeys.size > 64) organizedKeys.clear();
+    organizedKeys.add(key);
     let live = true;
     void (async () => {
       try {
@@ -24,8 +28,8 @@ export function useAutoOrganize(plan: MentorPlan | null | undefined, onChanged: 
           r = await api.mentorPlanChange(body);
         }
         if (!live || r.loading || !r.applied) return;
-        tried.current.add(`${r.plan.id}:${r.plan.updatedAt ?? ""}`);
-        onChanged(r.plan);
+        organizedKeys.add(`${r.plan.id}:${r.plan.updatedAt ?? ""}`);
+        onChangedRef.current(r.plan);
         useApp.getState().toast("info", "Organicé el plan por números e ids (el tema general y luego sus piezas, repartido en semanas). Puedes deshacerlo en «Preguntas y ajustes».");
       } catch {
         /* se puede lanzar a mano desde «Verificar metodología» */
@@ -34,5 +38,5 @@ export function useAutoOrganize(plan: MentorPlan | null | undefined, onChanged: 
     return () => {
       live = false;
     };
-  }, [plan, onChanged]);
+  }, [plan]);
 }

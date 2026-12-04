@@ -7,7 +7,7 @@
 // La sub-vista elegida se recuerda por plan (`planSectionKey`). Quien antes «saltaba a una sección» ahora llama a `openPlanSection`.
 
 import { ArrowDown, PlusCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { usePersistedNav } from "../../store/navState";
 import { splitNotes, tidyNotes } from "../../lib/planAreas";
 import { periodLabel, weeksLabel } from "../../lib/planTime";
@@ -272,16 +272,23 @@ function AlcanceView({ plan, onAddBranches }: PlanSectionCtx) {
 function TemasPorAreaView(ctx: PlanSectionCtx) {
   const { data, plan, summary } = ctx;
   const agenda = useAgendaModel(data, plan);
+  const [weeksOpen, setWeeksOpen] = useState(false);
+  const [areasOpen, setAreasOpen] = useState(false);
+  const progress = useMemo(() => new Map([...agenda.topicByFolder].map(([f, t]) => [f, t.pct] as const)), [agenda.topicByFolder]);
+  const started = useMemo(
+    () => routeStarted([...agenda.topicByFolder.values()].map((t) => t.state), plan.subplans.some((s) => s.topics.some((t) => t.completedAt))),
+    [agenda.topicByFolder, plan.subplans],
+  );
   return (
     <div id="sec-temas" tabIndex={-1} className={cn(anchor, "space-y-6")}>
-      <PlanAreaTopics plan={plan} progress={new Map([...agenda.topicByFolder].map(([f, t]) => [f, t.pct] as const))} schedule={agenda.schedule} today={agenda.today} started={routeStarted([...agenda.topicByFolder.values()].map((t) => t.state), plan.subplans.some((s) => s.topics.some((t) => t.completedAt)))} />
-      <details data-testid="plan-weeks-by-area">
+      <PlanAreaTopics plan={plan} progress={progress} schedule={agenda.schedule} today={agenda.today} started={started} />
+      <details data-testid="plan-weeks-by-area" onToggle={(e) => setWeeksOpen(e.currentTarget.open)}>
         <summary className="inline-flex min-h-9 cursor-pointer items-center text-[14px] text-accent-text">Ver el reparto por semanas y áreas</summary>
-        <div className="mt-3"><AreaTopicsSection m={agenda} currentWeek={summary.currentWeek} /></div>
+        {weeksOpen && <div className="mt-3"><AreaTopicsSection m={agenda} currentWeek={summary.currentWeek} /></div>}
       </details>
-      <details data-testid="plan-areas-detail">
+      <details data-testid="plan-areas-detail" onToggle={(e) => setAreasOpen(e.currentTarget.open)}>
         <summary className="inline-flex min-h-9 cursor-pointer items-center text-[14px] text-accent-text">Detalle de cada área: objetivo, metas enlazadas, grupos y proyecto</summary>
-        <div className="mt-3"><AreasView {...ctx} /></div>
+        {areasOpen && <div className="mt-3"><AreasView {...ctx} /></div>}
       </details>
     </div>
   );

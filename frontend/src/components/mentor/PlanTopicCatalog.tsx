@@ -26,10 +26,16 @@ import { GenerateTopicButton } from "./TopicGenerate";
 import { coldRetryDelay } from "./planShared";
 const COLD_RETRY_MAX = 40;
 
-/** Carga el catálogo (con el reintento de la vault fría); se recarga cuando cambia el plan. */
+let catalogClientCache: { planId: string; version: number; getFn: typeof api.mentorPlanTopicCatalog; rows: PlanTopicRow[] } | null = null;
+export function clearTopicCatalogClientCache(): void {
+  catalogClientCache = null;
+}
+
+/** Carga el catálogo (con el reintento de la vault fría); se cachea 1 entrada por (planId, planVersion) para alternar pestañas sin recargar 630 KB por IPC. */
 export function usePlanTopicCatalog(planId: string) {
   const planVersion = useMentor((s) => s.planVersion);
-  const [rows, setRows] = useState<PlanTopicRow[] | null>(null);
+  const hit = catalogClientCache && catalogClientCache.planId === planId && catalogClientCache.version === planVersion && catalogClientCache.getFn === api.mentorPlanTopicCatalog ? catalogClientCache : null;
+  const [rows, setRows] = useState<PlanTopicRow[] | null>(() => hit?.rows ?? null);
   const [error, setError] = useState("");
   const [warming, setWarming] = useState(false);
   const alive = useRef(true);
@@ -46,7 +52,9 @@ export function usePlanTopicCatalog(planId: string) {
         const r = await api.mentorPlanTopicCatalog(planId);
         if (!alive.current) return;
         if (r && !r.loading) {
-          setRows(r.rows ?? []);
+          const next = r.rows ?? [];
+          catalogClientCache = { planId, version: useMentor.getState().planVersion, getFn: api.mentorPlanTopicCatalog, rows: next };
+          setRows(next);
           setWarming(false);
           return;
         }
@@ -63,9 +71,13 @@ export function usePlanTopicCatalog(planId: string) {
     }
   }, [planId]);
   useEffect(() => {
+    if (catalogClientCache && catalogClientCache.planId === planId && catalogClientCache.version === planVersion && catalogClientCache.getFn === api.mentorPlanTopicCatalog) {
+      setRows(catalogClientCache.rows);
+      return;
+    }
     void load();
-  }, [load, planVersion]);
-  return { rows, error, warming, reload: () => void load() };
+  }, [load, planId, planVersion]);
+  return { rows, error, warming, reload: () => { catalogClientCache = null; void load(); } };
 }
 
 /** «Sí / Falta» con icono y texto (no solo color). `n/a` = no se pudo juzgar. */

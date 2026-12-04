@@ -24,7 +24,8 @@ import { useNavState } from "../../store/navState";
 import { TOPIC_HIGHLIGHT_KEY } from "./mentorNav";
 import { type AreaTopicRow, areaTabsOf, areaTopicRows, basesTopicRows, BASES_KEY, groupTabsOf, pendingGenerate, rowsOfGroup, type AreaTab, type GroupTab } from "../../lib/planAreaTopics";
 import { ROUTE_LABEL } from "../../lib/planRoute";
-import { buildSchedule, progressPlan, type PlanSchedule } from "../../lib/planSchedule";
+import { type PlanSchedule } from "../../lib/planSchedule";
+import { scheduleOf } from "./agendaKit";
 import { timeTagOf, topicTimes } from "../../lib/planTopicTime";
 import { todayIso } from "../../lib/tasks";
 import type { MentorPlan } from "../../lib/types";
@@ -329,7 +330,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
   const uid = useId();
   const day = today ?? todayIso();
   const begun = started ?? plan.subplans.some((s) => s.topics.some((t) => t.completedAt));
-  const activeSchedule = useMemo(() => schedule ?? (plan.start && plan.end ? buildSchedule(progressPlan(plan, { today: day })) : undefined), [schedule, plan, day]);
+  const activeSchedule = useMemo(() => schedule ?? (plan.start && plan.end ? scheduleOf(plan, day).schedule : undefined), [schedule, plan, day]);
   const times = useMemo(() => topicTimes(activeSchedule?.days ?? []), [activeSchedule]);
   const { rows: catalog, error, warming, reload } = usePlanTopicCatalog(plan.id);
   const [areaKey, setAreaKey] = useState("");

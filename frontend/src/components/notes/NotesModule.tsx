@@ -26,7 +26,9 @@ export function NotesModule() {
     return t?.kind === "canvas" ? t.path : null;
   });
   const [width, setWidth] = useState(() => Number(localStorage.getItem(WIDTH_KEY)) || 290);
-  const drag = useRef<{ x: number; w: number } | null>(null);
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const cleanupDrag = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (activeCanvas === canvasPath) return;
@@ -34,23 +36,31 @@ export function NotesModule() {
     else if (canvasPath) void closeCanvas();
   }, [activeCanvas, canvasPath, openCanvas, closeCanvas]);
 
-  useEffect(() => {
-    const move = (e: MouseEvent) => {
-      if (!drag.current) return;
-      setWidth(Math.min(520, Math.max(220, drag.current.w + e.clientX - drag.current.x)));
+  useEffect(() => () => {
+    cleanupDrag.current?.();
+  }, []);
+
+  const startResize = (e: React.MouseEvent) => {
+    const startX = e.clientX;
+    const startW = widthRef.current;
+    document.body.style.cursor = "col-resize";
+    const move = (ev: MouseEvent) => {
+      const next = Math.min(520, Math.max(220, startW + ev.clientX - startX));
+      widthRef.current = next;
+      setWidth(next);
     };
     const up = () => {
-      if (drag.current) localStorage.setItem(WIDTH_KEY, String(width));
-      drag.current = null;
+      localStorage.setItem(WIDTH_KEY, String(widthRef.current));
       document.body.style.cursor = "";
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-    return () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
+      cleanupDrag.current = null;
     };
-  }, [width]);
+    cleanupDrag.current?.();
+    cleanupDrag.current = up;
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
 
   return (
     <div className="flex min-w-0 flex-1">
@@ -59,10 +69,7 @@ export function NotesModule() {
           <Explorer width={width} />
           <div
             className="-ml-[3px] w-[5px] flex-none cursor-col-resize hover:bg-accent/40"
-            onMouseDown={(e) => {
-              drag.current = { x: e.clientX, w: width };
-              document.body.style.cursor = "col-resize";
-            }}
+            onMouseDown={startResize}
           />
         </>
       ) : (

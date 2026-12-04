@@ -103,7 +103,14 @@ export function usePlanCoverage(planId: string, enabled = true): CoverageState {
     }
   }, [planId]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      // Al salir de Planeación liberamos el payload de cobertura (~2 MB en planes grandes) para reducir memoria en Ejecución.
+      if (loadedFor.current) {
+        loadedFor.current = "";
+        setCoverage(null);
+      }
+      return;
+    }
     const key = `${planId}:${planVersion}`;
     if (loadedFor.current === key) return;
     loadedFor.current = key;

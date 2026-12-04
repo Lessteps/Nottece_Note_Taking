@@ -99,6 +99,10 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
   const announce = useCallback((msg: string) => setLive((p) => (p === msg ? `${msg} ` : msg)), []);
 
   const tab: PlanTab = normalizeTab(storedTab, !!plan?.programmingPractice);
+  const [cambiosVisited, setCambiosVisited] = useState(tab === "cambios");
+  useEffect(() => {
+    if (tab === "cambios") setCambiosVisited(true);
+  }, [tab]);
   // La cobertura solo la enseñan las sub-vistas de «Mi plan» (Planeación): en Ejecución, Agenda, Práctica… no se calcula (es cara).
   const cov = usePlanCoverage(planId, mode === "planeacion" && tab === "plan");
   const changeTab = useCallback(
@@ -221,8 +225,9 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
   const weeks = plan ? Math.round(((Date.parse(plan.end) - Date.parse(plan.start)) / 86400000 + 1) / 7 * 10) / 10 : 0;
   const areas = plan ? [...new Set(plan.subplans.map((s) => s.area))] : [];
   const legacy = !!plan && plan.structure !== "areas" && plan.subplans.some((s) => s.topics.length > 0);
+  const isDone = useMemo(() => (plan && data ? liveDoneFn(plan, data) : () => false), [plan, data]);
   const sections = useMemo(
-    () => plan && summary && state && data?.derived
+    () => mode === "planeacion" && plan && summary && state && data?.derived
       ? planSectionsOf({
           data,
           plan,
@@ -246,7 +251,7 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
         })
       : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plan, summary, state, data, highlight, cov, openMonth, askChangesWith, announce, applied, changeTab, autoSend?.n],
+    [mode, plan, summary, state, data, highlight, cov, openMonth, askChangesWith, announce, applied, changeTab, autoSend?.n],
   );
   const section = sections.length ? activeSectionOf(sections, storedSection) : null;
   // La página de Planeación: Vista general, un área o Bases (páginas de plan) o una sub-vista/pestaña de apoyo (Registros, Entregables…)
@@ -391,7 +396,7 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
                   )}
                 </nav>
               )}
-              {scopePage && scope && <PaceSlot plan={plan} scope={scope} today={data.today} isDone={liveDoneFn(plan, data)} onChanged={(p) => setData((d) => (d ? { ...d, plan: p } : d))} announce={announce} />}
+              {scopePage && scope && <PaceSlot plan={plan} scope={scope} today={data.today} isDone={isDone} onChanged={(p) => setData((d) => (d ? { ...d, plan: p } : d))} announce={announce} />}
               <GhostButton large onClick={askChanges} data-testid="plan-ask-changes" title="Pregunta algo sobre el plan, corrígelo o ajústalo con un comentario">
                 <MessageSquareText size={16} aria-hidden /> Preguntar o ajustar
               </GhostButton>
@@ -452,9 +457,11 @@ export function PlanView({ planId, source }: { planId: string; source: PlanSourc
                   <PlanDeliverables data={data} onChanged={(p) => setData((d) => (d ? { ...d, plan: p } : d))} announce={announce} goTab={changeTab} />
                 )}
               </TabPanel>
-              {/* «Cambios» siempre montado: conserva el texto a medias, el historial y el «Pensando…» al cambiar de pestaña */}
+              {/* «Cambios» se monta al abrirse por primera vez y luego se conserva montado para mantener borrador e historial */}
               <TabPanel bare prefix={PREFIX} id="cambios" active={tab === "cambios"}>
-                <PlanChanges planId={plan.id} onApplied={applied} autoSend={autoSend} announce={announce} focusSignal={focusSignal} prefill={prefill} />
+                {(cambiosVisited || tab === "cambios") && (
+                  <PlanChanges planId={plan.id} onApplied={applied} autoSend={autoSend} announce={announce} focusSignal={focusSignal} prefill={prefill} />
+                )}
               </TabPanel>
             </div>
             </>

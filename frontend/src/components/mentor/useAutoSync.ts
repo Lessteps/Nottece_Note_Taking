@@ -8,42 +8,49 @@ import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 
+const syncedKeys = new Set<string>();
+const warnedPlans = new Set<string>();
+
 export function useAutoSync(plan: MentorPlan | null | undefined, onChanged: (p: MentorPlan) => void): void {
-  const tried = useRef(new Set<string>());
-  const warned = useRef(new Set<string>());
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
   const version = useMentor((s) => s.planVersion);
+  const planId = plan?.id;
+  const updatedAt = plan?.updatedAt ?? "";
+  const skip = !plan || plan.archived || plan.proposed;
   useEffect(() => {
-    if (!plan || plan.archived || plan.proposed) return;
-    const key = `${plan.id}:${plan.updatedAt ?? ""}:${version}`;
-    if (tried.current.has(key)) return;
-    tried.current.add(key);
+    if (skip || !planId) return;
+    const key = `${planId}:${updatedAt}:${version}`;
+    if (syncedKeys.has(key)) return;
+    if (syncedKeys.size > 64) syncedKeys.clear();
+    syncedKeys.add(key);
     let live = true;
     void (async () => {
       try {
-        let r = await api.mentorPlanSyncReference({ planId: plan.id });
+        let r = await api.mentorPlanSyncReference({ planId });
         for (let i = 0; r.loading && i < 40 && live; i++) {
           await new Promise((ok) => setTimeout(ok, 1500));
-          r = await api.mentorPlanSyncReference({ planId: plan.id });
+          r = await api.mentorPlanSyncReference({ planId });
         }
         if (!live || r.loading) return;
         // lo que sigue mal respecto a la vault (temas que faltan, asignaturas sin repartir, secciones confusas…): se dice una vez por plan, no se calla
-        if (r.health?.length && !warned.current.has(plan.id)) {
-          warned.current.add(plan.id);
+        if (r.health?.length && !warnedPlans.has(planId)) {
+          warnedPlans.add(planId);
           useApp.getState().toast("info", `Revisión del plan: ${r.health.map((h) => h.message).join(" ")}`);
         }
         if (!r.added.length) {
           // nada nuevo, pero la app ordenó lo que ya había (asignaturas del índice y orden por números)
           if (r.tidied && r.plan) {
-            tried.current.add(`${r.plan.id}:${r.plan.updatedAt ?? ""}:${version}`);
-            onChanged(r.plan);
+            syncedKeys.add(`${r.plan.id}:${r.plan.updatedAt ?? ""}:${version}`);
+            onChangedRef.current(r.plan);
             useApp.getState().toast("info", "Se ordenaron los temas del plan en sus asignaturas, por números.");
             useMentor.setState((st) => ({ planVersion: st.planVersion + 1 }));
           }
           return;
         }
         if (r.plan) {
-          tried.current.add(`${r.plan.id}:${r.plan.updatedAt ?? ""}:${version}`);
-          onChanged(r.plan);
+          syncedKeys.add(`${r.plan.id}:${r.plan.updatedAt ?? ""}:${version}`);
+          onChangedRef.current(r.plan);
         }
         useApp.getState().toast("info", `${r.added.length === 1 ? "Entró 1 tema nuevo" : `Entraron ${r.added.length} temas nuevos`} de la vault al plan (en su asignatura y ya organizados).`);
         useMentor.setState((st) => ({ planVersion: st.planVersion + 1 }));
@@ -54,5 +61,5 @@ export function useAutoSync(plan: MentorPlan | null | undefined, onChanged: (p: 
     return () => {
       live = false;
     };
-  }, [plan, version, onChanged]);
+  }, [skip, planId, updatedAt, version]);
 }

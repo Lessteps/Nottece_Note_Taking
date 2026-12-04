@@ -15,18 +15,47 @@ import { AssignPanel } from "./AssignPanel";
 import { LoggedTime } from "./LoggedTime";
 import { ProgressBar } from "./parts";
 
-/** Las entradas del registro de horas del plan; se recargan cuando se guarda un bloque. */
+type TimeLogSnap = { entries: TimeEntry[]; assessments: Assessment[] };
+let timeLogCache: { planId: string; version: number; getFn: typeof api.mentorTimeLogGet; snap: TimeLogSnap } | null = null;
+let timeLogInflight: { key: string; promise: Promise<TimeLogSnap> } | null = null;
+
+function fetchTimeLog(planId: string, version: number): Promise<TimeLogSnap> {
+  const getFn = api.mentorTimeLogGet;
+  if (timeLogCache && timeLogCache.planId === planId && timeLogCache.version === version && timeLogCache.getFn === getFn) {
+    return Promise.resolve(timeLogCache.snap);
+  }
+  const key = `${planId}:${version}`;
+  if (timeLogInflight && timeLogInflight.key === key && timeLogCache?.getFn === getFn) return timeLogInflight.promise;
+  const promise = getFn(planId)
+    .then((r): TimeLogSnap => {
+      const snap: TimeLogSnap = {
+        entries: Array.isArray(r?.entries) ? r.entries : [],
+        assessments: Array.isArray(r?.assessments) ? r.assessments : [],
+      };
+      timeLogCache = { planId, version, getFn, snap };
+      return snap;
+    })
+    .catch((): TimeLogSnap => ({ entries: [], assessments: [] }))
+    .finally(() => {
+      if (timeLogInflight?.key === key) timeLogInflight = null;
+    });
+  timeLogInflight = { key, promise };
+  return promise;
+}
+
+/** Las entradas del registro de horas del plan; compartidas y cacheadas por (planId, logVersion) entre PlanRun, RunArea y AreaSession. */
 export function useTimeLog(planId: string) {
   const version = usePomodoro((s) => s.logVersion);
-  const [entries, setEntries] = useState<TimeEntry[]>([]);
-  const [assessments, setAssessments] = useState<Assessment[]>([]);
+  const hit = timeLogCache && timeLogCache.planId === planId && timeLogCache.version === version && timeLogCache.getFn === api.mentorTimeLogGet ? timeLogCache.snap : null;
+  const [entries, setEntries] = useState<TimeEntry[]>(() => hit?.entries ?? []);
+  const [assessments, setAssessments] = useState<Assessment[]>(() => hit?.assessments ?? []);
   useEffect(() => {
     let alive = true;
-    void api.mentorTimeLogGet(planId).then((r) => {
+    void fetchTimeLog(planId, version).then((snap) => {
       if (!alive) return;
-      setEntries(Array.isArray(r?.entries) ? r.entries : []);
-      setAssessments(Array.isArray(r?.assessments) ? r.assessments : []);
-    }).catch(() => undefined);
+      setEntries(snap.entries);
+      setAssessments(snap.assessments);
+    });
     return () => {
       alive = false;
     };

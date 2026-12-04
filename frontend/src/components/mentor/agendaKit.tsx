@@ -86,7 +86,7 @@ export function scheduleOf(plan: MentorPlan, today?: string, liveDone: readonly 
     const done = new Set(liveDone);
     const schedule = buildSchedule(today ? progressPlan(plan, { today, isDone: (f) => done.has(f) }) : plan);
     hit = { schedule, byWeekArea: topicsByWeekArea(plan, schedule) };
-    if (per.size > 8) per.clear();
+    if (per.size >= 2) per.clear();
     per.set(key, hit);
   }
   return hit;

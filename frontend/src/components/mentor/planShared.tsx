@@ -154,8 +154,11 @@ export function openAgendaAt(planId: string, date: string, view: "dia" | "semana
 /** Entre dos recargas por volver a la ventana pasa al menos esto (focus y visibilitychange saltan juntos; FileWatcher ya avisa cambios reales). */
 const REFOCUS_MIN_MS = 60_000;
 
-/** Caché de última lectura por plan: si el módulo se desmonta y vuelve a montarse, pinta al instante sin esperar al IPC. */
-const planDataCache = new Map<string, { version: number; data: Loaded }>();
+/** Caché de última lectura (1 solo plan activo en memoria): si el módulo se desmonta y vuelve a montarse con la misma versión, pinta al instante sin retener planes antiguos. */
+let planDataCache: { key: string; version: number; getFn: typeof api.mentorPlanGet; data: Loaded } | null = null;
+export function clearPlanDataCache(): void {
+  planDataCache = null;
+}
 
 /** Carga un plan (o, sin id, el resumen: el plan por defecto con todos los planes) con el reintento de la vault fría. */
 export function usePlanData(id: string | undefined) {
@@ -164,7 +167,7 @@ export function usePlanData(id: string | undefined) {
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const cacheKey = id ?? "__default__";
-  const initialHit = planDataCache.get(cacheKey);
+  const initialHit = planDataCache && planDataCache.key === cacheKey && planDataCache.getFn === api.mentorPlanGet ? planDataCache : null;
   const [data, setDataState] = useState<Loaded | null>(() => initialHit?.data ?? null);
   const [warming, setWarming] = useState(false);
   const [error, setError] = useState("");
@@ -177,7 +180,7 @@ export function usePlanData(id: string | undefined) {
     (updater) => {
       setDataState((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
-        if (next) planDataCache.set(cacheKey, { version: useMentor.getState().planVersion, data: next });
+        if (next) planDataCache = { key: cacheKey, version: useMentor.getState().planVersion, getFn: api.mentorPlanGet, data: next };
         return next;
       });
     },
@@ -196,10 +199,10 @@ export function usePlanData(id: string | undefined) {
     setError("");
     try {
       for (let i = 0; i < COLD_RETRY_MAX; i++) {
-        const r = await api.mentorPlanGet(id);
+        const r = id ? await api.mentorPlanGet(id, { skipItems: true }) : await api.mentorPlanGet(id);
         if (!current()) return;
         if (!r.loading) {
-          planDataCache.set(cacheKey, { version: useMentor.getState().planVersion, data: r });
+          planDataCache = { key: cacheKey, version: useMentor.getState().planVersion, getFn: api.mentorPlanGet, data: r };
           setDataState(r);
           setWarming(false);
           return;
@@ -219,8 +222,12 @@ export function usePlanData(id: string | undefined) {
     }
   }, [id, cacheKey]);
   useEffect(() => {
+    if (planDataCache && planDataCache.key === cacheKey && planDataCache.version === planVersion && planDataCache.getFn === api.mentorPlanGet) {
+      setDataState(planDataCache.data);
+      return;
+    }
     void load();
-  }, [load, planVersion]);
+  }, [load, planVersion, cacheKey]);
   // Refresca al cambiar de día. Recuperar el foco también sirve de respaldo al vigilante.
   useEffect(() => {
     let last = Date.now();

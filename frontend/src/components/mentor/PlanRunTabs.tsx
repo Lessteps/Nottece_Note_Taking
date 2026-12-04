@@ -65,6 +65,17 @@ export const RunArea = memo(function RunArea({ plan, area, card, routeRows, week
     () => (dailyProject ? dailyBreakdown(area.areaId ? [area.areaId] : [], card?.rows.length ? card.rows.map((r) => r.title) : dailyProject.topics.map((t: { title: string }) => t.title)) : []),
     [dailyProject, area.areaId, card?.rows]
   );
+  const todayTopics = useMemo(
+    () => (card?.rows ?? []).filter((r) => !r.done).map((r) => ({ folder: r.folder, title: r.title, kind: "topic" as const })),
+    [card?.rows],
+  );
+  const suggestions = useMemo(
+    () => [
+      ...(dailyProject ? [{ folder: `project:daily:${areaKey}`, title: `Proyecto diario: ${dailyProject.title}`, kind: "project" as const }] : []),
+      ...(weeklyProjectTitle ? [{ folder: `project:weekly:${areaKey}`, title: `Proyecto semanal: ${weeklyProjectTitle}`, kind: "project" as const }] : []),
+    ],
+    [dailyProject, weeklyProjectTitle, areaKey],
+  );
   return (
     <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_24rem]" data-testid="run-area-tab" data-area={areaKey}>
       <div className="min-w-0 space-y-4">
@@ -126,11 +137,8 @@ export const RunArea = memo(function RunArea({ plan, area, card, routeRows, week
           colour={colour}
           {...(current ? { currentTopic: current } : {})}
           defaultWork={areaDefaultWork({ pendingTopics: (card?.rows ?? []).some((r) => !r.done), project: !!dailyProject })}
-          todayTopics={(card?.rows ?? []).filter((r) => !r.done).map((r) => ({ folder: r.folder, title: r.title, kind: "topic" as const }))}
-          suggestions={[
-            ...(dailyProject ? [{ folder: `project:daily:${areaKey}`, title: `Proyecto diario: ${dailyProject.title}`, kind: "project" as const }] : []),
-            ...(weeklyProjectTitle ? [{ folder: `project:weekly:${areaKey}`, title: `Proyecto semanal: ${weeklyProjectTitle}`, kind: "project" as const }] : []),
-          ]}
+          todayTopics={todayTopics}
+          suggestions={suggestions}
         />
         {sub && <SubjectStatsCard plan={plan} sub={sub} />}
       </div>

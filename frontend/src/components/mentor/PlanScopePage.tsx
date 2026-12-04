@@ -88,7 +88,7 @@ export function PlanScopePage(props: PlanScopePageProps) {
   const m = useAgendaModel(data, plan);
   useAutoSync(plan, onChanged);
   useAutoOrganize(plan, onChanged);
-  const info = scopeInfo(plan, scope, planName);
+  const info = useMemo(() => scopeInfo(plan, scope, planName), [plan, scope, planName]);
   const key = scopeKey(scope);
   const summary0 = data.derived?.summary;
 
@@ -172,8 +172,11 @@ export function PlanScopePage(props: PlanScopePageProps) {
   const shift = (delta: number): void => setAnchor(shiftAnchor(navView === "dia" ? "dia" : navView, anchor, delta, plan));
   const noun = navView === "dia" ? "día" : navView === "semana" ? "semana" : "mes";
   const NOUN = navView === "dia" ? "Día" : navView === "semana" ? "Semana" : "Mes";
-  const w = weekSummary(plan, m.schedule, week, []);
-  const chip = navView === "dia" ? dateLabel(anchor) + " " + anchor.slice(0, 4) : navView === "semana" && w ? rangeLabel(w.start, w.end).replace(/ \d{4} –/, " –") : monthSummary(plan, m.schedule, month, [])?.label ?? month;
+  const w = useMemo(() => weekSummary(plan, m.schedule, week, []), [plan, m.schedule, week]);
+  const chip = useMemo(
+    () => navView === "dia" ? dateLabel(anchor) + " " + anchor.slice(0, 4) : navView === "semana" && w ? rangeLabel(w.start, w.end).replace(/ \d{4} –/, " –") : monthSummary(plan, m.schedule, month, [])?.label ?? month,
+    [navView, anchor, w, plan, m.schedule, month],
+  );
   const pickDay = (date: string): void => {
     setAnchor(date);
     setDayOpen(true);
@@ -189,21 +192,28 @@ export function PlanScopePage(props: PlanScopePageProps) {
   };
 
   // ── propiedades de la cabecera ──
-  const progress = scopeProgress(plan, m, scope);
+  const progress = useMemo(() => scopeProgress(plan, m, scope), [plan, m, scope]);
   const overall = scope.kind === "all" && summary0 ? { pct: summary0.pct, done: summary0.done, total: summary0.topics } : null;
   const pct = overall?.pct ?? progress.pct;
   // «Fechas» son SIEMPRE las del plan (inicio–fin y sus semanas); lo que termina antes o después es la ruta propia del área («Tu ruta de X: termina ~fecha»)
   const dates = { start: plan.start, end: plan.end };
-  const routeEnd = scopeRouteEnd(m, scope);
+  const routeEnd = useMemo(() => scopeRouteEnd(m, scope), [m, scope]);
   const weeks = Math.round(((Date.parse(dates.end) - Date.parse(dates.start)) / 86400000 + 1) / 7 * 10) / 10;
   const currentWeek = summary0?.currentWeek ?? week;
-  const aState = scope.kind === "all" ? null : areaState(plan, scope, progress, currentWeek);
-  const areaTopics = scope.kind === "area" ? plan.subplans.find((sub) => sub.id === scope.subplanId)?.topics ?? [] : [];
-  const attempts = areaTopics.map((topic) => m.topicByFolder.get(topic.folder)?.lastAttemptAt).filter((value): value is string => !!value).sort();
-  const latestAttempt = attempts[attempts.length - 1];
-  const worked = areaTopics.some((topic) => !!topic.completedAt || ["practicando", "consolidado", "completo", "examen_pendiente"].includes(m.topicByFolder.get(topic.folder)?.state ?? ""));
-  const elapsed = latestAttempt ? (Date.now() - Date.parse(latestAttempt)) / 86400000 : 0;
-  const activityState = !worked && !latestAttempt ? "Pendiente" : latestAttempt && elapsed >= 3 ? "Abandonada" : "En curso";
+  const aState = useMemo(() => (scope.kind === "all" ? null : areaState(plan, scope, progress, currentWeek)), [plan, scope, progress, currentWeek]);
+  const activityState = useMemo(() => {
+    if (scope.kind !== "area") return "Pendiente";
+    const areaTopics = plan.subplans.find((sub) => sub.id === scope.subplanId)?.topics ?? [];
+    let latestAttempt = "";
+    let worked = false;
+    for (const topic of areaTopics) {
+      const view = m.topicByFolder.get(topic.folder);
+      if (view?.lastAttemptAt && view.lastAttemptAt > latestAttempt) latestAttempt = view.lastAttemptAt;
+      if (!worked && (topic.completedAt || ["practicando", "consolidado", "completo", "examen_pendiente"].includes(view?.state ?? ""))) worked = true;
+    }
+    const elapsed = latestAttempt ? (Date.now() - Date.parse(latestAttempt)) / 86400000 : 0;
+    return !worked && !latestAttempt ? "Pendiente" : latestAttempt && elapsed >= 3 ? "Abandonada" : "En curso";
+  }, [plan, scope, m.topicByFolder]);
   const planLive = state === "activo";
   const stateChip =
     scope.kind === "all" || !planLive ? (
@@ -214,7 +224,7 @@ export function PlanScopePage(props: PlanScopePageProps) {
       <Chip large colour={activityState === "Abandonada" ? "var(--nv-warn)" : "var(--nv-accent)"}>{activityState}</Chip>
     );
   const pending = overall ? overall.total - overall.done : progress.pending;
-  const areas = activeAreas(plan, currentWeek);
+  const areas = useMemo(() => activeAreas(plan, currentWeek), [plan, currentWeek]);
   const showBases = hasBasesRoute(plan);
 
   const tabs: TabDef[] = useMemo(() => {
