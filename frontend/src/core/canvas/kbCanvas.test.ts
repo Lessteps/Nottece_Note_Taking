@@ -141,7 +141,7 @@ describe("buildConceptCanvas", () => {
     expect(verifyCanvas(doc)).toEqual([]);
   });
 
-  it("gives the four panels their own groups and one panel per example and error", () => {
+  it("gives the four panels their own groups, horizontal example rows, and decision->fix mistake pairs", () => {
     const { root, concepto } = makeVault();
     const doc = buildConceptCanvas(readConcept(concepto, root));
     const labels = doc.nodes.filter((n) => n.type === "group").map((g) => g.label);
@@ -150,9 +150,10 @@ describe("buildConceptCanvas", () => {
     expect(labels).toContain("Ejemplos");
     expect(labels).toContain("Errores comunes");
     expect(labels).toContain("Ejemplo 1 — Caso sencillo");
-    expect(labels).toContain("Error 1 — Confundir magnitud con orden");
-    // one panel per example field (8 with two examples), one panel per error
-    expect(doc.nodes.filter((n) => n.type === "text" && (n.text ?? "").startsWith("### ")).length).toBe(8);
+    // No redundant single-card inner group per mistake; mistakes use red decision -> green fix pairs
+    expect(doc.nodes.some((n) => n.type === "nv-shape" && n.nv["shape"] === "start_end")).toBe(true);
+    expect(doc.nodes.filter((n) => n.type === "nv-shape" && n.nv["shape"] === "display")).toHaveLength(2);
+    expect(doc.nodes.filter((n) => n.type === "nv-shape" && n.nv["shape"] === "decision")).toHaveLength(1);
     const errorPanel = doc.nodes.find((n) => n.type === "text" && (n.text ?? "").includes("- **Solución:**"));
     expect(errorPanel).toBeDefined();
     expect(errorPanel?.text).toContain("- **Error:**");
@@ -166,21 +167,15 @@ describe("buildConceptCanvas", () => {
     }
   });
 
-  it("labels every arrow with a reason, never with an empty string", () => {
+  it("labels structural inter-zone arrows and uses one clean connector into Examples and Mistakes", () => {
     const { root, concepto } = makeVault();
     const doc = buildConceptCanvas(readConcept(concepto, root));
-    expect(doc.edges.length).toBeGreaterThan(4);
-    for (const e of doc.edges) expect(e.label.trim().length).toBeGreaterThan(2);
-  });
-
-  it("conecta cada ejemplo directamente con la explicación", () => {
-    const { root, concepto } = makeVault();
-    const doc = buildConceptCanvas(readConcept(concepto, root));
-    const starts = doc.nodes.filter((n) => n.type === "text" && (n.text ?? "").startsWith("### Contexto"));
-    expect(starts.length).toBeGreaterThan(1);
-    const incoming = starts.map((n) => doc.edges.find((e) => e.toNode === n.id && e.fromSide === "right"));
-    expect(incoming.every(Boolean)).toBe(true);
-    expect(new Set(incoming.map((e) => e!.fromNode)).size).toBe(1);
+    const labelled = doc.edges.filter((e) => e.label.trim().length > 0);
+    expect(labelled.length).toBeGreaterThanOrEqual(4);
+    const examplesGrp = doc.nodes.find((n) => n.type === "group" && n.label === "Ejemplos")!;
+    const errorsGrp = doc.nodes.find((n) => n.type === "group" && n.label === "Errores comunes")!;
+    expect(doc.edges.filter((e) => e.toNode === examplesGrp.id)).toHaveLength(1);
+    expect(doc.edges.filter((e) => e.toNode === errorsGrp.id)).toHaveLength(1);
     expect(verifyCanvas(doc)).toEqual([]);
   });
 
@@ -195,7 +190,7 @@ describe("buildConceptCanvas", () => {
     const { root, concepto } = makeVault();
     const doc = buildConceptCanvas(readConcept(concepto, root));
     expect(verifyCanvas(doc)).toEqual([]);
-    const card = doc.nodes.find((n) => (n.text ?? "").startsWith("### Caso"));
+    const card = doc.nodes.find((n) => (n.text ?? "").startsWith("## Modelo mental"));
     expect(card).toBeDefined();
     if (card) card.y -= 80; // squeeze the gap so the arrow label no longer fits
     expect(verifyCanvas(doc).some((p) => p.includes("pisa la tarjeta"))).toBe(true);
@@ -408,8 +403,8 @@ describe("code inside a concept note", () => {
 
     const exGroup = doc.nodes.find((n) => n.type === "group" && n.label.includes("Ejemplo 1"));
     expect(exGroup).toBeDefined();
-    // Group must wrap the card and be strictly wider than the card (with padding)
-    expect(exGroup!.width).toBe(caseCard!.width + 48);
+    // Group wraps the full horizontal row (Case -> Result -> Why) with padding
+    expect(exGroup!.width).toBeGreaterThan(caseCard!.width + 48);
     expect(caseCard!.x).toBeGreaterThanOrEqual(exGroup!.x + 24);
     expect(caseCard!.x + caseCard!.width).toBeLessThanOrEqual(exGroup!.x + exGroup!.width - 24);
   });
@@ -484,7 +479,7 @@ describe("English concept notes (programming)", () => {
     const groups = doc.nodes.filter((n) => n.type === "group").map((n) => n.label);
     expect(groups).toEqual(expect.arrayContaining(["Requires", "Explanation", "Examples", "Common mistakes"]));
     const labels = doc.edges.map((e) => e.label);
-    expect(labels).toEqual(expect.arrayContaining(["is understood with", "applied in", "fails when", "the concrete case"]));
+    expect(labels).toEqual(expect.arrayContaining(["is understood with", "applied in", "fails when"]));
     expect(JSON.stringify(doc)).not.toMatch(/Requiere|Explicación|se aplica en/);
   });
 });

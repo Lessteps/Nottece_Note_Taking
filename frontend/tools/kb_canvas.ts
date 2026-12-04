@@ -1,37 +1,18 @@
 /**
  * Knowledge-base concept map generator — `tools/kb_canvas.ts`
  *
- * Rewritten from scratch (the old `tools/kb_canvas.py` died with the Python core).
- * Builds ONE canvas per concept note, from the note's own sections, and nothing
- * is ever hand-drawn:
+ * Builds ONE compact, non-overlapping concept canvas per theory note using
+ * JSON Canvas 1.0 + NoteVault flowchart shapes (`nv-shape`):
  *
  *   <concept folder>/<number> <title> — mapa.canvas
  *
- * The canvas has exactly FOUR panels, left to right:
- *
- *   1. Requiere          — mandatory; one backlink card per prerequisite note,
- *                          or the card "Sin prerrequisitos." when there are none.
- *   2. Explicación       — `### Qué es` and `### Modelo mental`, one panel each.
- *   3. Ejemplos          — one group per example, each with its own four panels:
- *                          Contexto · Caso · Resultado esperado · Por qué funciona.
- *   4. Errores comunes   — one group per error, each its own panel with the four
- *                          fields: Error · Síntoma · Causa · Solución.
- *
- * Guarantees (all verified by `verifyCanvas`, see the checks at the bottom):
- *   - panel height = height of its whole text (no clipped text, no scrolling):
- *     sizes come from `boxSizing.requiredTextHeight`, the very same function the
- *     app's `fix_canvas_boxes` pass uses;
- *   - no two groups overlap and every group wraps its members: positions are
- *     computed bottom-up, each group is placed below the *real* bottom of the
- *     previous one, never from an estimate;
- *   - every arrow has a label that says why the two cards are connected.
- *
- * Usage (this repo runs TypeScript through vitest, see `src/core/canvas/kbCanvas.test.ts`):
- *
- *   KB_CANVAS_FOLDER="C:/PROGRAMMING/Matemáticas/<area>/<concept folder>" \
- *     npx vitest run src/core/canvas/kbCanvas.test.ts
- *
- * The generator keeps one visible canvas and backs up the previous version before replacing it.
+ * Four clean zones, zero crossing edge bundles:
+ *   1. Column 0 — Topic pill (`start_end`), `Requires` group, and optional key-rule `comment`.
+ *   2. Column 1 — `Explanation` group (`What it is` + modules chained vertically).
+ *   3. Column 2 — `Examples` outer group (ONE edge from Explanation), each example as a
+ *                 horizontal 3-node row: Context+Case -> Expected result -> Why it works (`display`).
+ *   4. Bottom   — `Common mistakes` outer group (ONE vertical edge from Explanation), side-by-side
+ *                 pairs: red `decision` diamond (mistake/symptom) -> green Fix card (cause/fix).
  */
 
 import * as crypto from "node:crypto";
@@ -57,10 +38,6 @@ const LINK_H = 150;
 const GAP_X_MIN = 260;
 /** Vertical gap between two chained panels: room for one 28 px label line. */
 const GAP_Y = 96;
-/** Vertical gap between two groups in the same column. */
-const GROUP_GAP = 120;
-/** Extra gap between two blocks of panels sharing one column (Ejemplos|Errores). */
-const BLOCK_GAP = 200;
 /** The renderer draws every edge label in this box, centred on the curve midpoint. */
 const LABEL_W = 180;
 const LABEL_H = 28;
@@ -69,11 +46,20 @@ const PAD = 24;
 const TOP = 48;
 /** Marker of the placeholder card drawn when a concept has no prerequisites. */
 const ROLE_NO_PREREQ = "no-prerequisites";
+/** Marker of decorative header shapes that do not need incoming/outgoing edges. */
+const ROLE_TOPIC_PILL = "topic-pill";
 /** Canvas colour presets. */
 const C_CONCEPT = "6";
 const C_DEFINITION = "5";
 const C_EXAMPLE = "4";
-const C_ERROR = "3";
+const C_RULE = "3";
+const C_ERROR = "1";
+/** Short internal spacing inside horizontal example rows and mistake pairs. */
+const ROW_GAP_X = 52;
+const MISTAKE_COL_W = 440;
+const MISTAKE_GAP_X = 56;
+const MISTAKE_PAIR_GAP_Y = 44;
+const MISTAKES_PER_ROW = 4;
 /** Edge labels are words: plain "x → y" labels are rejected by verifyCanvas. */
 const MAX_LABEL = 46;
 
@@ -405,20 +391,6 @@ export function findNote(label: string, vaultRoot: string): string | undefined {
 
 const labelWidth = (label: string): number => label.length * 6.4;
 
-/** What each example panel receives from the panel above it. */
-const ARROW_INTO: Record<string, string> = {
-  contexto: "se plantea así",
-  caso: "el caso concreto",
-  "resultado esperado": "da como resultado",
-  "por que funciona": "funciona porque",
-  context: "is set up like this",
-  case: "the concrete case",
-  "expected result": "gives as a result",
-  "why it works": "works because",
-};
-
-const arrowInto = (fieldLabel: string, lang: Lang): string => ARROW_INTO[norm(fieldLabel)] ?? LABELS[lang].follows;
-
 /** Horizontal gap wide enough for the longest label crossing it. */
 const gapFor = (labels: string[]): number =>
   Math.max(GAP_X_MIN, ...labels.map((l) => labelWidth(l) + 64));
@@ -454,6 +426,29 @@ function group(label: string, members: cf.CanvasNode[], color: string, z: number
   });
 }
 
+/** Strip Markdown markers for plain-text NoteVault shapes (`nv-shape`). */
+function plainShapeText(raw: string, maxLen = 190): string {
+  const cleaned = raw
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+/** Estimate comfortable height for centered plain text inside an `nv-shape`. */
+function shapeHeight(text: string, width: number, shape: string, minH: number): number {
+  const usableW = shape === "decision" ? Math.max(140, width * 0.56) : Math.max(160, width - 56);
+  const charsPerLine = Math.max(18, Math.floor(usableW / 7.4));
+  const lines = Math.max(1, Math.ceil(text.length / charsPerLine));
+  const extra = shape === "decision" ? 68 : 48;
+  return Math.max(minH, lines * 20 + extra);
+}
+
 class Builder {
   doc: cf.CanvasDoc;
   constructor() {
@@ -467,6 +462,17 @@ class Builder {
     this.doc.nodes.push(n);
     return n;
   }
+  shape(
+    x: number, y: number, w: number, h: number,
+    text: string, shapeKind: string, color = "", extraNv: Record<string, unknown> = {},
+  ): cf.CanvasNode {
+    const n = new cf.CanvasNode({
+      id: cf.newId(), type: "nv-shape", x, y, width: w, height: Math.ceil(h),
+      text, color, nv: { shape: shapeKind, ...extraNv },
+    });
+    this.doc.nodes.push(n);
+    return n;
+  }
   link(x: number, y: number, vaultRel: string, w = LINK_W, h = LINK_H): cf.CanvasNode {
     const n = new cf.CanvasNode({ id: cf.newId(), type: "file", x, y, width: w, height: h, file: vaultRel });
     this.doc.nodes.push(n);
@@ -476,25 +482,42 @@ class Builder {
     this.doc.nodes.push(node);
     return node;
   }
-  edge(a: cf.CanvasNode, b: cf.CanvasNode, label: string, fromSide = "right", toSide = "left"): void {
-    if (!label.trim()) throw new Error("toda flecha necesita etiqueta");
+  edge(
+    a: cf.CanvasNode, b: cf.CanvasNode, label = "",
+    fromSide = "right", toSide = "left",
+    opts: { color?: string; style?: "solid" | "dashed" | "dotted" } = {},
+  ): void {
     this.doc.edges.push(new cf.CanvasEdge({
       id: cf.newId(), fromNode: a.id, toNode: b.id,
-      fromSide, toSide, label: label.slice(0, MAX_LABEL),
+      fromSide, toSide,
+      label: label ? label.slice(0, MAX_LABEL) : "",
+      color: opts.color ?? "",
+      nv: opts.style ? { style: opts.style } : {},
     }));
   }
 }
 
-/** The whole concept canvas: 4 panels, bottom-up, no overlap by construction. */
+/** Extract a concise key-rule callout from a `**Remember:**` / `**Recuerda:**` line when present. */
+function extractKeyRule(queEs: string): string | null {
+  const m = /\*\*(?:Remember|Recuerda):\*\*\s*(.+)/i.exec(queEs);
+  return m?.[1] ? plainShapeText(m[1], 140) : null;
+}
+
+/** The whole concept canvas: 4 compact zones, NoteVault shapes, zero crossing bundles. */
 export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
   const b = new Builder();
   const L = LABELS[c.lang];
 
-  /* ── Panel 1 — Requiere (mandatory, immune to changes) ─────────────────── */
+  /* ── Zone 1 (Col 0) — Topic pill, Requires group & optional Key Rule ───── */
+  const pillLabel = plainShapeText(`${c.number ? `${c.number} ` : ""}${c.title}`, 48);
+  const pillH = shapeHeight(pillLabel, LINK_W, "start_end", 64);
+  b.shape(0, 0, LINK_W, pillH, pillLabel, "start_end", C_DEFINITION, { role: ROLE_TOPIC_PILL });
+
+  const prereqTopY = pillH + 76;
   const prereqCards: cf.CanvasNode[] = [];
   if (c.prerequisites.length) {
     c.prerequisites.forEach((p, i) => {
-      const y = i * (LINK_H + 40);
+      const y = prereqTopY + i * (LINK_H + 36);
       prereqCards.push(
         p.note
           ? b.link(0, y, p.note)
@@ -502,112 +525,186 @@ export function buildConceptCanvas(c: Concept): cf.CanvasDoc {
       );
     });
   } else {
-    const card = b.text(0, 0, LINK_W, L.noPrereq, C_DEFINITION);
+    const card = b.text(0, prereqTopY, LINK_W, L.noPrereq, C_DEFINITION);
     card.nv = { role: ROLE_NO_PREREQ };
     prereqCards.push(card);
   }
   const requiereGroup = b.add(group(L.requires, prereqCards, "", -2));
 
-  /* ── Panel 2 — Explicación: Qué es + Modelo mental ─────────────────────── */
+  /* ── Zone 2 (Col 1) — Explanation: What it is + modules ────────────────── */
   const toConceptLabels = c.prerequisites.length
     ? c.prerequisites.map((p) => p.reason)
     : [L.baseConcept];
-  const xEx = requiereGroup.x + requiereGroup.width + gapFor(toConceptLabels);
+  const xEx = Math.max(420, requiereGroup.x + requiereGroup.width + gapFor(toConceptLabels));
 
-  const que = b.text(xEx, 0, QUE_W, `## ${L.whatItIs}\n\n${c.queEs}`, C_DEFINITION);
+  const queMd = `## ${L.whatItIs}\n\n${c.queEs}`;
+  const exColW = Math.max(QUE_W, cardWidth(queMd), ...c.modules.map((m) => cardWidth(`## ${m.title}\n\n${m.body}`)));
+  const que = b.text(xEx, 0, exColW, queMd, C_DEFINITION);
   const moduleNodes: cf.CanvasNode[] = [];
   let yMod = que.height + GAP_Y;
   for (const m of c.modules) {
-    const node = b.text(xEx, yMod, QUE_W, `## ${m.title}\n\n${m.body}`, C_CONCEPT);
+    const node = b.text(xEx, yMod, exColW, `## ${m.title}\n\n${m.body}`, C_CONCEPT);
     moduleNodes.push(node);
     yMod += node.height + GAP_Y;
   }
-  const modelo = moduleNodes[0] ?? que; // the module the examples hang from: the first one after «What it is» keeps the old layout
   const explicacionGroup = b.add(group(L.explanation, [que, ...moduleNodes], C_CONCEPT, -2));
+
+  // Optional key-rule `comment` callout below Requires, with a clean dashed edge to `que`.
+  const keyRule = extractKeyRule(c.queEs);
+  if (keyRule) {
+    const ruleText = `${c.lang === "en" ? "Key rule" : "Regla clave"}: ${keyRule}`;
+    const ruleH = shapeHeight(ruleText, LINK_W, "comment", 104);
+    const ruleY = requiereGroup.y + requiereGroup.height + 44;
+    const ruleNode = b.shape(0, ruleY, LINK_W, ruleH, ruleText, "comment", C_RULE);
+    b.edge(ruleNode, que, "", "right", "left", { color: C_RULE, style: "dashed" });
+  }
 
   for (const p of c.prerequisites) {
     const card = prereqCards[c.prerequisites.indexOf(p)];
     if (card) b.edge(card, que, p.reason);
   }
-  moduleNodes.forEach((node, i) => b.edge(i === 0 ? que : moduleNodes[i - 1]!, node, i === 0 ? L.understoodWith : L.then, "bottom", "top"));
+  moduleNodes.forEach((node, i) =>
+    b.edge(i === 0 ? que : moduleNodes[i - 1]!, node, i === 0 ? L.understoodWith : L.then, "bottom", "top"),
+  );
 
-  /* ── Panels 3 and 4 — Ejemplos, and Errores comunes below them ─────────── */
-  // Both hang from `Explicación`, so they share one column. An arrow from column
-  // 2 to a fourth column would cross column 3 and drop its 180 px label on top
-  // of column 3's labels: that is the defect the user reported on 2026-09-28.
-  const crossLabels = [L.appliedIn, L.failsWhen, L.anotherCase];
-  const x3 = explicacionGroup.x + explicacionGroup.width + gapFor(crossLabels);
-
-  const exTexts = c.examples.flatMap((ex) => ex.fields.map((f) => f.text));
-  const errTexts = c.errors.map((err) => err.fields.map((f) => `- **${f.label}:** ${f.text}`).join("\n"));
-  const col3W = Math.max(PANEL_W, ...[...exTexts, ...errTexts].map(cardWidth));
-
+  /* ── Zone 3 (Col 2) — Examples: horizontal 3-node rows, ONE incoming edge ─ */
+  const x3 = explicacionGroup.x + explicacionGroup.width + gapFor([L.appliedIn]) + PAD;
   const exampleGroups: cf.CanvasNode[] = [];
-  const exampleFirst: cf.CanvasNode[] = [];
   let y3 = 0;
 
   for (const ex of c.examples) {
-    const cards: Array<{ field: Field; node: cf.CanvasNode }> = [];
-    let y = y3;
-    for (const f of ex.fields) {
-      const card = b.text(x3, y, col3W, `### ${f.label}\n\n${f.text}`);
-      cards.push({ field: f, node: card });
-      y = card.y + card.height + GAP_Y;
-    }
-    for (let i = 1; i < cards.length; i++) {
-      const prev = cards[i - 1];
-      const cur = cards[i];
-      if (!prev || !cur) continue;
-      b.edge(prev.node, cur.node, arrowInto(cur.field.label, c.lang), "bottom", "top");
-    }
-    const first = cards[0];
-    const last = cards[cards.length - 1];
-    if (!first || !last) continue;
-    exampleFirst.push(first.node);
-    exampleGroups.push(b.add(group(ex.title, cards.map((c) => c.node), C_EXAMPLE, -2)));
-    y3 = last.node.y + last.node.height + GROUP_GAP;
-  }
-  if (exampleGroups.length) b.add(group(L.examples, exampleGroups, C_EXAMPLE, -10));
+    const findField = (keys: string[]) => ex.fields.find((f) => keys.includes(norm(f.label)));
+    const ctxF = findField(["contexto", "context"]);
+    const caseF = findField(["caso", "case"]);
+    const resF = findField(["resultado esperado", "expected result"]);
+    const whyF = findField(["por que funciona", "why it works"]);
 
-  /* ── Panel 4 — Errores comunes: one panel per error, below the examples ── */
-  const errorCards: cf.CanvasNode[] = [];
-  const errorGroups: cf.CanvasNode[] = [];
-  const appliedSrc = moduleNodes[moduleNodes.length - 1] ?? modelo;
-  const appliedMidYs = exampleFirst.map((ex) => Number(edgePath(appliedSrc, "right", ex, "left").mid[1]));
-  const errDrafts = c.errors.map((err) => {
-    const md =
-      `**${err.title}**\n\n` +
-      err.fields.map((f) => `- **${f.label}:** ${f.text}`).join("\n");
-    return { err, md, h: Math.ceil(requiredTextHeight(md, col3W)) };
-  });
-  let yErr = (c.examples.length ? y3 + BLOCK_GAP : 0);
-  // Evita que la etiqueta «fails when» (desde «que») coincida en Y con «applied in» (desde el último módulo) en el hueco entre columnas 2 y 3.
-  for (let shift = 0; shift < 40 && appliedMidYs.length && errDrafts.length; shift++) {
-    let probeY = yErr;
-    let collides = false;
-    for (const d of errDrafts) {
-      const midY = Number(edgePath(que, "right", { x: x3, y: probeY, width: col3W, height: d.h }, "left").mid[1]);
-      if (appliedMidYs.some((ay) => Math.abs(ay - midY) < LABEL_H + 6)) {
-        collides = true;
-        break;
+    const rowNodes: cf.CanvasNode[] = [];
+
+    if (caseF && (resF || whyF)) {
+      const ctxLine = ctxF ? `**${ctxF.label}:** ${ctxF.text}\n\n` : "";
+      const caseMd = `${ctxLine}**${caseF.label}**\n\n${caseF.text}`;
+      const caseW = Math.max(PANEL_W, cardWidth(caseMd));
+      const caseCard = b.text(x3, y3, caseW, caseMd, C_EXAMPLE);
+      rowNodes.push(caseCard);
+
+      let cursorX = caseCard.x + caseCard.width + ROW_GAP_X;
+      let resCard: cf.CanvasNode | null = null;
+      if (resF) {
+        const resMd = `**${resF.label}**\n\n${resF.text}`;
+        const resW = Math.max(300, Math.min(460, cardWidth(resMd)));
+        resCard = b.text(cursorX, y3, resW, resMd, C_DEFINITION);
+        rowNodes.push(resCard);
+        cursorX = resCard.x + resCard.width + ROW_GAP_X;
       }
-      probeY += d.h + GROUP_GAP;
+
+      let whyNode: cf.CanvasNode | null = null;
+      if (whyF) {
+        const whyPlain = `${whyF.label}: ${plainShapeText(whyF.text, 220)}`;
+        const whyW = 320;
+        const whyH = shapeHeight(whyPlain, whyW, "display", 120);
+        whyNode = b.shape(cursorX, y3, whyW, whyH, whyPlain, "display", C_EXAMPLE);
+        rowNodes.push(whyNode);
+      }
+
+      // Vertically center shorter nodes within the horizontal row.
+      const rowH = Math.max(...rowNodes.map((n) => n.height));
+      for (const n of rowNodes) n.y = y3 + Math.round((rowH - n.height) / 2);
+
+      for (let i = 1; i < rowNodes.length; i++) {
+        b.edge(rowNodes[i - 1]!, rowNodes[i]!, "", "right", "left", { color: C_EXAMPLE });
+      }
+      const exGrp = b.add(group(ex.title, rowNodes, C_EXAMPLE, -2));
+      exampleGroups.push(exGrp);
+      y3 = exGrp.y + exGrp.height + 76;
+    } else {
+      // Fallback for non-standard example schemas: horizontal row of text cards.
+      let cursorX = x3;
+      for (const f of ex.fields) {
+        const md = `### ${f.label}\n\n${f.text}`;
+        const card = b.text(cursorX, y3, Math.max(340, cardWidth(md)), md, C_EXAMPLE);
+        rowNodes.push(card);
+        cursorX = card.x + card.width + ROW_GAP_X;
+      }
+      if (!rowNodes.length) continue;
+      for (let i = 1; i < rowNodes.length; i++) {
+        b.edge(rowNodes[i - 1]!, rowNodes[i]!, "", "right", "left", { color: C_EXAMPLE });
+      }
+      const exGrp = b.add(group(ex.title, rowNodes, C_EXAMPLE, -2));
+      exampleGroups.push(exGrp);
+      y3 = exGrp.y + exGrp.height + 76;
     }
-    if (!collides) break;
-    yErr += 40;
   }
 
-  for (const { err, md } of errDrafts) {
-    const card = b.text(x3, yErr, col3W, md, C_ERROR);
-    errorCards.push(card);
-    errorGroups.push(b.add(group(err.title, [card], C_ERROR, -2)));
-    yErr = card.y + card.height + GROUP_GAP;
+  let examplesOuter: cf.CanvasNode | null = null;
+  if (exampleGroups.length) {
+    examplesOuter = b.add(group(L.examples, exampleGroups, C_EXAMPLE, -10));
+    const appliedSrc = moduleNodes[0] ?? que;
+    b.edge(appliedSrc, examplesOuter, L.appliedIn, "right", "left", { color: C_EXAMPLE });
   }
-  if (errorGroups.length) b.add(group(L.errors, errorGroups, C_ERROR, -10));
 
-  /* ── Arrows ────────────────────────────────────────────────────────────── */
-  for (const example of exampleFirst) b.edge(appliedSrc, example, L.appliedIn);
-  for (const card of errorCards) b.edge(que, card, L.failsWhen);
+  /* ── Zone 4 (Bottom) — Common mistakes: red decision -> green Fix pairs ── */
+  if (c.errors.length) {
+    const contentBottom = Math.max(
+      explicacionGroup.y + explicacionGroup.height,
+      examplesOuter ? examplesOuter.y + examplesOuter.height : 0,
+    );
+    let yRowTop = contentBottom + 140;
+    const mistakeStartX = explicacionGroup.x + PAD;
+    const mistakeMembers: cf.CanvasNode[] = [];
+
+    for (let start = 0; start < c.errors.length; start += MISTAKES_PER_ROW) {
+      const slice = c.errors.slice(start, start + MISTAKES_PER_ROW);
+      const colData = slice.map((err) => {
+        const findF = (keys: string[]) => err.fields.find((f) => keys.includes(norm(f.label)));
+        const errF = findF(["error", "mistake"]);
+        const symF = findF(["sintoma", "symptom"]);
+        const causeF = findF(["causa", "cause"]);
+        const fixF = findF(["solucion", "fix"]);
+
+        const diagRaw = [err.title, symF ? symF.text : errF?.text ?? ""].filter(Boolean).join(" — ");
+        const diagText = plainShapeText(diagRaw, 125);
+        const diagH = shapeHeight(diagText, MISTAKE_COL_W, "decision", 124);
+
+        const fixLines: string[] = [];
+        if (errF) fixLines.push(`- **${errF.label}:** ${errF.text}`);
+        if (causeF) fixLines.push(`- **${causeF.label}:** ${causeF.text}`);
+        if (fixF) fixLines.push(`- **${fixF.label}:** ${fixF.text}`);
+        const fixMd = fixLines.length
+          ? fixLines.join("\n")
+          : err.fields.map((f) => `- **${f.label}:** ${f.text}`).join("\n");
+        const fixW = Math.max(MISTAKE_COL_W, Math.min(540, cardWidth(fixMd)));
+        return { diagText, diagH, fixMd, fixW };
+      });
+
+      const maxDiagH = Math.max(...colData.map((d) => d.diagH));
+      let cursorX = mistakeStartX;
+      let maxRowBottom = yRowTop;
+
+      for (const d of colData) {
+        const colW = d.fixW;
+        const diagNode = b.shape(
+          cursorX,
+          yRowTop + Math.round((maxDiagH - d.diagH) / 2),
+          colW,
+          d.diagH,
+          d.diagText,
+          "decision",
+          C_ERROR,
+        );
+        const fixCard = b.text(cursorX, yRowTop + maxDiagH + MISTAKE_PAIR_GAP_Y, colW, d.fixMd, C_EXAMPLE);
+        b.edge(diagNode, fixCard, "", "bottom", "top", { color: C_EXAMPLE });
+        mistakeMembers.push(diagNode, fixCard);
+        maxRowBottom = Math.max(maxRowBottom, fixCard.y + fixCard.height);
+        cursorX += colW + MISTAKE_GAP_X;
+      }
+      yRowTop = maxRowBottom + 64;
+    }
+
+    const errorsOuter = b.add(group(L.errors, mistakeMembers, C_ERROR, -10));
+    const mistakeSrc = moduleNodes[moduleNodes.length - 1] ?? que;
+    b.edge(mistakeSrc, errorsOuter, L.failsWhen, "bottom", "top", { color: C_ERROR });
+  }
 
   return b.doc;
 }
@@ -670,36 +767,34 @@ export function verifyCanvas(doc: cf.CanvasDoc): string[] {
     }
   }
   for (const ed of doc.edges) {
-    if (!ed.label.trim()) problems.push(`flecha sin etiqueta: ${ed.fromNode} → ${ed.toNode}`);
     if (!doc.nodeById(ed.fromNode) || !doc.nodeById(ed.toNode)) {
       problems.push(`flecha rota: ${ed.fromNode} → ${ed.toNode}`);
     }
   }
   const connected = new Set(doc.edges.flatMap((ed) => [ed.fromNode, ed.toNode]));
   for (const n of leaves) {
-    if (n.nv["role"] === ROLE_NO_PREREQ) continue; // placeholder, nothing to connect
+    if (n.nv["role"] === ROLE_NO_PREREQ || n.nv["role"] === ROLE_TOPIC_PILL) continue;
     if (!connected.has(n.id)) problems.push(`tarjeta desconectada: "${firstLine(n.text || n.file)}"`);
   }
 
-  // Where does each label land? Exactly where the renderer draws it: the app
-  // centres a LABEL_W × LABEL_H box on the midpoint of the edge's cubic
-  // (`edgePath(...).mid` in CanvasView). A label on a card, or two labels on top
-  // of each other, is the defect the user reported on 2026-09-28. Overlapping a
-  // *group* rectangle is fine: arrows live inside the group they belong to.
-  const boxes = doc.edges.map((ed) => {
-    const a = doc.nodeById(ed.fromNode);
-    const c = doc.nodeById(ed.toNode);
-    const mid = a && c ? edgePath(a, ed.fromSide as Side, c, ed.toSide as Side).mid : [0, 0];
-    return {
-      label: ed.label,
-      rect: {
-        x: Number(mid[0]) - LABEL_W / 2,
-        y: Number(mid[1]) - LABEL_H / 2,
-        width: LABEL_W,
-        height: LABEL_H,
-      },
-    };
-  });
+  // Where does each labelled edge's label land? Only edges that carry a visible
+  // label draw a LABEL_W × LABEL_H pill on their midpoint (`edgePath(...).mid`).
+  const boxes = doc.edges
+    .filter((ed) => ed.label.trim().length > 0)
+    .map((ed) => {
+      const a = doc.nodeById(ed.fromNode);
+      const c = doc.nodeById(ed.toNode);
+      const mid = a && c ? edgePath(a, ed.fromSide as Side, c, ed.toSide as Side).mid : [0, 0];
+      return {
+        label: ed.label,
+        rect: {
+          x: Number(mid[0]) - LABEL_W / 2,
+          y: Number(mid[1]) - LABEL_H / 2,
+          width: LABEL_W,
+          height: LABEL_H,
+        },
+      };
+    });
   for (const box of boxes) {
     for (const card of leaves) {
       if (intersects(box.rect, card)) {
