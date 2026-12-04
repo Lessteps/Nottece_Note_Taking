@@ -21,10 +21,16 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
   const [selectedPath, setSelectedPath] = useState(current?.folder ?? "");
   const paths = useMemo(() => routes ?? [{ area, rows }], [routes, area, rows]);
   const allRows = useMemo(() => paths.flatMap((path) => path.rows), [paths]);
-  const selected = useMemo(
-    () => allRows.find((r) => r.folder === selectedPath) ?? current,
-    [allRows, selectedPath, current],
-  );
+  const rowIndexByFolder = useMemo(() => {
+    const map = new Map<string, { row: BoardRow; index: number }>();
+    for (let i = 0; i < allRows.length; i++) {
+      const r = allRows[i]!;
+      if (!map.has(r.folder)) map.set(r.folder, { row: r, index: i });
+    }
+    return map;
+  }, [allRows]);
+  const selectedHit = selectedPath ? rowIndexByFolder.get(selectedPath) : undefined;
+  const selected = selectedHit?.row ?? current;
   const rail = useRef<HTMLDivElement>(null);
   const spaceHeld = useRef(false);
   const dragging = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -143,12 +149,18 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
   const completed = useMemo(() => rows.filter((r) => r.done).length, [rows]);
 
   useEffect(() => {
+    if (!visible) {
+      spaceHeld.current = false;
+      setIsPanning(false);
+      dragging.current = null;
+      return;
+    }
     const down = (event: KeyboardEvent) => { if (event.code === "Space" && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable))) { spaceHeld.current = true; event.preventDefault(); } };
     const up = (event: KeyboardEvent) => { if (event.code === "Space") { spaceHeld.current = false; setIsPanning(false); dragging.current = null; } };
     const blur = () => { spaceHeld.current = false; setIsPanning(false); dragging.current = null; };
     window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); };
-  }, []);
+  }, [visible]);
   useEffect(() => {
     const onZoomKey = (event: KeyboardEvent) => {
       if (!visible || !event.ctrlKey || event.altKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
@@ -236,9 +248,16 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
       Math.max(b.fromY, b.toY) >= svgWorldTop - 40 &&
       Math.min(b.fromY, b.toY) <= svgWorldTop + svgWorldH + 40,
   );
-  const selectedIndex = useMemo(() => (selected ? allRows.findIndex((r) => r.folder === selected.folder) : -1), [allRows, selected]);
-  const missingCount = useMemo(() => allRows.filter((r) => r.found === false).length, [allRows]);
-  const theoryOnlyCount = useMemo(() => allRows.filter((r) => r.found !== false && r.hasTheory === true && r.hasPractice === false).length, [allRows]);
+  const selectedIndex = selected ? (rowIndexByFolder.get(selected.folder)?.index ?? -1) : -1;
+  const { missingCount, theoryOnlyCount } = useMemo(() => {
+    let missing = 0;
+    let theoryOnly = 0;
+    for (const r of allRows) {
+      if (r.found === false) missing++;
+      else if (r.hasTheory === true && r.hasPractice === false) theoryOnly++;
+    }
+    return { missingCount: missing, theoryOnlyCount: theoryOnly };
+  }, [allRows]);
 
   const selectedMissing = selected?.found === false;
   const selectedTheoryOnly = !!selected && selected.found !== false && selected.hasTheory === true && selected.hasPractice === false;

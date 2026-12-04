@@ -73,13 +73,22 @@ export interface AreaPracticeState {
 }
 
 const areaPracticeInflight = new Map<string, Promise<MentorAreaPractice>>();
+let areaPracticeCache: { key: string; fn: typeof api.mentorAreaPractice; data: MentorAreaPractice } | null = null;
 
-function fetchAreaPractice(planId: string, version: number): Promise<MentorAreaPractice> {
+function fetchAreaPractice(planId: string, version: number, force = false): Promise<MentorAreaPractice> {
+  const fn = api.mentorAreaPractice;
   const key = `${planId}:${version}`;
+  if (!force && areaPracticeCache && areaPracticeCache.key === key && areaPracticeCache.fn === fn) {
+    return Promise.resolve(areaPracticeCache.data);
+  }
   let p = areaPracticeInflight.get(key);
   if (!p) {
-    p = api.mentorAreaPractice(planId)
-      .then((r) => (r && Array.isArray(r.areas) ? r : { today: "", ppReady: false, ppBase: "", areas: [] }))
+    p = fn(planId)
+      .then((r) => {
+        const clean = r && Array.isArray(r.areas) ? r : { today: "", ppReady: false, ppBase: "", areas: [] };
+        areaPracticeCache = { key, fn, data: clean };
+        return clean;
+      })
       .finally(() => {
         if (areaPracticeInflight.get(key) === p) areaPracticeInflight.delete(key);
       });
@@ -91,8 +100,10 @@ function fetchAreaPractice(planId: string, version: number): Promise<MentorAreaP
 /** Carga el sistema de práctica por área del plan; se recarga cuando cambia el plan. */
 export function usePlanAreaPractice(planId: string | undefined): AreaPracticeState {
   const planVersion = useMentor((s) => s.planVersion);
-  const [data, setData] = useState<MentorAreaPractice | null>(null);
-  const [loading, setLoading] = useState(!!planId);
+  const cacheKey = planId ? `${planId}:${planVersion}` : "";
+  const hit = cacheKey && areaPracticeCache && areaPracticeCache.key === cacheKey && areaPracticeCache.fn === api.mentorAreaPractice ? areaPracticeCache.data : null;
+  const [data, setData] = useState<MentorAreaPractice | null>(() => hit);
+  const [loading, setLoading] = useState(!!planId && !hit);
   const [error, setError] = useState("");
   const alive = useRef(true);
   useEffect(() => {
@@ -101,12 +112,17 @@ export function usePlanAreaPractice(planId: string | undefined): AreaPracticeSta
       alive.current = false;
     };
   }, []);
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     if (!planId) return;
+    if (!force && areaPracticeCache && areaPracticeCache.key === `${planId}:${useMentor.getState().planVersion}` && areaPracticeCache.fn === api.mentorAreaPractice) {
+      setData(areaPracticeCache.data);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      const r = await fetchAreaPractice(planId, useMentor.getState().planVersion);
+      const r = await fetchAreaPractice(planId, useMentor.getState().planVersion, force);
       if (alive.current) setData(r);
     } catch (e) {
       if (alive.current) setError((e as Error).message || "No se pudo leer la práctica por área.");
@@ -115,21 +131,24 @@ export function usePlanAreaPractice(planId: string | undefined): AreaPracticeSta
     }
   }, [planId]);
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load, planVersion]);
   const mark = useCallback(
     async (areaId: string, date: string, status: "done" | "skipped" | null) => {
       if (!planId) return;
       try {
         const r = await api.mentorAreaKataMark(planId, areaId, date, status);
-        if (alive.current && r && Array.isArray(r.areas)) setData(r);
+        if (alive.current && r && Array.isArray(r.areas)) {
+          areaPracticeCache = { key: `${planId}:${useMentor.getState().planVersion}`, fn: api.mentorAreaPractice, data: r };
+          setData(r);
+        }
       } catch (e) {
         useApp.getState().toast("error", (e as Error).message);
       }
     },
     [planId],
   );
-  return { data, loading, error, reload: () => void load(), mark };
+  return { data, loading, error, reload: () => void load(true), mark };
 }
 
 // ── Piezas ──────────────────────────────────────────────────────────────

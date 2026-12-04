@@ -2,8 +2,9 @@
 // cambiar de pestaña. `PomodoroTicker` va montado una vez en la vista de ejecución y guarda el foco cuando termina aunque no se esté mirando.
 
 import { Pause, Play, SkipForward, Square, Timer, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
+import { useModuleVisible } from "../ModuleHost";
 import { BREAK_CHOICES, clock, FOCUS_CHOICES, focusDoneMinutes, inferWork, phaseOver, remainingMs, type AssignedTopic } from "../../lib/pomodoro";
 import { localDay, minutesBetween, minutesOn, minutesText, type Assessment, type TimeEntry, type WorkKind, WORK_LABEL } from "../../lib/timeLog";
 import { WorkPicker } from "./WorkPicker";
@@ -128,25 +129,30 @@ export function AreaSession({ planId, areaKey, areaName, date, colour, currentTo
   const [min, setMin] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const visible = useModuleVisible();
   const mine = p.phase !== "idle" && p.planId === planId && p.areaKey === areaKey;
   const other = p.phase !== "idle" && !mine;
   useEffect(() => {
-    if (p.phase === "idle" || !p.running) return;
+    if (!visible || p.phase === "idle" || !p.running) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
-  }, [p.phase, p.running]);
+  }, [visible, p.phase, p.running]);
 
   const left = mine ? remainingMs(p, now) : p.focusMin * 60_000;
   const total = (p.phase === "break" ? p.breakMin : p.focusMin) * 60_000;
   const pct = mine && total ? Math.round(((total - left) / total) * 100) : 0;
-  const today = minutesOn(entries, date, areaKey);
-  const d = new Date(`${date}T12:00:00`);
-  const monday = new Date(d);
-  monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  const week = minutesBetween(entries, localDay(monday), localDay(sunday), areaKey);
-  const todays = entries.filter((e) => e.date === date && e.areaKey === areaKey).sort((a, b) => b.at.localeCompare(a.at));
+  const { today, week, todays } = useMemo(() => {
+    const todayMin = minutesOn(entries, date, areaKey);
+    const d = new Date(`${date}T12:00:00`);
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const weekMin = minutesBetween(entries, localDay(monday), localDay(sunday), areaKey);
+    const list = entries.filter((e) => e.date === date && e.areaKey === areaKey).sort((a, b) => b.at.localeCompare(a.at));
+    return { today: todayMin, week: weekMin, todays: list };
+  }, [entries, date, areaKey]);
 
   const stop = useCallback(async () => {
     const mins = focusDoneMinutes(usePomodoro.getState().p, Date.now());

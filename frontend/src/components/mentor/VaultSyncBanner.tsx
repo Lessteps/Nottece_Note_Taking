@@ -12,17 +12,26 @@ type SyncStatus = {
 };
 
 const syncInflight = new Map<string, Promise<SyncStatus>>();
+let syncCache: { key: string; fn: typeof api.mentorPlanVaultCheck; status: SyncStatus } | null = null;
 
 function fetchVaultCheck(planId: string, version: number): Promise<SyncStatus> {
+  const fn = api.mentorPlanVaultCheck;
   const key = `${planId}:${version}`;
+  if (syncCache && syncCache.key === key && syncCache.fn === fn) {
+    return Promise.resolve(syncCache.status);
+  }
   let p = syncInflight.get(key);
   if (!p) {
-    p = api.mentorPlanVaultCheck(planId)
-      .then((res) => ({
-        needsSync: res.needsSync,
-        relocatedCount: res.relocatedCount,
-        missingCanvasCount: res.missingCanvasCount,
-      }))
+    p = fn(planId)
+      .then((res) => {
+        const status: SyncStatus = {
+          needsSync: res.needsSync,
+          relocatedCount: res.relocatedCount,
+          missingCanvasCount: res.missingCanvasCount,
+        };
+        syncCache = { key, fn, status };
+        return status;
+      })
       .finally(() => {
         if (syncInflight.get(key) === p) syncInflight.delete(key);
       });
@@ -32,9 +41,12 @@ function fetchVaultCheck(planId: string, version: number): Promise<SyncStatus> {
 }
 
 export function VaultSyncBanner({ planId }: { planId: string }) {
-  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
-  const [running, setRunning] = useState(false);
   const planVersion = useMentor((s) => s.planVersion);
+  const key = `${planId}:${planVersion}`;
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(() =>
+    syncCache && syncCache.key === key && syncCache.fn === api.mentorPlanVaultCheck ? syncCache.status : null,
+  );
+  const [running, setRunning] = useState(false);
 
   useEffect(() => {
     let alive = true;

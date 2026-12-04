@@ -7,6 +7,7 @@ import { addDays, parseIso } from "../../lib/habits";
 import { todayIso } from "../../lib/tasks";
 import type { Occurrence } from "../../lib/types";
 import { useCalendar, type ZoomInterval } from "../../store/calendar";
+import { useModuleVisible } from "../ModuleHost";
 import { cn } from "../ui";
 import { activate, canDrag, openOccurrenceContextMenu, openSlotContextMenu } from "./actions";
 
@@ -30,11 +31,14 @@ type Drag =
   | { type: "resize"; occ: Occurrence; start: number; duration: number };
 
 function useNow() {
+  const visible = useModuleVisible();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
+    if (!visible) return;
+    setNow(new Date());
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [visible]);
   return now;
 }
 

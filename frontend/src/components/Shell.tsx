@@ -7,7 +7,7 @@ import {
   Search,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney } from "../lib/money";
 import { useVaultEmojis } from "../lib/vaultEmoji";
 import { useHabits } from "../store/habits";
@@ -425,9 +425,11 @@ function SyncState() {
 
 // ── Icon Rail (launcher) ────────────────────────────────────────────────────
 
-export function IconRail() {
-  const activeTabId = useApp((s) => s.activeTabId);
-  const openTabs = useApp((s) => s.openTabs);
+export const IconRail = memo(function IconRail() {
+  const activeModuleId = useApp((s) => {
+    const tab = s.openTabs.find((t) => t.tabId === s.activeTabId);
+    return tab?.kind === "module" ? tab.id : null;
+  });
   const setModule = useApp((s) => s.setModule);
   const theme = useApp((s) => s.theme);
   const toggleTheme = useApp((s) => s.toggleTheme);
@@ -460,12 +462,6 @@ export function IconRail() {
   const doneHabitsCount = useMemo(() => {
     return habitsLog ? Object.values(habitsLog.completed).filter(Boolean).length : 0;
   }, [habitsLog]);
-
-  // Highlight the icon when that module's tab is the active one
-  const activeModuleId = (() => {
-    const tab = openTabs.find((t) => t.tabId === activeTabId);
-    return tab?.kind === "module" ? tab.id : null;
-  })();
 
   const getBadge = (id: ModuleId, defaultBadge?: string) => {
     switch (id) {
@@ -686,21 +682,20 @@ export function IconRail() {
       </button>
     </nav>
   );
-}
+});
 
 // ── StatusBar ───────────────────────────────────────────────────────────────
 
-export function StatusBar() {
+export const StatusBar = memo(function StatusBar() {
   const reviewMode = useRouteReview((s) => s.enabled);
-  const active = useApp((s) => s.active);
-  const notes = useApp((s) => s.notes);
-  const note = active ? notes[active] : undefined;
+  const note = useApp((s) => (s.active ? s.notes[s.active] : undefined));
   const cursor = useApp((s) => s.cursor);
   const mode = useApp((s) => s.mode);
   const info = useApp((s) => s.info);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
-  const words = note ? (note.raw.match(/\S+/g)?.length ?? 0) : 0;
+  const rawText = note?.raw;
+  const words = useMemo(() => (rawText ? (rawText.match(/\S+/g)?.length ?? 0) : 0), [rawText]);
   return (
     <footer className="flex h-7 flex-none items-center gap-3 border-t border-line bg-bg px-3 font-mono text-[10.5px] text-faint">
       {/* The vault switcher lives here: the top bar only carries tabs. */}
@@ -727,7 +722,7 @@ export function StatusBar() {
       <span className="ml-auto flex items-center gap-3"><span title="Cuándo se compiló esta versión de NoteVault" data-testid="build-stamp">compilado {BUILD_STAMP}</span><span>{note ? note.path : "Sin nota abierta"}</span></span>
     </footer>
   );
-}
+});
 
 function Sep() {
   return <span className="text-line-strong">|</span>;

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { RUN_STATUS_LABEL } from "../../lib/planExecution";
 import { useApp } from "../../store/app";
+import { useModuleVisible } from "../ModuleHost";
 import { cn, confirmAction } from "../ui";
 import { useExecution } from "./PlanExecution";
 import { openPlanSection } from "./planShared";
@@ -32,13 +33,15 @@ export function ExecutionBar({ planId, onOpenPlan }: { planId: string; /** lleva
   const [dismissed, setDismissed] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const visible = useModuleVisible();
   const st = exec?.state;
   const running = st?.status === "running";
   useEffect(() => {
-    if (!running) return;
+    if (!visible || !running) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [running]);
+  }, [visible, running]);
   const eta = useMemo(() => {
     if (!st || !exec || st.status !== "running") return "";
     const p = exec.progress;
