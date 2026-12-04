@@ -40,8 +40,8 @@ export class MentorCalendarSource {
     const activePlan = plans.find((p) => !p.archived && !p.proposed);
     if (!activePlan) return out;
 
-    const firstIso = first.toISOString().slice(0, 10);
-    const lastIso = last.toISOString().slice(0, 10);
+    const firstIso = todayIso(first);
+    const lastIso = todayIso(last);
     const currentToday = todayIso();
     const asOf =
       currentToday >= firstIso && currentToday <= lastIso

@@ -3,7 +3,7 @@
 // automáticamente los temas nuevos propuestos aunque sus carpetas/notas todavía no existan en la bóveda.
 // Módulo PURO: sin disco, sin red ni DOM.
 
-import { weekRangesOf } from "./planTime.js";
+import { todayLocal, weekRangesOf } from "./planTime.js";
 
 export interface ScopeApplyTopic {
   folder: string;
@@ -233,7 +233,7 @@ export function applyScopePlanReview<P extends ScopeApplyPlan>(
   const siblingMinutes = scopeTopics.map((t) => t.estMinutes).filter((m) => Number.isFinite(m) && m > 0);
   const defaultMinutes = opts.defaultEstMinutes ?? (siblingMinutes.length ? siblingMinutes[Math.floor(siblingMinutes.length / 2)]! : 60);
   const defaultWeek = scopeTopics.length ? scopeTopics[0]!.targetWeek : (sub.phase?.fromWeek ?? 1);
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? todayLocal();
 
   const orderedScope: ScopeApplyTopic[] = [];
   const used = new Set<string>();

@@ -58,6 +58,29 @@ describe("automatic checks", () => {
     expect(text).toContain("SKIP skipped");
   });
 
+  it.skipIf(process.platform === "win32")("a timeout also stops the processes the check started", async () => {
+    const root = tmp();
+    const pidFile = path.join(root, "grandchild.pid");
+    // The check forks a long-lived grandchild (like `npm run test` forks the real runner) and waits for it.
+    const script = `const c = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+      require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(c.pid)); setTimeout(() => {}, 60000);`;
+    const plan: CheckPlan = { id: "tree", kind: "test", label: "tree", cwd: "", command: process.execPath, args: ["-e", script] };
+    // Generous timeout: the pid file only exists once node has started and forked, which is slow on a loaded CI box.
+    const [res] = await runChecks(root, [plan], 4000);
+    expect(res!.status).toBe("timeout");
+    const pid = Number(fs.readFileSync(pidFile, "utf-8"));
+    const alive = () => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (let i = 0; i < 40 && alive(); i++) await new Promise((r) => setTimeout(r, 50));
+    expect(alive()).toBe(false);
+  });
+
   it("says plainly when there is nothing to run", () => {
     expect(summarizeChecks([])).toMatch(/No automatic checks applied/);
   });

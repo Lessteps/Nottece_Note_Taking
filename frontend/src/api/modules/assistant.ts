@@ -35,6 +35,7 @@ import { ChangeStore } from "../../core/mentor/planChange.js";
 import { PLAN_ID_RE } from "../../core/mentor/plan.js";
 import { generationBusy } from "./generationLock.js";
 import { clearStudySnapshotCache } from "./study.js";
+import { formatDate } from "../../core/dates.js";
 
 const MAX_HISTORY = 40;
 const MAX_TEXT = 60_000;
@@ -418,7 +419,7 @@ export function assistantApi(app: AppState) {
       if (generationBusy()) throw new ApiError("Hay una generación en curso (Ejecutar plan o Regenerar). Espera a que termine para aplicar esto.");
       const plan = planAssistantAction(app.root, action as never);
       const backedUp: string[] = [];
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
+      const stamp = formatDate(new Date(), "%Y-%m-%d_%H-%M-%S");
       for (const op of plan.ops) {
         if (op.kind !== "write" || !op.overwrite || !op.exists) continue;
         const abs = path.resolve(app.root, op.rel);

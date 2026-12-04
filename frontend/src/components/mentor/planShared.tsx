@@ -9,6 +9,7 @@ import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { useProjects } from "../../store/projects";
 import { useModuleVisible } from "../ModuleHost";
+import { todayIso } from "../../lib/tasks";
 
 export type Loaded = Extract<MentorPlanGet, { loading: false }>;
 
@@ -231,10 +232,10 @@ export function usePlanData(id: string | undefined) {
   // Refresca al cambiar de día. Recuperar el foco también sirve de respaldo al vigilante.
   useEffect(() => {
     let last = Date.now();
-    let lastDay = new Date().toISOString().slice(0, 10);
+    let lastDay = todayIso();
     const refresh = (): void => {
       if (!visibleRef.current) return;
-      const nowDay = new Date().toISOString().slice(0, 10);
+      const nowDay = todayIso();
       const dayChanged = nowDay !== lastDay;
       if (document.visibilityState === "hidden" || (!dayChanged && Date.now() - last < REFOCUS_MIN_MS) || inflight.current > 0) return;
       last = Date.now();
@@ -243,7 +244,7 @@ export function usePlanData(id: string | undefined) {
     };
     const dayTimer = window.setInterval(() => {
       if (!visibleRef.current) return;
-      const nowDay = new Date().toISOString().slice(0, 10);
+      const nowDay = todayIso();
       if (nowDay !== lastDay && inflight.current === 0) {
         lastDay = nowDay;
         last = Date.now();

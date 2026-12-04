@@ -13,6 +13,7 @@ import { buildSchedule, progressPlan } from "../../lib/planSchedule.js";
 import { localDateOf } from "../../core/mentor/practiceState.js";
 import type { AppState } from "../appState.js";
 import { dailyProjectDoneOf } from "./mentorProjects.js";
+import { todayIso } from "../../core/dates.js";
 
 const slug = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "plan";
 const stamp = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}-${String(d.getMinutes()).padStart(2, "0")}`;
@@ -59,7 +60,7 @@ export function mentorPlanDossierApi(app: AppState, hooks: { now?: () => Date } 
         /* planes sin cadena de proyectos: el dosier sigue siendo útil */
       }
       const changes = new ChangeStore(app.root).list(plan.id).map((c) => ({ n: c.n, at: c.at, comment: c.comment, summary: c.summary ?? "", status: c.status }));
-      const md = buildDossier({ plan: dossierPlan, question, answerAbs: answer, chain, changes, today: now.toISOString().slice(0, 10) });
+      const md = buildDossier({ plan: dossierPlan, question, answerAbs: answer, chain, changes, today: todayIso(now) });
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, md, "utf-8");
       const rel = (p: string): string => path.relative(app.root, p).split(path.sep).join("/");

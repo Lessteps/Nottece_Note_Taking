@@ -31,6 +31,7 @@ import {
   setRole,
 } from "../../lib/folderRoles.js";
 import type { AppState } from "../appState.js";
+import { todayIso } from "../../core/dates.js";
 
 export interface CandidateFolder {
   folder: string;
@@ -49,7 +50,7 @@ export function mentorPlanFoldersApi(
   } = {},
 ) {
   const rolesPath = path.join(path.resolve(app.root), ".notevault", "mentor", "folder-roles.json");
-  const todayFn = hooks.today || (() => new Date().toISOString().slice(0, 10));
+  const todayFn = hooks.today || (() => todayIso());
 
   const loadRoles = (): FolderRolesFile => {
     if (!fs.existsSync(rolesPath)) return emptyFolderRoles();

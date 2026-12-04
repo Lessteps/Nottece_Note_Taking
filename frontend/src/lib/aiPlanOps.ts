@@ -3,7 +3,7 @@
 // miles de líneas de JSON crudo. Módulo PURO: sin disco, sin red ni DOM.
 
 import { planNeedsOrganize } from "./planOrganize.js";
-import { weekRangesOf } from "./planTime.js";
+import { todayLocal, weekRangesOf } from "./planTime.js";
 import {
   applyScopePlanReview,
   isValidTopicFolder,
@@ -346,7 +346,7 @@ export function applyAiPlanPatch<P extends ScopeApplyPlan>(
   opts: { today?: string; existsOnDisk?: (folder: string) => boolean } = {},
 ): AiPlanPatchResult<P> {
   const ops = Array.isArray(patch?.ops) ? patch.ops : [];
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? todayLocal();
   const warnings: string[] = [];
   const added: string[] = [];
   const removed: string[] = [];

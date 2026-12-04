@@ -28,6 +28,7 @@ import type { AppState } from "../appState.js";
 import { finalText, gradeText, ideasText, planText, postmortemText, reviewText, specText } from "../../core/ppractice/chatText.js";
 import { ChatLog } from "./studySpace.js";
 import { askStructured } from "./study.js";
+import { todayIso } from "../../core/dates.js";
 
 const MAX_SPEC_ATTEMPTS = 3;
 
@@ -57,7 +58,7 @@ export interface PpProjectInfo {
   score?: number;
 }
 
-const today = (): string => new Date().toISOString().slice(0, 10);
+const today = (): string => todayIso();
 const readText = (p: string): string => {
   try {
     return fs.readFileSync(p, "utf-8");

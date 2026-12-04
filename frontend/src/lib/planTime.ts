@@ -26,6 +26,12 @@ const fromMs = (ms: number): string => {
   return `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}`;
 };
 
+/** Today's LOCAL calendar day as YYYY-MM-DD. Never derive it from toISOString(): that is the UTC date. */
+export function todayLocal(d: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export const addDays = (iso: string, n: number): string => fromMs(toMs(iso) + n * DAY_MS);
 /** Días de `a` a `b` (positivo si `b` es posterior). */
 export const daysBetween = (a: string, b: string): number => Math.round((toMs(b) - toMs(a)) / DAY_MS);

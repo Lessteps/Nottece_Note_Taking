@@ -9,6 +9,7 @@ import type { AreaGroup } from "../../lib/planAreas.js";
 import type { PlanCoverage } from "../../lib/planCoverage.js";
 import { areaKeyOf, criteriaText, LEVEL_LABEL, type CoverageCriteria } from "../../lib/planCoverage.js";
 import { checklistForAi } from "../../lib/topicDesign.js";
+import { todayIso } from "../dates.js";
 
 export interface CoverageAiInput {
   objective: string;
@@ -95,7 +96,7 @@ export function coverageMessages(input: CoverageAiInput): Array<{ role: "system"
   });
   const crit = input.criteria;
   const payload = {
-    today: input.today ?? new Date().toISOString().slice(0, 10),
+    today: input.today ?? todayIso(),
     objective: input.objective || "(sin objetivo escrito)",
     profile: input.profile || "(no declarado)",
     ...(crit

@@ -5,6 +5,7 @@ import { useApp } from "../../store/app";
 import { Modal, GhostButton } from "../common/forms";
 import { exportCsv } from "../finance/parts";
 import { api } from "../../lib/bridge";
+import { todayIso } from "../../lib/tasks";
 
 export function ExportNutritionDialog() {
   const exportModalOpen = useNutrition((s) => s.exportModalOpen);
@@ -44,7 +45,7 @@ export function ExportNutritionDialog() {
 
   const handleDownloadMarkdown = async () => {
     if (!reportData) return;
-    const filename = `Reporte-Nutricion-${daysRange}d-${new Date().toISOString().slice(0, 10)}.md`;
+    const filename = `Reporte-Nutricion-${daysRange}d-${todayIso()}.md`;
     try {
       const res = await api.saveTextAs(filename, reportData.markdown);
       if (res.fallback) {
@@ -63,7 +64,7 @@ export function ExportNutritionDialog() {
 
   const handleDownloadCsv = async () => {
     if (!reportData) return;
-    const filename = `Nutricion-Diario-${daysRange}d-${new Date().toISOString().slice(0, 10)}.csv`;
+    const filename = `Nutricion-Diario-${daysRange}d-${todayIso()}.csv`;
     try {
       await exportCsv(filename, reportData.csv.header, reportData.csv.rows);
       toast("info", `CSV descargado: ${filename}`);
@@ -74,7 +75,7 @@ export function ExportNutritionDialog() {
 
   const handleSaveToVaultNote = async () => {
     if (!reportData) return;
-    const notePath = `Reportes/Nutricion-${new Date().toISOString().slice(0, 10)}.md`;
+    const notePath = `Reportes/Nutricion-${todayIso()}.md`;
     try {
       await api.writeNote(notePath, reportData.markdown, null);
       setSavedToVault(true);

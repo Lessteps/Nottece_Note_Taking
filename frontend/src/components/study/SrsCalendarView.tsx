@@ -7,6 +7,7 @@
 import { CalendarClock } from "lucide-react";
 import type { StudySnapshot } from "../../lib/types";
 import { cn } from "../ui";
+import { todayIso } from "../../lib/tasks";
 
 interface ReviewRow {
   due: string;
@@ -16,7 +17,6 @@ interface ReviewRow {
   isDue: boolean;
 }
 
-const todayIso = (): string => new Date().toISOString().slice(0, 10);
 
 function dueLabel(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);

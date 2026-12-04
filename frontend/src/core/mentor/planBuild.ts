@@ -51,6 +51,7 @@ import type { CatalogTopic } from "./goalDraft.js";
 import { defaultPlanName, subplanKey, subplanLabel, type SubplanSeed } from "./plan.js";
 import type { PlanDraft } from "./planDraft.js";
 import { autoSeeds, composeFromPreconditions, defaultDeliverableFor, markDiagnostics, resolveScope, type GoalScope } from "./planSpec.js";
+import { todayIso } from "../dates.js";
 
 export * from "../../lib/planBuild.js";
 
@@ -1033,7 +1034,7 @@ export class PlanBuildStore {
   readonly vaultRoot: string;
   readonly dir: string;
 
-  constructor(vaultRoot: string, private readonly today: () => string = () => new Date().toISOString().slice(0, 10)) {
+  constructor(vaultRoot: string, private readonly today: () => string = () => todayIso()) {
     this.vaultRoot = path.resolve(vaultRoot);
     this.dir = path.join(this.vaultRoot, LAYOUT.mentor_plan_builds_dir);
   }
