@@ -1231,7 +1231,19 @@ export class PlanStore {
   load(id: string): Plan | null {
     if (!PLAN_ID_RE.test(id)) return null;
     const target = this._path(id);
-    return _planFileCache.get(target, (p) => (p ? sanitizePlan(store.loadJson(p), id) : null));
+    const cached = _planFileCache.get(target, (p) => (p ? sanitizePlan(store.loadJson(p), id) : null));
+    // Callers mutate the loaded plan before saving; handing out the cached object would leak a failed, unsaved edit into later reads.
+    return cached ? structuredClone(cached) : null;
+  }
+
+  /** Modification time of the plan file: changes on every write, including edits made outside the app that keep `updatedAt`. */
+  revision(id: string): number {
+    if (!PLAN_ID_RE.test(id)) return 0;
+    try {
+      return fs.statSync(this._path(id)).mtimeMs;
+    } catch {
+      return 0;
+    }
   }
 
   save(plan: Plan): Plan {
