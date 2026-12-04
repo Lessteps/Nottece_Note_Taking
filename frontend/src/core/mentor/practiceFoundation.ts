@@ -45,7 +45,7 @@ export function dailyFoundationStatus(root: string, plan: Pick<Plan, "id" | "sub
   try {
     const value = JSON.parse(fs.readFileSync(configPath(root, plan.id), "utf8")) as { repo?: unknown };
     if (typeof value.repo === "string" && path.isAbsolute(value.repo)) {
-      const selected = fs.realpathSync(value.repo);
+      const selected = fs.realpathSync.native(value.repo);
       if (fs.statSync(selected).isDirectory() && gitRoot(selected) === selected) {
         if (validLayout(selected)) repo = selected;
         else incompleteLayout = true;
