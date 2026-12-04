@@ -26,6 +26,7 @@ const ui = vi.hoisted(() => ({ askText: vi.fn(), confirmAction: vi.fn() }));
 vi.mock("../ui", async (orig) => ({ ...(await orig<typeof import("../ui")>()), askText: ui.askText, confirmAction: ui.confirmAction }));
 
 import { PlanWorkspace } from "./PlanWorkspace";
+import { clearPlanDataCache } from "./planShared";
 
 const START = "2026-10-05";
 const END = "2027-01-03";
@@ -112,6 +113,7 @@ beforeEach(() => {
   useApp.setState({ module: "mentor" });
   host = document.createElement("div");
   document.body.appendChild(host);
+  clearPlanDataCache(); // each mount reads its own mocked plan, not the previous one
   root = createRoot(host);
   vi.spyOn(api, "mentorPlanChanges").mockResolvedValue([]);
   vi.spyOn(api, "mentorPlanList").mockResolvedValue([row()]);
@@ -177,6 +179,7 @@ describe("vista Día: secciones en orden", () => {
     host.remove();
     host = document.createElement("div");
     document.body.appendChild(host);
+    clearPlanDataCache(); // each mount reads its own mocked plan, not the previous one
     root = createRoot(host);
     // la vault ya tiene ejercicios de Databases: se priorizan y se enlazan
     await openDay(d, areasPlan(), (f) => (f.includes("6 Databases") ? 3 : 0));

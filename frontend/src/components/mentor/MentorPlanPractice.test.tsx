@@ -21,6 +21,7 @@ import { gotoSection, navTab, navView } from "./mentorTestNav";
 import { usePracticeDialog } from "../practice/PracticeProjectDialog";
 import { MentorPlan } from "./MentorPlan";
 import { PlanWorkspace } from "./PlanWorkspace";
+import { clearPlanDataCache } from "./planShared";
 
 const START = "2026-10-05";
 const END = "2026-11-01";
@@ -83,6 +84,7 @@ beforeEach(() => {
   useApp.setState({ module: "mentor" });
   host = document.createElement("div");
   document.body.appendChild(host);
+  clearPlanDataCache(); // each mount reads its own mocked plan, not the previous one
   root = createRoot(host);
   vi.spyOn(api, "mentorChatLoad").mockResolvedValue({ turns: [], pending: null });
   vi.spyOn(api, "mentorOverview").mockResolvedValue({ loading: true });
@@ -202,6 +204,7 @@ describe("plan aceptado: tarjeta Programming practice", () => {
     await openTab("practica");
     expect(host.querySelector("[data-testid=practice-kata]")!.textContent).toContain("se anota a mano en los bloques de «Hoy»");
     act(() => root.unmount());
+    clearPlanDataCache(); // each mount reads its own mocked plan, not the previous one
     root = createRoot(host);
     vi.spyOn(api, "mentorPlanGet").mockResolvedValue(loaded({ plan: plan({ programmingPractice: undefined, openQuestions: undefined }), practice: null, practiceItems: [] }));
     await mountEl(<PlanWorkspace planId={PID} />);
