@@ -76,7 +76,8 @@ beforeEach(async () => {
   svc.start();
   // el vigilante instala sus avisos de forma asíncrona: lo escrito en el mismo instante se pierde
   await svc.whenReady();
-  if (process.platform !== "win32") await new Promise((r) => setTimeout(r, 150));
+  // también en Windows: el primer vigilante de un proceso tarda más en armarse y el primer test perdía su evento
+  await new Promise((r) => setTimeout(r, 150));
 });
 
 afterEach(() => {
