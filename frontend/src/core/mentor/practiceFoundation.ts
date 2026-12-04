@@ -19,9 +19,10 @@ function configPath(root: string, id: string): string {
   return path.join(root, ".notevault", "mentor", "daily-project-repositories", `${id}.json`);
 }
 
+// `realpathSync.native`: en Windows el JS no expande los nombres cortos 8.3 (`RUNNER~1`) y git devuelve la ruta larga; así las dos coinciden.
 function gitRoot(folder: string): string | null {
   try {
-    return fs.realpathSync(execFileSync("git", ["-C", folder, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10000 }).trim());
+    return fs.realpathSync.native(execFileSync("git", ["-C", folder, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10000 }).trim());
   } catch { return null; }
 }
 
@@ -60,7 +61,7 @@ export function prepareDailyRepository(root: string, plan: Pick<Plan, "id" | "su
   const progress = foundationProgress(plan);
   if (!progress.required || !progress.total || progress.remaining.length) throw new Error("Completa primero los fundamentos obligatorios de Software Engineering.");
   if (!path.isAbsolute(folder)) throw new Error("Selecciona una carpeta absoluta.");
-  const repo = fs.realpathSync(folder);
+  const repo = fs.realpathSync.native(folder);
   if (!fs.statSync(repo).isDirectory()) throw new Error("Selecciona una carpeta válida.");
   // Detect conflicts before running Git or creating any of the requested folders.
   for (const name of ["docs", "src", "tests", "README.md"]) {

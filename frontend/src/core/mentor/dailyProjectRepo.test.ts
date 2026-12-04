@@ -14,7 +14,7 @@ it("crea un repositorio mensual compartido y conserva cada solución enviada", (
     fs.writeFileSync(path.join(folder, "001.md"), "---\ntype: exercise\ntitle: Ejemplo\n---\n\n## Statement\n\nResuelve el reto.\n\n## Solution\n\nSecreto\n");
   }
   const repo = path.join(root, bindDailyProject(root, pp, base));
-  expect(fs.realpathSync(execFileSync("git", ["-C", repo, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim())).toBe(fs.realpathSync(repo));
+  expect(fs.realpathSync.native(execFileSync("git", ["-C", repo, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim())).toBe(fs.realpathSync.native(repo));
   saveDailyProjectAnswer(root, base.noteId, base.notePath, "print(1)", "python");
   saveDailyProjectAnswer(root, base.noteId, base.notePath, "print(2)", "python");
   const dir = path.join(repo, "backend", "kata-001");
