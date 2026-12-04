@@ -125,6 +125,8 @@ interface State {
   mode: ViewMode;
   explorerTab: ExplorerTab;
   explorerOpen: boolean;
+  /** Panel izquierdo de funcionalidades (el rail de módulos). Independiente del explorador de notas (`explorerOpen`). */
+  railOpen: boolean;
   rightPanelOpen: boolean;
   inspectorOpen: boolean;
   /** El esquema muscular ocupando el panel derecho. Solo tiene sentido en Ejercicio. */
@@ -169,6 +171,7 @@ interface State {
   setMode: (m: ViewMode) => void;
   setExplorerTab: (t: ExplorerTab) => void;
   toggleExplorer: () => void;
+  toggleRail: () => void;
   toggleRightPanel: () => void;
   toggleInspector: () => void;
   setMuscleOpen: (open: boolean) => void;
@@ -389,6 +392,7 @@ export const useApp = create<State>((setState, get) => {
   mode: "read",
   explorerTab: "files",
   explorerOpen: true,
+  railOpen: true,
   rightPanelOpen: true,
   revealFolder: null,
   inspectorOpen: true,
@@ -453,6 +457,7 @@ export const useApp = create<State>((setState, get) => {
     set((st) => ({ explorerTab: "files", explorerOpen: true, revealFolder: { path, n: (st.revealFolder?.n ?? 0) + 1 } }));
   },
   toggleExplorer: () => set((s) => ({ explorerOpen: !s.explorerOpen })),
+  toggleRail: () => set((s) => ({ railOpen: !s.railOpen })),
   toggleRightPanel: () => set((s) => ({ rightPanelOpen: !s.rightPanelOpen })),
   toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
   setMuscleOpen: (muscleOpen) => set({ muscleOpen }),

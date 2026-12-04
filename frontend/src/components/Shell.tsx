@@ -281,30 +281,31 @@ export function TopBar() {
 // ── Workspace icons ─────────────────────────────────────────────────────────
 
 function WorkspaceIcons() {
-  const explorerOpen = useApp((s) => s.explorerOpen);
-  const toggleExplorer = useApp((s) => s.toggleExplorer);
+  // Panel izquierdo de funcionalidades: es el rail, no el explorador de notas.
+  const railOpen = useApp((s) => s.railOpen);
+  const toggleRail = useApp((s) => s.toggleRail);
 
   return (
     <div
       className={cn(
         "flex flex-none items-center border-r border-line transition-all duration-200",
-        explorerOpen ? "w-64 px-3 justify-between" : "w-12 justify-center",
+        railOpen ? "w-64 px-3 justify-between" : "w-12 justify-center",
       )}
     >
       <button
         type="button"
-        title="Panel lateral izquierdo (Ctrl+\)"
+        title="Panel de funciones (Ctrl+\)"
         aria-label="Panel lateral"
-        aria-pressed={explorerOpen}
-        onClick={toggleExplorer}
+        aria-pressed={railOpen}
+        onClick={toggleRail}
         className={cn(
           "grid h-7 w-7 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-text",
-          explorerOpen ? "text-text" : "hover:text-text",
+          railOpen ? "text-text" : "hover:text-text",
         )}
       >
         <PanelLeft size={17} strokeWidth={1.8} />
       </button>
-      {explorerOpen && (
+      {railOpen && (
         <span className="font-mono text-[10px] text-faint select-none">Ctrl+\</span>
       )}
     </div>
@@ -434,7 +435,7 @@ export const IconRail = memo(function IconRail() {
   const theme = useApp((s) => s.theme);
   const toggleTheme = useApp((s) => s.toggleTheme);
   const info = useApp((s) => s.info);
-  const explorerOpen = useApp((s) => s.explorerOpen);
+  const railOpen = useApp((s) => s.railOpen);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
   const [compact, setCompact] = useState(() => window.innerWidth < 1100);
@@ -494,7 +495,7 @@ export const IconRail = memo(function IconRail() {
     }
   };
 
-  if (explorerOpen && !compact) {
+  if (railOpen && !compact) {
     return (
       <aside
         aria-label="Barra lateral de navegación"

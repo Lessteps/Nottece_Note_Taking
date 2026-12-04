@@ -47,7 +47,7 @@ export function Explorer({ width }: { width: number }) {
         <button
           type="button"
           onClick={() => useApp.getState().toggleExplorer()}
-          title="Plegar explorador (Ctrl+\)"
+          title="Plegar explorador (Ctrl+Shift+\)"
           aria-label="Plegar explorador"
           className="ml-auto grid h-7 w-7 flex-none place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-text cursor-pointer"
         >

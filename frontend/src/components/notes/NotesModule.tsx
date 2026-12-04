@@ -80,7 +80,7 @@ export function NotesModule() {
           <button
             type="button"
             onClick={() => useApp.getState().toggleExplorer()}
-            title="Mostrar explorador (Ctrl+\)"
+            title="Mostrar explorador (Ctrl+Shift+\)"
             aria-label="Mostrar explorador"
             className="grid h-7 w-7 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-text cursor-pointer"
           >

@@ -142,12 +142,15 @@ function useShortcuts() {
         if (activeTabId && !pinnedTabIds.has(activeTabId)) {
           void s.closeTab(activeTabId);
         }
-      } else if (key === "\\") {
+      } else if (key === "\\" || key === "|") {
+        // Tres paneles, tres atajos independientes: funciones (izquierda), explorador de notas y derecho.
         e.preventDefault();
         if (e.altKey) {
           s.toggleRightPanel();
-        } else {
+        } else if (e.shiftKey) {
           s.toggleExplorer();
+        } else {
+          s.toggleRail();
         }
       }
     };

@@ -62,6 +62,7 @@ beforeEach(() => {
     module: "notas",
     explorerTab: "files",
     explorerOpen: true,
+    railOpen: true,
     info: { api_version: 1, vault_name: "vault-a", vault_path: "C:/vault-a", theme: "dark" },
     openTabs: [
       { kind: "module", id: "calendario", tabId: "module:calendario" },
@@ -175,7 +176,9 @@ describe("TopBar", () => {
     expect(buttons).not.toContain("Marcadores");
 
     act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Panel lateral"]')!.click());
-    expect(useApp.getState().explorerOpen).toBe(false);
+    // El botón es del panel de funciones: no toca el explorador de notas.
+    expect(useApp.getState().railOpen).toBe(false);
+    expect(useApp.getState().explorerOpen).toBe(true);
 
     act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Cerrar"]')!.click());
     // Closing asks the shell; the jsdom bridge records the call.
@@ -236,12 +239,12 @@ describe("StatusBar", () => {
 });
 
 describe("IconRail", () => {
-  it.each([true, false])("uses the compact rail on narrow windows without changing explorerOpen=%s", (explorerOpen) => {
+  it.each([true, false])("uses the compact rail on narrow windows without changing railOpen=%s", (railOpen) => {
     act(() => {
-      useApp.setState({ explorerOpen });
+      useApp.setState({ railOpen });
       root.render(<IconRail />);
     });
-    expect(container.textContent?.includes("Módulos del Sistema")).toBe(explorerOpen);
+    expect(container.textContent?.includes("Módulos del Sistema")).toBe(railOpen);
 
     act(() => {
       window.innerWidth = 900;
@@ -249,18 +252,18 @@ describe("IconRail", () => {
     });
     expect(container.textContent).not.toContain("Módulos del Sistema");
     expect(container.querySelector('nav[aria-label="Módulos"]')).not.toBeNull();
-    expect(useApp.getState().explorerOpen).toBe(explorerOpen);
+    expect(useApp.getState().railOpen).toBe(railOpen);
 
     act(() => {
       window.innerWidth = 1400;
       window.dispatchEvent(new Event("resize"));
     });
-    expect(container.textContent?.includes("Módulos del Sistema")).toBe(explorerOpen);
+    expect(container.textContent?.includes("Módulos del Sistema")).toBe(railOpen);
   });
 
   it.each([false, true])("keeps module navigation and button names accessible when expanded=%s", (expanded) => {
     act(() => {
-      useApp.setState({ explorerOpen: expanded });
+      useApp.setState({ railOpen: expanded });
       root.render(<IconRail />);
     });
 
@@ -272,7 +275,7 @@ describe("IconRail", () => {
   });
 
   it("renders collapsed initially and expands to Notion sidebar on toggle", () => {
-    useApp.setState({ explorerOpen: false });
+    useApp.setState({ railOpen: false });
     const el = document.createElement("div");
     document.body.appendChild(el);
     const root = createRoot(el);
@@ -285,9 +288,9 @@ describe("IconRail", () => {
     expect(expandBtn).toBeNull();
     expect(el.textContent).not.toContain("Módulos del Sistema");
 
-    // Toggling explorerOpen (via top-left PanelLeft button or shortcut) expands it
+    // Toggling railOpen (via top-left PanelLeft button or Ctrl+\) expands it
     act(() => {
-      useApp.getState().toggleExplorer();
+      useApp.getState().toggleRail();
     });
 
     act(() => {
@@ -298,7 +301,7 @@ describe("IconRail", () => {
 
     // Collapsing via top bar toggle
     act(() => {
-      useApp.getState().toggleExplorer();
+      useApp.getState().toggleRail();
     });
 
     act(() => {
@@ -310,5 +313,22 @@ describe("IconRail", () => {
       root.unmount();
     });
     document.body.removeChild(el);
+  });
+
+  it("the functions panel and the notes explorer open and close independently", () => {
+    // Cerrar el panel de funciones no cierra el explorador de notas...
+    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Panel lateral"]')!.click());
+    expect(useApp.getState()).toMatchObject({ railOpen: false, explorerOpen: true });
+
+    // ...y cerrar el explorador no cierra el panel de funciones.
+    act(() => useApp.getState().toggleRail());
+    act(() => useApp.getState().toggleExplorer());
+    expect(useApp.getState()).toMatchObject({ railOpen: true, explorerOpen: false });
+
+    // El rail sigue visible aunque el explorador est\u00e9 cerrado.
+    act(() => {
+      root.render(<IconRail />);
+    });
+    expect(container.textContent).toContain("M\u00f3dulos del Sistema");
   });
 });
