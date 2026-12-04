@@ -20,7 +20,7 @@ export interface SidebarItem {
 }
 
 export function ModuleSidebar({
-  title, items, active, onSelect, children, footer,
+  title, items, active, onSelect, children, footer, topSlot, navOverride,
   collapsible = true, collapsed: controlledCollapsed, onToggleCollapsed,
   hideChildrenOnCollapse = true,
 }: {
@@ -30,6 +30,10 @@ export function ModuleSidebar({
   onSelect: (id: string) => void;
   children?: ReactNode;
   footer?: ReactNode;
+  /** Contenido fijo bajo la cabecera (p. ej. buscador de áreas y temas) */
+  topSlot?: ReactNode;
+  /** Sustituye temporalmente la lista de navegación (p. ej. resultados de búsqueda activos) */
+  navOverride?: ReactNode;
   collapsible?: boolean;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -87,34 +91,39 @@ export function ModuleSidebar({
           </button>
         )}
       </div>
-      <nav aria-label={title} className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-2">
-        {items.map((it) => (
-          <div key={it.id} className="flex flex-col gap-0.5">
-            {!isCollapsed && it.sectionLabel && (
-              <p className="mt-2 px-2.5 pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint first:mt-0" data-testid={`nav-section-${it.id}`}>
-                {it.sectionLabel}
-              </p>
-            )}
-            <SidebarButton
-              it={it}
-              active={active === it.id}
-              onSelect={(id) => {
-                onSelect(id);
-                if (it.expandable) setExpanded((s) => ({ ...s, [id]: !(s[id] ?? !!it.subItems?.some((sub) => sub.id === active)) }));
-              }}
-              collapsed={isCollapsed}
-              expanded={it.expandable ? (expanded[it.id] ?? !!it.subItems?.some((sub) => sub.id === active)) : undefined}
-            />
-            {!isCollapsed && it.subItems && it.subItems.length > 0 && (!it.expandable || (expanded[it.id] ?? !!it.subItems?.some((sub) => sub.id === active))) && (
-              <div className="ml-4 flex flex-col gap-0.5 border-l border-line pl-1.5" role="group" aria-label={`${it.label}: sub-vistas`}>
-                {it.subItems.map((sub) => (
-                  <SidebarButton key={sub.id} it={sub} active={active === sub.id} onSelect={onSelect} sub />
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-      </nav>
+      {!isCollapsed && topSlot}
+      {!isCollapsed && navOverride ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">{navOverride}</div>
+      ) : (
+        <nav aria-label={title} className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-2">
+          {items.map((it) => (
+            <div key={it.id} className="flex flex-col gap-0.5">
+              {!isCollapsed && it.sectionLabel && (
+                <p className="mt-2 px-2.5 pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint first:mt-0" data-testid={`nav-section-${it.id}`}>
+                  {it.sectionLabel}
+                </p>
+              )}
+              <SidebarButton
+                it={it}
+                active={active === it.id}
+                onSelect={(id) => {
+                  onSelect(id);
+                  if (it.expandable) setExpanded((s) => ({ ...s, [id]: !(s[id] ?? !!it.subItems?.some((sub) => sub.id === active)) }));
+                }}
+                collapsed={isCollapsed}
+                expanded={it.expandable ? (expanded[it.id] ?? !!it.subItems?.some((sub) => sub.id === active)) : undefined}
+              />
+              {!isCollapsed && it.subItems && it.subItems.length > 0 && (!it.expandable || (expanded[it.id] ?? !!it.subItems?.some((sub) => sub.id === active))) && (
+                <div className="ml-4 flex flex-col gap-0.5 border-l border-line pl-1.5" role="group" aria-label={`${it.label}: sub-vistas`}>
+                  {it.subItems.map((sub) => (
+                    <SidebarButton key={sub.id} it={sub} active={active === sub.id} onSelect={onSelect} sub />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </nav>
+      )}
       {(!isCollapsed || !hideChildrenOnCollapse) && children && (
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       )}

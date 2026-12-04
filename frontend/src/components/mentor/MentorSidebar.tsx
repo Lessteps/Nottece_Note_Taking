@@ -1,5 +1,6 @@
 // Mentor — la barra lateral: los ítems del modo en curso arriba y, al pie, el interruptor Planeación | Ejecución y el selector de plan.
 
+import type { ReactNode } from "react";
 import { LayoutGrid } from "lucide-react";
 import { useNavState } from "../../store/navState";
 import { cn } from "../ui";
@@ -8,7 +9,7 @@ import { MentorModeSwitch } from "./MentorModeSwitch";
 import { MentorPlanSelector } from "./MentorPlanSelector";
 import { AREAS_VIEW, type MentorMode } from "./mentorNav";
 
-export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPlanId, currentBuildId, areasActive }: {
+export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPlanId, currentBuildId, areasActive, topSlot, navOverride }: {
   items: SidebarItem[];
   active: string;
   onSelect: (id: string) => void;
@@ -18,6 +19,8 @@ export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPl
   currentBuildId?: string;
   /** la ruta en pantalla es «Áreas» */
   areasActive?: boolean;
+  topSlot?: ReactNode;
+  navOverride?: ReactNode;
 }) {
   return (
     <ModuleSidebar
@@ -25,6 +28,8 @@ export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPl
       items={items}
       active={active}
       onSelect={onSelect}
+      topSlot={topSlot}
+      navOverride={navOverride}
       footer={
         <div className="flex flex-none flex-col gap-1.5 border-t border-line p-2">
           <MentorModeSwitch mode={mode} onChange={onMode} />

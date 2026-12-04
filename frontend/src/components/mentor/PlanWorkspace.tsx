@@ -11,16 +11,19 @@ import { liveDoneOf, scheduleOf } from "./agendaKit";
 import { useReviewItems } from "./AreaWork";
 import { MentorSidebar } from "./MentorSidebar";
 import {
-  activePlaneacionId, ejecucionLinks, modeSubject, PAGE_ADD_AREA, PLAN_NAV_PREFIX, RUN_NAV_PREFIX, RUN_TAB_GENERAL, runHints, runTabKey, runAreaInteractiveTab, runAreaInformativeTab, selectEjecucion, selectPlaneacion, useMentorMode,
+  activePlaneacionId, ejecucionLinks, modeSubject, openPlanTopic, pageAreaId, PAGE_ADD_AREA, PLAN_NAV_PREFIX, RUN_NAV_PREFIX, RUN_TAB_GENERAL, runAreaTab, runHints, runTabKey, runAreaInteractiveTab, runAreaInformativeTab, runTabOfTopic, selectEjecucion, selectPlaneacion, TOPIC_HIGHLIGHT_KEY, useMentorMode,
 } from "./mentorNav";
 import { ejecucionItems, planeacionItems } from "./mentorNavItems";
+import { PlanSidebarSearchInput, PlanSidebarSearchResults, searchPlan, type PlanSearchAreaHit, type PlanSearchTopicHit } from "./PlanSidebarSearch";
 import { DEFAULT_SECTION } from "./PlanSections";
 import { PlanView } from "./PlanView";
 import { agendaAreaKey, planSectionKey, planTabKey, usePlanData } from "./planShared";
 import { AddToPlanDialog } from "./AddToPlanDialog";
+import { useNavState } from "../../store/navState";
 
 export function PlanWorkspace({ planId }: { planId: string }) {
   const [addAreaOpen, setAddAreaOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const source = usePlanData(planId);
   const plan = source.data?.plan ?? null;
   const [mode, setMode] = useMentorMode(modeSubject(useMentor((s) => s.plans.find((p) => p.id === planId)), plan), planId);
@@ -66,9 +69,54 @@ export function PlanWorkspace({ planId }: { planId: string }) {
     else selectEjecucion(planId, id);
   };
 
+  const searchResults = useMemo(
+    () => (plan && searchQuery.trim() ? searchPlan(plan, searchQuery, derived) : null),
+    [plan, searchQuery, derived],
+  );
+  const handleSearchArea = (hit: PlanSearchAreaHit): void => {
+    setSearchQuery("");
+    if (mode === "planeacion") {
+      selectPlaneacion(planId, `${PLAN_NAV_PREFIX}${pageAreaId(hit.subplanId)}`);
+    } else {
+      selectEjecucion(planId, `${RUN_NAV_PREFIX}${runAreaTab(hit.subplanId)}`);
+    }
+  };
+  const handleSearchTopic = (hit: PlanSearchTopicHit): void => {
+    setSearchQuery("");
+    if (mode === "planeacion") {
+      void openPlanTopic(planId, hit.folder, hit.subplanId);
+    } else {
+      useNavState.getState().set(TOPIC_HIGHLIGHT_KEY, hit.folder);
+      selectEjecucion(planId, `${RUN_NAV_PREFIX}${runTabOfTopic({ subplanId: hit.subplanId, bases: hit.isBase })}`);
+    }
+  };
+  const handleSearchEnter = (): void => {
+    if (!searchResults) return;
+    if (searchResults.areas.length > 0) handleSearchArea(searchResults.areas[0]!);
+    else if (searchResults.topics.length > 0) handleSearchTopic(searchResults.topics[0]!);
+  };
+
   return (
     <>
-      <MentorSidebar items={items} active={active} onSelect={onSelect} mode={mode} onMode={setMode} currentPlanId={planId} />
+      <MentorSidebar
+        items={items}
+        active={active}
+        onSelect={onSelect}
+        mode={mode}
+        onMode={setMode}
+        currentPlanId={planId}
+        topSlot={plan ? <PlanSidebarSearchInput query={searchQuery} onChange={setSearchQuery} onEnter={handleSearchEnter} /> : undefined}
+        navOverride={
+          searchResults ? (
+            <PlanSidebarSearchResults
+              query={searchQuery}
+              results={searchResults}
+              onSelectArea={handleSearchArea}
+              onSelectTopic={handleSearchTopic}
+            />
+          ) : undefined
+        }
+      />
       <main className="@container flex min-w-0 flex-1 flex-col bg-surface" aria-label={`Mentor: ${mode === "planeacion" ? "Planeación" : "Ejecución"}`}>
         <PlanView planId={planId} source={source} />
       </main>
