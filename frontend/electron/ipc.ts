@@ -1,9 +1,10 @@
 import { BrowserWindow, ipcMain } from "electron";
-import { getRegistry } from "../src/api/registry";
-import { browserManager, type BrowserBounds } from "./browserManager";
+import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
+import { getRegistry, lookupMethod } from "../src/api/registry";
+import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { isIpcAllowed } from "./urlPolicy";
-import { cancelCapture, commitCapture, isCaptureOverlay, startCapture, type CaptureCommit } from "./screenCapture";
+import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 
 /** The window that sent the call: its own title-bar buttons act on itself, never on whichever window has focus. */
 function senderWindow(sender: Electron.WebContents): BrowserWindow | null {
@@ -11,7 +12,7 @@ function senderWindow(sender: Electron.WebContents): BrowserWindow | null {
 }
 
 export function registerIpc(): void {
-  ipcMain.handle("nv", async (e, method: string, args: unknown[]) => {
+  ipcMain.handle("nv", async (e, method: string, rawArgs: unknown) => {
     const allowed = isIpcAllowed(
       {
         frameUrl: e.senderFrame?.url ?? "",
@@ -22,6 +23,8 @@ export function registerIpc(): void {
       { devUrl: process.env.VITE_DEV_SERVER_URL, indexFileUrl: appIndexFileUrl() },
     );
     if (!allowed) throw new Error("Llamada IPC no autorizada.");
+    if (typeof method !== "string") throw new Error("Método inválido.");
+    const args: unknown[] = Array.isArray(rawArgs) ? rawArgs : [];
     const appWindow = () => senderWindow(e.sender);
     switch (method) {
       case "window_minimize":
@@ -44,21 +47,21 @@ export function registerIpc(): void {
       case "capture_start":
         return await startCapture(e.sender, String(args[0] ?? ""));
       case "capture_commit":
-        return await commitCapture(args[0] as CaptureCommit);
+        return await commitCapture(parseCaptureChoice(args[0]));
       case "capture_cancel":
         return cancelCapture();
       case "browser_attach":
-        return browserManager.attach(args[0] as BrowserBounds, args[1] as string | undefined);
+        return browserManager.attach(parseBounds(args[0]), optionalString(args[1]));
       case "browser_detach":
         browserManager.detach();
         return { ok: true };
       case "browser_set_bounds":
-        browserManager.setBounds(args[0] as BrowserBounds);
+        browserManager.setBounds(parseBounds(args[0]));
         return { ok: true };
       case "browser_navigate":
         return await browserManager.navigate(String(args[0] || ""));
       case "browser_action":
-        return browserManager.action(args[0] as "back" | "forward" | "reload" | "stop");
+        return browserManager.action(parseBrowserAction(args[0]));
       case "browser_state":
         return browserManager.getState();
       case "browser_destroy":
@@ -66,8 +69,8 @@ export function registerIpc(): void {
         return { ok: true };
     }
 
-    const fn = getRegistry()[method];
+    const fn = lookupMethod(getRegistry(), method);
     if (!fn) throw new Error(`Método desconocido: ${method}`);
-    return await fn(...(args ?? []));
+    return await fn(...args);
   });
 }

@@ -113,4 +113,23 @@ describe("mentor_plan_external_accept", () => {
     await expect(api.mentor_plan_external_accept({ preconditions: pre(), answerRel: "secreto.txt" })).rejects.toThrow(/no es una respuesta de plan/);
     await expect(api.mentor_plan_external_accept({ preconditions: pre(), answerRel: "../etc/passwd" })).rejects.toThrow(/no es una respuesta de plan/);
   });
+
+  it("no sigue un symlink de _handoff/planes que sale de la vault", async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nv-outside-"));
+    try {
+      fs.writeFileSync(path.join(outside, "respuesta.json"), reply([FUND]), "utf-8");
+      fs.mkdirSync(path.join(dir, "Programación", "_handoff"), { recursive: true });
+      try {
+        fs.symlinkSync(outside, path.join(dir, "Programación", "_handoff", "planes"), "dir");
+      } catch {
+        return; // symlinks need extra privileges on Windows
+      }
+      const api: any = mentorApi(app, vi.fn());
+      await expect(
+        api.mentor_plan_external_accept({ preconditions: pre(), answerRel: "Programación/_handoff/planes/respuesta.json" }),
+      ).rejects.toThrow(/no es una respuesta de plan/);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });

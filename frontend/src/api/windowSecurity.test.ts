@@ -25,8 +25,11 @@ describe("window isolation flags", () => {
     });
   }
 
-  it("the embedded browser is also sandboxed", () => {
-    expect(read("electron/browserManager.ts")).toMatch(/sandbox:\s*true/);
+  it("every window that loads the preload is sandboxed", () => {
+    for (const file of ["electron/main.ts", "electron/windowFactory.ts", "electron/screenCapture.ts", "electron/browserManager.ts"]) {
+      expect(read(file), file).toMatch(/sandbox:\s*true/);
+      expect(read(file), file).not.toMatch(/sandbox:\s*false/);
+    }
   });
 
   it("no other file in electron/ or the API creates a window without being listed above", () => {
@@ -41,5 +44,14 @@ describe("window isolation flags", () => {
     walk("electron");
     walk("src/api");
     for (const f of creators) expect(WINDOW_FILES, `${f} creates a window: add it to WINDOW_FILES so its flags are checked`).toContain(f);
+  });
+});
+
+describe("external navigation", () => {
+  it("the secondary window only hands http(s) URLs to the OS and blocks foreign navigation", () => {
+    expect(read("electron/windowFactory.ts")).toMatch(/hardenWindow\(win,/);
+    const guards = read("electron/windowGuards.ts");
+    expect(guards).toMatch(/isExternalWebUrl\(url\)\) void shell\.openExternal/);
+    expect(guards).toMatch(/"will-navigate"/);
   });
 });

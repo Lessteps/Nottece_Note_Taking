@@ -125,7 +125,7 @@ export async function startCapture(requester: WebContents, folderRel: string): P
     skipTaskbar: true,
     show: false,
     backgroundColor: "#000000",
-    webPreferences: { preload: getPreloadPath(), contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: getPreloadPath(), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   overlay.setAlwaysOnTop(true, "screen-saver");
   session = { overlay, dir, screenPng, folderRel, requester };
