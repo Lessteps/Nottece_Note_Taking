@@ -957,11 +957,12 @@ export function mentorApi(app: AppState, send?: SendFn) {
   const coverageOf = (plan: Plan) => {
     const scan = vaultScan(app);
     const { snaps, byFolder: snapByFolder } = topicSnapsRef(app);
+    const planRev = `${plan.updatedAt ?? ""}@${new PlanStore(app.root).revision(plan.id)}`;
     if (
       _coverageCache &&
       _coverageCache.root === app.root &&
       _coverageCache.planId === plan.id &&
-      _coverageCache.updatedAt === (plan.updatedAt ?? "") &&
+      _coverageCache.updatedAt === planRev &&
       _coverageCache.scan === scan &&
       _coverageCache.snaps === snaps
     ) {
@@ -979,7 +980,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
     );
     const topics = snaps.map((t) => ({ folder: t.folder, title: t.title, theoryNotes: t.theoryNotes, exerciseCount: t.exerciseCount, ...(t.planExercises ? { planExercises: t.planExercises } : {}), completenessPct: t.progress.completenessPct, ...(designs.get(t.folder) ? { design: designs.get(t.folder)! } : {}) }));
     const result = { coverage: computeCoverage(plan, topics, { ppReady: !!ppAreaDir(app.root) }), snaps, designs };
-    _coverageCache = { root: app.root, planId: plan.id, updatedAt: plan.updatedAt ?? "", scan, snaps, result };
+    _coverageCache = { root: app.root, planId: plan.id, updatedAt: planRev, scan, snaps, result };
     return result;
   };
   let acceptRef: (opts: unknown) => any = () => {
@@ -1720,12 +1721,14 @@ export function mentorApi(app: AppState, send?: SendFn) {
       if (refreshed.changed) plan = st.save(refreshed.plan);
       const practice = practiceStatusOf(app, plan, today, sl, sharedPractice);
       const derivedKey = `${app.root}::${plan.id}`;
+      // updatedAt alone misses edits made outside the app; the file revision catches them
+      const planRev = `${plan.updatedAt ?? ""}@${st.revision(plan.id)}`;
       const derivedHit = _derivedCache.get(derivedKey);
       let derived: ReturnType<typeof deriveView>;
       let practiceOutdated: Record<string, boolean>;
       if (
         derivedHit &&
-        derivedHit.updatedAt === (plan.updatedAt ?? "") &&
+        derivedHit.updatedAt === planRev &&
         derivedHit.today === today &&
         derivedHit.scan === scan &&
         derivedHit.snaps === snapsArr
@@ -1743,7 +1746,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
           return stale?.exercises || stale?.practica || (hasTheory && (!snap || snap.exerciseCount === 0)) ? [[folder, true]] : [];
         }));
         if (_derivedCache.size >= 2) _derivedCache.clear();
-        _derivedCache.set(derivedKey, { updatedAt: plan.updatedAt ?? "", today, scan, snaps: snapsArr, derived, practiceOutdated });
+        _derivedCache.set(derivedKey, { updatedAt: planRev, today, scan, snaps: snapsArr, derived, practiceOutdated });
       }
 
       const m = app.mgrs();
