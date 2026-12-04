@@ -74,7 +74,8 @@ beforeEach(async () => {
     events.push(e);
   });
   svc.start();
-  // en Linux el vigilante recursivo instala sus avisos de forma asíncrona: lo escrito en el mismo instante se pierde
+  // el vigilante instala sus avisos de forma asíncrona: lo escrito en el mismo instante se pierde
+  await svc.whenReady();
   if (process.platform !== "win32") await new Promise((r) => setTimeout(r, 150));
 });
 
@@ -105,6 +106,7 @@ describe("arrancar y parar", () => {
       recibidos.push(ev);
     });
     oyente.start();
+    await oyente.whenReady();
     fs.writeFileSync(path.join(otro, "nota.md"), "x", "utf-8");
     await vi.waitFor(() => expect(recibidos.length).toBeGreaterThan(0), { timeout: 4000 });
     oyente.stop();
@@ -142,6 +144,7 @@ describe("arrancar y parar", () => {
     expect(fileEvents()).toEqual([]);
 
     svc.start();
+    await svc.whenReady();
     const ev = await writeExpecting("despues.md", "x");
     expect(ev.relPath).toBe("despues.md");
   });
@@ -166,6 +169,7 @@ describe("arrancar y parar", () => {
       throw new Error("la vista del panel revienta");
     });
     queFalla.start();
+    await queFalla.whenReady();
     fs.writeFileSync(path.join(dir, "a.md"), "x", "utf-8");
     await vi.waitFor(() => expect(attendus).toBeGreaterThan(0), { timeout: 4000 });
 
