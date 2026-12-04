@@ -392,6 +392,17 @@ export async function sendChat(cfg: AIConfig, messages: ChatMessage[], opts: Sen
   return chatOpenAiStyle(cfg, messages, opts);
 }
 
+/**
+ * Whether `sendMultimodalChat` can carry an image for this provider. It only speaks the OpenAI chat format over HTTP, so
+ * Claude Code (a local CLI that ignores base_url) and Anthropic (its own message format) are out, as are the bridges.
+ */
+export function supportsImageInput(cfg: AIConfig): boolean {
+  return !cfg.is_bridge && cfg.provider !== CLAUDE_CODE && cfg.provider !== ANTHROPIC;
+}
+
+export const IMAGE_UNSUPPORTED_MSG =
+  "El proveedor seleccionado no admite imágenes en esta función. Elige un proveedor compatible con visión (OpenAI, Gemini u otro servidor compatible con OpenAI) en Ajustes de IA.";
+
 export async function sendMultimodalChat(
   cfg: AIConfig,
   messages: MultimodalChatMessage[],
@@ -402,6 +413,9 @@ export async function sendMultimodalChat(
       "Este proveedor funciona en modo puente: copia el prompt y pega la respuesta manualmente.",
     );
   }
+  // Never fall through to the OpenAI-style request for a provider that is not one: the body (image + context) would go to
+  // whatever base_url happens to be configured, which for Claude Code is just the unused default.
+  if (!supportsImageInput(cfg)) throw new AIError(IMAGE_UNSUPPORTED_MSG);
   if (opts.signal?.aborted) throw new AIError("Cancelado.");
 
   const url = cfg.base_url.replace(/\/+$/, "") + "/chat/completions";
