@@ -367,7 +367,8 @@ export const api = {
     call<{ brief: import("./aiPlanOps").AiPlanBrief; verification: import("./aiPlanOps").AiPlanVerification }>("mentor_plan_ai_inspect", opts),
   mentorPlanAiPatch: (opts: { planId: string; label?: string; ops: import("./aiPlanOps").AiPlanOp[]; dryRun?: boolean }) =>
     call<{ dryRun: boolean; plan?: import("./types").MentorPlan; changed: boolean; appliedCount: number; added: string[]; removed: string[]; moved: string[]; warnings: string[]; summary: string; verification: import("./aiPlanOps").AiPlanVerification }>("mentor_plan_ai_patch", opts),
-  mentorPlanGet: (id?: string) => call<import("./types").MentorPlanGet>("mentor_plan_get", { id }),
+  mentorPlanGet: (id?: string, opts?: { skipItems?: boolean }) =>
+    call<import("./types").MentorPlanGet>("mentor_plan_get", opts?.skipItems ? { id, skipItems: true } : { id }),
   mentorPlanOptions: () => call<import("./types").MentorPlanOptions>("mentor_plan_options"),
   mentorPlanGenerate: (preconditions: import("./planTime").PlanPreconditions) => call<import("./types").MentorPlanGenerateResult>("mentor_plan_generate", { preconditions }),
   /** Compatibilidad: genera un BORRADOR en el chat (sin crear el plan). */

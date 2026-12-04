@@ -830,7 +830,8 @@ export function deriveView(plan: Plan, lookup: TopicLiteLookup, today: string, h
       const hasTheory = hasPractice ? ((snap.theoryNotes ?? 0) > 0 || theoryFromScan === true) : theoryFromScan === true;
       const found = hasPractice || hasTheory;
       const contentFlags = hasTheoryLookup !== undefined || snap?.theoryNotes !== undefined ? { hasTheory, hasPractice } : {};
-      return { ...t, state, pct: state === "completo" ? 100 : pct, found, ...contentFlags, lastAttemptAt: snap?.lastAttemptAt ?? null, ...(snap?.exerciseCount ? { exercises: snap.exerciseCount } : {}) };
+      const { topicProject: _tp, ...topicBase } = t;
+      return { ...topicBase, state, pct: state === "completo" ? 100 : pct, found, ...contentFlags, lastAttemptAt: snap?.lastAttemptAt ?? null, ...(snap?.exerciseCount ? { exercises: snap.exerciseCount } : {}) };
     });
     // los temas fuera de ruta se muestran pero no cuentan en el avance
     const counted = topics.filter(isLive);
@@ -1208,6 +1209,11 @@ export function sanitizePlan(raw: any, fileId?: string): Plan | null {
   };
 }
 
+const _planFileCache = new store.MtimeCache<Plan | null>();
+export function clearPlanStoreCache(filePath?: string): void {
+  _planFileCache.forget(filePath);
+}
+
 /** Un archivo por plan en `.notevault/mentor/plans/<id>.json` (los mensuales heredados: `<AAAA-MM>.json`). */
 export class PlanStore {
   readonly vaultRoot: string;
@@ -1224,7 +1230,8 @@ export class PlanStore {
 
   load(id: string): Plan | null {
     if (!PLAN_ID_RE.test(id)) return null;
-    return sanitizePlan(store.loadJson(this._path(id)), id);
+    const target = this._path(id);
+    return _planFileCache.get(target, (p) => (p ? sanitizePlan(store.loadJson(p), id) : null));
   }
 
   save(plan: Plan): Plan {
@@ -1233,6 +1240,7 @@ export class PlanStore {
     const target = this._path(clean.id);
     markOwnWrite(target);
     store.writeJson(target, clean);
+    _planFileCache.forget(target);
     return clean;
   }
 
@@ -1249,7 +1257,9 @@ export class PlanStore {
   /** Manda el archivo del plan a la papelera de la vault (`mentor-plans`); false si no existía. */
   trash(id: string): boolean {
     if (!PLAN_ID_RE.test(id)) return false;
-    return store.toTrash(this.vaultRoot, this._path(id), "mentor-plans") !== null;
+    const target = this._path(id);
+    _planFileCache.forget(target);
+    return store.toTrash(this.vaultRoot, target, "mentor-plans") !== null;
   }
 
   /** Todos los planes legibles, por fecha de inicio (y de creación). */

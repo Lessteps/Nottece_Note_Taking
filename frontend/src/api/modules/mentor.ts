@@ -14,7 +14,36 @@ import { ApiError } from "../../core/errors.js";
 import { loadAllAttempts } from "../../core/practice/ledger.js";
 import { clearTopicSnapCache } from "./topicSnapCache.js";
 import { invalidateVaultCaches } from "../vaultInvalidate.js";
-import { topicSnaps } from "./topicSnapshots.js";
+import { topicSnaps, topicSnapsRef } from "./topicSnapshots.js";
+
+const _theoryFoldersByScan = new WeakMap<object, Set<string>>();
+function theoryFoldersOfScan(scan: ReturnType<typeof vaultScan>): Set<string> {
+  let set = _theoryFoldersByScan.get(scan);
+  if (set) return set;
+  const exerciseRels = new Set(scan.exercises.map((e) => e.rel.replace(/\\/g, "/")));
+  set = new Set<string>();
+  for (const n of scan.notes) {
+    const r = n.rel.replace(/\\/g, "/");
+    if (exerciseRels.has(r) || r.includes("/Ejercicios/")) continue;
+    const slash = r.lastIndexOf("/");
+    if (slash <= 0) continue;
+    const base = r.slice(slash + 1);
+    const low = base.toLowerCase();
+    if (base.startsWith("_") || base.startsWith(".") || low.endsWith(".practica.md") || low.endsWith(".ejercicios.md") || low.endsWith(".resumen.md")) continue;
+    set.add(r.slice(0, slash));
+  }
+  _theoryFoldersByScan.set(scan, set);
+  return set;
+}
+
+let _catalogCache: {
+  root: string;
+  planId: string;
+  updatedAt: string;
+  scan: object;
+  snaps: readonly unknown[];
+  result: { loading: false; rows: any[] };
+} | null = null;
 import { cachedOutdatedByFolder } from "./skillFreshness.js";
 import { hubSnapshot } from "../../core/practice/recommender.js";
 import { FILTER_ACTIVE, ITEM_DONE } from "../../core/goalManager.js";
@@ -1304,7 +1333,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
     /** Los planes con su periodo y estado (activo / futuro / terminado): activos primero. */
     mentor_plan_list() {
       const today = localDate();
-      const snaps = studyIndexCold(app) ? null : new Map(topicSnaps(app).map((t) => [t.folder, t]));
+      const snaps = studyIndexCold(app) ? null : topicSnapsRef(app).byFolder;
       const lookup = snaps ? (f: string) => snaps.get(f) : undefined;
       return sortRows(new PlanStore(app.root).list().map((p) => planRow(p, today, lookup)));
     },
@@ -1633,20 +1662,9 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const st = new PlanStore(app.root);
       const plans = st.list();
       const scan = vaultScan(app);
-      const exerciseRels = new Set(scan.exercises.map((e) => e.rel.replace(/\\/g, "/")));
-      const theoryFolders = new Set<string>();
-      for (const n of scan.notes) {
-        const r = n.rel.replace(/\\/g, "/");
-        if (exerciseRels.has(r) || r.includes("/Ejercicios/")) continue;
-        const slash = r.lastIndexOf("/");
-        if (slash <= 0) continue;
-        const base = r.slice(slash + 1);
-        const low = base.toLowerCase();
-        if (base.startsWith("_") || base.startsWith(".") || low.endsWith(".practica.md") || low.endsWith(".ejercicios.md") || low.endsWith(".resumen.md")) continue;
-        theoryFolders.add(r.slice(0, slash));
-      }
+      const theoryFolders = theoryFoldersOfScan(scan);
       const hasTheoryOf = (folder: string): boolean => theoryFolders.has(folder);
-      const snapMap = new Map(topicSnaps(app).map((t) => [t.folder, t]));
+      const snapMap = topicSnapsRef(app).byFolder;
       const rows = sortRows(plans.map((p) => planRow(p, today, (f) => snapMap.get(f))));
       const aiConfigured = aiUnavailableReason(AIConfig.fromDict(AppConfig.get_ai_config())) === null;
       let plan = wanted ? plans.find((p) => p.id === wanted) ?? st.load(wanted) : defaultPlan(plans, today);
@@ -1654,14 +1672,15 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const snaps = snapMap;
       const lookup = (folder: string) => snaps.get(folder);
       const active = activePlans(plans, today);
-      const done = new Set(active.flatMap((p) => p.subplans.flatMap((s) => s.topics.filter((t) => topicState(lookup(t.folder) ?? null) === "completo").map((t) => t.folder))));
-      const items = planItemsFor(today, active, (f) => done.has(f), true);
+      const skipItems = o.skipItems === true;
+      const done = skipItems ? new Set<string>() : new Set(active.flatMap((p) => p.subplans.flatMap((s) => s.topics.filter((t) => topicState(lookup(t.folder) ?? null) === "completo").map((t) => t.folder))));
+      const items = skipItems ? [] : planItemsFor(today, active, (f) => done.has(f), true);
       const sl = log();
       const needsPracticeShared = active.some((p) => p.programmingPractice) || !!plan?.programmingPractice;
       const sharedPractice = needsPracticeShared
         ? { projects: readPpProjects(app.root), kata: kataDates(loadAllAttempts(app.root)) }
         : undefined;
-      const practiceItems = todaysPracticeItems(app, today, { plans, log: sl, ...(sharedPractice ? { shared: sharedPractice } : {}) });
+      const practiceItems = skipItems ? [] : todaysPracticeItems(app, today, { plans, log: sl, ...(sharedPractice ? { shared: sharedPractice } : {}) });
       const months = st.months();
       if (!plan) {
         return { loading: false as const, id: wanted || null, month: wanted && MONTH_RE.test(wanted) ? wanted : today.slice(0, 7), today, plan: null, derived: null, goals: {}, projects: {}, items, practiceItems, practice: null, months, plans: rows, aiConfigured };
@@ -3173,7 +3192,18 @@ export function mentorApi(app: AppState, send?: SendFn) {
     mentor_plan_topic_catalog(opts: unknown) {
       const plan = coveragePlan(opts);
       if (studyIndexCold(app)) return { loading: true as const };
-      const snaps = topicSnaps(app);
+      const scan = vaultScan(app);
+      const { snaps } = topicSnapsRef(app);
+      if (
+        _catalogCache &&
+        _catalogCache.root === app.root &&
+        _catalogCache.planId === plan.id &&
+        _catalogCache.updatedAt === (plan.updatedAt ?? "") &&
+        _catalogCache.scan === scan &&
+        _catalogCache.snaps === snaps
+      ) {
+        return _catalogCache.result;
+      }
       const planTopics = plan.subplans.flatMap((s) => s.topics.map((t) => ({ folder: t.folder, title: t.title, area: s.area, targetWeek: t.targetWeek, ...(t.completedAt ? { completedAt: t.completedAt } : {}), ...(t.route ? { route: t.route } : {}) }))).map((t, planOrder) => ({ ...t, planOrder }));
       const subjectOf = new Map(snaps.map((t) => [t.folder, t.subject] as const));
       const titles = new Map<string, string>([...planTopics.map((t) => [t.folder, t.title] as const), ...snaps.map((t) => [t.folder, t.title] as const)]);
@@ -3184,11 +3214,16 @@ export function mentorApi(app: AppState, send?: SendFn) {
         designs,
       );
       // piezas hechas con una versión anterior de su skill (sin IA: huella de la skill contra la fecha de cada archivo)
-      const outdated = cachedOutdatedByFolder(app.root, [...new Set([...rows.filter((r) => r.exists).map((r) => r.folder), ...planTopics.map((t) => t.folder)])], { scan: vaultScan(app) });
-      return { loading: false as const, rows: rows.map((r) => {
-        const stale = outdated.get(r.folder);
-        return { ...r, ...(stale ? { outdated: stale } : {}), ...(r.exists && (!r.manifest || r.exercises === 0) ? { practiceMismatch: true } : {}) };
-      }) };
+      const outdated = cachedOutdatedByFolder(app.root, [...new Set([...rows.filter((r) => r.exists).map((r) => r.folder), ...planTopics.map((t) => t.folder)])], { scan });
+      const result = {
+        loading: false as const,
+        rows: rows.map((r) => {
+          const stale = outdated.get(r.folder);
+          return { ...r, ...(stale ? { outdated: stale } : {}), ...(r.exists && (!r.manifest || r.exercises === 0) ? { practiceMismatch: true } : {}) };
+        }),
+      };
+      _catalogCache = { root: app.root, planId: plan.id, updatedAt: plan.updatedAt ?? "", scan, snaps, result };
+      return result;
     },
 
     /**
