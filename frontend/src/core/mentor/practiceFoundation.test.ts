@@ -20,7 +20,7 @@ it("exige los fundamentos antes de preparar el repositorio y desbloquea solo tra
   expect(fs.existsSync(path.join(folder, ".git"))).toBe(false);
   const status = prepareDailyRepository(vault, plan(true), folder);
   expect(status.ready).toBe(true);
-  expect(fs.realpathSync(execFileSync("git", ["-C", folder, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim())).toBe(fs.realpathSync(folder));
+  expect(fs.realpathSync.native(execFileSync("git", ["-C", folder, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim())).toBe(fs.realpathSync.native(folder));
   for (const name of ["docs", "src", "tests", "README.md"]) expect(fs.existsSync(path.join(folder, name))).toBe(true);
   fs.rmdirSync(path.join(folder, "src"));
   expect(dailyFoundationStatus(vault, plan(true))).toMatchObject({ ready: false, reason: expect.stringMatching(/carpeta principal/) });
