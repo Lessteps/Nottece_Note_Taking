@@ -49,8 +49,9 @@ describe("window isolation flags", () => {
 
 describe("external navigation", () => {
   it("the secondary window only hands http(s) URLs to the OS and blocks foreign navigation", () => {
-    const src = read("electron/windowFactory.ts");
-    expect(src).toMatch(/\^https\?:\/i\.test\(url\)\) void shell\.openExternal/);
-    expect(src).toMatch(/"will-navigate"/);
+    expect(read("electron/windowFactory.ts")).toMatch(/hardenWindow\(win,/);
+    const guards = read("electron/windowGuards.ts");
+    expect(guards).toMatch(/isExternalWebUrl\(url\)\) void shell\.openExternal/);
+    expect(guards).toMatch(/"will-navigate"/);
   });
 });
