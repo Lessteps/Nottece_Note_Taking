@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "../../core/errors.js";
 import { StudyErrorManager } from "../../core/studyErrorManager.js";
+import { copyTree } from "../../core/copyTree.js";
 import { AppState } from "../appState.js";
 import { studyApi } from "./study.js";
 
@@ -34,7 +35,7 @@ describe("studyApi", () => {
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_study_web_"));
-    fs.cpSync(MATH, path.join(tmpDir, "Matemáticas"), { recursive: true });
+    copyTree(MATH, path.join(tmpDir, "Matemáticas"));
     fs.writeFileSync(path.join(tmpDir, "Suelta.md"), "# nada\n", "utf-8");
 
     app = new AppState(tmpDir);
