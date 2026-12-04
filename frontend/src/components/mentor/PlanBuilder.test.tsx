@@ -398,6 +398,7 @@ describe("«Pedir cambios al plan»", () => {
     vi.spyOn(api, "mentorPlanGet").mockResolvedValue(getResult());
     const change = vi.spyOn(api, "mentorPlanChange").mockResolvedValue({ loading: false, applied: true, plan: planData, history: [entry()], entry: entry({ changed: ["P/A"] }) });
     await mountEl(<PlanWorkspace planId={PID} />);
+    await section("cambios");
     const box = host.querySelector("[data-testid=plan-changes]")!;
     const ta = box.querySelector<HTMLTextAreaElement>("textarea")!;
     // el cuadro tiene una etiqueta visible asociada y los ejemplos son chips clicables
@@ -421,6 +422,7 @@ describe("«Pedir cambios al plan»", () => {
     vi.spyOn(api, "mentorPlanChanges").mockResolvedValue([entry({ n: 1 }), entry({ n: 2, comment: "Más SQL", delta: { added: 5, removed: 3, moved: 0, deliverables: 1 } }), entry({ n: 3, comment: "hazlo bonito", status: "pending", source: "none", summary: "No pude aplicar este comentario: queda guardado como pendiente." })]);
     const undo = vi.spyOn(api, "mentorPlanChangeUndo").mockResolvedValue({ plan: planData, history: [] });
     await mountEl(<PlanWorkspace planId={PID} />);
+    await section("cambios");
     const items = [...host.querySelectorAll("[data-testid=change-entry]")];
     expect(items).toHaveLength(3);
     expect(items[0]!.textContent).toContain("hazlo bonito");
@@ -439,6 +441,7 @@ describe("«Pedir cambios al plan»", () => {
       .mockResolvedValueOnce({ loading: false, applied: true, plan: planData, history: [], entry: entry({ warnings: ["El cambio no cabe del todo: necesitas 90 h y hay 70 h de capacidad."], fixOptions: [fix] }) })
       .mockResolvedValueOnce({ loading: false, applied: true, plan: planData, history: [], entry: entry({ n: 2, comment: fix.label }) });
     await mountEl(<PlanWorkspace planId={PID} />);
+    await section("cambios");
     await type(host.querySelector<HTMLTextAreaElement>("[data-testid=plan-changes] textarea")!, "añade todo lo de tooling");
     await click(button("Aplicar cambios"));
     expect(host.querySelector("[data-testid=change-notice]")!.textContent).toContain("no cabe del todo");
@@ -452,6 +455,7 @@ describe("«Pedir cambios al plan»", () => {
     const cancel = vi.spyOn(api, "mentorAiCancel").mockResolvedValue({ cancelled: true });
     const change = vi.spyOn(api, "mentorPlanChange").mockImplementation(() => new Promise(() => undefined));
     await mountEl(<PlanWorkspace planId={PID} />);
+    await section("cambios");
     await type(host.querySelector<HTMLTextAreaElement>("[data-testid=plan-changes] textarea")!, "hazlo más ligero");
     const apply = button("Aplicar cambios");
     await click(apply);

@@ -18,6 +18,8 @@ import { useApp } from "../../store/app";
 import { useNavState } from "../../store/navState";
 import { usePracticeDialog } from "../practice/PracticeProjectDialog";
 import { PracticeRow } from "./PracticeCard";
+import { clearPlanDataCache } from "./planShared";
+import { clearAreaPracticeCache } from "./PracticeCard";
 
 const START = "2026-10-05";
 const END = "2026-11-29";
@@ -63,6 +65,8 @@ beforeEach(() => {
   executeSpy.mockReset();
   host = document.createElement("div");
   document.body.appendChild(host);
+  clearPlanDataCache(); // each mount reads its own mocked plan, not the previous one
+  clearAreaPracticeCache();
   root = createRoot(host);
 });
 afterEach(() => {
@@ -219,6 +223,8 @@ describe("compatibilidad", () => {
     expect(host.querySelector("[data-testid=practice-general] [data-testid=practice-kata]")).toBeTruthy();
     expect(host.querySelector("[data-testid=practice-header]")!.textContent).not.toContain("áreas con katas propios");
     act(() => root.unmount());
+    clearPlanDataCache(); // each mount reads its own mocked plan, not the previous one
+    clearAreaPracticeCache();
     root = createRoot(host);
     vi.spyOn(api, "mentorAreaPractice").mockRejectedValue(new Error("no disponible"));
     await mountRow();

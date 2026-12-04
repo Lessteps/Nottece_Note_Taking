@@ -74,6 +74,11 @@ export interface AreaPracticeState {
 
 const areaPracticeInflight = new Map<string, Promise<MentorAreaPractice>>();
 let areaPracticeCache: { key: string; fn: typeof api.mentorAreaPractice; data: MentorAreaPractice } | null = null;
+/** Drops the cached area practice and pending reads (tests remount with a different API answer). */
+export function clearAreaPracticeCache(): void {
+  areaPracticeCache = null;
+  areaPracticeInflight.clear();
+}
 
 function fetchAreaPractice(planId: string, version: number, force = false): Promise<MentorAreaPractice> {
   const fn = api.mentorAreaPractice;

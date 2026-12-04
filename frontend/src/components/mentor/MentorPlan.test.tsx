@@ -175,7 +175,7 @@ describe("Mentor — sub-interfaz de un plan", () => {
   it("pide ese plan por su id", async () => {
     const get = vi.spyOn(api, "mentorPlanGet").mockResolvedValue(loaded());
     await mountEl(<PlanWorkspace planId={PID} />);
-    expect(get).toHaveBeenCalledWith(PID);
+    expect(get).toHaveBeenCalledWith(PID, { skipItems: true }); // the plan page drops the today-items payload it never shows
   });
 
   it("al desplegar muestra semanas, temas con estado y registro, metas requeridas y entregable", async () => {
@@ -515,11 +515,11 @@ describe("MentorModule: selector de plan", () => {
     useNavState.setState({ values: { [MODE_KEY]: "planeacion" } });
     await mountEl(<MentorModule />);
     // sin plan elegido y con planes, abre el que está en curso
-    expect(get).toHaveBeenLastCalledWith("p1");
+    expect(get).toHaveBeenLastCalledWith("p1", { skipItems: true });
     await openSelector();
     await click(host.querySelector("[data-testid=plan-option-p2]")!);
     expect(useNavState.getState().values["mentor.view"]).toBe("plan:p2");
-    expect(get).toHaveBeenLastCalledWith("p2");
+    expect(get).toHaveBeenLastCalledWith("p2", { skipItems: true });
     expect(host.querySelector("[data-testid=plan-props]")).toBeTruthy();
     expect(host.querySelector("[data-testid=mentor-plan-current]")!.textContent).toBe("Plan 2");
     // el plan guardado ya no existe: el plan en curso

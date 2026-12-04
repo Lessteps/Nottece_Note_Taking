@@ -23,6 +23,11 @@ export function navView(host: ParentNode, id: string): HTMLElement {
 }
 
 export async function gotoSection(host: ParentNode, id: string, click: (el: any) => Promise<unknown>): Promise<void> {
+  // «Preguntas y ajustes» mounts on first visit, so the test has to open it like a user would
+  if (id === "cambios") {
+    await click(navTab(host, "cambios"));
+    return;
+  }
   if (id === "fases") {
     await click(navTab(host, "general"));
     await click(navView(host, "mes"));
@@ -39,5 +44,21 @@ export async function gotoSection(host: ParentNode, id: string, click: (el: any)
   await click(navTab(host, "general"));
   const tab = id === "temas" || id === "catalogo" || id === "areas" ? "area" : "detalles";
   await click(pageTabButton(host, tab));
-  if (id === "areas") host.querySelector("[data-testid=plan-areas-detail]")?.setAttribute("open", "");
+  if (id === "areas") await openDetails(host, "plan-areas-detail", click);
+  if (id === "temas") await openDetails(host, "plan-weeks-by-area", click);
+}
+
+/**
+ * Opens a closed `<details>`: its content mounts on the toggle event, not on the attribute. jsdom queues that event as a later task,
+ * outside the caller's act(), so it is fired here synchronously through `click` (which wraps the dispatch in act).
+ */
+export async function openDetails(host: ParentNode, testId: string, click: (el: any) => Promise<unknown>): Promise<void> {
+  const details = host.querySelector<HTMLDetailsElement>(`[data-testid=${testId}]`);
+  if (!details || details.open) return;
+  await click({
+    dispatchEvent: () => {
+      details.open = true;
+      return details.dispatchEvent(new Event("toggle"));
+    },
+  });
 }

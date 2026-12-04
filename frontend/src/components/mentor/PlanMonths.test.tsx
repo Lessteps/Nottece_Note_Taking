@@ -17,7 +17,7 @@ import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { planSectionKey } from "./planShared";
 import { MODE_KEY } from "./mentorNav";
-import { gotoSection } from "./mentorTestNav";
+import { gotoSection, openDetails } from "./mentorTestNav";
 
 const ui = vi.hoisted(() => ({ askText: vi.fn(), confirmAction: vi.fn() }));
 vi.mock("../ui", async (orig) => ({ ...(await orig<typeof import("../ui")>()), askText: ui.askText, confirmAction: ui.confirmAction }));
@@ -86,6 +86,8 @@ const open = async (section = "") => {
   if (section === "fases") useNavState.setState((st) => ({ values: { ...st.values, [`mentor.planTab.${PID}`]: "agenda", [`mentor.agendaView.${PID}`]: "mes" } }));
   else if (section) useNavState.setState((st) => ({ values: { ...st.values, [planSectionKey(PID)]: section } }));
   await mountEl(<PlanWorkspace planId={PID} />);
+  // the areas list lives in a <details> that mounts its content when opened
+  if (section === "areas") await openDetails(host, "plan-areas-detail", click);
 };
 
 beforeEach(() => {
