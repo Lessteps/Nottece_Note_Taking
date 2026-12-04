@@ -17,6 +17,10 @@ const segment = (s: string) => {
   if (!/^[a-zA-Z0-9_-]+$/.test(s)) throw new Error("Identificador de proyecto inválido");
   return s;
 };
+// La raíz en su forma nativa (en Windows, sin nombres cortos 8.3): el repositorio vinculado se guarda así y las rutas relativas deben salir de la misma base.
+const nativeRoot = (root: string): string => {
+  try { return fs.realpathSync.native(path.resolve(root)); } catch { return path.resolve(root); }
+};
 const bindingPath = (root: string, noteId: string) => path.join(root, ".notevault", "mentor", "kata-project-bindings", `${key(noteId)}.json`);
 function safeDir(base: string, parts: string[]): string {
   let dir = fs.realpathSync(base);
@@ -44,8 +48,8 @@ export function bindDailyProject(root: string, ppDir: string, input: { planId: s
     const previous = JSON.parse(fs.readFileSync(previousFile, "utf8")) as Binding;
     if (previous.planId === input.planId && previous.notePath === input.notePath && previous.area === area && previous.day === input.day) {
       const expectedParent = path.join(fs.realpathSync(ppDir), "projects", "daily-practice", segment(input.planId));
-      const existingRepo = path.resolve(root, previous.repo);
-      if ((selectedRepo ? existingRepo === selectedRepo : path.dirname(existingRepo) === expectedParent) && fs.existsSync(path.join(existingRepo, ".git"))) return path.relative(root, existingRepo).split(path.sep).join("/");
+      const existingRepo = path.resolve(nativeRoot(root), previous.repo);
+      if ((selectedRepo ? existingRepo === selectedRepo : path.dirname(existingRepo) === expectedParent) && fs.existsSync(path.join(existingRepo, ".git"))) return path.relative(nativeRoot(root), existingRepo).split(path.sep).join("/");
     }
   }
   if (!Number.isSafeInteger(input.day) || input.day < 1) throw new Error("Kata inválido");
@@ -61,11 +65,11 @@ export function bindDailyProject(root: string, ppDir: string, input: { planId: s
   if (!sourceRel || sourceRel.startsWith("..") || path.isAbsolute(sourceRel)) throw new Error("Kata fuera de la vault");
   const exercise = parseExercise(fs.readFileSync(source, "utf8"), input.notePath);
   writeNew(path.join(kata, "Enunciado.md"), `# ${exercise.title}\n\n${exercise.statement}\n`);
-  const binding: Binding = { repo: path.relative(root, repo), planId: input.planId, area, day: input.day, notePath: input.notePath, monthTitle: input.monthTitle };
+  const binding: Binding = { repo: path.relative(nativeRoot(root), repo), planId: input.planId, area, day: input.day, notePath: input.notePath, monthTitle: input.monthTitle };
   const file = bindingPath(root, input.noteId);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(binding, null, 2) + "\n");
-  return path.relative(root, repo).split(path.sep).join("/");
+  return path.relative(nativeRoot(root), repo).split(path.sep).join("/");
 }
 
 /** Guard direct note access as well as the plan's open action, without affecting normal exercises. */
@@ -95,8 +99,8 @@ export function saveDailyProjectAnswer(root: string, noteId: string, notePath: s
   if (!fs.existsSync(file)) return;
   const b = JSON.parse(fs.readFileSync(file, "utf8")) as Binding;
   if (b.notePath !== notePath || !Number.isSafeInteger(b.day) || b.day < 1) return;
-  const repo = path.resolve(root, b.repo);
-  const rel = path.relative(path.resolve(root), repo);
+  const repo = path.resolve(nativeRoot(root), b.repo);
+  const rel = path.relative(nativeRoot(root), repo);
   const plan = new PlanStore(root).load(b.planId);
   const foundation = plan ? dailyFoundationStatus(root, plan) : null;
   if (foundation?.required) {
