@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { StudyErrorManager } from "../studyErrorManager.js";
 import { StudySRSManager } from "../studySrsManager.js";
 import { VaultManager } from "../vaultManager.js";
+import { copyTree } from "../copyTree.js";
 import { WorkspaceManager } from "../workspaceManager.js";
 import { attemptKey } from "./attempts.js";
 import { indexCards, loadCard, parseCards } from "./cards.js";
@@ -182,7 +183,7 @@ describe("LedgerStore and Recommender Vault tests", () => {
   function copyMath(): void {
     const src = path.join(KB, "Matemáticas");
     const dst = path.join(vaultDir, "Matemáticas");
-    fs.cpSync(src, dst, { recursive: true });
+    copyTree(src, dst);
   }
 
   function scan() {
@@ -364,7 +365,7 @@ describe("Cards and StudyArea tests", () => {
   function copyMath(): void {
     const src = path.join(KB, "Matemáticas");
     const dst = path.join(vaultDir, "Matemáticas");
-    fs.cpSync(src, dst, { recursive: true });
+    copyTree(src, dst);
   }
 
   function scan() {
