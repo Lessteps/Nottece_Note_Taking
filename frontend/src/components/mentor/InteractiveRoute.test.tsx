@@ -4,8 +4,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { InteractiveRoute } from "./InteractiveRoute";
 import type { BoardRow } from "./PlanBoard";
-import { openTopic, openTopicNote } from "./openTopic";
-vi.mock("./openTopic", () => ({ openTopic: vi.fn(), openTopicNote: vi.fn() }));
+import { openTopic, openTopicCanvas, openTopicNote } from "./openTopic";
+vi.mock("./openTopic", () => ({ openTopic: vi.fn(), openTopicCanvas: vi.fn(), openTopicNote: vi.fn() }));
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => { vi.clearAllMocks(); document.body.innerHTML = ""; });
 const row = (folder: string, over: Partial<BoardRow> = {}): BoardRow => ({ folder, title: folder, week: 1, state: "sin_tratar", done: false, exercises: 0, ...over });
@@ -17,9 +17,10 @@ it("presenta el progreso real, permite elegir estaciones y abre teoría y práct
   expect([...host.querySelectorAll('[data-testid="route-node"]')].map((n) => n.getAttribute("data-state"))).toEqual(["done", "current", "locked"]);
   expect(host.querySelector('[data-testid="route-selected"]')!.textContent).toContain("Dos");
   const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(name))!;
-  await act(async () => { button("Ver teoría").click(); button("Practicar").click(); });
-  expect(openTopicNote).toHaveBeenCalledWith("Dos"); expect(openTopic).toHaveBeenCalledWith("Dos");
+  await act(async () => { button("Ver teoría").click(); button("Ver canvas explicativo").click(); button("Practicar").click(); });
+  expect(openTopicNote).toHaveBeenCalledWith("Dos"); expect(openTopicCanvas).toHaveBeenCalledWith("Dos"); expect(openTopic).toHaveBeenCalledWith("Dos");
   await act(async () => { (host.querySelectorAll('[data-testid="route-node"] button')[2] as HTMLButtonElement).click(); });
+  expect(button("Ver canvas explicativo").disabled).toBe(true);
   expect(button("Practicar").disabled).toBe(true);
   await act(async () => { button("Ruta informativa").click(); }); expect(back).toHaveBeenCalledOnce();
   act(() => root.unmount()); host.remove();
@@ -118,20 +119,24 @@ it("distingue visualmente temas «Solo teoría» (sin .practica) de temas realme
   expect(summary).toContain("1 solo teoría");
 
   const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(name)) as HTMLButtonElement;
-  // Estación 1 seleccionada inicialmente (Solo teoría): puede abrir teoría, pero Practicar está desactivado
+  // Estación 1 seleccionada inicialmente (Solo teoría): puede abrir teoría y canvas, pero Practicar está desactivado
   expect(button("Ver teoría").disabled).toBe(false);
+  expect(button("Ver canvas explicativo").disabled).toBe(false);
   expect(button("Practicar").disabled).toBe(true);
-  await act(async () => { button("Ver teoría").click(); });
+  await act(async () => { button("Ver teoría").click(); button("Ver canvas explicativo").click(); });
   expect(openTopicNote).toHaveBeenCalledWith("Con teoría solamente");
+  expect(openTopicCanvas).toHaveBeenCalledWith("Con teoría solamente");
 
-  // Estación 2 (Sin archivos): ambos desactivados
+  // Estación 2 (Sin archivos): todos desactivados
   await act(async () => { (nodes[1]!.querySelector("button") as HTMLButtonElement).click(); });
   expect(button("Ver teoría").disabled).toBe(true);
+  expect(button("Ver canvas explicativo").disabled).toBe(true);
   expect(button("Practicar").disabled).toBe(true);
 
-  // Estación 3 (Solo práctica): puede practicar, Ver teoría desactivado
+  // Estación 3 (Solo práctica): puede practicar y abrir canvas, Ver teoría desactivado
   await act(async () => { (nodes[2]!.querySelector("button") as HTMLButtonElement).click(); });
   expect(button("Ver teoría").disabled).toBe(true);
+  expect(button("Ver canvas explicativo").disabled).toBe(false);
   expect(button("Practicar").disabled).toBe(false);
 
   act(() => root.unmount()); host.remove();

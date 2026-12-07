@@ -1,7 +1,7 @@
-import { BookOpen, Check, X, Dumbbell, Flag, Lock, Star, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
+import { BookOpen, Check, X, Dumbbell, Flag, Lock, Network, Star, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardRow } from "./PlanBoard";
-import { openTopic, openTopicNote } from "./openTopic";
+import { openTopic, openTopicCanvas, openTopicNote } from "./openTopic";
 import { cn } from "../ui";
 import { useModuleVisible } from "../ModuleHost";
 import { useRouteReview } from "../../store/routeReview";
@@ -264,6 +264,7 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
   const selectedPracticeOnly = !!selected && selected.found !== false && selected.hasTheory === false && selected.hasPractice === true;
   const selectedLocked = !!selected?.unlockOn;
   const canOpenTheory = !!selected && (reviewMode || (!selectedLocked && !selectedMissing && !selectedPracticeOnly));
+  const canOpenCanvas = !!selected && (reviewMode || (!selectedLocked && !selectedMissing));
   const canOpenPractice = !!selected && (reviewMode || (!selectedLocked && !selectedMissing && !selectedTheoryOnly));
 
   return (
@@ -412,6 +413,7 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!canOpenTheory} title={selectedPracticeOnly ? "Falta crear la nota de teoría (.md) de este tema" : undefined} onClick={() => void openTopicNote(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line-strong px-4 text-[13px] font-semibold text-text hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"><BookOpen size={16} aria-hidden /> Ver teoría</button>
+            <button type="button" disabled={!canOpenCanvas} title={selectedMissing ? "Todavía no tiene archivos en la bóveda" : "Abrir el mapa conceptual (.canvas) de este tema"} onClick={() => void openTopicCanvas(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line-strong px-4 text-[13px] font-semibold text-text hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"><Network size={16} aria-hidden /> Ver canvas explicativo</button>
             <button type="button" disabled={!canOpenPractice} title={selectedTheoryOnly ? "Falta crear el archivo de práctica (.practica) de este tema" : undefined} onClick={() => void openTopic(selected.folder)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"><Dumbbell size={16} aria-hidden /> Practicar</button>
           </div>
         </section>}
