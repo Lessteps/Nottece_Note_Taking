@@ -263,6 +263,21 @@ function useVaultContentListener(): void {
   }, []);
 }
 
+function VaultMigrationNotice() {
+  const conflicts = useApp((s) => s.info?.vault_migration_conflicts);
+  if (!conflicts?.length) return null;
+
+  return (
+    <details className="flex-none border-b border-warn/30 bg-warn-soft px-3 py-2 text-xs text-text">
+      <summary className="cursor-pointer font-semibold text-warn">Conflictos de migración de la bóveda</summary>
+      <p className="mt-1">Estas entradas no se migraron y siguen en su ubicación original. No se sobrescribieron los archivos de destino. Revisa las rutas en tu carpeta de la bóveda.</p>
+      <ul className="mt-1 max-h-32 overflow-auto break-all font-mono" tabIndex={0} aria-label="Rutas conservadas">
+        {conflicts.map((rel) => <li key={rel}>{rel}</li>)}
+      </ul>
+    </details>
+  );
+}
+
 export function App() {
   const init = useApp((s) => s.init);
   // The view to show is driven by the active tab's module id.
@@ -289,6 +304,7 @@ export function App() {
   return (
     <div className="flex h-full flex-col">
       <TopBar />
+      <VaultMigrationNotice />
       <div
         className="relative flex min-h-0 flex-1"
         // Arrastrar una pestaña fuera de la barra también divide: soltarla aquí
