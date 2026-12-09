@@ -27,6 +27,7 @@ import { skillsManagerApi } from "./modules/skillsManager.js";
 import { mentorAreasOverviewApi } from "./modules/mentorAreasOverview.js";
 import { notesApi } from "./modules/notes.js";
 import { notesExtrasApi } from "./modules/notes_extras.js";
+import { optionalModulesApi } from "./modules/optionalModules.js";
 import { nutritionApi } from "./modules/nutrition.js";
 import { nutritionCoachApi } from "./modules/nutritionCoach.js";
 import { ppApi } from "./modules/pp.js";
@@ -60,6 +61,7 @@ export function buildRegistry(app: AppState): Registry {
     ...codeDebugApi(app),
     ...ppApi(app),
     ...notesExtrasApi(app),
+    ...optionalModulesApi(app),
     ...vaultsApi(app),
     ...webApi(app),
     ...habitsApi(app),

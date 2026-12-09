@@ -43,6 +43,7 @@ export function appApi(app: AppState) {
         api_version: API_VERSION,
         vault_name: app.vault.vaultRoot.split(/[\\/]/).filter(Boolean).pop() ?? "",
         vault_path: app.root,
+        vault_migration_conflicts: app.vault.migrationConflicts,
         theme: AppConfig.get_theme(),
         rendering: AppConfig.get_rendering(),
         sandbox: !!process.env.NV_E2E_HOME && !process.env.NV_E2E_SUPPORT,
