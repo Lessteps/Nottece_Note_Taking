@@ -486,20 +486,21 @@ export class VaultManager {
     return null;
   }
 
-  createNote(title: string, folder?: string | null): Note {
+  createNote(title: string, folder?: string | null, initialMarkdown?: string): Note {
     const parent = folder ? path.resolve(folder) : this.vaultRoot;
     fs.mkdirSync(parent, { recursive: true });
     const safeTitle = title.replace(/[\\/:*?"<>|]/g, "_").replace(/^\.+/, "_");
-    let candidate = path.join(parent, `${safeTitle}.md`);
-    let counter = 1;
-    while (fs.existsSync(candidate)) {
-      candidate = path.join(parent, `${safeTitle} ${counter}.md`);
-      counter++;
-    }
     const now = formatDate(new Date(), "%Y-%m-%d");
-    const content = `---\ntitle: ${title}\ndate: ${now}\ntags: []\n---\n\n# ${title}\n\n`;
-    fs.writeFileSync(candidate, content, "utf-8");
-    return new Note(candidate, this.vaultRoot);
+    const content = initialMarkdown ?? `---\ntitle: ${title}\ndate: ${now}\ntags: []\n---\n\n# ${title}\n\n`;
+    for (let suffix = 0; ; suffix++) {
+      const candidate = path.join(parent, `${safeTitle}${suffix ? ` ${suffix}` : ""}.md`);
+      try {
+        fs.writeFileSync(candidate, content, { encoding: "utf-8", flag: "wx" });
+        return new Note(candidate, this.vaultRoot);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
   }
 
   createFolder(name: string, parent?: string | null): string {

@@ -3,3 +3,6 @@
 
 # Golden fixtures must keep exact LF line endings across all platforms
 frontend/src/core/__golden__/** eol=lf
+
+# Official module packages are verified byte-for-byte against the catalog.
+module-packages/*.nvmodule eol=lf

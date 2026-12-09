@@ -15,6 +15,7 @@ import { DialogHost, MenuHost } from "./components/ui";
 import { SupportNotice } from "./components/SupportNotice";
 import { VaultDialog } from "./components/VaultDialog";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
+import { OptionalModulesDialog } from "./components/settings/OptionalModulesSection";
 import { PomodoroTicker } from "./components/mentor/AreaSession";
 import { PomodoroAssessmentModal } from "./components/mentor/PomodoroAssessmentModal";
 import { AiSettingsDialog } from "./components/notes/AssistantPanel";
@@ -365,6 +366,7 @@ export function App() {
       <ReviewCalendar />
       <VaultDialog />
       <SettingsDialog />
+      <OptionalModulesDialog />
       <PomodoroTicker />
       <PomodoroAssessmentModal />
       <AiSettingsDialog />

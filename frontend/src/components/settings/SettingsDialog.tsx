@@ -10,6 +10,7 @@ import { applyRenderingSettings, useApp } from "../../store/app";
 import { useRouteReview } from "../../store/routeReview";
 import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
+import { useOptionalModulesDialog } from "./OptionalModulesSection";
 
 export const useSettingsDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
   open: false,
@@ -117,6 +118,13 @@ export function SettingsDialog() {
         <GhostButton onClick={() => setOpen(false)}>Cerrar</GhostButton>
       </>}>
       <div className="space-y-6">
+        <section className="space-y-3" aria-label="Módulos">
+          <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Módulos</h2>
+          <GhostButton onClick={() => {
+            setOpen(false);
+            useOptionalModulesDialog.getState().set(true);
+          }}>Gestionar módulos</GhostButton>
+        </section>
         <section className="space-y-3" aria-label="Modo editor de rutas">
           <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Revisión de rutas</h2>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3">
