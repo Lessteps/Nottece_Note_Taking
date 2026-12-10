@@ -149,12 +149,14 @@ const PORT_POS: Record<Side, string> = {
 };
 
 export const CanvasNodeView = memo(function CanvasNodeView({
-  node, selected, editing, onEditDone, boxed,
+  node, selected, editing, onEditDone, boxed, showPorts,
 }: {
   node: CNode;
   selected: boolean;
   /** The selection came from a selection box: a drawing then shows its box as well (a click shows the stroke itself). */
   boxed?: boolean;
+  /** Keep connection ports visible (e.g. while the Connect tool or a connection drag is active). */
+  showPorts?: boolean;
   editing: boolean;
   onEditDone: (id: string, text: string | null) => void;
 }) {
@@ -191,7 +193,7 @@ export const CanvasNodeView = memo(function CanvasNodeView({
               className="min-w-0 bg-transparent outline-none" />
             : <span className="truncate">{node.label || "Grupo"}</span>}
         </div>
-        <Handles selected={selected} />
+        <Handles selected={selected} showPorts={showPorts} />
       </div>
     );
   }
@@ -232,7 +234,7 @@ export const CanvasNodeView = memo(function CanvasNodeView({
         <div className="absolute inset-0 grid place-items-center px-4 text-center text-[13px] font-medium text-text">
           {editing ? <TextEditor value={node.text ?? ""} onDone={done} className="text-center" /> : node.text}
         </div>
-        <Handles selected={selected} />
+        <Handles selected={selected} showPorts={showPorts} />
       </div>
     );
   }
@@ -241,26 +243,28 @@ export const CanvasNodeView = memo(function CanvasNodeView({
     <div
       data-node-id={node.id}
       className={cn(
-        "absolute flex flex-col overflow-hidden rounded-xl shadow-sm",
+        "absolute rounded-xl shadow-sm",
         selected && "ring-2 ring-accent ring-offset-1 ring-offset-surface",
       )}
       style={{ ...style, borderColor: col, background: tint }}
     >
-      {node.type === "text" && (editing
-        ? <CardEditor value={node.text ?? ""} onDone={done} />
-        : (
-          <div className="nv-prose nv-inline h-full px-3 py-2 text-[13.5px]"
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(node.text ?? "") }} />
-        ))}
-      {node.type === "file" && <FileBody node={node} />}
-      {node.type === "link" && (
-        <div className="flex h-full flex-col justify-center gap-1 px-3">
-          <span className="flex items-center gap-1.5 text-[12px] font-semibold text-accent-text"><Globe size={14} /> Enlace web</span>
-          <span className="break-all text-[12px] text-dim">{node.url}</span>
-          <span className="text-[10.5px] text-faint">doble clic para abrir en el navegador</span>
-        </div>
-      )}
-      <Handles selected={selected} />
+      <div className="flex h-full w-full flex-col overflow-hidden rounded-[inherit]">
+        {node.type === "text" && (editing
+          ? <CardEditor value={node.text ?? ""} onDone={done} />
+          : (
+            <div className="nv-prose nv-inline h-full px-3 py-2 text-[13.5px]"
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(node.text ?? "") }} />
+          ))}
+        {node.type === "file" && <FileBody node={node} />}
+        {node.type === "link" && (
+          <div className="flex h-full flex-col justify-center gap-1 px-3">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold text-accent-text"><Globe size={14} /> Enlace web</span>
+            <span className="break-all text-[12px] text-dim">{node.url}</span>
+            <span className="text-[10.5px] text-faint">doble clic para abrir en el navegador</span>
+          </div>
+        )}
+      </div>
+      <Handles selected={selected} showPorts={showPorts} />
     </div>
   );
 });
@@ -277,7 +281,7 @@ const RESIZE_HANDLES = [
 ];
 
 /** Ports to drag connections from, and the 8 resize handles. */
-function Handles({ selected, noPorts }: { selected: boolean; noPorts?: boolean }) {
+function Handles({ selected, noPorts, showPorts }: { selected: boolean; noPorts?: boolean; showPorts?: boolean }) {
   return (
     <>
       {!noPorts && SIDES.map((s) => (
@@ -287,7 +291,7 @@ function Handles({ selected, noPorts }: { selected: boolean; noPorts?: boolean }
           title="Arrastra para conectar"
           className={cn(
             "nv-port pointer-events-auto absolute z-20 h-3.5 w-3.5 cursor-pointer rounded-full border-2 border-accent bg-card",
-            PORT_POS[s], selected ? "opacity-100" : "opacity-0",
+            PORT_POS[s], (selected || showPorts) ? "opacity-100" : "opacity-0",
           )}
         />
       ))}

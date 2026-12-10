@@ -25,6 +25,15 @@ export interface CNode {
   nv?: { shape?: string; strokes?: Stroke[]; [k: string]: unknown };
 }
 
+export type EdgeRouting = "bezier" | "straight" | "orthogonal" | "smoothstep";
+
+export const EDGE_ROUTINGS: Array<{ id: EdgeRouting; label: string }> = [
+  { id: "bezier", label: "Curva" },
+  { id: "straight", label: "Recta" },
+  { id: "orthogonal", label: "Ortogonal" },
+  { id: "smoothstep", label: "Ortogonal suave" },
+];
+
 export interface CEdge {
   id: string;
   fromNode: string;
@@ -35,7 +44,12 @@ export interface CEdge {
   toEnd?: "none" | "arrow";
   color?: string;
   label?: string;
-  nv?: { style?: "solid" | "dashed" | "dotted"; [k: string]: unknown };
+  nv?: { style?: "solid" | "dashed" | "dotted"; routing?: EdgeRouting; [k: string]: unknown };
+}
+
+export function edgeRouting(edge: { nv?: Record<string, unknown> }): EdgeRouting {
+  const r = edge.nv?.routing;
+  return r === "straight" || r === "orthogonal" || r === "smoothstep" ? r : "bezier";
 }
 
 export interface CanvasDoc {
@@ -417,10 +431,196 @@ export const RESIZE_CURSOR: Record<ResizeHandle, string> = {
   ne: "cursor-nesw-resize", sw: "cursor-nesw-resize", nw: "cursor-nwse-resize", se: "cursor-nwse-resize",
 };
 
-/** A cubic curve leaving each node straight out of its side. */
-export function edgePath(a: Rect, as: Side, b: Rect, bs: Side, at = 0.5, bt = 0.5): { d: string; mid: [number, number] } {
+function simplifyPolyline(pts: Array<[number, number]>): Array<[number, number]> {
+  const dedup: Array<[number, number]> = [];
+  for (const p of pts) {
+    const prev = dedup[dedup.length - 1];
+    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.5) dedup.push(p);
+  }
+  if (dedup.length <= 2) return dedup;
+  const out: Array<[number, number]> = [dedup[0]!];
+  for (let i = 1; i < dedup.length - 1; i++) {
+    const a = out[out.length - 1]!;
+    const b = dedup[i]!;
+    const c = dedup[i + 1]!;
+    const collinearX = Math.abs(a[0] - b[0]) < 0.5 && Math.abs(b[0] - c[0]) < 0.5;
+    const collinearY = Math.abs(a[1] - b[1]) < 0.5 && Math.abs(b[1] - c[1]) < 0.5;
+    if (!collinearX && !collinearY) out.push(b);
+  }
+  out.push(dedup[dedup.length - 1]!);
+  return out;
+}
+
+function polylineMidpoint(pts: Array<[number, number]>): [number, number] {
+  if (pts.length === 0) return [0, 0];
+  if (pts.length === 1) return pts[0]!;
+  let total = 0;
+  const segs: number[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const len = Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+    segs.push(len);
+    total += len;
+  }
+  if (total < 1e-6) return pts[0]!;
+  let target = total / 2;
+  for (let i = 0; i < segs.length; i++) {
+    const len = segs[i]!;
+    if (target <= len || i === segs.length - 1) {
+      const ratio = len > 1e-6 ? target / len : 0;
+      const p0 = pts[i]!;
+      const p1 = pts[i + 1]!;
+      return [p0[0] + (p1[0] - p0[0]) * ratio, p0[1] + (p1[1] - p0[1]) * ratio];
+    }
+    target -= len;
+  }
+  return pts[pts.length - 1]!;
+}
+
+function orthogonalPoints(a: Rect, as: Side, b: Rect, bs: Side, at: number, bt: number): Array<[number, number]> {
+  const p1 = portPoint(a, as, at);
+  const p2 = portPoint(b, bs, bt);
+  const [x1, y1] = p1;
+  const [x2, y2] = p2;
+  const n1 = NORMAL[as];
+  const n2 = NORMAL[bs];
+  const stub = 24;
+  const s1: [number, number] = [x1 + n1[0] * stub, y1 + n1[1] * stub];
+  const s2: [number, number] = [x2 + n2[0] * stub, y2 + n2[1] * stub];
+  const h1 = as === "left" || as === "right";
+  const h2 = bs === "left" || bs === "right";
+
+  let pts: Array<[number, number]>;
+  if (h1 && h2) {
+    if (as === bs) {
+      const mx = as === "right" ? Math.max(s1[0], s2[0]) : Math.min(s1[0], s2[0]);
+      pts = [p1, [mx, y1], [mx, y2], p2];
+    } else if ((as === "right" && s1[0] <= s2[0]) || (as === "left" && s1[0] >= s2[0])) {
+      const mx = (x1 + x2) / 2;
+      pts = [p1, [mx, y1], [mx, y2], p2];
+    } else {
+      let my: number;
+      if (a.y + a.height + 8 <= b.y) my = (a.y + a.height + b.y) / 2;
+      else if (b.y + b.height + 8 <= a.y) my = (b.y + b.height + a.y) / 2;
+      else {
+        const topY = Math.min(a.y, b.y) - stub;
+        const botY = Math.max(a.y + a.height, b.y + b.height) + stub;
+        const avgY = (y1 + y2) / 2;
+        my = Math.abs(avgY - topY) <= Math.abs(botY - avgY) ? topY : botY;
+      }
+      pts = [p1, s1, [s1[0], my], [s2[0], my], s2, p2];
+    }
+  } else if (!h1 && !h2) {
+    if (as === bs) {
+      const my = as === "bottom" ? Math.max(s1[1], s2[1]) : Math.min(s1[1], s2[1]);
+      pts = [p1, [x1, my], [x2, my], p2];
+    } else if ((as === "bottom" && s1[1] <= s2[1]) || (as === "top" && s1[1] >= s2[1])) {
+      const my = (y1 + y2) / 2;
+      pts = [p1, [x1, my], [x2, my], p2];
+    } else {
+      let mx: number;
+      if (a.x + a.width + 8 <= b.x) mx = (a.x + a.width + b.x) / 2;
+      else if (b.x + b.width + 8 <= a.x) mx = (b.x + b.width + a.x) / 2;
+      else {
+        const leftX = Math.min(a.x, b.x) - stub;
+        const rightX = Math.max(a.x + a.width, b.x + b.width) + stub;
+        const avgX = (x1 + x2) / 2;
+        mx = Math.abs(avgX - leftX) <= Math.abs(rightX - avgX) ? leftX : rightX;
+      }
+      pts = [p1, s1, [mx, s1[1]], [mx, s2[1]], s2, p2];
+    }
+  } else if (h1 && !h2) {
+    if ((x2 - x1) * n1[0] >= stub && (y1 - y2) * n2[1] >= stub) {
+      pts = [p1, [x2, y1], p2];
+    } else if ((s2[0] - s1[0]) * n1[0] >= 0) {
+      pts = [p1, s1, [s2[0], s1[1]], s2, p2];
+    } else {
+      pts = [p1, s1, [s1[0], s2[1]], s2, p2];
+    }
+  } else {
+    if ((y2 - y1) * n1[1] >= stub && (x1 - x2) * n2[0] >= stub) {
+      pts = [p1, [x1, y2], p2];
+    } else if ((s2[1] - s1[1]) * n1[1] >= 0) {
+      pts = [p1, s1, [s1[0], s2[1]], s2, p2];
+    } else {
+      pts = [p1, s1, [s2[0], s1[1]], s2, p2];
+    }
+  }
+  return simplifyPolyline(pts);
+}
+
+function polylineSvgPath(pts: Array<[number, number]>, radius = 0): string {
+  if (pts.length === 0) return "";
+  if (pts.length === 1) return `M${pts[0]![0]},${pts[0]![1]}`;
+  if (radius <= 0 || pts.length === 2) {
+    return `M${pts[0]![0]},${pts[0]![1]} ${pts.slice(1).map((p) => `L${p[0]},${p[1]}`).join(" ")}`;
+  }
+  const parts: string[] = [`M${pts[0]![0]},${pts[0]![1]}`];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1]!;
+    const cur = pts[i]!;
+    const next = pts[i + 1]!;
+    const d1x = prev[0] - cur[0];
+    const d1y = prev[1] - cur[1];
+    const d2x = next[0] - cur[0];
+    const d2y = next[1] - cur[1];
+    const l1 = Math.hypot(d1x, d1y);
+    const l2 = Math.hypot(d2x, d2y);
+    const r = Math.min(radius, l1 / 2, l2 / 2);
+    if (r < 0.5) {
+      parts.push(`L${cur[0]},${cur[1]}`);
+      continue;
+    }
+    const pBeforeX = cur[0] + (d1x / l1) * r;
+    const pBeforeY = cur[1] + (d1y / l1) * r;
+    const pAfterX = cur[0] + (d2x / l2) * r;
+    const pAfterY = cur[1] + (d2y / l2) * r;
+    parts.push(`L${pBeforeX},${pBeforeY} Q${cur[0]},${cur[1]} ${pAfterX},${pAfterY}`);
+  }
+  const last = pts[pts.length - 1]!;
+  parts.push(`L${last[0]},${last[1]}`);
+  return parts.join(" ");
+}
+
+/** SVG path for an edge between two nodes, supporting bezier, straight, orthogonal and rounded-orthogonal routing. */
+export function edgePath(
+  a: Rect,
+  as: Side,
+  b: Rect,
+  bs: Side,
+  at = 0.5,
+  bt = 0.5,
+  routing: EdgeRouting = "bezier",
+): { d: string; mid: [number, number]; startDir: [number, number]; endDir: [number, number] } {
   const [x1, y1] = portPoint(a, as, at);
   const [x2, y2] = portPoint(b, bs, bt);
+  const inwardStart: [number, number] = [-NORMAL[as][0], -NORMAL[as][1]];
+  const inwardEnd: [number, number] = [-NORMAL[bs][0], -NORMAL[bs][1]];
+
+  if (routing === "straight") {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    const endDir: [number, number] = len > 1e-6 ? [dx / len, dy / len] : inwardEnd;
+    const startDir: [number, number] = len > 1e-6 ? [-dx / len, -dy / len] : inwardStart;
+    return {
+      d: `M${x1},${y1} L${x2},${y2}`,
+      mid: [(x1 + x2) / 2, (y1 + y2) / 2],
+      startDir,
+      endDir,
+    };
+  }
+
+  if (routing === "orthogonal" || routing === "smoothstep") {
+    const pts = orthogonalPoints(a, as, b, bs, at, bt);
+    const d = polylineSvgPath(pts, routing === "smoothstep" ? 12 : 0);
+    return {
+      d,
+      mid: polylineMidpoint(pts),
+      startDir: inwardStart,
+      endDir: inwardEnd,
+    };
+  }
+
   const k = Math.max(40, Math.min(200, Math.hypot(x2 - x1, y2 - y1) / 2));
   const c1: [number, number] = [x1 + NORMAL[as][0] * k, y1 + NORMAL[as][1] * k];
   const c2: [number, number] = [x2 + NORMAL[bs][0] * k, y2 + NORMAL[bs][1] * k];
@@ -429,7 +629,12 @@ export function edgePath(a: Rect, as: Side, b: Rect, bs: Side, at = 0.5, bt = 0.
     (x1 + 3 * c1[0] + 3 * c2[0] + x2) / 8,
     (y1 + 3 * c1[1] + 3 * c2[1] + y2) / 8,
   ];
-  return { d: `M${x1},${y1} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${x2},${y2}`, mid };
+  return {
+    d: `M${x1},${y1} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${x2},${y2}`,
+    mid,
+    startDir: inwardStart,
+    endDir: inwardEnd,
+  };
 }
 
 /** The side of `n` facing the point (x, y). */

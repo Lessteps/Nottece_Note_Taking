@@ -52,6 +52,7 @@ beforeEach(() => {
   raf = globalThis.requestAnimationFrame;
   // No automatic fit: the view stays at the origin and the coordinates of the test are the world's.
   globalThis.requestAnimationFrame = (() => 0) as unknown as typeof requestAnimationFrame;
+  localStorage.clear();
   useCanvas.setState({ path: "c.canvas", title: "c", doc: doc(), modified: 1, dirty: false, conflict: false, past: [], future: [] });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -194,6 +195,48 @@ describe("connecting", () => {
     const s = useCanvas.getState().doc;
     expect(s.nodes).toHaveLength(3);
     expect(s.edges[0]!.nv?.fromT).toBeCloseTo(0.15, 3);
+  });
+
+  it("card containers do not clip ports outside the border with overflow-hidden", () => {
+    const card = container.querySelector<HTMLElement>("[data-node-id=a]")!;
+    expect(card.className).not.toContain("overflow-hidden");
+    expect(card.firstElementChild!.className).toContain("overflow-hidden");
+  });
+
+  it("Connect tool (E) creates manual connections between cards and respects default routing", () => {
+    const key = (k: string) => act(() => { host().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: k })); });
+    key("e");
+    expect(cursor()).toContain("cursor-crosshair");
+    // Ports become visible in connect mode
+    expect(container.querySelector<HTMLElement>("[data-node-id=a] [data-port=right]")!.className).toContain("opacity-100");
+
+    // Pick orthogonal as default routing
+    const defaultRoutingSelect = container.querySelector<HTMLSelectElement>("[aria-label='Tipo de recorrido por defecto']")!;
+    expect(defaultRoutingSelect).toBeTruthy();
+    act(() => {
+      defaultRoutingSelect.value = "orthogonal";
+      defaultRoutingSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    // Drag from card A's body to card B's outline
+    drag([200, 150], [500, 150], { target: container.querySelector("[data-node-id=a]")! });
+    expect(edges()).toHaveLength(1);
+    expect(edges()[0]).toMatchObject({ fromNode: "a", toNode: "b", nv: { routing: "orthogonal" } });
+
+    // Change the selected edge's routing via SelectionBar
+    const edgeRoutingSelect = container.querySelector<HTMLSelectElement>("[aria-label='Tipo de recorrido']")!;
+    expect(edgeRoutingSelect.value).toBe("orthogonal");
+    act(() => {
+      edgeRoutingSelect.value = "straight";
+      edgeRoutingSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(edges()[0]!.nv?.routing).toBe("straight");
+    const edgePathEl = container.querySelector<SVGPathElement>("[data-edge-id]")!;
+    expect(edgePathEl.getAttribute("d")).toMatch(/^M[\d.,]+ L[\d.,]+$/);
+
+    // Pressing V exits connect mode
+    key("v");
+    expect(cursor()).not.toContain("cursor-crosshair");
   });
 });
 

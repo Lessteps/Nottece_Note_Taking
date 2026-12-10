@@ -2,15 +2,15 @@
 // .canvas files as the classic app (and Obsidian).
 
 import {
-  ArrowLeftRight, Diamond, FileText, Grid3x3, Image as ImageIcon, LayoutDashboard, Link2, Magnet, Maximize,
+  ArrowLeftRight, ArrowUpRight, Diamond, FileText, Grid3x3, Image as ImageIcon, LayoutDashboard, Link2, Magnet, Maximize,
   Minus, MousePointer2, PenLine, Plus, Redo2, SquareDashed, StickyNote, Trash2, Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../lib/bridge";
 import {
-  anchorExtras, borderHit, bounds, cloneNodes, colorOf, contains, drawingNode, edgePath, edgeT, GRID, gridBackgroundOffset, intersects,
+  anchorExtras, borderHit, bounds, cloneNodes, colorOf, contains, drawingNode, EDGE_ROUTINGS, edgePath, edgeRouting, edgeT, GRID, gridBackgroundOffset, intersects,
   nearestSide, newId, portPoint, PRESET_COLORS, pruneEdges, resizeHandleAt, resizeRect, RESIZE_CURSOR, resolveEdgeAnchors, SHAPES, snappedDelta, snapRect,
-  snapTo, type BorderHit, type CEdge, type CNode, type CanvasDoc, type Rect, type ResizeHandle, type Side,
+  snapTo, type BorderHit, type CEdge, type CNode, type CanvasDoc, type EdgeRouting, type Rect, type ResizeHandle, type Side,
 } from "../../lib/canvas";
 import { readClipboard } from "../../lib/clipboard";
 import { inViewport, visibleCanvas, visibleWorldRect } from "../../lib/canvasViewport";
@@ -63,6 +63,21 @@ export function CanvasView() {
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
   const [drawMode, setDrawMode] = useState(false);
+  const [connectMode, setConnectMode] = useState(false);
+  const [defaultRouting, setDefaultRouting] = useState<EdgeRouting>(() => {
+    const saved = localStorage.getItem("nv.canvas.routing");
+    return saved === "straight" || saved === "orthogonal" || saved === "smoothstep" ? saved : "bezier";
+  });
+  const selectRouting = (r: EdgeRouting) => {
+    setDefaultRouting(r);
+    localStorage.setItem("nv.canvas.routing", r);
+  };
+  const newEdgeNv = (fromT: number, toT: number): CEdge["nv"] | undefined => {
+    const anchors = anchorExtras(fromT, toT);
+    const routing = defaultRouting !== "bezier" ? { routing: defaultRouting } : undefined;
+    if (!anchors && !routing) return undefined;
+    return { ...anchors, ...routing };
+  };
   const [pen, setPen] = useState({ color: "5", width: 3 });
   const [snap, setSnap] = useState(() => localStorage.getItem("nv.canvas.snap") !== "0");
   const [showGrid, setShowGrid] = useState(() => localStorage.getItem("nv.canvas.grid") !== "0");
@@ -343,6 +358,38 @@ export function CanvasView() {
       startDrag(e, { kind: "draw", points: [[wx, wy]] });
       return;
     }
+    if (connectMode) {
+      const port = t.closest("[data-port]");
+      const portNodeEl = port?.closest("[data-node-id]");
+      if (port && portNodeEl) {
+        const fromId = portNodeEl.getAttribute("data-node-id")!;
+        startDrag(e, { kind: "connect", from: fromId, side: port.getAttribute("data-port") as Side, t: 0.5, ox: wx, oy: wy, x: wx, y: wy });
+        return;
+      }
+      const hit = hitBorder(wx, wy);
+      if (hit && editing !== hit.id) {
+        startDrag(e, { kind: "connect", from: hit.id, side: hit.side, t: hit.t, ox: wx, oy: wy, x: wx, y: wy });
+        return;
+      }
+      const cNodeEl = cardElOf(t);
+      if (cNodeEl) {
+        const fromId = cNodeEl.getAttribute("data-node-id")!;
+        const fromNode = byId.get(fromId);
+        if (fromNode && fromNode.type !== "nv-drawing" && editing !== fromId) {
+          startDrag(e, { kind: "connect", from: fromId, side: nearestSide(fromNode, wx, wy), t: 0.5, ox: wx, oy: wy, x: wx, y: wy });
+          return;
+        }
+      }
+      const edgeEl = t.closest("[data-edge-id]");
+      if (edgeEl) {
+        setSelEdge(edgeEl.getAttribute("data-edge-id"));
+        setSel(new Set());
+        return;
+      }
+      setSelEdge(null);
+      setSel(new Set());
+      return;
+    }
     const edgeEl = t.closest("[data-edge-id]");
     if (edgeEl) {
       setSelEdge(edgeEl.getAttribute("data-edge-id"));
@@ -419,7 +466,7 @@ export function CanvasView() {
       return;
     }
     if (!d) {
-      if (e.buttons === 0 && !drawMode) {
+      if (e.buttons === 0 && !drawMode && !connectMode) {
         const [hx, hy] = toWorld(e.clientX, e.clientY);
         const onUi = (e.target as Element).closest("[data-canvas-ui],[data-port],[data-resize],[data-edge-id]");
         const hit = onUi || spaceRef.current ? null : hitBorder(hx, hy);
@@ -491,7 +538,9 @@ export function CanvasView() {
     setDrag(null);
     if (!d) return;
     if (d.kind === "connect") {
-      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-node-id]");
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      const dropPort = hitEl?.closest("[data-port]");
+      const target = hitEl?.closest("[data-node-id]");
       const toId = target?.getAttribute("data-node-id");
       const cur = docRef.current;
       const from = byId.get(d.from)!;
@@ -503,19 +552,23 @@ export function CanvasView() {
         return;
       }
       const [sx, sy] = portPoint(from, d.side, d.t);
-      // Dropped on an outline: end exactly there. Dropped on a card's body: the side that faces where the line started.
-      const end = hitBorder(wx, wy, d.from);
+      // Dropped on a port, an outline, or a card's body.
+      const end = dropPort ? null : hitBorder(wx, wy, d.from);
       if (end || (toId && toId !== d.from)) {
         const to = byId.get(end ? end.id : toId!)!;
-        const nv = anchorExtras(d.t, end ? end.t : 0.5);
-        const edge: CEdge = { id: newId(), fromNode: d.from, fromSide: d.side, toNode: to.id, toSide: end ? end.side : nearestSide(to, sx, sy), toEnd: "arrow", ...(nv ? { nv } : {}) };
+        const toSide: Side = dropPort
+          ? (dropPort.getAttribute("data-port") as Side)
+          : end ? end.side : nearestSide(to, sx, sy);
+        const toT = end ? end.t : 0.5;
+        const nv = newEdgeNv(d.t, toT);
+        const edge: CEdge = { id: newId(), fromNode: d.from, fromSide: d.side, toNode: to.id, toSide, toEnd: "arrow", ...(nv ? { nv } : {}) };
         commit({ ...cur, edges: [...cur.edges, edge] });
         setSelEdge(edge.id);
         setSel(new Set());
       } else if (!toId && Math.hypot(wx - sx, wy - sy) > 40) {
         // Dropped on empty board: a new card there, already connected.
         const node: CNode = { id: newId(), type: "text", x: snapTo(wx - 125, snap), y: snapTo(wy - 40, snap), width: 250, height: 80, text: "" };
-        const nv = anchorExtras(d.t, 0.5);
+        const nv = newEdgeNv(d.t, 0.5);
         const edge: CEdge = { id: newId(), fromNode: d.from, fromSide: d.side, toNode: node.id, toSide: nearestSide(node, sx, sy), toEnd: "arrow", ...(nv ? { nv } : {}) };
         commit({ nodes: [...cur.nodes, node], edges: [...cur.edges, edge] });
         setSel(new Set([node.id]));
@@ -582,6 +635,39 @@ export function CanvasView() {
   const onContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     const [x, y] = toWorld(e.clientX, e.clientY);
+    const edgeEl = (e.target as Element).closest("[data-edge-id]");
+    if (edgeEl) {
+      const found = docRef.current.edges.find((x) => x.id === edgeEl.getAttribute("data-edge-id"));
+      if (found) {
+        setSelEdge(found.id);
+        setSel(new Set());
+        openMenu(e, [
+          ...EDGE_ROUTINGS.map((r) => ({
+            label: `Recorrido: ${r.label}`,
+            onSelect: () => patchEdge(found.id, { nv: { ...found.nv, routing: r.id } }),
+          })),
+          { label: "Línea: Continua", onSelect: () => patchEdge(found.id, { nv: { ...found.nv, style: "solid" } }) },
+          { label: "Línea: Discontinua", onSelect: () => patchEdge(found.id, { nv: { ...found.nv, style: "dashed" } }) },
+          { label: "Línea: Punteada", onSelect: () => patchEdge(found.id, { nv: { ...found.nv, style: "dotted" } }) },
+          {
+            label: found.fromEnd === "arrow" ? "Flecha en un extremo" : "Flecha en ambos extremos",
+            onSelect: () => patchEdge(found.id, { fromEnd: found.fromEnd === "arrow" ? "none" : "arrow" }),
+          },
+          { label: "Editar etiqueta", onSelect: () => void editEdgeLabel(found) },
+          {
+            label: "Eliminar",
+            danger: true,
+            icon: <Trash2 />,
+            onSelect: () => {
+              const d = docRef.current;
+              commit({ ...d, edges: d.edges.filter((x) => x.id !== found.id) });
+              setSelEdge(null);
+            },
+          },
+        ]);
+        return;
+      }
+    }
     const nodeEl = cardElOf(e.target as Element);
     if (nodeEl) {
       const id = nodeEl.getAttribute("data-node-id")!;
@@ -684,15 +770,17 @@ export function CanvasView() {
       setSel(new Set());
       setSelEdge(null);
       setDrawMode(false);
+      setConnectMode(false);
     });
     else if (e.key === "Enter" && sel.size === 1) run(() => setEditing([...sel][0]!));
     else if (k === "z") run(() => addText());
     else if (k === "x") run(() => setPicker("note"));
     else if (k === "c") run(() => setPicker("image"));
-    else if (k === "v") run(() => { setDrawMode(false); host.current?.focus(); }); // the selector: cancels pen mode and any other tool
+    else if (k === "v") run(() => { setDrawMode(false); setConnectMode(false); host.current?.focus(); }); // the selector: cancels pen/connect mode
+    else if (k === "e") run(() => { setDrawMode(false); setConnectMode((v) => !v); host.current?.focus(); }); // connect mode
     else if (k === "g") run(toggleGrid);
     else if (k === "b") run(groupSelection);
-    else if (k === "r") run(() => { setDrawMode((v) => !v); host.current?.focus(); }); // free drawing
+    else if (k === "r") run(() => { setConnectMode(false); setDrawMode((v) => !v); host.current?.focus(); }); // free drawing
     else if (k === "f") run(openShapes); // the shapes menu, the same one the toolbar button opens
     else if (k === "a") run(() => setPicker("canvas"));
     else if (k === "s") run(() => void addLink());
@@ -765,7 +853,7 @@ export function CanvasView() {
         role="application"
         aria-label="Canvas"
         className={cn("nv-canvas relative min-h-0 flex-1 touch-none overflow-hidden outline-none",
-          drawMode ? "cursor-crosshair"
+          drawMode || connectMode ? "cursor-crosshair"
             : drag?.kind === "pan" ? "cursor-grabbing"
               : spaceHeld ? "cursor-grab"
                 : drag?.kind === "resize" ? RESIZE_CURSOR[drag.handle as ResizeHandle] ?? "cursor-default"
@@ -809,7 +897,7 @@ export function CanvasView() {
         <div className="absolute left-0 top-0 origin-top-left"
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
           {groups.map((n) => (
-            <CanvasNodeView key={n.id} node={n} selected={sel.has(n.id)} boxed={marquee} editing={editing === n.id} onEditDone={onEditDone} />
+            <CanvasNodeView key={n.id} node={n} selected={sel.has(n.id)} boxed={marquee} showPorts={connectMode || drag?.kind === "connect"} editing={editing === n.id} onEditDone={onEditDone} />
           ))}
           <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1}>
             {visible.edges.map((e) => {
@@ -842,7 +930,7 @@ export function CanvasView() {
             )}
           </svg>
           {visible.nodes.filter((n) => n.type !== "group").map((n) => (
-            <CanvasNodeView key={n.id} node={n} selected={sel.has(n.id)} boxed={marquee} editing={editing === n.id} onEditDone={onEditDone} />
+            <CanvasNodeView key={n.id} node={n} selected={sel.has(n.id)} boxed={marquee} showPorts={connectMode || drag?.kind === "connect"} editing={editing === n.id} onEditDone={onEditDone} />
           ))}
         </div>
 
@@ -877,7 +965,21 @@ export function CanvasView() {
         )}
 
         <Toolbar>
-          <Tool title="Seleccionar (V) · Espacio + arrastrar mueve la vista" kbd="V" active={!drawMode} onClick={() => { setDrawMode(false); host.current?.focus(); }}><MousePointer2 size={16} /></Tool>
+          <Tool title="Seleccionar (V) · Espacio + arrastrar mueve la vista" kbd="V" active={!drawMode && !connectMode} onClick={() => { setDrawMode(false); setConnectMode(false); host.current?.focus(); }}><MousePointer2 size={16} /></Tool>
+          <Tool title="Conectar tarjetas (E)" kbd="E" active={connectMode} onClick={() => { setDrawMode(false); setConnectMode((v) => !v); host.current?.focus(); }}><ArrowUpRight size={16} /></Tool>
+          {connectMode && (
+            <div className="flex items-center gap-1 px-1">
+              <select
+                value={defaultRouting}
+                onChange={(e) => selectRouting(e.target.value as EdgeRouting)}
+                title="Tipo de recorrido por defecto"
+                aria-label="Tipo de recorrido por defecto"
+                className="rounded border border-line bg-surface px-1.5 py-0.5 text-[11px] text-text"
+              >
+                {EDGE_ROUTINGS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </select>
+            </div>
+          )}
           <Tool title="Tarjeta de texto (Z)" kbd="Z" onClick={() => addText()}><StickyNote size={16} /></Tool>
           <Tool title="Nota de la vault (X)" kbd="X" onClick={() => setPicker("note")}><FileText size={16} /></Tool>
           <Tool title="Imagen de la vault (C)" kbd="C" onClick={() => setPicker("image")}><ImageIcon size={16} /></Tool>
@@ -887,7 +989,7 @@ export function CanvasView() {
             <Diamond size={16} />
           </Tool>
           <Tool title="Grupo (B / Ctrl+G)" kbd="B" onClick={groupSelection}><SquareDashed size={16} /></Tool>
-          <Tool title="Dibujo libre (R)" kbd="R" active={drawMode} onClick={() => { setDrawMode((v) => !v); host.current?.focus(); }}><PenLine size={16} /></Tool>
+          <Tool title="Dibujo libre (R)" kbd="R" active={drawMode} onClick={() => { setConnectMode(false); setDrawMode((v) => !v); host.current?.focus(); }}><PenLine size={16} /></Tool>
           {drawMode && (
             <div className="flex items-center gap-1 px-1">
               {Object.keys(PRESET_COLORS).map((c) => (
@@ -940,9 +1042,9 @@ function portOf(n: Rect, side: Side, t = 0.5): [number, number] {
 
 const INWARD: Record<Side, [number, number]> = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
 
-function arrowHead(n: Rect, side: Side, size: number, t = 0.5): string {
+function arrowHead(n: Rect, side: Side, size: number, t = 0.5, dir?: [number, number]): string {
   const [x, y] = portOf(n, side, t);
-  const [dx, dy] = INWARD[side];
+  const [dx, dy] = dir ?? INWARD[side];
   // The tip touches the card; the base sits `size` outside it.
   const bx = x - dx * size;
   const by = y - dy * size;
@@ -980,7 +1082,8 @@ function EdgeView({
   const [hovered, setHovered] = useState(false);
   const fromT = resolvedFromT ?? edgeT(edge, "from");
   const toT = resolvedToT ?? edgeT(edge, "to");
-  const { d, mid } = edgePath(a, edge.fromSide, b, edge.toSide, fromT, toT);
+  const routing = edgeRouting(edge);
+  const { d, mid, startDir, endDir } = edgePath(a, edge.fromSide, b, edge.toSide, fromT, toT, routing);
   const active = selected || hovered;
   const col = active ? "var(--nv-accent)" : colorOf(edge.color, "var(--nv-dim)");
   const dash = edge.nv?.style === "dashed" ? "8 6" : edge.nv?.style === "dotted" ? "2 5" : undefined;
@@ -1002,10 +1105,10 @@ function EdgeView({
       </path>
       <path d={d} fill="none" stroke={col} strokeWidth={active ? 3 : 2} strokeDasharray={dash} className="transition-colors" />
       {(edge.toEnd ?? "arrow") === "arrow" && (
-        <polygon points={arrowHead(b, edge.toSide, 12, toT)} fill={col} className="transition-colors" />
+        <polygon points={arrowHead(b, edge.toSide, 12, toT, endDir)} fill={col} className="transition-colors" />
       )}
       {edge.fromEnd === "arrow" && (
-        <polygon points={arrowHead(a, edge.fromSide, 12, fromT)} fill={col} className="transition-colors" />
+        <polygon points={arrowHead(a, edge.fromSide, 12, fromT, startDir)} fill={col} className="transition-colors" />
       )}
       {edge.label && (
         <foreignObject x={mid[0] - 90} y={mid[1] - 14} width={180} height={28} className="overflow-visible">
@@ -1065,7 +1168,12 @@ function SelectionBar({ node, edge, count, onColor, onDelete, onEdit, onEdge, on
           <button type="button" title="Flecha en ambos extremos"
             onClick={() => onEdge({ fromEnd: edge.fromEnd === "arrow" ? "none" : "arrow" })}
             className="grid h-7 w-7 place-items-center rounded-md text-dim hover:bg-hover hover:text-text"><ArrowLeftRight size={14} /></button>
-          <select value={edge.nv?.style ?? "solid"} title="Estilo de línea"
+          <select value={edgeRouting(edge)} title="Tipo de recorrido" aria-label="Tipo de recorrido"
+            onChange={(e) => onEdge({ nv: { ...edge.nv, routing: e.target.value as EdgeRouting } })}
+            className="rounded border border-line bg-surface px-1 py-0.5 text-[11.5px] text-text">
+            {EDGE_ROUTINGS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+          <select value={edge.nv?.style ?? "solid"} title="Estilo de línea" aria-label="Estilo de línea"
             onChange={(e) => onEdge({ nv: { ...edge.nv, style: e.target.value as "solid" } })}
             className="rounded border border-line bg-surface px-1 py-0.5 text-[11.5px] text-text">
             <option value="solid">Continua</option>

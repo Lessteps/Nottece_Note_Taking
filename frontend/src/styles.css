@@ -729,9 +729,16 @@ body {
   display: inline-block;
 }
 
-/* Canvas: connection ports appear on hover. */
-[data-node-id]:hover > .nv-port {
+/* Canvas: connection ports appear on hover, with a generous hit area bridging the gap to the card border. */
+[data-node-id]:hover > .nv-port,
+.nv-port:hover {
   opacity: 1;
+}
+.nv-port::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
 }
 .nv-canvas .nv-prose {
   font-size: inherit;

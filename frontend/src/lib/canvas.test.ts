@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cloneNodes, drawingNode, edgePath, nearestSide, pruneEdges, resolveEdgeAnchors, shapePath, SHAPES, type CanvasDoc, type CEdge, type CNode,
+  cloneNodes, drawingNode, edgePath, edgeRouting, nearestSide, pruneEdges, resolveEdgeAnchors, shapePath, SHAPES, type CanvasDoc, type CEdge, type CNode,
 } from "./canvas";
 
 const doc: CanvasDoc = {
@@ -17,6 +17,36 @@ describe("canvas geometry", () => {
     expect(d.startsWith("M100,25 ")).toBe(true);
     expect(d.endsWith(" 300,25")).toBe(true);
     expect(mid).toEqual([200, 25]);
+  });
+
+  it("supports straight, orthogonal and smoothstep edge routing", () => {
+    const a: CNode = { id: "a", type: "text", x: 0, y: 0, width: 100, height: 60, text: "A" };
+    const b: CNode = { id: "b", type: "text", x: 300, y: 140, width: 100, height: 60, text: "B" };
+
+    expect(edgeRouting({})).toBe("bezier");
+    expect(edgeRouting({ nv: { routing: "straight" } })).toBe("straight");
+    expect(edgeRouting({ nv: { routing: "orthogonal" } })).toBe("orthogonal");
+    expect(edgeRouting({ nv: { routing: "smoothstep" } })).toBe("smoothstep");
+
+    const straight = edgePath(a, "right", b, "left", 0.5, 0.5, "straight");
+    expect(straight.d).toBe("M100,30 L300,170");
+    expect(straight.mid).toEqual([200, 100]);
+    expect(straight.endDir[0]).toBeGreaterThan(0);
+    expect(straight.endDir[1]).toBeGreaterThan(0);
+
+    const ortho = edgePath(a, "right", b, "left", 0.5, 0.5, "orthogonal");
+    expect(ortho.d).toBe("M100,30 L200,30 L200,170 L300,170");
+    expect(ortho.mid).toEqual([200, 100]);
+
+    const smooth = edgePath(a, "right", b, "left", 0.5, 0.5, "smoothstep");
+    expect(smooth.d).toContain("Q200,30");
+    expect(smooth.d).toContain("Q200,170");
+    expect(smooth.mid).toEqual([200, 100]);
+
+    // Reversed nodes (target to the left of source): orthogonal routes around without collapsing
+    const back = edgePath(b, "right", a, "left", 0.5, 0.5, "orthogonal");
+    expect(back.d.startsWith("M400,170 ")).toBe(true);
+    expect(back.d.endsWith("L0,30")).toBe(true);
   });
 
   it("finds the side facing a point", () => {
