@@ -33,6 +33,7 @@ const inline = (t: string) => ({ __html: renderMarkdown(t) });
 
 export function StudyPanel({ path, areaKey }: { path: string; areaKey: string }) {
   const openNote = useApp((s) => s.openNote);
+  const playerAvailable = useApp((s) => s.info?.player_available !== false);
   const toast = useApp((s) => s.toast);
   const [snap, setSnap] = useState<StudySnapshot | null>(null);
   const [topicData, setTopicData] = useState<TopicData | null>(null);
@@ -158,7 +159,7 @@ export function StudyPanel({ path, areaKey }: { path: string; areaKey: string })
           </div>
         )}
 
-        {snap.area.subject === "english" && (
+        {snap.area.subject === "english" && playerAvailable && (
           <button type="button" onClick={() => useApp.getState().setModule("player")}
             className="mt-1.5 w-full rounded-lg border border-line py-1.5 text-[12px] text-text hover:border-dim">
             🎬 Abrir reproductor

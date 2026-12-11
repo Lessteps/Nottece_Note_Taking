@@ -21,6 +21,7 @@ declare global {
     pywebview?: { api: PyApi };
     nv?: {
       invoke: (method: string, args: unknown[]) => Promise<unknown>;
+      onModuleAvailability?: (cb: (id: OfficialModuleId, active: boolean) => void) => () => void;
       setInteractiveRouteActive?: (active: boolean) => void;
       onInteractiveRouteZoom?: (cb: (action: "in" | "out") => void) => () => void;
       onOpenReview?: (cb: () => void) => () => void;
@@ -162,6 +163,17 @@ export const setRendering = (patch: Partial<RenderingSettings>) => call<Renderin
 export const gpuStatus = () => call<GpuStatus>("gpu_status");
 export const relaunchApp = () => call<{ ok: boolean }>("relaunch_app");
 
+export type OfficialModuleId = "ejercicio" | "finanzas" | "alimentacion" | "proyectos" | "player";
+export type OfficialPackageStatus = { status: "missing" | "active" | "damaged"; fileName: string; byteLength: number };
+
+export type OptionalModuleStatus = {
+  id: string;
+  name: string;
+  description: string;
+  fileName: string;
+  byteLength: number;
+} & ({ status: "active" | "disabled"; title: string } | { status: "missing" | "damaged" });
+
 /** An area the AI proposed for a study space, with its topics. */
 export type ProposedArea = { name: string; topics: Array<{ name: string }> };
 
@@ -177,6 +189,17 @@ export const api = {
   setRendering,
   gpuStatus,
   relaunchApp,
+  optionalModuleStatus: () => call<OptionalModuleStatus>("optional_module_status"),
+  officialPackageStatus: (id: OfficialModuleId) => call<OfficialPackageStatus | null>("official_package_status", id),
+  officialPackageImport: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_import", id),
+  officialPackageDownload: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_download", id),
+  officialPackageUninstall: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_uninstall", id),
+  optionalModuleDownload: () => call<OptionalModuleStatus>("optional_module_download"),
+  optionalModuleInstall: (base64: string) => call<OptionalModuleStatus>("optional_module_install", base64),
+  optionalModuleUninstall: () => call<OptionalModuleStatus>("optional_module_uninstall"),
+  optionalModuleEnable: (enabled: boolean) => call<OptionalModuleStatus>("optional_module_enable", enabled),
+  optionalModuleConfigure: (title: string) => call<OptionalModuleStatus>("optional_module_configure", title),
+  optionalModuleCreateNote: () => call<{ path: string }>("optional_module_create_note"),
 
   listDir: (path = "") => call<TreeEntry[]>("list_dir", path),
   noteIndex: () => call<IndexEntry[]>("note_index"),

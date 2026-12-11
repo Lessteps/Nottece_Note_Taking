@@ -6,19 +6,16 @@
 
 import { ClipboardPaste, FileText, Headphones, Mic, Play, Plus, Repeat, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { create } from "zustand";
+
 import { api } from "../../lib/bridge";
 import type { EnglishSource } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useMini } from "../../store/miniPlayer";
 import { usePlayer } from "../../store/player";
+import { useSourcesPanel } from "../../store/playerPanels";
 import { cn, IconButton } from "../ui";
 import { input } from "../common/forms";
 
-export const useSourcesPanel = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({
-  open: false,
-  setOpen: (open) => set({ open }),
-}));
 
 const KINDS: Array<{ id: EnglishSource["kind"] | "all"; label: string }> = [
   { id: "all", label: "Todo" },

@@ -8,7 +8,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ApiError } from "../../core/errors.js";
-import { P_ACTIVE } from "../../core/projectManager.js";
+import { PROJECT_STATUSES } from "../../core/vaultFormat.js";
+
+const P_ACTIVE = PROJECT_STATUSES[1];
 import { PLAN_ID_RE, PlanStore, type Plan } from "../../core/mentor/plan.js";
 import * as store from "../../core/store.js";
 import { chainSignalsOf, planChain, type ChainMonth } from "../../lib/planChain.js";
@@ -105,6 +107,7 @@ export function mentorProjectLinksApi(app: AppState) {
 
   return {
     mentor_plan_project_links(opts: unknown): { links: Record<string, ProjectLink> } {
+      if (!app.projectsProvider) return { links: {} };
       const plan = planOf(opts);
       const saved = loadLinks(plan.id);
       if (!Object.keys(saved).length) return { links: {} };
@@ -129,6 +132,7 @@ export function mentorProjectLinksApi(app: AppState) {
     },
 
     mentor_plan_project_create(opts: unknown): { link: ProjectLink; created: boolean } {
+      if (!app.projectsProvider) throw new ApiError("Proyectos no está disponible.");
       const plan = planOf(opts);
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, unknown>;
       const monthId = String(o.monthId ?? "");

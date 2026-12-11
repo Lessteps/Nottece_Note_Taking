@@ -2,11 +2,15 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import electron from "vite-plugin-electron/simple";
+import { join, resolve } from "node:path";
 
 // The built files are loaded from disk by pywebview or electron, so every
 // asset path must be relative.
 // La hora de la compilación, visible en la barra de estado: así se ve de un vistazo si la ventana abierta es la versión recién compilada.
 const BUILD_STAMP = new Date().toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+const delivery = process.env.NV_DELIVERY_ROOT;
+const sidecar = resolve("src/api/noBundledExercise.ts");
 
 export default defineConfig({
   base: "./",
@@ -15,12 +19,28 @@ export default defineConfig({
     react(),
     tailwindcss(),
     electron({
-      main: { entry: "electron/main.ts" },
-      preload: { input: "electron/preload.ts" },
+      main: {
+        entry: "electron/main.ts",
+        vite: delivery ? {
+          resolve: { alias: [
+            { find: "./exerciseProvider.js", replacement: sidecar },
+            { find: "./financeProvider.js", replacement: resolve("src/api/noBundledFinance.ts") },
+            { find: "./nutritionProvider.js", replacement: resolve("src/api/noBundledNutrition.ts") },
+            { find: "./projectsProvider.js", replacement: resolve("src/api/noBundledProjects.ts") },
+            { find: "./playerProvider.js", replacement: resolve("src/api/noBundledPlayer.ts") },
+          ] },
+          build: { outDir: join(delivery, "dist-electron") },
+        } : undefined,
+      },
+      preload: {
+        input: "electron/preload.ts",
+        vite: delivery ? { build: { outDir: join(delivery, "dist-electron") } } : undefined,
+      },
     }),
   ],
   build: {
-    outDir: "dist",
+    outDir: delivery ? join(delivery, "dist") : "dist",
+    manifest: Boolean(delivery),
     // A running Electron window may still load chunks from its current build.
     // Keep those hashed files so rebuilding cannot break its lazy-loaded views.
     emptyOutDir: false,

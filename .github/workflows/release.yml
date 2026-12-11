@@ -22,10 +22,8 @@ jobs:
         include:
           - os: windows-latest
             args: --win nsis portable
-            files: "release/*.exe"
           - os: ubuntu-latest
             args: --linux AppImage deb
-            files: "release/*.AppImage release/*.deb"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -47,15 +45,24 @@ jobs:
             exit 1
           fi
       - run: npm ci
-      - run: npm run build
-      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - run: npm run electron:build -- delivery ${{ matrix.args }}
+      - name: Verificar que el instalador no contiene los módulos opcionales
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=(delivery/release/*-unpacked/resources/app.asar)
+          test "${#archives[@]}" -gt 0
+          for archive in "${archives[@]}"; do
+            node tools/verify-exercise-installer.mjs "$archive" delivery/modules
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.os }}
           path: |
-            frontend/release/*.exe
-            frontend/release/*.AppImage
-            frontend/release/*.deb
+            frontend/delivery/release/*.exe
+            frontend/delivery/release/*.AppImage
+            frontend/delivery/release/*.deb
+            frontend/delivery/modules/*.nvmodule
           if-no-files-found: error
 
   release:
@@ -63,6 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -73,4 +81,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -la dist
-          gh release create "${GITHUB_REF_NAME}" dist/* --draft --generate-notes --title "NoteVault ${GITHUB_REF_NAME}"
+          gh release create "${GITHUB_REF_NAME}" dist/release/* dist/modules/* --draft --generate-notes --title "NoteVault ${GITHUB_REF_NAME}"

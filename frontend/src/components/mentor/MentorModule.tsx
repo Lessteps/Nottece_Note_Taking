@@ -9,7 +9,8 @@
 // Lo único que escribe el Mentor es lo que el estudiante confirma: aceptar el plan o «Crear meta» de un borrador.
 
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useApp } from "../../store/app";
 import { usePersistedNav } from "../../store/navState";
 import { useMentor } from "../../store/mentor";
 import { PracticeProjectDialog } from "../practice/PracticeProjectDialog";
@@ -20,15 +21,17 @@ import { parsePath } from "../../lib/mentorAreasOverview";
 import { MentorPlan } from "./MentorPlan";
 import { MentorSidebar } from "./MentorSidebar";
 import { PlanBuilder } from "./PlanBuilder";
-import { MentorProjects } from "./MentorProjects";
 import { MentorStudy } from "./MentorStudy";
 import { MentorToday } from "./MentorToday";
 import { PlanWorkspace } from "./PlanWorkspace";
 import { PLAN_PREFIX, resolveRoute, useMentorMode, type AuxView } from "./mentorNav";
 
+const MentorProjects = lazy(() => import("./MentorProjects").then((module) => ({ default: module.MentorProjects })));
+
 const AUX_LABEL: Record<AuxView, string> = { hoy: "Hoy", cierre: "Cierre del día", metas: "Metas", proyectos: "Proyectos", notas: "Notas y estudio" };
 
 export function MentorModule() {
+  const projectsAvailable = useApp((s) => s.info?.projects_available !== false);
   const [stored, setView] = usePersistedNav("mentor.view", "");
   const plans = useMentor((s) => s.plans);
   const plansLoaded = useMentor((s) => s.plansLoaded);
@@ -89,7 +92,7 @@ export function MentorModule() {
                 <ArrowLeft size={15} aria-hidden /> Volver a mi plan
               </button>
             </div>
-            {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? <MentorProjects /> : <MentorStudy />}
+            {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? (projectsAvailable ? <Suspense fallback={null}><MentorProjects /></Suspense> : <p className="p-5 text-dim">Instala Proyectos para ver el tablero en Mentor.</p>) : <MentorStudy />}
           </>
         )}
         {route.kind === "areas" && <AreasOverview spaces={spaces} />}

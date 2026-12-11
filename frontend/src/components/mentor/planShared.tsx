@@ -7,7 +7,6 @@ import type { MentorDeliverableStatus, MentorPlanGet, MentorPlanStatus, MentorSu
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
-import { useProjects } from "../../store/projects";
 import { useModuleVisible } from "../ModuleHost";
 
 export type Loaded = Extract<MentorPlanGet, { loading: false }>;
@@ -68,6 +67,9 @@ export function branchOf(sub: MentorSubplan): string {
 }
 
 export async function openProjectInProyectos(id: string): Promise<void> {
+  if (useApp.getState().info?.projects_available === false) return;
+  const { useProjects } = await import("../../store/projects");
+  if (useApp.getState().info?.projects_available === false) return;
   await useProjects.getState().open(id);
   useApp.getState().setModule("proyectos");
 }

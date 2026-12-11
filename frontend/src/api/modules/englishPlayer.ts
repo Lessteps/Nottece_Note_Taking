@@ -5,6 +5,7 @@
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import { createRequire } from "node:module";
 import * as path from "node:path";
 import {
   formatTimestamp,
@@ -16,12 +17,12 @@ import { CEFR_LEVELS, MiningError, writeMinedNote } from "../../core/english/min
 import { isTimedFile, pastedTranscriptFile, plainTextOfNote, sentenceCues } from "../../core/english/transcripts.js";
 import { cleanCueText, NO_SUBTITLES_MESSAGE, pickDictationClip, pickPodcastClip } from "../../core/english/dictation.js";
 import { absolutePath, addSource, getSource, listSources, removeSource, setTranscript, SOURCE_KIND_LABELS, SOURCE_KINDS } from "../../core/english/sources.js";
-import { EnglishVocabularyManager } from "../../core/englishVocabularyManager.js";
+
 import { formatEnglishExerciseNote } from "../../core/practice/englishExercises.js";
 import { createDefaultTopicManifest, parseTopicManifest } from "../../core/practice/topic.js";
 import { practiceFileText, viewFileName } from "../../core/practice/viewFiles.js";
 import { englishSpaceFolder } from "./study.js";
-import { isIsoDate } from "../../core/practice/reviewSchedule.js";
+
 import {
   SUBTITLE_EXTS,
   findSiblingSubtitles,
@@ -153,8 +154,8 @@ export function englishPlayerApi(app: AppState) {
     if (app.window === null) {
       throw new ApiError("Elegir archivos solo está disponible en la app de escritorio.");
     }
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const electron = require("electron") as {
+    // Packages are imported from a verified data: URL, not a file on disk.
+    const electron = createRequire(process.execPath)("electron") as {
       dialog: { showOpenDialogSync(opts: unknown): string[] | undefined };
     };
     const chosen = electron.dialog.showOpenDialogSync({ properties: ["openFile"], filters });
@@ -293,16 +294,10 @@ export function englishPlayerApi(app: AppState) {
       }
     },
 
-    /** Adds a word to the shared word bank, optionally scheduling its first review (what "add to the calendar" does). */
-    en_vocab_add(word: string, meaning = "", level = "B1", nextReview = ""): Record<string, unknown> {
-      const w = String(word ?? "").trim().slice(0, 80);
-      if (!w) throw new ApiError("Escribe la palabra.");
-      const lvl = String(level || "B1").toUpperCase();
-      if (!CEFR_LEVELS.includes(lvl)) throw new ApiError("Nivel inválido.");
-      const when = String(nextReview ?? "").trim();
-      if (when && !isIsoDate(when)) throw new ApiError("La fecha no es válida.");
-      const item = new EnglishVocabularyManager(app.root).addWord(w, String(meaning ?? "").trim().slice(0, 300), { level: lvl, next_review: when });
-      return { ok: true, id: item.id, word: item.word, next_review: item.next_review };
+    _shutdown_player_media() {
+      media?.shutdown();
+      media = null;
+      reg.clear();
     },
 
     /**

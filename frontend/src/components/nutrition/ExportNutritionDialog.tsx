@@ -3,7 +3,7 @@ import { FileText, Table, Check, Loader2, BookOpen } from "lucide-react";
 import { useNutrition } from "../../store/nutrition";
 import { useApp } from "../../store/app";
 import { Modal, GhostButton } from "../common/forms";
-import { exportCsv } from "../finance/parts";
+import { exportCsv } from "../../lib/exportCsv";
 import { api } from "../../lib/bridge";
 
 export function ExportNutritionDialog() {

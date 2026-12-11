@@ -4,7 +4,7 @@
 // se abre la cara que elijas: el asistente, las páginas del navegador, el esquema de la
 // nota, el repaso o el esquema muscular. Solo hay una cara a la vez (ver lib/panelFaces).
 
-import { memo } from "react";
+import { lazy, memo, Suspense } from "react";
 import { useApp } from "../../store/app";
 import { ErrorBoundary } from "../common/ErrorBoundary";
 import { useAssistant } from "../../store/assistant";
@@ -15,8 +15,7 @@ import { Inspector } from "./Inspector";
 import { AssistantPanel } from "./AssistantPanel";
 import { WebRail } from "../web/WebRail";
 import { ReviewPanel, useReviewPanel } from "../study/ReviewPanel";
-import { SourcesPanel, useSourcesPanel } from "../english/SourcesPanel";
-import { RecordingsPanel, useRecordingsPanel } from "../english/RecordingsPanel";
+import { useSourcesPanel, useRecordingsPanel } from "../../store/playerPanels";
 import { CodePanel } from "../programming/CodePanel";
 import { useCodePanel } from "../../store/codePanel";
 import { useSkillsPanel } from "../../store/skillsPanel";
@@ -27,6 +26,9 @@ import { useNavState } from "../../store/navState";
 import { resolveRoute, useMentorMode } from "../mentor/mentorNav";
 import { ExternalTasks } from "../mentor/ExternalTasks";
 import { X } from "lucide-react";
+
+const SourcesPanel = lazy(() => import("../english/SourcesPanel").then((m) => ({ default: m.SourcesPanel })));
+const RecordingsPanel = lazy(() => import("../english/RecordingsPanel").then((m) => ({ default: m.RecordingsPanel })));
 
 function useIsMentorPlanning(isMentor: boolean): boolean {
   const plans = useMentor((s) => (isMentor ? s.plans : null));
@@ -47,6 +49,7 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
   const reviewOpen = useReviewPanel((s) => s.open);
   const sourcesOpen = useSourcesPanel((s) => s.open);
   const recordingsOpen = useRecordingsPanel((s) => s.open);
+  const playerAvailable = useApp((s) => s.info?.player_available !== false);
   const codeOpen = useCodePanel((s) => s.open);
   const skillsOpen = useSkillsPanel((s) => s.open);
   const muscleOpen = useApp((s) => s.muscleOpen);
@@ -74,12 +77,12 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
   } else if (reviewOpen && module === "notas") {
     faceKey = "review";
     face = <ReviewPanel />;
-  } else if (sourcesOpen && module === "notas") {
+  } else if (playerAvailable && sourcesOpen && module === "notas") {
     faceKey = "sources";
-    face = <SourcesPanel />;
-  } else if (recordingsOpen && module === "notas") {
+    face = <Suspense fallback={null}><SourcesPanel /></Suspense>;
+  } else if (playerAvailable && recordingsOpen && module === "notas") {
     faceKey = "recordings";
-    face = <RecordingsPanel />;
+    face = <Suspense fallback={null}><RecordingsPanel /></Suspense>;
   } else if (codeOpen && module === "notas") {
     faceKey = "code";
     face = <CodePanel />;

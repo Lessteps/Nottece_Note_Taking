@@ -15,18 +15,15 @@ import {
   FileText,
   Flag,
   Kanban,
-  Minus,
-  MinusCircle,
+
   PiggyBank,
-  Play,
   Plus,
-  PlusCircle,
   RotateCw,
   Search,
   SquareCheck,
   Wallet,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { MONTHS_ES, WEEKDAYS_ES } from "../../lib/calendar";
 import { addDays, weekStart } from "../../lib/habits";
@@ -36,17 +33,19 @@ import type { FinGoal, FinPace, HabitRangeDay, HabitStats, HomeOverview, Occurre
 import type { NutriDayLog, NutriDaySummary, NutriMealType } from "../../lib/nutritionTypes";
 import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
-import { useProjects } from "../../store/projects";
 import { SmoothSparkline } from "../common/charts";
 import { useModuleVisible } from "../ModuleHost";
 import { newNoteIn } from "../notes/FileTree";
 import { cn } from "../ui";
 import { VaultSearchModal } from "./VaultSearchModal";
-import { FoodModal } from "./FoodModal";
 import { useVaultDialog } from "../VaultDialog";
 import { useVaultEmojis } from "../../lib/vaultEmoji";
 
-const DAY_CODES = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"] as const;
+const HomeWorkout = lazy(() => import("../exercise/HomeWorkout"));
+const HomeFinance = lazy(() => import("../finance/HomeFinance"));
+const HomeNutrition = lazy(() => import("../nutrition/HomeNutrition"));
+const HomeProjectCards = lazy(() => import("../projects/HomeProjects").then((module) => ({ default: module.HomeProjectCards })));
+const HomeProjectDetail = lazy(() => import("../projects/HomeProjects").then((module) => ({ default: module.HomeProjectDetail })));
 
 type FilterMode = "todos" | "habits" | "code" | "notes";
 type TaskFilter = "all" | "todo" | "in_progress" | "done";
@@ -54,6 +53,8 @@ type TaskFilter = "all" | "todo" | "in_progress" | "done";
 export function HomeModule() {
   const toast = useApp((s) => s.toast);
   const info = useApp((s) => s.info);
+  const nutritionAvailable = info?.nutrition_available !== false;
+  const projectsAvailable = info?.projects_available !== false;
   const setModule = useApp((s) => s.setModule);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
@@ -94,7 +95,10 @@ export function HomeModule() {
     setOpenSections((prev) => ({ ...prev, [sectionKey]: !prev[sectionKey] }));
   };
 
-  const allOpen = useMemo(() => Object.values(openSections).some(Boolean), [openSections]);
+  const exercise = info?.exercise_available === false ? null : data?.exercise ?? null;
+  const finance = info?.finance_available === false ? null : data?.finance ?? null;
+  const allOpen = Object.entries(openSections).some(([key, open]) => open &&
+    (key !== "ejercicio" || exercise !== null) && (key !== "finanzas" || finance !== null) && (key !== "alimentacion" || nutritionAvailable));
 
   const toggleAllSections = () => {
     const next = !allOpen;
@@ -149,20 +153,31 @@ export function HomeModule() {
       void api.calRange(curToday, curToday).then((res) => {
         setCalendarOccurrences(res[curToday] ?? []);
       }).catch(() => undefined);
-      void api.nutriDaySummary(curToday).then(setNutriSummary).catch(() => undefined);
-      void api.nutriDay(curToday).then(setNutriDayLog).catch(() => undefined);
-      void api.finGoals().then((res) => {
+      if (nutritionAvailable) {
+        void api.nutriDaySummary(curToday).then(setNutriSummary).catch(() => undefined);
+        void api.nutriDay(curToday).then(setNutriDayLog).catch(() => undefined);
+      }
+      if (overview.finance) void api.finGoals().then((res) => {
         setFinGoalsList(res.goals ?? []);
       }).catch(() => undefined);
+      else setFinGoalsList([]);
     } catch (e) {
       toast("error", (e as Error).message);
     }
-  }, [toast]);
+  }, [toast, nutritionAvailable]);
+
+  useEffect(() => {
+    if (!nutritionAvailable) {
+      setNutriSummary(null);
+      setNutriDayLog(null);
+      setFoodModalOpen(false);
+    }
+  }, [nutritionAvailable]);
 
   const visible = useModuleVisible();
   useEffect(() => {
     if (visible) void load();
-  }, [visible, load]);
+  }, [visible, load, info?.exercise_available, info?.finance_available, projectsAvailable]);
 
   const act = async (fn: () => Promise<unknown>) => {
     try {
@@ -202,25 +217,25 @@ export function HomeModule() {
   const hTotal = data.habits.length;
   const habitPct = hTotal > 0 ? Math.round((hDone / hTotal) * 100) : 0;
 
-  const eDone = data.exercise.rows.filter((r) => r.entry.done).length;
-  const eTotal = data.exercise.rows.length;
+  const eDone = exercise?.rows.filter((r) => r.entry.done).length ?? 0;
+  const eTotal = exercise?.rows.length ?? 0;
 
   const lateTasks = data.tasks.overdue.length;
   const dueTasks = data.tasks.today.length;
 
   const sprintIssues = data.projects.issues.length;
-  const activeProjects = data.projects.active.length;
+  const projectRows = projectsAvailable ? data.projects.active : [];
+  const activeProjects = projectRows.length;
 
-  const f = data.finance;
-  const monthBalance = f.month.balance;
+  const monthBalance = finance?.month.balance ?? 0;
   const finDiffPct =
-    f.prev.gasto > 0
-      ? ((f.month.gasto - f.prev.gasto) / f.prev.gasto) * 100
+    finance && finance.prev.gasto > 0
+      ? ((finance.month.gasto - finance.prev.gasto) / finance.prev.gasto) * 100
       : 0;
 
   const streak = stats?.streak && stats.streak > 0 ? stats.streak : 0;
 
-  const exCategory = data.exercise.rows[0]?.how_to?.toLowerCase().includes("agarre")
+  const exCategory = exercise?.rows[0]?.how_to?.toLowerCase().includes("agarre")
     ? "fuerza de agarre"
     : "rutina física";
   const reviewsCount =
@@ -361,15 +376,16 @@ export function HomeModule() {
             ¡Bienvenido de nuevo! Mantén el enfoque y conquista tus metas hoy 🚀
           </h2>
           <p className="mt-1 text-sm text-dim">
-            Tienes <strong className="font-semibold text-accent">{hTotal} hábitos</strong> programados,{" "}
-            <strong className="font-semibold text-amber-400">{eTotal} ejercicios</strong> de {exCategory} y{" "}
+            Tienes <strong className="font-semibold text-accent">{hTotal} hábitos</strong> programados
+            {exercise && <>, <strong className="font-semibold text-amber-400">{eTotal} ejercicios</strong> de {exCategory}</>}{" y "}
             <strong className="font-semibold text-text">{reviewsCount} revisiones</strong> de arquitectura
             pendientes.
           </p>
         </section>
 
         {/* ── 2. Stat Cards Row (5 Cards) ─────────────────────────────── */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+        <div className={cn("grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3", [exercise, finance, projectsAvailable].filter(Boolean).length === 3 ? "lg:grid-cols-5" :
+          [exercise, finance, projectsAvailable].filter(Boolean).length === 2 ? "lg:grid-cols-4" : undefined)}>
           {/* Card 1: Hábitos */}
           <div
             onClick={() => scrollToSection("habits-section")}
@@ -393,7 +409,7 @@ export function HomeModule() {
           </div>
 
           {/* Card 2: Ejercicio */}
-          <div
+          {exercise && <div
             onClick={() => scrollToSection("ejercicio-section")}
             className="relative flex min-h-[135px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-line bg-card p-4 transition-all hover:border-neutral-500"
           >
@@ -409,10 +425,10 @@ export function HomeModule() {
               </span>
               <span className="ml-1.5 text-xs font-medium text-amber-400/90">{weekdayCap}</span>
             </div>
-          </div>
+          </div>}
 
           {/* Card 3: Proyectos */}
-          <div
+          {projectsAvailable && <div
             onClick={() => scrollToSection("proyectos-section")}
             className="relative flex min-h-[135px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-line bg-card p-4 transition-all hover:border-neutral-500"
           >
@@ -426,7 +442,7 @@ export function HomeModule() {
               <span className="text-2xl font-bold tracking-tight text-text font-mono">{sprintIssues}</span>
               <span className="ml-1.5 text-xs font-medium text-dim">Issues en sprint</span>
             </div>
-          </div>
+          </div>}
 
           {/* Card 4: Tareas */}
           <div
@@ -453,7 +469,7 @@ export function HomeModule() {
           </div>
 
           {/* Card 5: Finanzas */}
-          <div
+          {finance && <div
             onClick={() => scrollToSection("finanzas-section")}
             className="relative flex min-h-[135px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-line bg-card p-4 transition-all hover:border-neutral-500"
           >
@@ -469,7 +485,7 @@ export function HomeModule() {
               </span>
               <span className="ml-1.5 text-xs font-medium text-dim">Ahorro/Mes</span>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* ── 3. FILA SUPERIOR: AGENDA DIARIA + HÁBITOS DE HOY (Lado a Lado 50%/50%) ── */}
@@ -760,678 +776,31 @@ export function HomeModule() {
           </div>
         </div>
 
-        {/* ── 4. SECCIÓN DE EJERCICIOS Y RUTINAS ── */}
-        <section
-          id="ejercicio-section"
-          className="bg-card border border-line rounded-xl overflow-hidden hover:border-neutral-500/80 transition shadow-sm"
-        >
-          {/* Encabezado colapsable */}
-          <div
-            onClick={() => toggleSection("ejercicio")}
-            className={cn(
-              "p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer hover:bg-surface transition select-none",
-              openSections.ejercicio && "border-b border-line"
-            )}
-          >
-            <div className="flex items-center space-x-3">
-              <ChevronRight
-                size={16}
-                className={cn(
-                  "text-accent transition-transform duration-200",
-                  openSections.ejercicio && "rotate-90"
-                )}
-              />
-              <div className="w-9 h-9 rounded-lg bg-accent-soft border border-accent/40 flex items-center justify-center text-accent">
-                <Dumbbell size={18} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-text tracking-tight">
-                    {data.exercise.day ? `Rutina: ${data.exercise.day}` : "Rutina de Ejercicio"}
-                  </h2>
-                  <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <span>⚡</span> {eDone}/{eTotal} completados
-                  </span>
-                </div>
-                <p className="text-xs text-dim">
-                  {eTotal} {eTotal === 1 ? "ejercicio programado" : "ejercicios programados"} • {exCategory}
-                </p>
-              </div>
-            </div>
+        {exercise && (
+          <Suspense fallback={null}>
+            <HomeWorkout
+              exercise={exercise} open={openSections.ejercicio ?? false} toggle={() => toggleSection("ejercicio")}
+              openModule={() => setModule("ejercicio")} dayIdx={dayIdx} today={today} eDone={eDone}
+              exCategory={exCategory} act={act} optimistic={optimistic}
+            />
+          </Suspense>
+        )}
 
-            {/* Días de la semana */}
-            <div onClick={(e) => e.stopPropagation()} className="flex items-center space-x-1.5 bg-surface p-1.5 rounded-xl border border-line self-start md:self-center">
-              {DAY_CODES.map((code, idx) => {
-                const isTodayCode = idx === dayIdx;
-                return (
-                  <div
-                    key={code}
-                    className={cn(
-                      "flex flex-col items-center px-2 py-1 rounded-lg text-xs font-semibold select-none",
-                      isTodayCode
-                        ? "bg-accent text-white font-bold shadow-xs"
-                        : "text-dim"
-                    )}
-                  >
-                    <span className="text-[10px] font-mono">{code}</span>
-                    <span className="text-xs">{isTodayCode ? "●" : "·"}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        {nutritionAvailable && (
+          <Suspense fallback={null}>
+            <HomeNutrition nutriSummary={nutriSummary} nutriDayLog={nutriDayLog} today={today}
+              open={openSections.alimentacion ?? false} toggle={() => toggleSection("alimentacion")}
+              foodModalOpen={foodModalOpen} foodMealName={foodMealName} closeMeal={() => setFoodModalOpen(false)}
+              openMeal={(meal) => { setFoodMealName(meal); setFoodModalOpen(true); }} load={load} />
+          </Suspense>
+        )}
 
-          {/* Contenido desplegable Ejercicio */}
-          {openSections.ejercicio && (
-            <div className="p-6 pt-5 space-y-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Columna Izquierda (7 cols): Ejercicios de Hoy */}
-                <div className="lg:col-span-7 space-y-4">
-                  {/* Banner Today's Workout */}
-                  <div className="p-4 rounded-xl bg-gradient-to-r from-surface via-card to-elevated border border-line-strong flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
-                    <div className="flex items-center space-x-3.5">
-                      <div className="w-12 h-12 rounded-xl bg-elevated border border-accent/40 flex items-center justify-center text-xl shadow-inner shrink-0">
-                        💪
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-text tracking-tight">
-                            {data.exercise.day ? `Entrenamiento de ${data.exercise.day}` : "Sesión del Día"}
-                          </h3>
-                          <span className="text-[10px] font-mono bg-elevated text-accent-text border border-accent/30 px-2 py-0.5 rounded">
-                            ✦ {eDone}/{eTotal}
-                          </span>
-                        </div>
-                        <p className="text-xs text-text mt-0.5">Enfoque: {exCategory}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setModule("ejercicio")}
-                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-strong text-white text-xs font-bold shadow-lg shadow-accent/20 transition flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Play size={14} className="fill-current" />
-                        <span>Abrir en Ejercicio</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Lista de Ejercicios Reales de NoteVault */}
-                  <div className="space-y-2.5 pt-1">
-                    <div className="flex items-center justify-between text-xs font-mono text-dim px-1">
-                      <span>EJERCICIOS PROGRAMADOS ({data.exercise.rows.length})</span>
-                      <span>ESTADO</span>
-                    </div>
-
-                    {data.exercise.rows.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-faint space-y-2 border border-dashed border-line rounded-xl">
-                        <Dumbbell size={24} className="mx-auto text-dim opacity-40" />
-                        <p>No tienes ejercicios programados para hoy en tu módulo de Ejercicio.</p>
-                        <button
-                          type="button"
-                          onClick={() => setModule("ejercicio")}
-                          className="mt-2 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-strong transition cursor-pointer"
-                        >
-                          Ir a Ejercicio
-                        </button>
-                      </div>
-                    ) : (
-                      data.exercise.rows.map((e) => {
-                        const isDone = Boolean(e.entry.done);
-                        const toggle = () => {
-                          const next = !isDone;
-                          optimistic((x) => {
-                            const item = x.exercise.rows.find((i) => i.id === e.id);
-                            if (item) item.entry.done = next;
-                            return x;
-                          });
-                          void act(() =>
-                            api.exMark(
-                              today,
-                              e.id,
-                              next,
-                              e.entry.weight ?? 0,
-                              e.entry.reps ?? 0,
-                              e.entry.notes ?? ""
-                            )
-                          );
-                        };
-
-                        return (
-                          <div
-                            key={e.id}
-                            className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex items-center justify-between"
-                          >
-                            <div className="flex items-center space-x-3">
-                              <div className="w-8 h-8 rounded-lg bg-accent-soft border border-accent/40 text-accent flex items-center justify-center text-sm">
-                                🎯
-                              </div>
-                              <div>
-                                <h4 className={cn("text-xs font-semibold", isDone ? "line-through text-faint" : "text-text")}>
-                                  {e.name}
-                                </h4>
-                                <span className="text-[11px] text-accent font-mono">
-                                  {e.series_reps || "Series & repeticiones"} {e.how_to ? `• ${e.how_to}` : ""}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={toggle}
-                              aria-label={e.name}
-                              className={cn(
-                                "w-5 h-5 rounded border flex items-center justify-center cursor-pointer transition",
-                                isDone ? "bg-accent border-accent text-white" : "border-neutral-600 bg-transparent"
-                              )}
-                            >
-                              {isDone && <Check size={12} strokeWidth={3} />}
-                            </button>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Columna Derecha (5 cols): Métricas y Resumen Real */}
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="bg-surface border border-line rounded-xl p-4 space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-line">
-                      <h3 className="text-xs font-semibold text-text uppercase font-mono tracking-wider">
-                        Progreso de la Sesión
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setModule("ejercicio")}
-                        className="text-xs text-accent hover:underline cursor-pointer"
-                      >
-                        Módulo Ejercicio →
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="p-3 rounded-lg bg-card border border-line">
-                        <span className="text-[10px] text-dim font-mono block">Ejercicios Totales</span>
-                        <div className="flex items-baseline gap-1.5 mt-1">
-                          <span className="text-base font-bold text-text font-mono">{eTotal}</span>
-                        </div>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-card border border-line">
-                        <span className="text-[10px] text-dim font-mono block">Completados</span>
-                        <div className="flex items-baseline gap-1.5 mt-1">
-                          <span className="text-base font-bold text-text font-mono">{eDone}</span>
-                          <span className="text-[10px] text-emerald-400 font-mono font-semibold">✓</span>
-                        </div>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-card border border-line">
-                        <span className="text-[10px] text-dim font-mono block">Pendientes</span>
-                        <div className="flex items-baseline gap-1.5 mt-1">
-                          <span className="text-base font-bold text-text font-mono">{Math.max(0, eTotal - eDone)}</span>
-                        </div>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-card border border-line">
-                        <span className="text-[10px] text-dim font-mono block">Cumplimiento</span>
-                        <div className="flex items-baseline gap-1.5 mt-1">
-                          <span className="text-base font-bold text-text font-mono">
-                            {eTotal > 0 ? Math.round((eDone / eTotal) * 100) : 0}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Resumen de series de hoy */}
-                  <div className="bg-surface border border-line rounded-xl p-4 space-y-3">
-                    <h3 className="text-xs font-semibold text-text uppercase font-mono tracking-wider">
-                      Detalle de Cargas
-                    </h3>
-                    <div className="space-y-1.5 text-xs font-mono text-dim">
-                      {data.exercise.rows.length > 0 ? (
-                        data.exercise.rows.slice(0, 4).map((row) => (
-                          <div key={row.id} className="flex justify-between py-1 border-b border-line last:border-b-0">
-                            <span className="truncate max-w-[170px] text-text">{row.name}</span>
-                            <span className={row.entry.done ? "text-emerald-400" : "text-faint"}>
-                              {row.entry.done ? "✓ Completado" : "Pendiente"}
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-faint text-xs py-2">Sin ejercicios asignados para esta fecha.</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* ── 5. MÓDULO DE ALIMENTACIÓN ─────────────── */}
-        <section
-          id="alimentacion-section"
-          className="bg-card border border-line rounded-xl overflow-hidden transition shadow-sm"
-        >
-          {/* Cabecera colapsable */}
-          <div
-            onClick={() => toggleSection("alimentacion")}
-            className="p-5 flex items-center justify-between cursor-pointer hover:bg-surface transition select-none"
-          >
-            <div className="flex items-center space-x-3">
-              <ChevronRight
-                size={16}
-                className={cn(
-                  "text-accent transition-transform duration-200",
-                  openSections.alimentacion && "rotate-90"
-                )}
-              />
-              <div className="w-8 h-8 rounded-lg bg-accent-soft border border-accent/40 flex items-center justify-center text-accent">
-                <Apple size={16} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-text tracking-tight">Registro de Alimentación &amp; Macros</h2>
-                  <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full">
-                    {nutriSummary ? `${nutriSummary.totals.calories.toLocaleString()} / ${(nutriSummary.targets.calories || 2200).toLocaleString()} kcal` : "0 / 2,200 kcal"}
-                  </span>
-                </div>
-                <p className="text-xs text-dim">Ingesta calórica, macronutrientes esenciales y registro por comidas</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setFoodMealName("desayuno");
-                setFoodModalOpen(true);
-              }}
-              className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-strong text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-            >
-              <Plus size={14} strokeWidth={2.5} />
-              <span>Añadir Alimento</span>
-            </button>
-          </div>
-
-          {/* Contenido Desplegable */}
-          {openSections.alimentacion && (
-            <div className="p-5 pt-0 space-y-4 border-t border-line">
-              {/* Cards de Métricas de Nutrición */}
-              {(() => {
-                const calTarget = nutriSummary?.targets.calories || 2200;
-                const calActual = nutriSummary?.totals.calories || 0;
-                const calPct = calTarget > 0 ? Math.min(100, Math.round((calActual / calTarget) * 100)) : 0;
-
-                const protTarget = nutriSummary?.targets.protein_g || 150;
-                const protActual = Math.round(nutriSummary?.totals.protein || 0);
-                const protPct = protTarget > 0 ? Math.min(100, Math.round((protActual / protTarget) * 100)) : 0;
-
-                const carbsTarget = nutriSummary?.targets.carbs_g || 220;
-                const carbsActual = Math.round(nutriSummary?.totals.carbs || 0);
-                const carbsPct = carbsTarget > 0 ? Math.min(100, Math.round((carbsActual / carbsTarget) * 100)) : 0;
-
-                const fatTarget = nutriSummary?.targets.fat_g || 65;
-                const fatActual = Math.round(nutriSummary?.totals.fat || 0);
-                const fatPct = fatTarget > 0 ? Math.min(100, Math.round((fatActual / fatTarget) * 100)) : 0;
-
-                const waterTarget = nutriSummary?.targets.water_ml || 2500;
-                const waterActual = nutriSummary?.totals.water_ml || 0;
-                const waterPct = waterTarget > 0 ? Math.min(100, Math.round((waterActual / waterTarget) * 100)) : 0;
-
-                return (
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-4">
-                    <div className="p-3 rounded-xl bg-surface border border-line flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[11px] text-dim font-mono">
-                        <span className="flex items-center gap-1"><span className="text-amber-400">🔥</span> Calorías</span>
-                        <span className="text-[10px] text-faint">{calTarget} meta</span>
-                      </div>
-                      <div className="mt-2 text-xl font-bold text-text font-mono">{calActual}</div>
-                      <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden mt-2">
-                        <div className="bg-amber-400 h-full rounded-full transition-all" style={{ width: `${calPct}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-surface border border-line flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[11px] text-dim font-mono">
-                        <span className="flex items-center gap-1"><span className="text-accent">🥩</span> Proteínas</span>
-                        <span className="text-[10px] text-faint">{protTarget}g meta</span>
-                      </div>
-                      <div className="mt-2 text-xl font-bold text-text font-mono">{protActual}g</div>
-                      <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden mt-2">
-                        <div className="bg-accent h-full rounded-full transition-all" style={{ width: `${protPct}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-surface border border-line flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[11px] text-dim font-mono">
-                        <span className="flex items-center gap-1"><span className="text-emerald-400">🌾</span> Carbos</span>
-                        <span className="text-[10px] text-faint">{carbsTarget}g meta</span>
-                      </div>
-                      <div className="mt-2 text-xl font-bold text-text font-mono">{carbsActual}g</div>
-                      <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden mt-2">
-                        <div className="bg-emerald-400 h-full rounded-full transition-all" style={{ width: `${carbsPct}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-surface border border-line flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[11px] text-dim font-mono">
-                        <span className="flex items-center gap-1"><span className="text-rose-400">🥑</span> Grasas</span>
-                        <span className="text-[10px] text-faint">{fatTarget}g meta</span>
-                      </div>
-                      <div className="mt-2 text-xl font-bold text-text font-mono">{fatActual}g</div>
-                      <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden mt-2">
-                        <div className="bg-rose-400 h-full rounded-full transition-all" style={{ width: `${fatPct}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-surface border border-line flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[11px] text-dim font-mono">
-                        <span className="flex items-center gap-1"><span className="text-accent">💧</span> Agua</span>
-                        <span className="text-[10px] text-faint">{(waterTarget / 1000).toFixed(1)}L meta</span>
-                      </div>
-                      <div className="mt-2 text-xl font-bold text-text font-mono">{(waterActual / 1000).toFixed(1)} L</div>
-                      <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden mt-2">
-                        <div className="bg-accent h-full rounded-full transition-all" style={{ width: `${waterPct}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Lista de Comidas del Día */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-                {(
-                  [
-                    { id: "desayuno", label: "Desayuno", icon: "☕" },
-                    { id: "almuerzo", label: "Almuerzo", icon: "🍽️" },
-                    { id: "merienda", label: "Merienda", icon: "🍪" },
-                    { id: "cena", label: "Cena", icon: "🌙" },
-                  ] as const
-                ).map((meal) => {
-                  const mealItems = nutriDayLog?.meals ? (nutriDayLog.meals[meal.id] ?? []) : [];
-                  const mealSummary = nutriSummary?.byMeal ? nutriSummary.byMeal[meal.id] : null;
-                  const calories = mealSummary?.calories ?? mealItems.reduce((acc, it) => acc + (it.calories || 0), 0);
-
-                  return (
-                    <div key={meal.id} className="p-3.5 rounded-xl bg-surface border border-line flex flex-col justify-between space-y-3">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-semibold text-text flex items-center gap-1.5">
-                            <span>{meal.icon}</span>
-                            <span>{meal.label}</span>
-                          </h4>
-                          <span className="text-xs font-mono font-bold text-accent">{calories} kcal</span>
-                        </div>
-
-                        <div className="mt-2 min-h-[42px] space-y-1">
-                          {mealItems.length > 0 ? (
-                            mealItems.map((item) => (
-                              <div key={item.id} className="flex justify-between text-[11px]">
-                                <span className="text-text truncate mr-2">{item.name}</span>
-                                <span className="font-mono text-dim shrink-0">{item.calories} kcal</span>
-                              </div>
-                            ))
-                          ) : (
-                            <p className="text-[11px] text-faint italic py-1">Sin alimentos registrados</p>
-                          )}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFoodMealName(meal.id);
-                          setFoodModalOpen(true);
-                        }}
-                        className="w-full py-1.5 rounded-lg bg-surface hover:bg-hover border border-line-strong text-[11px] font-medium text-text transition cursor-pointer"
-                      >
-                        + Añadir alimento
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* ── 6. MÓDULO DE FINANZAS & BALANCE ──────── */}
-        <section
-          id="finanzas-section"
-          className="bg-card border border-line rounded-xl overflow-hidden transition shadow-sm"
-        >
-          {/* Cabecera colapsable */}
-          <div
-            onClick={() => toggleSection("finanzas")}
-            className="p-5 flex items-center justify-between cursor-pointer hover:bg-surface transition select-none"
-          >
-            <div className="flex items-center space-x-3">
-              <ChevronRight
-                size={16}
-                className={cn(
-                  "text-accent transition-transform duration-200",
-                  openSections.finanzas && "rotate-90"
-                )}
-              />
-              <div className="w-8 h-8 rounded-lg bg-accent-soft border border-accent/40 flex items-center justify-center text-accent">
-                <Wallet size={16} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-text tracking-tight">Finanzas &amp; Balance de Ahorro</h2>
-                  <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full">
-                    {formatMoney(monthBalance)} Balance
-                  </span>
-                </div>
-                <p className="text-xs text-dim">Control de gastos, ingresos y metas de ahorro del módulo de Finanzas</p>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setModule("finanzas");
-                }}
-                className="px-3 py-1.5 rounded-lg bg-surface hover:bg-hover border border-line-strong text-text text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <MinusCircle size={14} className="text-accent" />
-                <span>Registrar Gasto</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setModule("finanzas");
-                }}
-                className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-strong text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-              >
-                <PlusCircle size={14} />
-                <span>Registrar Ingreso</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setModule("finanzas");
-                }}
-                className="px-3 py-1.5 rounded-lg bg-surface hover:bg-hover border border-line-strong text-text text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <PiggyBank size={14} className="text-amber-400" />
-                <span>Registrar Ahorro</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Contenido Desplegable */}
-          {openSections.finanzas && (
-            <div className="p-5 pt-0 space-y-6 border-t border-line">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4">
-                {/* Columna Izquierda (6 cols): Tarjetas de Saldo y Resumen */}
-                <div className="lg:col-span-6 space-y-4">
-                  {/* Card Saldo Mes */}
-                  <div className="p-4 rounded-xl bg-gradient-to-r from-surface via-card to-elevated border border-accent/30 flex items-center justify-between shadow-sm">
-                    <div>
-                      <span className="text-[11px] font-mono text-dim">Balance del mes actual</span>
-                      <div className="text-2xl font-bold text-text tracking-tight font-mono">{formatMoney(monthBalance)}</div>
-                    </div>
-                    <div className="text-right space-y-0.5 text-xs font-mono">
-                      <div className="text-emerald-400">▲ Ingresos: {formatMoney(f.month.ingreso)}</div>
-                      <div className="text-dim">▼ Gastos: {formatMoney(f.month.gasto)}</div>
-                      <div className="text-amber-400">★ Ahorros: {formatMoney(f.month.ahorro)}</div>
-                    </div>
-                  </div>
-
-                  {/* Botones de Acción Rápida hacia Finanzas */}
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => setModule("finanzas")}
-                      className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex flex-col items-center justify-center space-y-1 cursor-pointer"
-                    >
-                      <div className="w-7 h-7 rounded-full bg-accent-soft border border-accent/40 text-accent flex items-center justify-center text-xs">
-                        <Minus size={14} />
-                      </div>
-                      <span className="text-[11px] font-medium text-text">Registrar Gasto</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setModule("finanzas")}
-                      className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex flex-col items-center justify-center space-y-1 cursor-pointer"
-                    >
-                      <div className="w-7 h-7 rounded-full bg-accent text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                        <Plus size={14} strokeWidth={2.5} />
-                      </div>
-                      <span className="text-[11px] font-medium text-text">Registrar Ingreso</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setModule("finanzas")}
-                      className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex flex-col items-center justify-center space-y-1 cursor-pointer"
-                    >
-                      <div className="w-7 h-7 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xs">
-                        <PiggyBank size={14} />
-                      </div>
-                      <span className="text-[11px] font-medium text-text">Registrar Ahorro</span>
-                    </button>
-                  </div>
-
-                  {/* Resumen Diario y Comparativa */}
-                  <div className="p-4 rounded-xl bg-surface border border-line space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-line">
-                      <span className="text-xs font-semibold text-text uppercase font-mono tracking-wider">
-                        Flujo Diario &amp; Comparativo
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setModule("finanzas")}
-                        className="text-[11px] text-accent font-mono hover:underline cursor-pointer"
-                      >
-                        Módulo Finanzas →
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-xs font-mono">
-                      <div className="p-2.5 rounded-lg bg-card border border-line space-y-1">
-                        <span className="text-[10px] text-dim block">Ingresos Hoy</span>
-                        <span className="text-sm font-bold text-emerald-400">{formatMoney(f.day.ingreso)}</span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-card border border-line space-y-1">
-                        <span className="text-[10px] text-dim block">Gastos Hoy</span>
-                        <span className="text-sm font-bold text-rose-400">{formatMoney(f.day.gasto)}</span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-card border border-line space-y-1">
-                        <span className="text-[10px] text-dim block">Ahorros Hoy</span>
-                        <span className="text-sm font-bold text-amber-400">{formatMoney(f.day.ahorro)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Columna Derecha (6 cols): Metas de Ahorro Reales */}
-                <div className="lg:col-span-6 space-y-4">
-                  <div className="flex items-center justify-between pb-1">
-                    <h3 className="text-xs font-semibold text-text uppercase font-mono tracking-wider">
-                      Metas de Ahorro ({finGoalsList.length || f.checks.length})
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setModule("finanzas")}
-                      className="text-[11px] text-accent font-mono hover:underline cursor-pointer"
-                    >
-                      + Gestionar metas
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {finGoalsList.length > 0 ? (
-                      finGoalsList.map((g) => {
-                        const saved = g.pace?.saved ?? 0;
-                        const target = Math.max(1, g.target_cents);
-                        const pct = Math.min(100, Math.round((saved / target) * 100));
-
-                        return (
-                          <div key={g.id} className="p-3.5 rounded-xl bg-surface border border-line space-y-2">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center space-x-2.5">
-                                <span className="text-lg">{g.icon || "🎯"}</span>
-                                <div>
-                                  <h4 className="text-xs font-semibold text-text">{g.name}</h4>
-                                  <span className="text-[10px] text-dim font-mono">
-                                    {formatMoney(saved)} / {formatMoney(target)}
-                                  </span>
-                                </div>
-                              </div>
-                              <span className="text-xs font-bold text-accent font-mono">{pct}%</span>
-                            </div>
-                            <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden">
-                              <div className="bg-accent h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })
-                    ) : f.checks.length > 0 ? (
-                      f.checks.map((c) => (
-                        <div key={c.goal.id} className="p-3.5 rounded-xl bg-surface border border-line flex items-center justify-between">
-                          <div className="flex items-center space-x-2.5">
-                            <span className="text-lg">{c.goal.icon || "💰"}</span>
-                            <div>
-                              <h4 className="text-xs font-semibold text-text">{c.goal.name}</h4>
-                              <span className="text-[10px] text-dim font-mono">
-                                Sugerido: {formatMoney(c.goal.suggested_cents)}
-                              </span>
-                            </div>
-                          </div>
-                          <span className={cn("text-xs font-mono font-semibold", c.checked ? "text-emerald-400" : "text-faint")}>
-                            {c.checked ? "✓ Aportado" : "Pendiente"}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="py-8 text-center text-xs text-faint space-y-2 border border-dashed border-line rounded-xl">
-                        <Wallet size={24} className="mx-auto text-dim opacity-40" />
-                        <p>No tienes metas de ahorro configuradas en tu módulo de Finanzas.</p>
-                        <button
-                          type="button"
-                          onClick={() => setModule("finanzas")}
-                          className="mt-2 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-strong transition cursor-pointer"
-                        >
-                          Crear meta de ahorro
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
+        {finance && (
+          <Suspense fallback={null}>
+            <HomeFinance finance={finance} finGoalsList={finGoalsList} open={openSections.finanzas ?? false}
+              toggle={() => toggleSection("finanzas")} openModule={() => setModule("finanzas")} />
+          </Suspense>
+        )}
 
         {/* ── 7. MÓDULO DE METAS & PROYECTOS INTERACTIVO ──────────────── */}
         <section
@@ -1456,12 +825,12 @@ export function HomeModule() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-text tracking-tight">Metas de Proyectos &amp; Progreso Interactivo</h2>
+                  <h2 className="text-sm font-bold text-text tracking-tight">{projectsAvailable ? "Metas de Proyectos & Progreso Interactivo" : "Metas y progreso"}</h2>
                   <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full">
-                    Progreso de Objetivos • {data.projects.active.length} Proyectos • {data.goals.list.length} Metas
+                    Progreso de Objetivos • {projectsAvailable && `${activeProjects} Proyectos • `}{data.goals.list.length} Metas
                   </span>
                 </div>
-                <p className="text-xs text-dim">Proyectos y objetivos activos conectados a tus módulos de Proyectos y Metas</p>
+                <p className="text-xs text-dim">{projectsAvailable ? "Proyectos y objetivos activos conectados a tus módulos de Proyectos y Metas" : "Objetivos activos de tu bóveda"}</p>
               </div>
             </div>
 
@@ -1475,9 +844,9 @@ export function HomeModule() {
             <div className="p-5 pt-0 space-y-4 border-t border-line">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4">
                 {/* Lista de Proyectos y Metas (6 cols) */}
-                <div className="lg:col-span-6 space-y-2.5" id="proyectos-section">
-                  <div className="flex items-center justify-between text-xs font-mono text-dim px-1">
-                    <span>PROYECTOS ACTIVOS ({data.projects.active.length})</span>
+                <div className="lg:col-span-6 space-y-2.5" id={projectsAvailable ? "proyectos-section" : undefined}>
+                  {projectsAvailable && <div className="flex items-center justify-between text-xs font-mono text-dim px-1">
+                    <span>PROYECTOS ACTIVOS ({activeProjects})</span>
                     <button
                       type="button"
                       onClick={() => setModule("proyectos")}
@@ -1485,20 +854,20 @@ export function HomeModule() {
                     >
                       Ir a Proyectos →
                     </button>
-                  </div>
+                  </div>}
 
-                  {data.projects.active.length === 0 && data.goals.list.length === 0 ? (
+                  {activeProjects === 0 && data.goals.list.length === 0 ? (
                     <div className="py-8 text-center text-xs text-faint space-y-2 border border-dashed border-line rounded-xl">
-                      <Kanban size={24} className="mx-auto text-dim opacity-40" />
-                      <p>No tienes proyectos ni metas registradas en la vault.</p>
+                      {projectsAvailable ? <Kanban size={24} className="mx-auto text-dim opacity-40" /> : <Flag size={24} className="mx-auto text-dim opacity-40" />}
+                      <p>{projectsAvailable ? "No tienes proyectos ni metas registradas en la vault." : "No tienes metas registradas en la bóveda."}</p>
                       <div className="flex justify-center gap-2 pt-1">
-                        <button
+                        {projectsAvailable && <button
                           type="button"
                           onClick={() => setModule("proyectos")}
                           className="px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-strong transition cursor-pointer"
                         >
                           Nuevo Proyecto
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           onClick={() => setModule("metas")}
@@ -1510,37 +879,11 @@ export function HomeModule() {
                     </div>
                   ) : (
                     <>
-                      {data.projects.active.map((p) => {
-                        const isSelected = selectedMetaId === p.id || (!selectedMetaId && data.projects.active[0]?.id === p.id);
-                        const pct = Math.round(p.progress * 100);
-
-                        return (
-                          <div
-                            key={p.id}
-                            onClick={() => setSelectedMetaId(p.id)}
-                            className={cn(
-                              "p-3.5 rounded-xl bg-surface border cursor-pointer transition flex items-center justify-between",
-                              isSelected
-                                ? "border-accent/70 bg-accent-soft shadow-xs"
-                                : "border-line hover:border-accent/50"
-                            )}
-                          >
-                            <div className="flex items-center space-x-3">
-                              <div className="w-8 h-8 rounded-lg bg-elevated border border-accent/40 text-accent flex items-center justify-center text-xs">
-                                {p.icon || "📂"}
-                              </div>
-                              <div>
-                                <h4 className="text-xs font-semibold text-text">{p.name}</h4>
-                                <p className="text-[10px] text-dim font-mono">Proyecto activo</p>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <span className="text-xs font-bold text-accent font-mono">{pct}%</span>
-                              <span className="text-[10px] text-emerald-400 block font-mono">En curso</span>
-                            </div>
-                          </div>
-                        );
-                      })}
+                      {projectsAvailable && (
+                        <Suspense fallback={null}>
+                          <HomeProjectCards projects={projectRows} selected={selectedMetaId} select={setSelectedMetaId} />
+                        </Suspense>
+                      )}
 
                       {data.goals.list.length > 0 && (
                         <div className="pt-2 space-y-2">
@@ -1591,66 +934,15 @@ export function HomeModule() {
 
                 {/* Detalle y Gráfica del Elemento Seleccionado (6 cols) */}
                 {(() => {
-                  const activeProj = data.projects.active.find((p) => p.id === selectedMetaId) ?? data.projects.active[0];
-                  const activeGoal = !activeProj ? data.goals.list.find((g) => g.id === selectedMetaId) ?? data.goals.list[0] : null;
+                  const selectedGoal = data.goals.list.find((g) => g.id === selectedMetaId);
+                  const activeProj = selectedGoal ? undefined : projectRows.find((p) => p.id === selectedMetaId) ?? projectRows[0];
+                  const activeGoal = !activeProj ? selectedGoal ?? data.goals.list[0] : null;
 
                   if (activeProj) {
-                    const pct = Math.round(activeProj.progress * 100);
-                    const projIssues = data.projects.issues.filter((i) => i.project.id === activeProj.id);
-
                     return (
-                      <div className="lg:col-span-6 p-4 rounded-xl bg-surface border border-line flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-center justify-between pb-2 border-b border-line">
-                            <div>
-                              <span className="text-[10px] font-mono uppercase text-accent tracking-wider">
-                                Proyecto Seleccionado
-                              </span>
-                              <h4 className="text-sm font-bold text-text">{activeProj.name}</h4>
-                            </div>
-                            <span className="text-base font-bold font-mono text-accent">{pct}%</span>
-                          </div>
-
-                          <div className="mt-4 space-y-2">
-                            <span className="text-xs font-mono text-dim block">
-                              Issues en sprint: {projIssues.length}
-                            </span>
-                            {projIssues.length > 0 ? (
-                              <div className="space-y-1.5">
-                                {projIssues.map((iss) => (
-                                  <div key={iss.id} className="p-2 rounded-lg bg-card border border-line flex items-center justify-between text-xs">
-                                    <div className="flex items-center space-x-2 truncate">
-                                      <span className="font-mono text-accent text-[11px]">{iss.key}</span>
-                                      <span className={cn("text-text truncate", iss.done && "line-through text-faint")}>
-                                        {iss.title}
-                                      </span>
-                                    </div>
-                                    <span className={cn("font-mono text-[10px] shrink-0 ml-2", iss.done ? "text-emerald-400" : "text-faint")}>
-                                      {iss.done ? "Done" : iss.due || "En progreso"}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="text-xs text-faint italic py-2">Sin issues asignadas en el sprint actual.</p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="pt-3 mt-4 border-t border-line flex justify-between items-center text-xs">
-                          <span className="text-faint font-mono text-[10px]">Progreso general: {pct}%</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              useProjects.getState().open(activeProj.id);
-                              setModule("proyectos");
-                            }}
-                            className="text-accent hover:underline text-xs font-semibold cursor-pointer"
-                          >
-                            Abrir en Proyectos →
-                          </button>
-                        </div>
-                      </div>
+                      <Suspense fallback={null}>
+                        <HomeProjectDetail activeProj={activeProj} issues={data.projects.issues} />
+                      </Suspense>
                     );
                   }
 
@@ -1926,7 +1218,9 @@ export function HomeModule() {
               { key: "ahorros", label: "Ahorros", icon: <PiggyBank size={13} className="text-amber-400" />, action: () => scrollToSection("finanzas-section") },
               { key: "notas", label: "Notas", icon: <FileText size={13} />, action: () => setModule("notas") },
             ]
-          ).map(({ key, label, icon, action }) => (
+          ).filter(({ key }) => (key !== "ejercicio" || exercise !== null) &&
+            ((key !== "finanzas" && key !== "ahorros") || finance !== null) &&
+            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable)).map(({ key, label, icon, action }) => (
             <button
               key={key}
               type="button"
@@ -1946,48 +1240,17 @@ export function HomeModule() {
         onClose={() => setSearchOpen(false)}
         data={data}
         onScrollToSection={scrollToSection}
-        onOpenFoodModal={(meal) => {
+        onOpenFoodModal={nutritionAvailable ? (meal) => {
           const validMeal: NutriMealType =
             meal === "desayuno" || meal === "almuerzo" || meal === "merienda" || meal === "cena" || meal === "snacks"
               ? meal
               : "desayuno";
           setFoodMealName(validMeal);
           setFoodModalOpen(true);
-        }}
+        } : undefined}
       />
 
-      <FoodModal
-        open={foodModalOpen}
-        mealName={foodMealName}
-        onClose={() => setFoodModalOpen(false)}
-        onAddFood={async (foodName, calories, macros) => {
-          setFoodModalOpen(false);
-          try {
-            let p = 0, c = 0, f = 0;
-            if (macros) {
-              const pMatch = macros.match(/P\s*(\d+)g/i);
-              const cMatch = macros.match(/C\s*(\d+)g/i);
-              const fMatch = macros.match(/F\s*(\d+)g/i);
-              if (pMatch) p = Number(pMatch[1]);
-              if (cMatch) c = Number(cMatch[1]);
-              if (fMatch) f = Number(fMatch[1]);
-            }
-            await api.nutriItemAdd(today, foodMealName, {
-              name: foodName,
-              calories,
-              protein: p,
-              carbs: c,
-              fat: f,
-              amount: 1,
-              unit: "porción",
-            });
-            toast("info", `¡${foodName} (${calories} kcal) registrado para ${foodMealName}!`);
-            await load();
-          } catch (err) {
-            toast("error", (err as Error).message);
-          }
-        }}
-      />
+
     </div>
   );
 }

@@ -8,7 +8,7 @@ import type { EditorView } from "@codemirror/view";
 import { api } from "../../lib/bridge";
 import * as ed from "../../lib/editorCommands";
 import type { TableOp } from "../../lib/mdTable";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { MODULES } from "../Shell";
 import { askText, cn, Kbd } from "../ui";
 import { newCanvasIn, newNoteIn } from "./FileTree";
@@ -176,8 +176,9 @@ function commands(): Item[] {
     { id: "theme", group: "Vista", label: "Cambiar tema claro / oscuro", run: s.toggleTheme },
     { id: "settings", group: "Vista", label: "Configuración", run: () => useSettingsDialog.getState().set(true) },
     { id: "shortcuts", group: "Vista", label: "Atajos de teclado", run: () => useShortcutsDialog.getState().set(true) },
-    ...MODULES.map((m) => ({ id: `go-${m.id}`, group: "Ir a", label: m.label, run: () => s.setModule(m.id) })),
-    { id: "go-player", group: "Ir a", label: "Reproductor de inglés", run: () => s.setModule("player") },
+    ...MODULES.filter((m) => isModuleAvailable(m.id, s.info))
+      .map((m) => ({ id: `go-${m.id}`, group: "Ir a", label: m.label, run: () => s.setModule(m.id) })),
+    ...(isModuleAvailable("player", s.info) ? [{ id: "go-player", group: "Ir a", label: "Reproductor de inglés", run: () => s.setModule("player") }] : []),
     { id: "go-web", group: "Ir a", label: "WEB (navegador con restricciones)", run: () => s.setModule("web") },
     // Formatting
     { id: "bold", group: "Formato", label: "Negrita", keys: "Ctrl+B", run: withEditor((v) => ed.wrap(v, "**")) },

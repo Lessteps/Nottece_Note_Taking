@@ -70,79 +70,82 @@ export function normaliseVaultRoot(p: string): string {
 }
 
 export function migrateVault(root: string): string[] {
-  const moved: string[] = [];
+  const conflicts: string[] = [];
   const dataRoot = path.join(root, DATA_DIR);
-
-  // Lifting nested .notevault/.notevault
   const nested = path.join(dataRoot, DATA_DIR);
-  if (fs.existsSync(nested) && fs.statSync(nested).isDirectory()) {
-    const walkNested = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walkNested(full);
-        } else if (entry.isFile()) {
-          const rel = relPosix(nested, full);
-          const dest = path.join(dataRoot, rel);
-          if (!fs.existsSync(dest)) {
-            fs.mkdirSync(path.dirname(dest), { recursive: true });
-            fs.renameSync(full, dest);
-            moved.push(relPosix(root, dest));
-          }
-        }
-      }
-    };
-    walkNested(nested);
-    try {
-      fs.rmSync(nested, { recursive: true, force: true });
-    } catch {
-      // Ignore
+  const recoveryPrefix = ".notevault-migration-";
+  const recordConflict = (source: string) => conflicts.push(relPosix(root, source));
+  const stat = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false });
+
+  const merge = (source: string, target: string) => {
+    if (!stat(target)) fs.mkdirSync(target, { recursive: true });
+    if (!stat(target)?.isDirectory()) {
+      recordConflict(source);
+      return;
     }
+
+    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+      const from = path.join(source, entry.name);
+      const to = path.join(target, entry.name);
+      // Do not merge the nested folder into itself or follow links.
+      if (entry.name.startsWith(recoveryPrefix) || (source === nested && entry.name.toLowerCase() === DATA_DIR)) {
+        recordConflict(from);
+      } else if (entry.isDirectory()) {
+        merge(from, to);
+      } else if (!entry.isFile() || stat(to)) {
+        recordConflict(from);
+      } else {
+        // Claim the original before copying. A sync client can then reuse `from`
+        // without the migration ever unlinking the new file at that path.
+        const recovery = fs.mkdtempSync(path.join(source, recoveryPrefix));
+        const claimed = path.join(recovery, entry.name);
+        try {
+          fs.renameSync(from, claimed);
+        } catch (error) {
+          fs.rmdirSync(recovery);
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+          continue;
+        }
+        try {
+          if (!stat(claimed)?.isFile()) {
+            recordConflict(claimed);
+            continue;
+          }
+          fs.copyFileSync(claimed, to, fs.constants.COPYFILE_EXCL);
+        } catch {
+          // Retain the original in the recovery folder on any copy failure.
+          recordConflict(claimed);
+          continue;
+        }
+        fs.unlinkSync(claimed);
+        fs.rmdirSync(recovery);
+        if (stat(from)) recordConflict(from);
+      }
+    }
+
+    try {
+      // A skipped or newly created entry makes this fail, never get deleted.
+      fs.rmdirSync(source);
+    } catch (error) {
+      if (!["ENOTEMPTY", "EEXIST", "ENOENT"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+  };
+
+  const data = stat(dataRoot);
+  if (data && !data.isDirectory()) {
+    recordConflict(dataRoot);
+    return conflicts;
   }
+  const nestedDir = stat(nested);
+  if (nestedDir?.isDirectory()) merge(nested, dataRoot);
+  else if (nestedDir) recordConflict(nested);
 
   for (const name of LEGACY_DIRS) {
-    const oldDir = path.join(root, name);
-    if (!fs.existsSync(oldDir) || !fs.statSync(oldDir).isDirectory()) {
-      continue;
-    }
-    const newDir = path.join(dataRoot, name);
-
-    if (!fs.existsSync(newDir)) {
-      fs.mkdirSync(path.dirname(newDir), { recursive: true });
-      fs.renameSync(oldDir, newDir);
-      moved.push(name);
-      continue;
-    }
-
-    const walkOld = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walkOld(full);
-        } else if (entry.isFile()) {
-          const rel = relPosix(oldDir, full);
-          const dest = path.join(newDir, rel);
-          if (!fs.existsSync(dest)) {
-            fs.mkdirSync(path.dirname(dest), { recursive: true });
-            fs.renameSync(full, dest);
-            moved.push(relPosix(root, full));
-          }
-        }
-      }
-    };
-    walkOld(oldDir);
-
-    try {
-      const remaining = fs.readdirSync(oldDir);
-      if (!remaining.length) {
-        fs.rmSync(oldDir, { recursive: true, force: true });
-      }
-    } catch {
-      // Ignore
-    }
+    const source = path.join(root, name);
+    if (stat(source)?.isDirectory()) merge(source, path.join(dataRoot, name));
   }
 
-  return moved;
+  return conflicts.sort();
 }
 
 export function splitFrontmatter(raw: string): [Record<string, unknown>, string] {
@@ -291,13 +294,14 @@ function winLongPath(p: string): string {
 
 export class VaultManager {
   vaultRoot: string;
+  readonly migrationConflicts: readonly string[];
   private excludedTop: Set<string> = new Set();
   private excludedStamp: number | null = null;
 
   constructor(vaultRoot: string) {
     this.vaultRoot = normaliseVaultRoot(vaultRoot);
     fs.mkdirSync(this.vaultRoot, { recursive: true });
-    migrateVault(this.vaultRoot);
+    this.migrationConflicts = migrateVault(this.vaultRoot);
     this.refreshExcluded();
   }
 
@@ -499,20 +503,21 @@ export class VaultManager {
     return null;
   }
 
-  createNote(title: string, folder?: string | null): Note {
+  createNote(title: string, folder?: string | null, initialMarkdown?: string): Note {
     const parent = folder ? path.resolve(folder) : this.vaultRoot;
     fs.mkdirSync(parent, { recursive: true });
     const safeTitle = title.replace(/[\\/:*?"<>|]/g, "_").replace(/^\.+/, "_");
-    let candidate = path.join(parent, `${safeTitle}.md`);
-    let counter = 1;
-    while (fs.existsSync(candidate)) {
-      candidate = path.join(parent, `${safeTitle} ${counter}.md`);
-      counter++;
-    }
     const now = formatDate(new Date(), "%Y-%m-%d");
-    const content = `---\ntitle: ${title}\ndate: ${now}\ntags: []\n---\n\n# ${title}\n\n`;
-    fs.writeFileSync(candidate, content, "utf-8");
-    return new Note(candidate, this.vaultRoot);
+    const content = initialMarkdown ?? `---\ntitle: ${title}\ndate: ${now}\ntags: []\n---\n\n# ${title}\n\n`;
+    for (let suffix = 0; ; suffix++) {
+      const candidate = path.join(parent, `${safeTitle}${suffix ? ` ${suffix}` : ""}.md`);
+      try {
+        fs.writeFileSync(candidate, content, { encoding: "utf-8", flag: "wx" });
+        return new Note(candidate, this.vaultRoot);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
   }
 
   createFolder(name: string, parent?: string | null): string {

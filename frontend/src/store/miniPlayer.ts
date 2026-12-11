@@ -6,6 +6,8 @@ import { api } from "../lib/bridge";
 import type { EnglishSource, PlayerMedia } from "../lib/types";
 import { useApp } from "./app";
 
+let generation = 0;
+
 export const useMini = create<{
   media: PlayerMedia | null;
   source: EnglishSource | null;
@@ -21,13 +23,16 @@ export const useMini = create<{
   plain: "",
   expanded: true,
   openSource: async (id, seconds = 0) => {
+    if (useApp.getState().info?.player_available === false) return;
+    const request = ++generation;
     try {
       const m = await api.enSourceOpen(id, seconds);
+      if (request !== generation) return;
       set({ media: m, source: m.source, plain: m.plain ?? "", expanded: true });
     } catch (e) {
-      useApp.getState().toast("error", (e as Error).message);
+      if (request === generation) useApp.getState().toast("error", (e as Error).message);
     }
   },
   setExpanded: (expanded) => set({ expanded }),
-  close: () => set({ media: null, source: null, plain: "" }),
+  close: () => { generation++; set({ media: null, source: null, plain: "" }); },
 }));

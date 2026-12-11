@@ -10,9 +10,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { addDays, todayIso, weekday } from "./dates";
-import { ExerciseManager } from "./exerciseManager";
+import { ApiError } from "./errors";
+import type { ExerciseManager } from "./exerciseManager";
 import { HabitManager } from "./habitManager";
-import { ProjectManager } from "./projectManager";
+import type { ProjectManager } from "./projectManager";
 import { parseDate, Recurrence } from "./recurrence";
 import {
   DEFAULT_SETTINGS,
@@ -30,6 +31,8 @@ import { formatLayout, LAYOUT, WEEKDAY_KEYS } from "./vaultFormat";
 export { Occurrence };
 
 export const HABIT_PREFIX = "habit:";
+
+type ExerciseCalendarPort = Pick<ExerciseManager, "exercises_for_day" | "day_pct" | "getLog" | "markDone">;
 
 function isSameDay(a: Date | null | undefined, b: Date | null | undefined): boolean {
   if (!a || !b) return false;
@@ -82,9 +85,9 @@ export class ScheduleManager {
   agendaSettings: string;
 
   habitMgr: HabitManager;
-  exerciseMgr: ExerciseManager;
+  private readonly exerciseMgr: ExerciseCalendarPort | null;
   taskMgr: TaskManager;
-  projectMgr: ProjectManager;
+  projectMgr: ProjectManager | null;
 
   private _routinesCache: Record<string, any>[] | null = null;
   private _routinesMtime = 0;
@@ -98,9 +101,9 @@ export class ScheduleManager {
   constructor(
     vaultRoot: string,
     habitMgr?: HabitManager | null,
-    exerciseMgr?: ExerciseManager | null,
+    exerciseMgr: ExerciseCalendarPort | null = null,
     taskMgr?: TaskManager | null,
-    projectMgr?: ProjectManager | null,
+    projectMgr: ProjectManager | null = null,
   ) {
     this.vaultRoot = path.resolve(vaultRoot);
     this.agendaDir = path.join(this.vaultRoot, LAYOUT.agenda_dir);
@@ -109,9 +112,10 @@ export class ScheduleManager {
     this.agendaSettings = path.join(this.vaultRoot, LAYOUT.agenda_settings);
 
     this.habitMgr = habitMgr || new HabitManager(this.vaultRoot);
-    this.exerciseMgr = exerciseMgr || new ExerciseManager(this.vaultRoot);
+    // The app supplies Exercise while it is available; Calendar never starts it.
+    this.exerciseMgr = exerciseMgr;
     this.taskMgr = taskMgr || new TaskManager(this.vaultRoot);
-    this.projectMgr = projectMgr || new ProjectManager(this.vaultRoot);
+    this.projectMgr = projectMgr;
   }
 
   // ── External sources ──────────────────────────────────────────────────
@@ -442,7 +446,7 @@ export class ScheduleManager {
     if (this._sources.has("proyectos")) {
       return [];
     }
-    return this.projectMgr.projects();
+    return this.projectMgr?.projects() ?? [];
   }
 
   private _resolveDay(
@@ -633,12 +637,13 @@ export class ScheduleManager {
     }
 
     // 5. Exercises
-    const gymHabit = this.habitMgr.habits().find((h) => h.id === "gym");
+    const exercise = this.exerciseMgr;
+    const gymHabit = exercise ? this.habitMgr.habits().find((h) => h.id === "gym") : undefined;
     const schedules = (gymHabit?.exercise_schedules as Record<string, { time?: string; duration_min?: number; in_calendar?: boolean; rest_min?: number }> | undefined) || {};
 
-    const dayExercises = this.exerciseMgr.exercises_for_day(wkey);
-    if (dayExercises.length > 0) {
-      const isDone = this.exerciseMgr.day_pct(d) >= 1.0;
+    const dayExercises = exercise?.exercises_for_day(wkey) ?? [];
+    if (exercise && dayExercises.length > 0) {
+      const isDone = exercise.day_pct(d) >= 1.0;
       out.push(
         new Occurrence({
           id: `exercise_${todayIso(d)}`,
@@ -655,7 +660,7 @@ export class ScheduleManager {
         }),
       );
 
-      const exLog = this.exerciseMgr.getLog(d);
+      const exLog = exercise.getLog(d);
 
       for (const ex of dayExercises) {
         const sched = schedules[ex.id];
@@ -805,7 +810,16 @@ export class ScheduleManager {
   }
 
   set_done(d: Date, occurrenceId: string, done: boolean): void {
+    if (!this.exerciseMgr && (occurrenceId.startsWith("ex_") || occurrenceId.startsWith("exercise_"))) {
+      throw new ApiError("Ejercicio no está disponible.");
+    }
     const provider = this._sourceFor(occurrenceId);
+    if (!this.projectMgr && !provider && /^(?:issue:|project[:_])/.test(occurrenceId)) {
+      throw new ApiError("Proyectos no está disponible.");
+    }
+    if (provider === null && occurrenceId.startsWith("saving:")) {
+      throw new ApiError("Finanzas no está disponible.");
+    }
     if (provider !== null) {
       if (typeof provider.setDone === "function") {
         provider.setDone(d, occurrenceId, done);
@@ -817,7 +831,7 @@ export class ScheduleManager {
     if (occurrenceId.startsWith("ex_")) {
       const parts = occurrenceId.split("_");
       const exId = parts.slice(1, -1).join("_");
-      if (exId) {
+      if (exId && this.exerciseMgr) {
         this.exerciseMgr.markDone(d, exId, done);
         return;
       }

@@ -167,7 +167,7 @@ describe("Mentor: espacio de paneles", () => {
     await go("Metas");
     expect(host.textContent).toContain("Mentor — Metas");
     await go("Proyectos");
-    expect(host.textContent).toContain("Mentor — Proyectos");
+    await vi.waitFor(() => expect(host.textContent).toContain("Mentor — Proyectos"));
     await go("Notas y estudio");
     expect(host.textContent).toContain("Mentor — Notas y estudio");
     await go("Cierre del día");

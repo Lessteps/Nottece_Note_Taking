@@ -1,0 +1,7 @@
+# Finanzas como módulo opcional
+
+Finanzas y Ejercicio usan el mismo gestor de paquetes oficiales, pero se instalan y desinstalan de forma independiente. `npm run electron:build -- <directorio-nuevo>` desde `frontend` genera los instaladores base en `release/` y los dos `.nvmodule` separados en `modules/`, dentro de ese directorio. Usa los módulos que acompañan al instalador, aunque otras compilaciones muestren la misma versión. `npm run build` sigue siendo la compilación de desarrollo con ambos integrados.
+
+Sin Finanzas, Vista General no muestra balances, metas de ahorro ni los accesos rápidos correspondientes. Calendario conserva los eventos de otras fuentes, oculta los recordatorios financieros y rechaza marcar un recordatorio de ahorro obsoleto. Al instalar Finanzas, el saldo y los recordatorios reaparecen sin reiniciar. Los movimientos y metas viven en la bóveda, no en el paquete; desinstalar retira los recursos y operaciones, no los archivos de la bóveda.
+
+`node tools/verify-exercise-installer.mjs <app.asar> <modules>` verifica los dos módulos: metadatos, tamaño, SHA-256 y ausencia de sus archivos de implementación en el instalador. `finance-delivery.spec.ts` verifica el ciclo en Electron con un movimiento y una meta de ahorro, manteniendo Ejercicio instalado al quitar Finanzas. La importación por archivo no requiere red; la descarga pública requiere publicar los artefactos correspondientes y comprobarlos desde una sesión sin autenticar.

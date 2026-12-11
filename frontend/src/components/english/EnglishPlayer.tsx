@@ -13,6 +13,7 @@ import type { PlayerMedia } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { usePersistedNav } from "../../store/navState";
 import { usePlayer } from "../../store/player";
+import { useModuleVisible } from "../ModuleHost";
 import { Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 
@@ -20,6 +21,7 @@ import { cn } from "../ui";
 const HINT = "Espacio reproducir · A/D frase anterior/siguiente · S repetir · ←/→ 5 s · L bucle A-B · [ ] velocidad · E/T subtítulos · H sombra · R grabar · O original · V mi voz · Enter continuar · M minar";
 
 export function EnglishPlayer() {
+  const visible = useModuleVisible();
   const media = usePlayer((s) => s.media);
   const toast = useApp((s) => s.toast);
   const video = useRef<HTMLVideoElement>(null);
@@ -39,6 +41,8 @@ export function EnglishPlayer() {
   const segment = useRef<{ end: number; then?: () => void } | null>(null);
   const shadowDone = useRef(-1);
   const recorder = useRef<MediaRecorder | null>(null);
+  const voiceAudio = useRef<HTMLAudioElement | null>(null);
+  const mounted = useRef(false);
   const [recording, setRecording] = useState(false);
   const [voice, setVoice] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -55,7 +59,23 @@ export function EnglishPlayer() {
       v.currentTime = media.seconds;
       void v.play().catch(() => undefined);
     }
+    return () => v?.pause();
   }, [media]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      voiceAudio.current?.pause();
+      recorder.current?.stream.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (visible) return;
+    video.current?.pause();
+    voiceAudio.current?.pause();
+  }, [visible]);
 
   useEffect(() => () => {
     if (voice) URL.revokeObjectURL(voice);
@@ -130,11 +150,16 @@ export function EnglishPlayer() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const rec = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => chunks.push(e.data);
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (!mounted.current) return;
         setVoice(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })));
         setRecording(false);
       };
@@ -219,7 +244,9 @@ export function EnglishPlayer() {
         return;
       }
       v()?.pause();
-      void new Audio(voice).play().catch(() => undefined);
+      voiceAudio.current?.pause();
+      voiceAudio.current = new Audio(voice);
+      void voiceAudio.current.play().catch(() => undefined);
     },
     cont: () => {
       if (turn < 0) return;
@@ -256,6 +283,7 @@ export function EnglishPlayer() {
   const keys = useRef(actions);
   keys.current = actions;
   useEffect(() => {
+    if (!visible) return;
     const map: Record<string, string> = {
       " ": "toggle", a: "prev", d: "next", s: "repeat", ArrowLeft: "back", ArrowRight: "fwd", l: "loop",
       "[": "slower", "]": "faster", e: "en", t: "es", h: "shadow", r: "record", o: "original", v: "voice",
@@ -271,7 +299,7 @@ export function EnglishPlayer() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [visible]);
 
   // Keep the current sentence in view.
   useEffect(() => {

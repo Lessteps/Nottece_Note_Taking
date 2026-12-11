@@ -15,7 +15,7 @@ const VALID_MEALS: NutriMealType[] = ["desayuno", "almuerzo", "merienda", "cena"
 
 export function nutritionApi(app: AppState) {
   const mgr = () => app.mgrs().nutrition;
-  const exMgr = () => app.mgrs().exercise;
+  const exMgr = () => app.mgrs().exerciseIntegration;
 
   function parseDay(value: unknown): string {
     if (!value) return todayIso();
@@ -306,7 +306,7 @@ export function nutritionApi(app: AppState) {
       // Si se cargó un peso válido, también lo sincronizamos con el historial de peso en Ejercicio
       if (typeof weight === "number" && weight > 0) {
         try {
-          exMgr().addWeightEntry(todayIso(), weight);
+          exMgr()?.addWeightEntry(todayIso(), weight);
         } catch {
           /* best effort */
         }
@@ -320,14 +320,14 @@ export function nutritionApi(app: AppState) {
      */
     nutri_suggest_targets() {
       const nutriProfile = mgr().getProfile();
-      const exProfile = exMgr().getProfile();
-      const weightHistory = exProfile.weight_history || [];
+      const exProfile = exMgr()?.getProfile();
+      const weightHistory = exProfile?.weight_history || [];
       const exWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1]!.weight : 75;
 
       const currentWeight = (nutriProfile.updated_at && nutriProfile.weight) ? nutriProfile.weight : exWeight;
-      const goal = (nutriProfile.updated_at && nutriProfile.goal) ? nutriProfile.goal : (exProfile.goal || "mantenimiento");
-      const gender = ((nutriProfile.updated_at && nutriProfile.gender) ? nutriProfile.gender : (exProfile.gender || "hombre")) as "hombre" | "mujer";
-      const age = (nutriProfile.updated_at && nutriProfile.age) ? nutriProfile.age : (exProfile.age || 28);
+      const goal = (nutriProfile.updated_at && nutriProfile.goal) ? nutriProfile.goal : (exProfile?.goal || "mantenimiento");
+      const gender = ((nutriProfile.updated_at && nutriProfile.gender) ? nutriProfile.gender : (exProfile?.gender || "hombre")) as "hombre" | "mujer";
+      const age = (nutriProfile.updated_at && nutriProfile.age) ? nutriProfile.age : (exProfile?.age || 28);
       const height = (nutriProfile.updated_at && nutriProfile.height_cm) ? nutriProfile.height_cm : 175;
 
       const suggested = mgr().calculateSuggestedTargets(currentWeight, goal, gender, age, height);

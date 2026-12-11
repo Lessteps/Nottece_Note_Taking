@@ -4,6 +4,7 @@ import { KIND_FILTERS, MONTHS_ES } from "../../lib/calendar";
 import { addDays, parseIso, weekStart } from "../../lib/habits";
 import { todayIso } from "../../lib/tasks";
 import { useCalendar, type CalView } from "../../store/calendar";
+import { useApp } from "../../store/app";
 import { ModuleSidebar } from "../ModuleSidebar";
 import { openMenu } from "../ui";
 import { AgendaView } from "./AgendaView";
@@ -46,10 +47,13 @@ export function CalendarModule() {
   const setZoom = useCalendar((s) => s.setZoom);
   const zoomIn = useCalendar((s) => s.zoomIn);
   const zoomOut = useCalendar((s) => s.zoomOut);
+  const financeAvailable = useApp((s) => s.info?.finance_available);
+  const exerciseAvailable = useApp((s) => s.info?.exercise_available);
+  const projectsAvailable = useApp((s) => s.info?.projects_available);
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, financeAvailable, exerciseAvailable, projectsAvailable]);
 
   // Google Calendar keys: T today, J/N next, K/P previous, D/W/M/A views, C create.
   useEffect(() => {

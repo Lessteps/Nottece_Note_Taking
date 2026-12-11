@@ -15,6 +15,11 @@ import { dumpFrontmatter } from "../core/frontmatter.js";
 import { NotesService } from "../core/notesService.js";
 import { VaultManager } from "../core/vaultManager.js";
 import { Managers } from "./context.js";
+import { exerciseProvider, type ExerciseProvider } from "./exerciseProvider.js";
+import { financeProvider, type FinanceProvider } from "./financeProvider.js";
+import { nutritionProvider, type NutritionProvider } from "./nutritionProvider.js";
+import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
+import { playerProvider, type PlayerProvider } from "./playerProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
 import { topicLookupFor } from "./topicLookup.js";
 
@@ -22,6 +27,10 @@ export const MAX_WRITE_BYTES = 10 * 1024 * 1024;
 export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 export const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"]);
 export const API_VERSION = 1;
+
+export interface AppStateOptions {
+  exerciseEnabled?: boolean;
+}
 
 export interface ResolveOpts {
   mustExist?: boolean;
@@ -117,9 +126,55 @@ export class AppState {
   /** Host lifecycle hook, e.g. to move a file watcher when the active vault changes. */
   onVaultOpened?: (root: string) => void;
   private managers: Managers | null = null;
+  private exercise: ExerciseProvider | null;
+  private finance: FinanceProvider | null = financeProvider;
+  private nutrition: NutritionProvider | null = nutritionProvider;
+  private projects: ProjectsProvider | null = projectsProvider;
+  playerProvider: PlayerProvider | null = playerProvider;
 
-  constructor(vaultPath: string) {
+  constructor(vaultPath: string, { exerciseEnabled = true }: AppStateOptions = {}) {
+    this.exercise = exerciseEnabled ? exerciseProvider : null;
     this.open(vaultPath);
+  }
+
+  get exerciseProvider(): ExerciseProvider | null {
+    return this.exercise;
+  }
+
+  setExerciseProvider(provider: ExerciseProvider | null): void {
+    if (this.exercise === provider) return;
+    this.exercise = provider;
+    this.managers = null;
+  }
+
+  get financeProvider(): FinanceProvider | null {
+    return this.finance;
+  }
+
+  setFinanceProvider(provider: FinanceProvider | null): void {
+    if (this.finance === provider) return;
+    this.finance = provider;
+    this.managers = null;
+  }
+
+  get nutritionProvider(): NutritionProvider | null {
+    return this.nutrition;
+  }
+
+  setNutritionProvider(provider: NutritionProvider | null): void {
+    if (this.nutrition === provider) return;
+    this.nutrition = provider;
+    this.managers = null;
+  }
+
+  get projectsProvider(): ProjectsProvider | null {
+    return this.projects;
+  }
+
+  setProjectsProvider(provider: ProjectsProvider | null): void {
+    if (this.projects === provider) return;
+    this.projects = provider;
+    this.managers = null;
   }
 
   open(vaultPath: string): void {
@@ -133,7 +188,12 @@ export class AppState {
   mgrs(): Managers {
     let m = this.managers;
     if (m === null || m.root !== this.root) {
-      m = this.managers = new Managers(this.root);
+      m = this.managers = new Managers(this.root, {
+        exercise: this.exercise?.open(this.root),
+        finance: this.finance?.open(this.root),
+        nutrition: this.nutrition?.open(this.root),
+        projects: this.projects?.open(this.root),
+      });
       // El cumplimiento de las submetas con `topic_links` sale del progreso de estudio:
       // se inyecta aquí para que calendario/home lo deriven sin pasar antes por Metas.
       m.goals.topicLookup = topicLookupFor(this);

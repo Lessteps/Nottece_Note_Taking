@@ -84,4 +84,25 @@ describe("mediaApi and MediaServer", () => {
 
     server.shutdown();
   });
+
+  it("shares a listener across simultaneous first opens and revokes it on shutdown", async () => {
+    const server = new MediaServer();
+    try {
+      const urls = await Promise.all([server.urlFor(testFile), server.urlFor(testFile)]);
+      expect(urls[0]).toBe(urls[1]);
+      expect((await fetch(urls[0]!, { method: "HEAD" })).ok).toBe(true);
+      server.shutdown();
+      await expect(fetch(urls[0]!)).rejects.toThrow();
+    } finally {
+      server.shutdown();
+    }
+  });
+
+  it("cannot publish a URL if shutdown happens while starting", async () => {
+    const server = new MediaServer();
+    const pending = server.urlFor(testFile);
+    server.shutdown();
+    await expect(pending).rejects.toThrow(/cerrado/);
+    await expect(server.urlFor(testFile)).rejects.toThrow(/cerrado/);
+  });
 });

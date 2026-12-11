@@ -48,6 +48,9 @@ const INTERNAL_ONLY = new Set([
   "media_url", // media.ts: consumed by the media server URL builder
   "media_shutdown", // media.ts: lifecycle hook
   "_shutdown_media", // exercise.ts: lifecycle hook
+  "_shutdown_finance_coach", // financeCoach.ts: lifecycle hook
+  "_shutdown_nutrition_coach", // nutritionCoach.ts: lifecycle hook
+  "_shutdown_player_media", // englishPlayer.ts: lifecycle hook
 ]);
 
 let dir = "";

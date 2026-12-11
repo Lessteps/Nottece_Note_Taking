@@ -317,6 +317,11 @@ export function financeCoachApi(app: AppState) {
       }
     },
 
+    _shutdown_finance_coach(): void {
+      for (const controller of streams.values()) controller.abort();
+      streams.clear();
+    },
+
     fin_coach_chat_cancel(streamId: string): Record<string, unknown> {
       const id = String(streamId || "");
       const controller = streams.get(id);

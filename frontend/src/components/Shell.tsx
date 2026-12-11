@@ -4,24 +4,24 @@ import {
   Calendar, CircleCheck, Copy, Dumbbell, Flag, Globe, House, Kanban, Minus, Moon, PanelLeft, PanelRight,
   PenLine, Pin, PinOff, Plus, Square, SquareCheck, Sun, Wallet, X, Cloud, CloudUpload,
   CircleAlert, Settings, FileCode2, FileText, LayoutDashboard, GraduationCap, Apple,
-  Search,
+  PackagePlus, Search,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { formatMoney } from "../lib/money";
+
 import { useVaultEmojis } from "../lib/vaultEmoji";
 import { useHabits } from "../store/habits";
 import { useExercise } from "../store/exercise";
-import { useProjects } from "../store/projects";
 import { useGoals } from "../store/goals";
-import { useFinance } from "../store/finance";
+
 import { useTasks } from "../store/tasks";
 import { api, isElectron } from "../lib/bridge";
-import { useApp, type AppTab, type ModuleId } from "../store/app";
+import { isModuleAvailable, useApp, type AppTab, type ModuleId } from "../store/app";
 import { cn, openMenu } from "./ui";
 import { useVaultDialog } from "./VaultDialog";
 import { useTabDrag } from "../store/tabDrag";
 import { useSettingsDialog } from "./settings/SettingsDialog";
+import { useOptionalModulesDialog } from "./settings/OptionalModulesSection";
 import { useRouteReview } from "../store/routeReview";
 import { newNoteIn } from "./notes/FileTree";
 import { TopBarPomodoro } from "./TopBarPomodoro";
@@ -451,9 +451,9 @@ export const IconRail = memo(function IconRail() {
   const habits = useHabits((s) => s.habits);
   const habitsLog = useHabits((s) => s.log);
   const exerciseList = useExercise((s) => s.list);
-  const projectCards = useProjects((s) => s.cards);
+  const availableModules = MODULES.filter(({ id }) => isModuleAvailable(id, info));
   const goalCards = useGoals((s) => s.cards);
-  const finSidebar = useFinance((s) => s.sidebar);
+
   const tasks = useTasks((s) => s.tasks);
   const todayPendingTasks = useMemo(() => {
     return tasks.filter((t) => t.status !== "done" && t.status !== "cancelada").length;
@@ -475,12 +475,9 @@ export const IconRail = memo(function IconRail() {
         return exerciseList.length ? `${exerciseList.length} Ex` : (defaultBadge ?? "3 Ex");
       case "alimentacion":
         return "Macros";
-      case "proyectos":
-        return String(projectCards.length || 0);
       case "metas":
         return `${goalCards.length || 0} OKR`;
-      case "finanzas":
-        return finSidebar ? formatMoney(finSidebar.month.balance) : (defaultBadge ?? "$ 0.00");
+
       case "tareas":
         return `${todayPendingTasks} hoy`;
       case "notas":
@@ -542,7 +539,7 @@ export const IconRail = memo(function IconRail() {
             </span>
 
             <nav aria-label="Módulos" className="space-y-0.5 text-xs text-dim" id="sidebarLinks">
-              {MODULES.map(({ id, label, badge: defaultBadge, Icon }) => {
+              {availableModules.map(({ id, label, badge: defaultBadge, Icon }) => {
                 const isActive = activeModuleId === id;
                 const badge = getBadge(id, defaultBadge);
                 return (
@@ -598,6 +595,15 @@ export const IconRail = memo(function IconRail() {
           <div className="flex items-center gap-1">
             <button
               type="button"
+              title="Gestionar módulos"
+              aria-label="Gestionar módulos"
+              onClick={() => useOptionalModulesDialog.getState().set(true)}
+              className="rounded p-1 text-faint hover:bg-hover hover:text-text transition"
+            >
+              <PackagePlus size={14} />
+            </button>
+            <button
+              type="button"
               title="Configuración"
               aria-label="Configuración"
               onClick={() => useSettingsDialog.getState().set(true)}
@@ -644,7 +650,7 @@ export const IconRail = memo(function IconRail() {
 
       <div className="my-0.5 h-px w-6 bg-line" />
 
-      {MODULES.map(({ id, label, Icon }) => (
+      {availableModules.map(({ id, label, Icon }) => (
         <button
           key={id}
           type="button"
@@ -662,6 +668,15 @@ export const IconRail = memo(function IconRail() {
         </button>
       ))}
       <div className="flex-1" />
+      <button
+        type="button"
+        title="Gestionar módulos"
+        aria-label="Gestionar módulos"
+        onClick={() => useOptionalModulesDialog.getState().set(true)}
+        className="grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-hover hover:text-text"
+      >
+        <PackagePlus size={16} strokeWidth={1.8} />
+      </button>
       <button
         type="button"
         title="Configuración"

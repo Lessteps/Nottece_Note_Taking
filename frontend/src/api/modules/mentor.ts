@@ -209,7 +209,6 @@ import { mentorPlanDepthApi } from "./mentorPlanDepth.js";
 import { masterSyllabusApi, writeMasterSyllabus } from "./masterSyllabus.js";
 import { mentorDayCloseApi } from "./mentorDayClose.js";
 import { DayCloseStore } from "../../core/mentor/dayClose.js";
-import { projectsApi } from "./projects.js";
 import { studyIndexCold } from "./study.js";
 import { curriculumAreas } from "../../core/curriculum/catalog.js";
 import { areaFolderOf, regroupByUnits } from "../../core/mentor/planRegroup.js";
@@ -294,7 +293,7 @@ export function briefContext(app: AppState, log: SessionLog): BriefContext {
     today: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
     goals: m.goals,
     tasks: m.tasks,
-    projects: m.projects,
+    projects: m.projectsIntegration ?? undefined,
     srs: new StudySRSManager(app.root),
     errors: new StudyErrorManager(app.root),
     topics: () => topicSnaps(app),
@@ -356,7 +355,7 @@ function planContext(app: AppState, today: string): PlanContext {
       name: g.name,
       items: m.goals.items(g.id).filter((i) => i.is_leaf && i.status !== ITEM_DONE).map((i) => ({ id: i.id, name: i.name })),
     })),
-    projects: m.projects.projects().filter((p) => p.status === "En curso" || p.status === "Planeado").map((p) => ({ id: p.id, name: p.name })),
+    projects: (m.projectsIntegration?.projects() ?? []).filter((p) => p.status === "En curso" || p.status === "Planeado").map((p) => ({ id: p.id, name: p.name })),
   };
 }
 
@@ -1328,13 +1327,8 @@ export function mentorApi(app: AppState, send?: SendFn) {
         const detail = g.goals_get(card.id) as any;
         return { card, items: (detail.items as any[]).map(slimItem) };
       });
-      const pApi = projectsApi(app);
-      const projects = (pApi.projects_list() as any[])
-        .filter((p) => p.status === "En curso" || p.status === "Planeado")
-        .map((p) => {
-          const open = ((pApi.projects_get(p.id) as any).issues as any[]).filter((i) => !i.done);
-          return { ...p, issues: open.slice(0, 40).map(slimIssue) };
-        });
+      const projects = (app.projectsProvider?.panels(app) ?? [])
+        .map((p) => ({ ...p, issues: p.issues.map(slimIssue) }));
       const brief = buildStudentBrief(briefContext(app, log()));
       const pending = sectionData<StudyPendingData>(brief, "study_pending");
       const snaps = topicSnaps(app);
@@ -1771,7 +1765,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const projects: Record<string, { id: string; name: string; status: string }> = {};
       for (const s of plan.subplans) {
         const pid = s.deliverable?.projectId;
-        const p = pid ? m.projects.get(pid) : null;
+        const p = pid ? m.projectsIntegration?.get(pid) : null;
         if (pid && p) projects[pid] = { id: p.id, name: p.name, status: p.status };
       }
       return {
@@ -1976,6 +1970,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       if (!sub.deliverable) throw new ApiError("Ese subplan no tiene entregable.");
       let projectId = sub.deliverable.projectId;
       if (o.projectId !== undefined) {
+        if (!app.projectsProvider) throw new ApiError("Proyectos no está disponible.");
         const wanted = o.projectId === null ? "" : String(o.projectId);
         if (wanted && !app.mgrs().projects.get(wanted)) throw new ApiError("Ese proyecto no existe.");
         projectId = wanted || undefined;

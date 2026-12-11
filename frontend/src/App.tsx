@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { api } from "./lib/bridge";
 import { listenForCaptures } from "./lib/screenCapture";
-import { flushAll, useApp, wasJustWritten } from "./store/app";
+import { flushAll, isModuleAvailable, useApp, wasJustWritten } from "./store/app";
 import { shouldRefreshTree } from "./lib/watchFlush";
-import { MiniPlayer } from "./components/english/MiniPlayer";
+import { useMini } from "./store/miniPlayer";
+import { usePlayer } from "./store/player";
+import { useSourcesPanel, useRecordingsPanel } from "./store/playerPanels";
 import { ComingSoon, IconRail, MODULES as MODULE_LABELS, StatusBar, Toasts, TopBar, TAB_MIME } from "./components/Shell";
 import { ModuleHost } from "./components/ModuleHost";
 import { useTabDrag } from "./store/tabDrag";
@@ -15,6 +17,7 @@ import { DialogHost, MenuHost } from "./components/ui";
 import { SupportNotice } from "./components/SupportNotice";
 import { VaultDialog } from "./components/VaultDialog";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
+import { OptionalModulesDialog } from "./components/settings/OptionalModulesSection";
 import { PomodoroTicker } from "./components/mentor/AreaSession";
 import { PomodoroAssessmentModal } from "./components/mentor/PomodoroAssessmentModal";
 import { AiSettingsDialog } from "./components/notes/AssistantPanel";
@@ -28,6 +31,7 @@ import type { ModuleId } from "./store/app";
 function lazyModule(load: () => Promise<Record<string, unknown>>, name: string) {
   return lazy(async () => ({ default: (await load())[name] as ComponentType }));
 }
+const MiniPlayer = lazyModule(() => import("./components/english/MiniPlayer"), "MiniPlayer");
 const MODULES: Partial<Record<ModuleId, ComponentType>> = {
   notas: lazyModule(() => import("./components/notes/NotesModule"), "NotesModule"),
   home: lazyModule(() => import("./components/home/HomeModule"), "HomeModule"),
@@ -47,7 +51,15 @@ const MODULES: Partial<Record<ModuleId, ComponentType>> = {
 /** The host renders one module at a time; this is how each of them is built. */
 const renderModule = (id: ModuleId) => <ModuleView module={id} />;
 
+function MiniPlayerHost() {
+  const available = useApp((s) => isModuleAvailable("player", s.info));
+  const hasMedia = useMini((s) => !!s.media);
+  return available && hasMedia ? <Suspense fallback={null}><MiniPlayer /></Suspense> : null;
+}
+
 function ModuleView({ module }: { module: ModuleId }) {
+  const available = useApp((s) => isModuleAvailable(module, s.info));
+  if (!available) return null;
   const View = MODULES[module];
   if (!View) return <ComingSoon module={module} />;
   return (
@@ -260,6 +272,21 @@ function useVaultContentListener(): void {
   }, []);
 }
 
+function VaultMigrationNotice() {
+  const conflicts = useApp((s) => s.info?.vault_migration_conflicts);
+  if (!conflicts?.length) return null;
+
+  return (
+    <details className="flex-none border-b border-warn/30 bg-warn-soft px-3 py-2 text-xs text-text">
+      <summary className="cursor-pointer font-semibold text-warn">Conflictos de migración de la bóveda</summary>
+      <p className="mt-1">Estas entradas no se migraron y siguen en su ubicación original. No se sobrescribieron los archivos de destino. Revisa las rutas en tu carpeta de la bóveda.</p>
+      <ul className="mt-1 max-h-32 overflow-auto break-all font-mono" tabIndex={0} aria-label="Rutas conservadas">
+        {conflicts.map((rel) => <li key={rel}>{rel}</li>)}
+      </ul>
+    </details>
+  );
+}
+
 export function App() {
   const init = useApp((s) => s.init);
   // The view to show is driven by the active tab's module id.
@@ -282,10 +309,20 @@ export function App() {
   useEffect(() => {
     void init();
   }, [init]);
+  useEffect(() => window.nv?.onModuleAvailability?.((id, available) => {
+    useApp.getState().setOptionalModuleAvailable(id, available);
+    if (id === "player" && !available) {
+      usePlayer.getState().close();
+      useMini.getState().close();
+      useSourcesPanel.getState().setOpen(false);
+      useRecordingsPanel.getState().setOpen(false);
+    }
+  }), []);
 
   return (
     <div className="flex h-full flex-col">
       <TopBar />
+      <VaultMigrationNotice />
       <div
         className="relative flex min-h-0 flex-1"
         // Arrastrar una pestaña fuera de la barra también divide: soltarla aquí
@@ -346,6 +383,7 @@ export function App() {
       <ReviewCalendar />
       <VaultDialog />
       <SettingsDialog />
+      <OptionalModulesDialog />
       <PomodoroTicker />
       <PomodoroAssessmentModal />
       <AiSettingsDialog />
@@ -353,7 +391,7 @@ export function App() {
       <MenuHost />
       <Toasts />
       <SupportNotice />
-      <MiniPlayer />
+      <MiniPlayerHost />
     </div>
   );
 }

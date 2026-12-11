@@ -12,7 +12,7 @@ import { dateLabel } from "../../lib/planSchedule";
 import { todayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
-import { useProjects } from "../../store/projects";
+import { openProjectInProyectos } from "./planShared";
 import { Chip, GhostButton, Modal, PrimaryButton } from "../common/forms";
 import { cn, confirmAction } from "../ui";
 import { AreaSections } from "./AreaSections";
@@ -101,6 +101,7 @@ function WeekPanel({ w, plan, today }: { w: ChainWeek; plan: { id: string; subpl
 /** La ventana de UN proyecto mensual: todo su material y su progreso. */
 export function ProjectDetail({ month, data, link, onLink, onClose }: { month: ChainMonth; data: Loaded; link: RealLink | undefined; onLink: (l: RealLink) => void; onClose: () => void }) {
   const toast = useApp((s) => s.toast);
+  const projectsAvailable = useApp((s) => s.info?.projects_available !== false);
   const plan = data.plan!;
   const [tab, setTab] = useState<DetailTab>("resumen");
   const [busy, setBusy] = useState(false);
@@ -121,8 +122,7 @@ export function ProjectDetail({ month, data, link, onLink, onClose }: { month: C
   };
   const openReal = async (): Promise<void> => {
     if (!link) return;
-    await useProjects.getState().open(link.projectId);
-    useApp.getState().setModule("proyectos");
+    await openProjectInProyectos(link.projectId);
   };
   return (
     <Modal title={month.title} onClose={onClose} width={1100}>
@@ -181,7 +181,7 @@ export function ProjectDetail({ month, data, link, onLink, onClose }: { month: C
         {tab === "real" && (
           <div className="space-y-2 rounded-xl border border-line p-3.5" data-testid="detail-real">
             <h4 className="flex items-center gap-2 text-[15px] font-semibold"><FolderKanban size={16} aria-hidden /> El proyecto en el módulo Proyectos</h4>
-            {link ? (
+            {!projectsAvailable ? <p className="text-[14px] text-dim">Instala Proyectos para vincular este entregable al tablero.</p> : link ? (
               <>
                 <p className="text-[14px] text-dim">«{link.name}» ya existe como proyecto real: sus hitos semanales son issues y las piezas diarias cuelgan de ellos. Cuando completas una pieza, su issue pasa a «hecho» solo.</p>
                 <ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label="Issues hechos del proyecto real" />
@@ -204,6 +204,7 @@ export function ProjectDetail({ month, data, link, onLink, onClose }: { month: C
 /** Un proyecto PROPIO del plan: editar, quitar y —como los mensuales— crearlo como proyecto real; su avance sale de los issues de ese proyecto (nunca a mano). */
 function OwnProject({ d, plan, link, onEdit, onLink }: { d: PlanDeliverable; plan: Loaded["plan"] & object; link: RealLink | undefined; onEdit: () => void; onLink: (l: RealLink) => void }) {
   const toast = useApp((s) => s.toast);
+  const projectsAvailable = useApp((s) => s.info?.projects_available !== false);
   const [busy, setBusy] = useState(false);
   const status = link && link.issues.total > 0 ? (link.issues.done >= link.issues.total ? "hecho" : link.issues.done > 0 ? "en_curso" : "pendiente") : "pendiente";
   const remove = async (): Promise<void> => {
@@ -237,8 +238,7 @@ function OwnProject({ d, plan, link, onEdit, onLink }: { d: PlanDeliverable; pla
   };
   const openReal = async (): Promise<void> => {
     if (!link) return;
-    await useProjects.getState().open(link.projectId);
-    useApp.getState().setModule("proyectos");
+    await openProjectInProyectos(link.projectId);
   };
   return (
     <li className="min-w-0 space-y-1.5 rounded-2xl border border-line bg-card p-4" data-testid="board-own-project" data-status={status}>
@@ -246,9 +246,9 @@ function OwnProject({ d, plan, link, onEdit, onLink }: { d: PlanDeliverable; pla
       <p className="text-[13px] text-faint">Se entrega el {dateLabel(d.dueDate)}{d.areaId ? ` · ${plan.subplans.find((s) => (s.areaId ?? s.id) === d.areaId)?.area ?? d.areaId}` : ""}</p>
       {d.description && <p className="text-[14px] text-dim">{d.description}</p>}
       {d.criteria.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-[13.5px] text-dim">{d.criteria.map((c) => <li key={c}>{c}</li>)}</ul>}
-      {link ? <><ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label={`Avance de ${d.title}`} /><p className="text-[12.5px] text-dim">{link.issues.done} de {link.issues.total} issues hechos (se marcan en el módulo Proyectos)</p></> : <p className="text-[12.5px] text-faint">Créalo como proyecto real para seguir su avance: el estado se calcula, no se marca a mano.</p>}
+      {!projectsAvailable ? null : link ? <><ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label={`Avance de ${d.title}`} /><p className="text-[12.5px] text-dim">{link.issues.done} de {link.issues.total} issues hechos (se marcan en el módulo Proyectos)</p></> : <p className="text-[12.5px] text-faint">Créalo como proyecto real para seguir su avance: el estado se calcula, no se marca a mano.</p>}
       <div className="flex flex-wrap gap-2 pt-1">
-        {link ? <GhostButton onClick={() => void openReal()} data-testid="own-open-real"><ExternalLink size={14} aria-hidden /> Abrir en Proyectos</GhostButton> : <PrimaryButton onClick={() => void makeReal()} disabled={busy} data-testid="own-create-real"><FolderKanban size={14} aria-hidden /> Crear como proyecto real</PrimaryButton>}
+        {!projectsAvailable ? null : link ? <GhostButton onClick={() => void openReal()} data-testid="own-open-real"><ExternalLink size={14} aria-hidden /> Abrir en Proyectos</GhostButton> : <PrimaryButton onClick={() => void makeReal()} disabled={busy} data-testid="own-create-real"><FolderKanban size={14} aria-hidden /> Crear como proyecto real</PrimaryButton>}
         <GhostButton onClick={onEdit} disabled={busy} data-testid="own-edit"><Pencil size={14} aria-hidden /> Editar</GhostButton>
         <GhostButton onClick={() => void remove()} disabled={busy} data-testid="own-remove"><Trash2 size={14} aria-hidden /> Quitar</GhostButton>
       </div>
@@ -264,12 +264,14 @@ export function ProjectsBoard({ data, mode }: { data: Loaded; mode: "planeacion"
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PlanDeliverable | null>(null);
   const [links, setLinks] = useState<Record<string, RealLink>>({});
+  const projectsAvailable = useApp((s) => s.info?.projects_available !== false);
   const loadLinks = useCallback(() => {
+    if (!projectsAvailable) { setLinks({}); return; }
     Promise.resolve()
       .then(() => api.mentorPlanProjectLinks({ planId: plan.id }))
       .then((r) => setLinks(r?.links ?? {}))
       .catch(() => setLinks({}));
-  }, [plan.id]);
+  }, [plan.id, projectsAvailable]);
   useEffect(loadLinks, [loadLinks]);
 
   const months = chain.months;

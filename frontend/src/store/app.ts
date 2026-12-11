@@ -1,12 +1,21 @@
 // App state. One store, plain actions; components read slices of it.
 
 import { create } from "zustand";
-import { api } from "../lib/bridge";
+import { api, type OfficialModuleId } from "../lib/bridge";
 import type { AppInfo, Frontmatter, NoteData, RenderingSettings } from "../lib/types";
 
 export type ModuleId =
   | "home" | "calendario" | "habits" | "ejercicio" | "alimentacion" | "proyectos"
   | "metas" | "finanzas" | "notas" | "tareas" | "web" | "player" | "mentor";
+
+export function isModuleAvailable(id: ModuleId, info: AppInfo | null): boolean {
+  if (id === "ejercicio") return info?.exercise_available !== false;
+  if (id === "finanzas") return info?.finance_available !== false;
+  if (id === "alimentacion") return info?.nutrition_available !== false;
+  if (id === "proyectos") return info?.projects_available !== false;
+  if (id === "player") return info?.player_available !== false;
+  return true;
+}
 
 export type ViewMode = "read" | "edit" | "split";
 export type ExplorerTab = "files" | "search" | "bookmarks" | "tags" | "graph";
@@ -164,6 +173,7 @@ interface State {
   toasts: Toast[];
 
   init: () => Promise<void>;
+  setOptionalModuleAvailable: (id: OfficialModuleId, available: boolean) => void;
   // Module-level launcher: focuses or creates a module tab.
   setModule: (m: ModuleId) => void;
   setMode: (m: ViewMode) => void;
@@ -434,7 +444,29 @@ export const useApp = create<State>((setState, get) => {
   },
 
   // ── Module launcher: focuses or creates a module tab ────────────────
+  setOptionalModuleAvailable: (id, available) => {
+    const { info, openTabs, activeTabId, sideModule } = get();
+    if (!info) return;
+    const tabId = moduleTabId(id);
+    const flag = {
+      ejercicio: "exercise_available", finanzas: "finance_available",
+      alimentacion: "nutrition_available", proyectos: "projects_available",
+      player: "player_available",
+    }[id];
+    if (available) {
+      set({ info: { ...info, [flag]: true } });
+      return;
+    }
+    set({
+      info: { ...info, [flag]: false },
+      openTabs: openTabs.filter((tab) => tab.tabId !== tabId),
+      sideModule: sideModule === id ? null : sideModule,
+    });
+    if (activeTabId === tabId) get().setModule("home");
+  },
+
   setModule: (m) => {
+    if (!isModuleAvailable(m, get().info)) return;
     const id = moduleTabId(m);
     const { openTabs } = get();
     const existing = openTabs.find((t) => t.tabId === id);
@@ -553,6 +585,7 @@ export const useApp = create<State>((setState, get) => {
     const kind = tabSpec.kind;
     if (kind === "module") {
       const spec = tabSpec as { kind: "module"; id: ModuleId };
+      if (!isModuleAvailable(spec.id, get().info)) return;
       id = moduleTabId(spec.id);
       newTab = { kind: "module", id: spec.id, tabId: id };
     } else if (kind === "note") {

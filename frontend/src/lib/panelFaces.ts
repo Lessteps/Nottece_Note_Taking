@@ -8,8 +8,7 @@ import { useAssistant } from "../store/assistant";
 import { useWebPages } from "../store/webPages";
 import { useReviewPanel } from "../components/study/ReviewPanel";
 import { openInkPad } from "../components/practice/inkBridge";
-import { useSourcesPanel } from "../components/english/SourcesPanel";
-import { useRecordingsPanel } from "../components/english/RecordingsPanel";
+import { useSourcesPanel, useRecordingsPanel } from "../store/playerPanels";
 import { useCodePanel } from "../store/codePanel";
 import { useSkillsPanel } from "../store/skillsPanel";
 import { useRegenTasksPanel } from "../store/regenTasksPanel";
@@ -52,6 +51,7 @@ const ALL: Face[] = ["assistant", "pages", "review", "inspector", "muscle", "ink
 
 /** Opens `face` (closing every other one), or closes it when it is already open. */
 export function toggleFace(face: Face): void {
+  if ((face === "sources" || face === "recordings") && useApp.getState().info?.player_available === false) return;
   if (isFaceOpen(face)) {
     closeFace(face);
     return;

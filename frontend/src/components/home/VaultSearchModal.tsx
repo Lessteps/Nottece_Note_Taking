@@ -37,19 +37,6 @@ export interface SearchItem {
   extraAction?: () => void;
 }
 
-const COMMON_FOODS = [
-  { name: "Pechuga de Pollo 150g", cals: "248 kcal", macros: "P 46g · C 0g · F 5g" },
-  { name: "Huevos Revueltos (3 enteros)", cals: "215 kcal", macros: "P 18g · C 1g · F 15g" },
-  { name: "Avena con Plátano y Chía", cals: "320 kcal", macros: "P 10g · C 58g · F 6g" },
-  { name: "Arroz Integral con Atún", cals: "380 kcal", macros: "P 32g · C 45g · F 7g" },
-  { name: "Salmón a la Plancha 180g", cals: "360 kcal", macros: "P 36g · C 0g · F 22g" },
-  { name: "Yogur Griego 0% con Frutos Rojos", cals: "160 kcal", macros: "P 18g · C 15g · F 0g" },
-  { name: "Batido de Proteína Whey + Creatina", cals: "150 kcal", macros: "P 26g · C 3g · F 2g" },
-  { name: "Aguacate entero mediano", cals: "240 kcal", macros: "P 3g · C 12g · F 22g" },
-  { name: "Manzana verde / roja", cals: "95 kcal", macros: "P 0g · C 25g · F 0g" },
-  { name: "Almendras crudas (30g)", cals: "175 kcal", macros: "P 6g · C 6g · F 15g" },
-];
-
 export interface VaultSearchModalProps {
   open: boolean;
   onClose: () => void;
@@ -70,6 +57,22 @@ export function VaultSearchModal({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [notesIndex, setNotesIndex] = useState<IndexEntry[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const showFoods = Boolean(onOpenFoodModal);
+  const showProjects = useApp((s) => s.info?.projects_available !== false);
+  const [foods, setFoods] = useState<Array<{ name: string; cals: string; macros: string }>>([]);
+
+  useEffect(() => {
+    if (!showFoods && category === "food") setCategory("all");
+  }, [showFoods, category]);
+
+  useEffect(() => {
+    if (!open || !showFoods) return;
+    let active = true;
+    void import("../nutrition/HomeNutrition").then(({ COMMON_FOODS }) => {
+      if (active) setFoods(COMMON_FOODS);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [open, showFoods]);
 
   useEffect(() => {
     if (!open) return;
@@ -140,7 +143,7 @@ export function VaultSearchModal({
       }
 
       // 4. Projects & Goals
-      for (const p of data.projects.active) {
+      for (const p of showProjects ? data.projects.active : []) {
         list.push({
           id: `proj-${p.id}`,
           category: "goals",
@@ -166,7 +169,7 @@ export function VaultSearchModal({
       }
 
       // 5. Finance
-      list.push(
+      if (data.finance) list.push(
         {
           id: "fin-balance",
           category: "finance",
@@ -201,7 +204,7 @@ export function VaultSearchModal({
     }
 
     // 6. Food Catalog
-    for (const f of COMMON_FOODS) {
+    for (const f of showFoods ? foods : []) {
       list.push({
         id: `food-${f.name}`,
         category: "food",
@@ -219,7 +222,7 @@ export function VaultSearchModal({
     }
 
     return list;
-  }, [notesIndex, data, onScrollToSection, onOpenFoodModal]);
+  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects]);
 
   // Filter items
   const filtered = useMemo(() => {
@@ -321,9 +324,9 @@ export function VaultSearchModal({
               ["habits", "Hábitos"],
               ["food", "Alimentación"],
               ["finance", "Finanzas"],
-              ["goals", "Proyectos & Metas"],
+              ["goals", showProjects ? "Proyectos & Metas" : "Metas"],
             ] as const
-          ).map(([cat, label]) => {
+          ).filter(([cat]) => cat !== "food" || showFoods).map(([cat, label]) => {
             const active = category === cat;
             return (
               <button

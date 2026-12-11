@@ -1,7 +1,6 @@
 // Ported from notevault_app/webapp/modules/home.py
 // Vista General: today across every module, in one call.
 
-import { totals } from "../../core/financeManager.js";
 import { FILTER_ACTIVE } from "../../core/goalManager.js";
 import type { AppState } from "../appState.js";
 import { isoDate } from "../common.js";
@@ -46,14 +45,14 @@ export function homeApi(app: AppState) {
       });
 
       // 2. Exercise
-      const exs = mgrs.exercise.exercises_for_day(dayKey);
-      const log = mgrs.exercise.get_log(todayStart);
-      const exRows = exs.map((e) => ({
+      const exercise = mgrs.exerciseIntegration;
+      const log = exercise?.get_log(todayStart);
+      const exRows = exercise?.exercises_for_day(dayKey).map((e) => ({
         id: e.id,
         name: e.name || "",
         series_reps: e.series_reps || "",
         how_to: e.how_to || "",
-        entry: log.entries[e.id] || {},
+        entry: log?.entries[e.id] || {},
       }));
 
       // 3. Tasks
@@ -74,7 +73,8 @@ export function homeApi(app: AppState) {
       const overdue = tasks.filter((t) => t.is_overdue).map(taskRow);
 
       // 4. Projects
-      const pairs = mgrs.projects.due_on(todayStart);
+      const pm = mgrs.projectsIntegration;
+      const pairs = pm?.due_on(todayStart) ?? [];
       const issueRows = pairs.map(([p, i]) => ({
         project: {
           id: p.id,
@@ -89,35 +89,18 @@ export function homeApi(app: AppState) {
         due: isoDate(i.due),
         done: i.is_done,
       }));
-      const active = mgrs.projects
-        .active_projects()
+      const active = pm
+        ?.active_projects()
         .slice(0, 5)
         .map((p) => ({
           id: p.id,
           name: p.name,
           icon: p.icon,
           colour: p.colour,
-          progress: mgrs.projects.progress(p),
+          progress: pm.progress(p),
         }));
 
-      // 5. Finance
-      const fm = mgrs.finances;
-      fm.ensure_defaults();
-      const dayTotals = totals(fm.day(todayStart));
-      const [thisMonth, prevMonth] = fm.compare_month(
-        todayStart.getFullYear(),
-        todayStart.getMonth() + 1,
-      );
-      const checks = fm.due_checks(todayStart).map(([g, checked]) => ({
-        goal: {
-          id: g.id,
-          name: g.name,
-          icon: g.icon,
-          colour: g.colour,
-          suggested_cents: g.suggested_cents,
-        },
-        checked,
-      }));
+      const finance = mgrs.financeIntegration && app.financeProvider?.overview(mgrs.financeIntegration, todayStart);
 
       // 6. Goals
       const goals = mgrs.goals
@@ -128,15 +111,10 @@ export function homeApi(app: AppState) {
       return {
         today: todayIsoStr,
         habits: habitRows,
-        exercise: { day: dayKey, rows: exRows },
+        exercise: exRows ? { day: dayKey, rows: exRows } : null,
         tasks: { today: dueToday, overdue },
-        projects: { issues: issueRows, active },
-        finance: {
-          day: dayTotals,
-          month: thisMonth,
-          prev: prevMonth,
-          checks,
-        },
+        projects: { issues: issueRows, active: active ?? [] },
+        finance: finance ?? null,
         goals: {
           list: goals.slice(0, 6).map((g) => ({
             id: g.id,

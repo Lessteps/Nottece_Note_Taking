@@ -7,7 +7,7 @@ import {
   Folder, FolderPlus, GitCompare, Hammer, Loader2, GraduationCap, History, Layers, Mic, MoreHorizontal, Paperclip, Pencil, Plus, Settings2, Sparkles,
   Square, ThumbsDown, ThumbsUp, Wand2, X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { api } from "../../lib/bridge";
 import { copyText, readClipboard } from "../../lib/clipboard";
 import { splitAction, vaultMode, VAULT_MODES } from "../../lib/assistantModes";
@@ -24,8 +24,8 @@ import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
 import { MentorAssistant } from "../mentor/MentorAssistant";
 import { ExerciseCoachAssistant } from "../exercise/ExerciseCoachAssistant";
-import { FinanceCoachAssistant } from "../finance/FinanceCoachAssistant";
-import { NutritionCoachAssistant } from "../nutrition/NutritionCoachAssistant";
+
+
 import { ActionCard } from "./ActionCard";
 import { ChatHandoffs, ChatTopicDialog } from "./ChatTopicHost";
 import { AskCard, SkillsCard } from "./ChatCards";
@@ -610,14 +610,17 @@ function Composer() {
   );
 }
 
+const FinanceCoachAssistant = lazy(() => import("../finance/FinanceCoachAssistant").then((mod) => ({ default: mod.FinanceCoachAssistant })));
+const NutritionCoachAssistant = lazy(() => import("../nutrition/NutritionCoachAssistant").then((mod) => ({ default: mod.NutritionCoachAssistant })));
+
 /** El panel derecho es el mismo en toda la app, pero en la pestaña del Mentor conversa con el Mentor,
  * en Ejercicio conversa con el Coach de Entrenamiento y en Finanzas con el Asesor Financiero. */
 export function AssistantPanel() {
   const module = useApp((s) => s.module);
   if (module === "mentor") return <MentorAssistant />;
   if (module === "ejercicio") return <ExerciseCoachAssistant />;
-  if (module === "finanzas") return <FinanceCoachAssistant />;
-  if (module === "alimentacion") return <NutritionCoachAssistant />;
+  if (module === "finanzas") return <Suspense fallback={null}><FinanceCoachAssistant /></Suspense>;
+  if (module === "alimentacion") return <Suspense fallback={null}><NutritionCoachAssistant /></Suspense>;
   return <NotesAssistantPanel />;
 }
 

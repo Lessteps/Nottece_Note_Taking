@@ -107,8 +107,7 @@ export function nutritionCoachApi(app: AppState) {
 
   const getContextData = () => {
     const today = todayIso();
-    const nm = app.mgrs().nutrition;
-    const em = app.mgrs().exercise;
+    const { nutrition: nm, exerciseIntegration: em } = app.mgrs();
 
     const summary = nm.daySummary(today);
     const targets = nm.settings();
@@ -117,8 +116,8 @@ export function nutritionCoachApi(app: AppState) {
       (f) => `${f.name} (${f.serving_size} ${f.serving_unit} = ${f.calories} kcal, ${f.protein}g P, ${f.carbs}g C, ${f.fat}g G)`,
     );
 
-    const profile = em.getProfile();
-    const weightHistory = profile.weight_history || [];
+    const profile = em?.getProfile();
+    const weightHistory = profile?.weight_history || [];
     const latestWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1]!.weight : null;
     const nutriProfile = nm.getProfile();
 
@@ -129,11 +128,11 @@ export function nutritionCoachApi(app: AppState) {
       foodsSummary,
       nutriProfile,
       exerciseProfile: {
-        goal: profile.goal || "salud",
-        goal_note: profile.goal_note,
+        goal: profile?.goal || "salud",
+        goal_note: profile?.goal_note,
         weight: latestWeight,
-        gender: profile.gender,
-        age: profile.age,
+        gender: profile?.gender,
+        age: profile?.age,
       },
     };
   };
@@ -213,6 +212,11 @@ export function nutritionCoachApi(app: AppState) {
       } finally {
         streams.delete(id);
       }
+    },
+
+    _shutdown_nutrition_coach(): void {
+      for (const controller of streams.values()) controller.abort();
+      streams.clear();
     },
 
     nutri_coach_chat_cancel(id: unknown) {

@@ -3,18 +3,15 @@
 
 import { Mic, Pause, Pencil, Play, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
+
 import { api } from "../../lib/bridge";
 import { clock, durationMs } from "../../lib/player";
 import type { EnglishRecording } from "../../lib/types";
 import { useApp } from "../../store/app";
+import { useRecordingsPanel } from "../../store/playerPanels";
 import { cn, IconButton } from "../ui";
 import { input } from "../common/forms";
 
-export const useRecordingsPanel = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({
-  open: false,
-  setOpen: (open) => set({ open }),
-}));
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -46,6 +43,7 @@ export function RecordingsPanel() {
   useEffect(() => () => { if (pendingUrl) URL.revokeObjectURL(pendingUrl); }, [pendingUrl]);
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<number | null>(null);
+  const mounted = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -55,9 +53,12 @@ export function RecordingsPanel() {
     }
   }, [toast]);
   useEffect(() => {
+    mounted.current = true;
+    const el = audio.current;
     void refresh();
     return () => {
-      audio.current?.pause();
+      mounted.current = false;
+      el?.pause();
       if (timer.current) window.clearInterval(timer.current);
       recorder.current?.stream.getTracks().forEach((t) => t.stop());
     };
@@ -66,11 +67,16 @@ export function RecordingsPanel() {
   const start = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const rec = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => chunks.push(e.data);
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (!mounted.current) return;
         setPending(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
         setRecording(false);
         if (timer.current) window.clearInterval(timer.current);

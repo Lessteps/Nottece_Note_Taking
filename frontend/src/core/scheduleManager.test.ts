@@ -2,7 +2,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addDays } from "./dates";
+import { addDays, todayIso } from "./dates";
+import { ExerciseManager } from "./exerciseManager";
 import { ProjectManager } from "./projectManager";
 import { ScheduleManager } from "./scheduleManager";
 import { TaskManager } from "./taskManager";
@@ -82,7 +83,8 @@ describe("ScheduleManager", () => {
     const pm = new ProjectManager(tempDir);
     pm.create("Proyecto activo", { start: D, deadline: addDays(D, 5) });
 
-    const occs = sm.day(D);
+    expect(sm.day(D).some((occurrence) => occurrence.kind === "project")).toBe(false);
+    const occs = new ScheduleManager(tempDir, null, null, tm, pm).day(D);
     const taskOcc = occs.find((o) => o.kind === "task");
     expect(taskOcc).toBeDefined();
     expect(taskOcc?.start).toBe("14:00");
@@ -90,6 +92,30 @@ describe("ScheduleManager", () => {
 
     const projOcc = occs.find((o) => o.kind === "project");
     expect(projOcc).toBeDefined();
+  });
+
+  it("keeps tasks and events usable without Exercise, preserving workouts for when it returns", () => {
+    const exercise = new ExerciseManager(tempDir);
+    const press = exercise.add_exercise("Press banca", "lunes", "", "4x5", "", "");
+    exercise.set_entry(D, press.id, { done: true, reps: 5 });
+    const workoutFile = exercise.day_path(D);
+    const before = fs.readFileSync(workoutFile);
+    const exDate = todayIso(D);
+    const event = sm.add_event(D, { title: "Reunión" });
+    const task = new TaskManager(tempDir).create("Estudiar", { due: D });
+
+    expect(sm.day(D).map((o) => o.id)).toEqual(expect.arrayContaining([event.id, `task_${task.id}`]));
+    expect(sm.range(D, D)[exDate]?.some((o) => o.source === "exercise")).toBe(false);
+    sm.set_done(D, event.id, true);
+    expect(sm.day(D).find((o) => o.id === event.id)?.done).toBe(true);
+    const agendaBefore = fs.readFileSync(sm.getDayFilePath(D));
+    expect(() => sm.set_done(D, `ex_${press.id}_${exDate}`, false)).toThrow(/Ejercicio no está disponible/);
+    expect(() => sm.set_done(D, `exercise_${exDate}`, false)).toThrow(/Ejercicio no está disponible/);
+    expect(fs.readFileSync(sm.getDayFilePath(D))).toEqual(agendaBefore);
+    expect(fs.readFileSync(workoutFile)).toEqual(before);
+
+    const restored = new ScheduleManager(tempDir, null, new ExerciseManager(tempDir));
+    expect(restored.day(D).find((o) => o.id === `exercise_${exDate}`)?.done).toBe(true);
   });
 
   it("range queries return occurrences across dates", () => {

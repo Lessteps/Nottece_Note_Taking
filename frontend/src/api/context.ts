@@ -5,13 +5,14 @@
 // instances.
 
 import { AreaManager } from "../core/areaManager.js";
-import { ExerciseManager } from "../core/exerciseManager.js";
-import { FinanceCalendarSource, FinanceManager } from "../core/financeManager.js";
+import { ApiError } from "../core/errors.js";
+import type { ExerciseManager } from "../core/exerciseManager.js";
+import type { FinanceCalendarSource, FinanceManager } from "../core/financeManager.js";
 import { GoalCalendarSource, GoalManager } from "../core/goalManager.js";
 import { HabitManager } from "../core/habitManager.js";
-import { LibraryStore } from "../core/libraryStore.js";
-import { NutritionManager } from "../core/nutritionManager.js";
-import { ProjectCalendarSource, ProjectManager } from "../core/projectManager.js";
+import type { LibraryStore } from "../core/libraryStore.js";
+import type { NutritionManager } from "../core/nutritionManager.js";
+import type { ProjectCalendarSource, ProjectManager } from "../core/projectManager.js";
 import { MentorCalendarSource } from "../core/mentor/mentorCalendarSource.js";
 import { ScheduleManager } from "../core/scheduleManager.js";
 import { TaskManager } from "../core/taskManager.js";
@@ -19,53 +20,85 @@ import { TaskManager } from "../core/taskManager.js";
 export class Managers {
   root: string;
   habits: HabitManager;
-  exercise: ExerciseManager;
+  readonly exerciseIntegration: ExerciseManager | null;
   /** La biblioteca propia. Comparte vault y caché con el resto: vive aquí para
    * que dos llamadas seguidas no relean el fichero. */
-  library: LibraryStore;
+  private readonly exerciseLibrary: LibraryStore | null;
   tasks: TaskManager;
-  projects: ProjectManager;
+  readonly projectsIntegration: ProjectManager | null;
   areas: AreaManager;
   goals: GoalManager;
-  finances: FinanceManager;
-  nutrition: NutritionManager;
+  readonly financeIntegration: FinanceManager | null;
+  private readonly nutritionIntegration: NutritionManager | null;
   schedule: ScheduleManager;
 
-  constructor(root: string) {
+  constructor(root: string, { exercise, finance, nutrition, projects }: {
+    exercise?: { exercise: ExerciseManager; library: LibraryStore };
+    finance?: { manager: FinanceManager; calendar: FinanceCalendarSource };
+    nutrition?: NutritionManager;
+    projects?: { manager: ProjectManager; calendar: ProjectCalendarSource };
+  } = {}) {
     this.root = root;
     this.habits = new HabitManager(root);
-    this.exercise = new ExerciseManager(root);
-    this.library = new LibraryStore(root);
+    this.exerciseIntegration = exercise?.exercise ?? null;
+    this.exerciseLibrary = exercise?.library ?? null;
     this.tasks = new TaskManager(root);
-    this.projects = new ProjectManager(root);
+    this.projectsIntegration = projects?.manager ?? null;
     this.areas = new AreaManager(root);
     this.goals = new GoalManager(root, this.habits, this.areas);
-    this.finances = new FinanceManager(root);
-    this.nutrition = new NutritionManager(root);
+    this.financeIntegration = finance?.manager ?? null;
+    this.nutritionIntegration = nutrition ?? null;
     this.schedule = new ScheduleManager(
       root,
       this.habits,
-      this.exercise,
+      this.exerciseIntegration ?? undefined,
       this.tasks,
-      this.projects,
+      this.projectsIntegration,
     );
     this.schedule.registerSource("metas", new GoalCalendarSource(this.goals));
-    this.schedule.registerSource("proyectos", new ProjectCalendarSource(this.projects));
-    this.schedule.registerSource("finanzas", new FinanceCalendarSource(this.finances));
+    if (projects) this.schedule.registerSource("proyectos", projects.calendar);
+    if (finance) this.schedule.registerSource("finanzas", finance.calendar);
     this.schedule.registerSource("mentor", new MentorCalendarSource(root));
+  }
+
+  get exercise(): ExerciseManager {
+    if (!this.exerciseIntegration) throw new ApiError("Ejercicio no está disponible.");
+    return this.exerciseIntegration;
+  }
+
+  get library(): LibraryStore {
+    if (!this.exerciseLibrary) throw new ApiError("Ejercicio no está disponible.");
+    return this.exerciseLibrary;
+  }
+
+  get finances(): FinanceManager {
+    if (!this.financeIntegration) throw new ApiError("Finanzas no está disponible.");
+    return this.financeIntegration;
+  }
+
+  get projects(): ProjectManager {
+    if (!this.projectsIntegration) throw new ApiError("Proyectos no está disponible.");
+    return this.projectsIntegration;
+  }
+
+  get nutrition(): NutritionManager {
+    if (!this.nutritionIntegration) throw new ApiError("Alimentación no está disponible.");
+    return this.nutritionIntegration;
   }
 
   /** Forget in-memory caches that are not checked against the disk. In the
    * Python app this defended against the classic Qt app writing in between. */
   fresh(): Managers {
     this.habits.reload();
-    const ex = this.exercise as unknown as {
+    const ex = this.exerciseIntegration as unknown as {
       _exercises: unknown;
       _logCache: Map<unknown, unknown>;
-    };
-    ex._exercises = null;
-    ex._logCache.clear();
-    this.library.invalidate();
+    } | null;
+    if (ex) {
+      ex._exercises = null;
+      ex._logCache.clear();
+    }
+    this.exerciseLibrary?.invalidate();
     const goals = this.goals as unknown as {
       _goalsCache: unknown;
       _itemsCache: Map<unknown, unknown>;

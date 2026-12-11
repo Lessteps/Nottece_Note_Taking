@@ -1,0 +1,44 @@
+name: Publicar módulo Acta de reunión
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-acta-reunion
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validar, publicar y comprobar el paquete versionado
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          metadata=frontend/src/api/optionalModuleCatalog.json
+          tag=$(jq -er .releaseTag "$metadata")
+          asset=$(jq -er .assetName "$metadata")
+          source=$(jq -er .fileName "$metadata")
+          node module-packages/verify-catalog.mjs
+          work=$(mktemp -d)
+          cp "module-packages/$source" "$work/$asset"
+          # Never replace an already published package version.
+          gh release create "$tag" "$work/$asset" --target "$GITHUB_SHA" --draft --prerelease \
+            --latest=false --title "Módulo NoteVault: $tag" --notes "Paquete opcional para NoteVault."
+          mkdir "$work/check"
+          gh release download "$tag" --pattern "$asset" --dir "$work/check"
+          node module-packages/verify-catalog.mjs "$work/check/$asset"
+          gh release edit "$tag" --draft=false --latest=false
+          curl --fail --location --silent --show-error --retry 4 --retry-all-errors --max-time 30 \
+            "https://github.com/$GH_REPO/releases/download/$tag/$asset" -o "$work/public-module"
+          node module-packages/verify-catalog.mjs "$work/public-module"

@@ -35,16 +35,31 @@ function guessType(name: string): string {
 
 export class MediaServer {
   private server: http.Server | null = null;
+  private starting: Promise<http.Server> | null = null;
+  private closed = false;
   private files = new Map<string, string>();
   private port = 0;
 
   private async ensure(): Promise<http.Server> {
+    if (this.closed) throw new Error("El servidor de medios está cerrado.");
     if (this.server !== null) return this.server;
+    if (this.starting !== null) return this.starting;
     const srv = http.createServer((req, res) => this.serve(req, res));
-    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
-    this.port = (srv.address() as AddressInfo).port;
-    this.server = srv;
-    return srv;
+    this.starting = new Promise<http.Server>((resolve, reject) => {
+      srv.once("error", reject);
+      srv.listen(0, "127.0.0.1", () => {
+        srv.removeListener("error", reject);
+        if (this.closed) {
+          srv.close();
+          reject(new Error("El servidor de medios está cerrado."));
+          return;
+        }
+        this.port = (srv.address() as AddressInfo).port;
+        this.server = srv;
+        resolve(srv);
+      });
+    }).finally(() => { this.starting = null; });
+    return this.starting;
   }
 
   private target(url: string): string | null {
@@ -102,11 +117,13 @@ export class MediaServer {
     }
     const stream = fs.createReadStream(p, { start, end, highWaterMark: CHUNK });
     stream.on("error", () => res.end());
+    res.once("close", () => stream.destroy());
     stream.pipe(res);
   }
 
   async urlFor(filePath: string): Promise<string> {
-    const srv = await this.ensure();
+    await this.ensure();
+    if (this.closed) throw new Error("El servidor de medios está cerrado.");
     let token: string | null = null;
     for (const [t, fp] of this.files) {
       if (fp === filePath) {
@@ -122,13 +139,16 @@ export class MediaServer {
       token = crypto.randomBytes(16).toString("hex");
       this.files.set(token, filePath);
     }
-    void srv;
+
     return `http://127.0.0.1:${this.port}/m/${token}`;
   }
 
   shutdown(): void {
+    this.closed = true;
+    this.files.clear();
     if (this.server !== null) {
       this.server.close();
+      this.server.closeAllConnections();
       this.server = null;
     }
   }
