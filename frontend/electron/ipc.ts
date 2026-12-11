@@ -5,6 +5,7 @@ import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { isIpcAllowed } from "./urlPolicy";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
+import { officialDeliveries } from "./exerciseDelivery";
 
 /** The window that sent the call: its own title-bar buttons act on itself, never on whichever window has focus. */
 function senderWindow(sender: Electron.WebContents): BrowserWindow | null {
@@ -67,6 +68,18 @@ export function registerIpc(): void {
       case "browser_destroy":
         browserManager.destroy();
         return { ok: true };
+      case "official_package_status":
+      case "official_package_import":
+      case "official_package_download":
+      case "official_package_uninstall": {
+        const [id] = args;
+        if (args.length !== 1 || typeof id !== "string" || !Object.hasOwn(officialDeliveries, id)) {
+          throw new Error("Módulo oficial inválido.");
+        }
+        const delivery = officialDeliveries[id as keyof typeof officialDeliveries];
+        if (method === "official_package_status") return delivery.status();
+        return delivery.change(method === "official_package_import" ? "import" : method === "official_package_download" ? "download" : "uninstall", appWindow());
+      }
     }
 
     const fn = lookupMethod(getRegistry(), method);

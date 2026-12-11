@@ -15,7 +15,8 @@
 
 import { formatIsoDate } from "../dates.js";
 import { FILTER_ACTIVE, ITEM_DONE, type GoalItem, type GoalManager } from "../goalManager.js";
-import { P_ACTIVE, type ProjectManager } from "../projectManager.js";
+import type { ProjectManager } from "../projectManager.js";
+import { PROJECT_STATUSES } from "../vaultFormat.js";
 import { parseTopicLink } from "../practice/topicLinks.js";
 import type { StudyErrorManager } from "../studyErrorManager.js";
 import type { StudySRSManager } from "../studySrsManager.js";
@@ -744,7 +745,7 @@ export const tasksProvider: BriefProvider = {
 
     const projects: ProjectBrief[] = [];
     if (ctx.projects) {
-      for (const p of ctx.projects.projects().filter((x) => x.status === P_ACTIVE)) {
+      for (const p of ctx.projects.projects().filter((x) => x.status === PROJECT_STATUSES[1])) {
         const open = ctx.projects.issues(p.id).filter((i) => !i.is_done);
         const dueSoon = open
           .filter((i) => i.due && daysBetween(ctx.today, i.due) <= DUE_HORIZON_DAYS)

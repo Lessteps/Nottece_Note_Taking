@@ -1,0 +1,115 @@
+import { test, expect } from "@playwright/test";
+import { _electron as electron } from "playwright";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { todayIso } from "../src/core/dates";
+import { addSource } from "../src/core/english/sources";
+import { ExerciseManager } from "../src/core/exerciseManager";
+import { FinanceManager } from "../src/core/financeManager";
+import { NutritionManager } from "../src/core/nutritionManager";
+import { ProjectManager } from "../src/core/projectManager";
+import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
+import { sandboxEnv } from "./helpers";
+
+const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
+test.skip(!delivery, "Requiere el build de distribución modular");
+
+test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
+  test.setTimeout(90_000);
+  const env = sandboxEnv();
+  const vault = join(env.NV_E2E_HOME, "NoteVault");
+  const now = new Date();
+  const day = todayIso(now);
+  const projects = new ProjectManager(vault);
+  const project = projects.create("Proyecto combinado", { status: "En curso" });
+  const transcript = join(vault, "Combinado.srt");
+  writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:05,000\nTest transcript.\n");
+  const source = addSource(vault, { title: "Podcast combinado", kind: "podcast", media: "", transcript });
+  const modules = [
+    { id: "ejercicio", label: "Ejercicio", catalog: "exercise", read: "ex_list", args: [], file: new ExerciseManager(vault).day_path(now) },
+    { id: "finanzas", label: "Finanzas", catalog: "finance", read: "fin_sidebar", args: [], file: new FinanceManager(vault).dayPath(day) },
+    { id: "alimentacion", label: "Alimentación", catalog: "nutrition", read: "nutri_day", args: [day], file: new NutritionManager(vault).dayPath(day) },
+    { id: "proyectos", label: "Proyectos", catalog: "projects", read: "projects_list", args: [], file: projects.projectPath(project.id) },
+    { id: "player", label: "Reproductor de inglés", catalog: "player", read: "en_source_list", args: [], file: join(vault, ".notevault", "estudio", "fuentes", `${source.id}.json`) },
+  ].map((module) => ({
+    ...module,
+    official: join(delivery!, "modules", JSON.parse(readFileSync(join(delivery!, "dist-electron", `${module.catalog}-catalog.json`), "utf8")).assetName),
+    installed: join(env.NV_E2E_HOME, ".notevault", "module-packages", `${module.id}.pkg`),
+  }));
+  const launch = () => electron.launch({ args: [process.env.NV_EXERCISE_APP_PATH || delivery!, "--no-sandbox", "--disable-gpu"], env });
+  let app: Awaited<ReturnType<typeof launch>> | undefined;
+  try {
+    app = await launch();
+    let page = await app.firstWindow();
+    const errors: string[] = [];
+    const watch = () => page.on("pageerror", (error) => errors.push(error.message));
+    watch();
+    const call = (method: string, ...args: unknown[]) => page.evaluate(({ method, args }) => {
+      const { nv } = window as unknown as { nv: { invoke(method: string, args: unknown[]): Promise<unknown> } };
+      return nv.invoke(method, args);
+    }, { method, args });
+    const viewHome = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
+    const manage = () => page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    const close = () => page.getByRole("dialog", { name: "Módulos opcionales" }).getByText("Cerrar", { exact: true }).click();
+    const card = (mod: typeof modules[number]) => page.getByRole("article", { name: mod.label, exact: true });
+    const section = (mod: typeof modules[number]) => page.locator(`#${mod.id}-section`);
+    const install = async (mod: typeof modules[number]) => {
+      await manage();
+      await app!.evaluate(({ dialog }, path) => {
+        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog;
+      }, mod.official);
+      await card(mod).getByRole("button", { name: "Importar archivo oficial", exact: true }).click();
+      await expect(card(mod).getByText("Activo", { exact: true })).toBeVisible();
+      await close();
+      expect(existsSync(mod.installed)).toBe(true);
+      if (mod.id !== "player") await expect(section(mod)).toBeVisible();
+      await expect(call(mod.read, ...mod.args)).resolves.toBeDefined();
+    };
+    await viewHome();
+    for (const mod of modules) await install(mod);
+    const exercise = await call("ex_save", "", { name: "Entrenamiento combinado", day: WEEKDAY_KEYS[(now.getDay() + 6) % 7] }) as { id: string };
+    await call("ex_mark", day, exercise.id, true, 35, 5);
+    await call("fin_add", day, { what: "Ingreso combinado", type: "ingreso", amount_cents: 53100 });
+    await call("nutri_item_add", day, "desayuno", { name: "Comida combinada", calories: 200 });
+    const baseline = modules.map(({ file }) => readFileSync(file));
+    const checkData = () => modules.forEach(({ file }, i) => expect(readFileSync(file)).toEqual(baseline[i]));
+    const checkSections = async () => {
+      await expect(section(modules[0]!).getByText("Entrenamiento combinado", { exact: true }).first()).toBeVisible();
+      await expect(section(modules[1]!)).toContainText(/531/);
+      await expect(section(modules[2]!).getByText("Comida combinada", { exact: true })).toBeVisible();
+      await expect(section(modules[3]!).getByText("Proyecto combinado", { exact: true })).toBeVisible();
+      await expect(call("en_source_list")).resolves.toMatchObject({ items: [expect.objectContaining({ id: source.id })] });
+    };
+    for (const sequence of [modules, [...modules].reverse()]) {
+      for (const mod of sequence) {
+        await manage();
+        await card(mod).getByRole("button", { name: "Desinstalar", exact: true }).click();
+        await expect(card(mod).getByText("No instalado", { exact: true })).toBeVisible();
+        await close();
+        expect(existsSync(mod.installed)).toBe(false);
+        if (mod.id !== "player") await expect(section(mod)).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+        await expect(call(mod.read, ...mod.args)).rejects.toThrow(/método/i);
+        for (const sibling of modules.filter((item) => item !== mod)) {
+          if (sibling.id !== "player") await expect(section(sibling)).toBeVisible();
+          await expect(call(sibling.read, ...sibling.args)).resolves.toBeDefined();
+        }
+        checkData();
+        await install(mod);
+        await checkSections();
+        checkData();
+      }
+    }
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    watch();
+    await viewHome();
+    await checkSections();
+    checkData();
+    expect(errors).toEqual([]);
+  } finally {
+    await app?.close();
+    rmSync(env.NV_E2E_HOME, { recursive: true, force: true });
+  }
+});

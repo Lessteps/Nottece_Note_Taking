@@ -10,6 +10,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useApp } from "../../store/app";
 import { usePersistedNav } from "../../store/navState";
 import { useMentor } from "../../store/mentor";
 import { AREAS_NAV_PREFIX, AREAS_PATH_KEY, areasSidebarItems, AreasOverview, selectAreasItem, useSpaces } from "./AreasOverview";
@@ -32,6 +33,7 @@ const LOADING = <div className="grid flex-1 place-items-center bg-surface text-[
 const AUX_LABEL: Record<AuxView, string> = { hoy: "Hoy", cierre: "Cierre del día", metas: "Metas", proyectos: "Proyectos", notas: "Notas y estudio" };
 
 export function MentorModule() {
+  const projectsAvailable = useApp((s) => s.info?.projects_available !== false);
   const [stored, setView] = usePersistedNav("mentor.view", "");
   const plans = useMentor((s) => s.plans);
   const plansLoaded = useMentor((s) => s.plansLoaded);
@@ -97,7 +99,7 @@ export function MentorModule() {
               </button>
             </div>
             <Suspense fallback={LOADING}>
-              {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? <MentorProjects /> : <MentorStudy />}
+              {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? (projectsAvailable ? <MentorProjects /> : <p className="p-5 text-dim">Instala Proyectos para ver el tablero en Mentor.</p>) : <MentorStudy />}
             </Suspense>
           </>
         )}

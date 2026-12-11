@@ -1,0 +1,54 @@
+import type { ExerciseProvider } from "../src/api/exerciseProvider";
+import type { FinanceProvider } from "../src/api/financeProvider";
+import type { NutritionProvider } from "../src/api/nutritionProvider";
+import type { ProjectsProvider } from "../src/api/projectsProvider";
+import type { PlayerProvider } from "../src/api/playerProvider";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
+import { createModuleDelivery } from "./moduleDelivery";
+
+const rendererAsset = (key: string) => /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/.test(key);
+const hasMethods = (value: unknown, methods: string[]): boolean =>
+  typeof value === "object" && value !== null && methods.every((method) => typeof (value as Record<string, unknown>)[method] === "function");
+
+export const exerciseDelivery = createModuleDelivery({
+  id: "ejercicio", title: "Ejercicio", manifestName: "exercise-catalog.json", exportName: "exerciseProvider",
+  activate: setRuntimeExercise,
+  valid: (value): value is ExerciseProvider => hasMethods(value, ["open", "methods"]),
+  acceptsAsset: (key) => rendererAsset(key) || /^workout-guide-assets\/[a-z0-9-]+\/frame-[123]\.png$/.test(key),
+});
+
+export const financeDelivery = createModuleDelivery({
+  id: "finanzas", title: "Finanzas", manifestName: "finance-catalog.json", exportName: "financeProvider",
+  activate: setRuntimeFinance,
+  valid: (value): value is FinanceProvider => hasMethods(value, ["open", "methods", "overview"]),
+  acceptsAsset: rendererAsset,
+});
+
+export const nutritionDelivery = createModuleDelivery({
+  id: "alimentacion", title: "Alimentación", manifestName: "nutrition-catalog.json", exportName: "nutritionProvider",
+  activate: setRuntimeNutrition,
+  valid: (value): value is NutritionProvider => hasMethods(value, ["open", "methods"]),
+  acceptsAsset: rendererAsset,
+});
+
+const projectsDelivery = createModuleDelivery({
+  id: "proyectos", title: "Proyectos", manifestName: "projects-catalog.json", exportName: "projectsProvider",
+  activate: setRuntimeProjects,
+  valid: (value): value is ProjectsProvider => hasMethods(value, ["open", "methods", "panels"]),
+  acceptsAsset: rendererAsset,
+});
+
+const playerDelivery = createModuleDelivery({
+  id: "player", title: "Reproductor de inglés", manifestName: "player-catalog.json", exportName: "playerProvider",
+  activate: setRuntimePlayer,
+  valid: (value): value is PlayerProvider => hasMethods(value, ["methods"]),
+  acceptsAsset: rendererAsset,
+});
+
+export const officialDeliveries = {
+  ejercicio: exerciseDelivery,
+  finanzas: financeDelivery,
+  alimentacion: nutritionDelivery,
+  proyectos: projectsDelivery,
+  player: playerDelivery,
+};

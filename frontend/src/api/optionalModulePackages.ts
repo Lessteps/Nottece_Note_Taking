@@ -1,0 +1,78 @@
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+interface PackageEntry {
+  id: string;
+  sha256: string;
+}
+
+export class ModulePackageIntegrityError extends Error {
+  constructor() {
+    super("No se pudo verificar la integridad del paquete del módulo.");
+  }
+}
+
+/** Stores package bytes only. The caller supplies the trusted catalog and a
+ * dedicated app-data directory, separate from vaults and module preferences. */
+export class OptionalModulePackages {
+  private readonly digests = new Map<string, string>();
+
+  constructor(private readonly directory: string, catalog: readonly PackageEntry[]) {
+    for (const { id, sha256 } of catalog) {
+      if (!/^[a-z][a-z0-9-]*$/.test(id) || !/^[a-f0-9]{64}$/.test(sha256) || this.digests.has(id)) {
+        throw new Error("Entrada inválida en el catálogo de módulos.");
+      }
+      this.digests.set(id, sha256);
+    }
+  }
+
+  private locate(id: string): { file: string; sha256: string } {
+    const sha256 = this.digests.get(id);
+    if (!sha256) throw new Error("El módulo no está en el catálogo oficial.");
+    return { file: path.join(this.directory, `${id}.pkg`), sha256 };
+  }
+
+  private verify(bytes: Uint8Array, sha256: string): void {
+    if (createHash("sha256").update(bytes).digest("hex") !== sha256) {
+      throw new ModulePackageIntegrityError();
+    }
+  }
+
+  validate(id: string, bytes: Uint8Array): void {
+    this.verify(bytes, this.locate(id).sha256);
+  }
+
+  read(id: string): Buffer | null {
+    const { file, sha256 } = this.locate(id);
+    let bytes: Buffer;
+    try {
+      bytes = fs.readFileSync(file);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+    this.verify(bytes, sha256);
+    return bytes;
+  }
+
+  install(id: string, bytes: Uint8Array): void {
+    const { file, sha256 } = this.locate(id);
+    const snapshot = Buffer.from(bytes);
+    this.verify(snapshot, sha256);
+    fs.mkdirSync(this.directory, { recursive: true });
+    const staging = fs.mkdtempSync(path.join(this.directory, ".install-"));
+    try {
+      const stagedFile = path.join(staging, "package");
+      fs.writeFileSync(stagedFile, snapshot, { flag: "wx" });
+      fs.renameSync(stagedFile, file);
+    } finally {
+      fs.rmSync(staging, { recursive: true, force: true });
+    }
+  }
+
+  uninstall(id: string): void {
+    const { file } = this.locate(id);
+    fs.rmSync(file, { force: true });
+  }
+}

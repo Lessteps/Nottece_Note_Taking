@@ -1,0 +1,167 @@
+import { BrowserWindow, dialog, protocol, net } from "electron";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+import { APP_DATA_DIR } from "../src/api/appConfig";
+import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
+import { ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
+import { ApiError } from "../src/core/errors";
+import { appIndexFileUrl } from "./windowFactory";
+
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png" } as const;
+interface Catalog { id: string; assetName: string; releaseTag: string; byteLength: number; sha256: string }
+type Status = "missing" | "active" | "damaged";
+const served = new Map<string, Buffer>();
+let protocolInstalled = false;
+
+function installAssetProtocol() {
+  if (protocolInstalled) return;
+  const base = path.dirname(fileURLToPath(appIndexFileUrl()));
+  protocol.handle("file", (request) => {
+    const url = new URL(request.url);
+    if (!url.host && !url.search && request.method === "GET") {
+      const key = path.relative(base, fileURLToPath(url)).split(path.sep).join("/");
+      const bytes = served.get(key);
+      if (bytes) {
+        const mime = MIME[path.extname(key) as keyof typeof MIME];
+        return new Response(new Uint8Array(bytes), { headers: { "Content-Type": mime, "Cache-Control": "no-store" } });
+      }
+    }
+    return net.fetch(request, { bypassCustomProtocolHandlers: true });
+  });
+  protocolInstalled = true;
+}
+
+export function createModuleDelivery<Provider extends object>({ id, title, manifestName, exportName, activate, valid, acceptsAsset }: {
+  id: string;
+  title: string;
+  manifestName: string;
+  exportName: string;
+  activate: (provider: Provider | null) => void;
+  valid: (provider: unknown) => provider is Provider;
+  acceptsAsset: (key: string) => boolean;
+}) {
+  let catalog: Catalog | undefined;
+  let packages: OptionalModulePackages;
+  let status: Status = "missing";
+  let contents = new Map<string, Buffer>();
+  let changing = false;
+
+  function notify(active: boolean) {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send("nv-module-availability", id, active);
+    }
+  }
+
+  async function prepare(bytes: Buffer) {
+    if (bytes.length !== catalog!.byteLength) throw new ModulePackageIntegrityError();
+    packages.validate(id, bytes);
+    const parsed = JSON.parse(gunzipSync(bytes, { maxOutputLength: 96 * 1024 * 1024 }).toString("utf8"));
+    if (parsed?.format !== 1 || typeof parsed.backend !== "string" || !parsed.files || typeof parsed.files !== "object") {
+      throw new ModulePackageIntegrityError();
+    }
+    const files = new Map<string, Buffer>();
+    for (const [key, value] of Object.entries(parsed.files)) {
+      if (!acceptsAsset(key) || typeof value !== "string" || !value.length) throw new ModulePackageIntegrityError();
+      files.set(key, Buffer.from(value, "base64"));
+    }
+    // Import the exact verified bytes, never a path supplied by the renderer or
+    // a mutable extracted JavaScript file. Only the installer-pinned hash is trusted.
+    const url = `data:text/javascript;base64,${Buffer.from(parsed.backend).toString("base64")}`;
+    const provider: unknown = (await import(/* @vite-ignore */ url))[exportName];
+    if (!valid(provider)) throw new ModulePackageIntegrityError();
+    for (const key of files.keys()) {
+      if (served.has(key) && !contents.has(key)) throw new ModulePackageIntegrityError();
+    }
+    return { provider, files };
+  }
+
+  async function init(): Promise<void> {
+    const manifest = path.join(path.dirname(fileURLToPath(import.meta.url)), manifestName);
+    if (!fs.existsSync(manifest)) return; // regular developer build
+    const data = JSON.parse(fs.readFileSync(manifest, "utf8")) as Catalog;
+    if (data.id !== id || !/^[a-f0-9]{64}$/.test(data.sha256) ||
+        data.assetName !== `${id}-${data.sha256.slice(0, 16)}.nvmodule` ||
+        !/^v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(data.releaseTag) ||
+        !Number.isSafeInteger(data.byteLength) || data.byteLength < 1 || data.byteLength > 64 * 1024 * 1024) {
+      throw new Error(`El instalador contiene un catálogo de ${title} inválido.`);
+    }
+    catalog = data;
+    packages = new OptionalModulePackages(path.join(APP_DATA_DIR, "module-packages"), [data]);
+    installAssetProtocol();
+    try {
+      const bytes = packages.read(id);
+      if (bytes) {
+        const prepared = await prepare(bytes);
+        activate(prepared.provider);
+        contents = prepared.files;
+        for (const [key, bytes] of contents) served.set(key, bytes);
+        status = "active";
+      }
+    } catch (error) {
+      console.warn(`No se pudo abrir el paquete local de ${title}:`, error instanceof Error ? error.message : String(error));
+      status = "damaged";
+    }
+  }
+
+  function getStatus() {
+    return catalog ? { status, fileName: catalog.assetName, byteLength: catalog.byteLength } : null;
+  }
+
+  async function change(action: "download" | "import" | "uninstall", win: BrowserWindow | null) {
+    if (!catalog) throw new ApiError(`${title} no se distribuye por separado en esta versión.`);
+    if (changing) throw new ApiError("Ya hay una operación en curso.");
+    changing = true;
+    try {
+      if (action === "uninstall") {
+        packages.uninstall(id);
+        activate(null);
+        for (const key of contents.keys()) served.delete(key);
+        contents.clear();
+        status = "missing";
+        notify(false);
+        return getStatus();
+      }
+      if (status === "active") return getStatus();
+      let bytes: Buffer;
+      if (action === "import") {
+        if (!win) throw new ApiError("No se pudo abrir el selector de archivos.");
+        const result = await dialog.showOpenDialog(win, {
+          title: `Importar ${title}`, properties: ["openFile"],
+          filters: [{ name: "Módulo oficial de NoteVault", extensions: ["nvmodule"] }],
+        });
+        if (result.canceled || !result.filePaths[0]) return getStatus();
+        const fd = fs.openSync(result.filePaths[0], "r");
+        try {
+          const stat = fs.fstatSync(fd);
+          if (!stat.isFile() || stat.size !== catalog.byteLength) throw new ModulePackageIntegrityError();
+          bytes = Buffer.alloc(catalog.byteLength);
+          let offset = 0;
+          while (offset < bytes.length) {
+            const count = fs.readSync(fd, bytes, offset, bytes.length - offset, null);
+            if (!count) throw new ModulePackageIntegrityError();
+            offset += count;
+          }
+        } finally {
+          fs.closeSync(fd);
+        }
+      } else {
+        const url = `https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${catalog.releaseTag}/${catalog.assetName}`;
+        bytes = await downloadOfficialPackage(url, catalog.byteLength, 120_000);
+      }
+      const prepared = await prepare(bytes);
+      packages.install(id, bytes);
+      activate(prepared.provider);
+      contents = prepared.files;
+      for (const [key, bytes] of contents) served.set(key, bytes);
+      status = "active";
+      notify(true);
+      return getStatus();
+    } finally {
+      changing = false;
+    }
+  }
+
+  return { init, status: getStatus, change };
+}

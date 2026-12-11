@@ -75,9 +75,14 @@ En la versión 1 las carpetas `habits`, `ejercicio`, `tareas` y `proyectos`
 vivían sueltas en la raíz. Las dos apps las mueven bajo `.notevault/` la primera
 vez que abren la vault (`migrateVault()` en `frontend/src/core/vaultManager.ts` y su equivalente en el cliente móvil).
 
-La migración **nunca sobrescribe**: si el destino ya tiene ese archivo, gana el
-del destino y la copia vieja se queda en disco. Una vault a medio sincronizar no
-puede perder datos por migrar.
+La migración **no sobrescribe archivos existentes**: el destino sigue activo y la
+copia vieja se queda en su ruta original. Esto también se aplica cuando la app de
+escritorio encuentra una carpeta `.notevault/.notevault` anidada. Solo se mueven
+archivos sin colisión y solo se quitan carpetas de origen vacías. Al abrir la
+bóveda, el aviso «Conflictos de migración de la bóveda» enumera las rutas que
+se conservaron para que el usuario pueda revisar ambas versiones. Si la copia
+falla después de apartar el original, queda en una carpeta oculta
+`.notevault-migration-*` dentro de la carpeta de origen y aparece en el aviso.
 
 ⚠ = archivo global, único para toda la vault. Son los tres puntos donde dos
 dispositivos pueden colisionar. Cambian rara vez; una app móvil debería

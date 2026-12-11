@@ -122,15 +122,9 @@ const overview: MentorOverview = {
 let host: HTMLDivElement;
 let root: Root;
 
-const realSetTimeout = globalThis.setTimeout;
 const flush = async () => {
-  for (let i = 0; i < 300; i += 1) {
-    if (!host.textContent?.includes("Cargando…")) break;
-    await act(async () => {
-      await new Promise((r) => realSetTimeout(r, 10));
-    });
-  }
   await act(async () => {
+    await vi.dynamicImportSettled();
     await Promise.resolve();
     await Promise.resolve();
   });
@@ -179,7 +173,7 @@ describe("Mentor: espacio de paneles", () => {
     await go("Metas");
     expect(host.textContent).toContain("Mentor — Metas");
     await go("Proyectos");
-    expect(host.textContent).toContain("Mentor — Proyectos");
+    await vi.waitFor(() => expect(host.textContent).toContain("Mentor — Proyectos"));
     await go("Notas y estudio");
     expect(host.textContent).toContain("Mentor — Notas y estudio");
     await go("Cierre del día");

@@ -1,0 +1,10 @@
+{
+  "id": "acta-reunion",
+  "name": "Acta de reunión",
+  "description": "Crea una nota con participantes, temas, acuerdos y pendientes.",
+  "fileName": "acta-reunion.nvmodule",
+  "assetName": "acta-reunion-v1.nvmodule",
+  "releaseTag": "module-acta-reunion-v1",
+  "byteLength": 186,
+  "sha256": "61f26fa200683660f784d2e978394402838f7ffb9258705af707ba7ea81e3225"
+}

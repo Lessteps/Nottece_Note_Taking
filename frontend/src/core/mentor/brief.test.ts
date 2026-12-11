@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Managers } from "../../api/context.js";
 import { ITEM_DONE } from "../goalManager.js";
 import { P_ACTIVE } from "../projectManager.js";
+import { projectsProvider } from "../../api/projectsProvider.js";
 import { StudyErrorManager } from "../studyErrorManager.js";
 import { StudySRSManager } from "../studySrsManager.js";
 import * as store from "../store.js";
@@ -102,7 +103,7 @@ function ctx(over: Partial<BriefContext> = {}): BriefContext {
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_brief_"));
-  mgrs = new Managers(dir);
+  mgrs = new Managers(dir, { projects: projectsProvider.open(dir) });
   sessions = [];
 });
 

@@ -36,6 +36,7 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
   const inkOpen = useApp((s) => s.inkDraft !== null);
   const sourcesOpen = useSourcesPanel((s) => s.open);
   const recordingsOpen = useRecordingsPanel((s) => s.open);
+  const playerAvailable = useApp((s) => s.info?.player_available !== false);
   const codeOpen = useCodePanel((s) => s.open);
   const skillsOpen = useSkillsPanel((s) => s.open);
   const tasksOpen = useRegenTasksPanel((s) => s.open);
@@ -49,7 +50,7 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
     if (!latexTool && inkOpen) useApp.getState().setInkDraft(null);
   }, [latexTool, inkOpen]);
   // The English tools (library of sources) belong to English spaces only.
-  const englishTools = subject.toLowerCase() === "english";
+  const englishTools = playerAvailable && subject.toLowerCase() === "english";
   useEffect(() => {
     if (!englishTools && sourcesOpen) useSourcesPanel.getState().setOpen(false);
     if (!englishTools && recordingsOpen) useRecordingsPanel.getState().setOpen(false);

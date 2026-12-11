@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import electron from "vite-plugin-electron/simple";
+import { join, resolve } from "node:path";
 
 // Chromium/Electron supports woff2 natively; strip legacy woff/ttf fallbacks from KaTeX CSS (~800 kB saved).
 function stripLegacyKatexFonts(): Plugin {
@@ -23,6 +24,9 @@ function stripLegacyKatexFonts(): Plugin {
 // La hora de la compilación, visible en la barra de estado: así se ve de un vistazo si la ventana abierta es la versión recién compilada.
 const BUILD_STAMP = new Date().toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
+const delivery = process.env.NV_DELIVERY_ROOT;
+const sidecar = resolve("src/api/noBundledExercise.ts");
+
 export default defineConfig({
   base: "./",
   define: { __BUILD_STAMP__: JSON.stringify(BUILD_STAMP) },
@@ -33,16 +37,26 @@ export default defineConfig({
     electron({
       main: {
         entry: "electron/main.ts",
-        vite: { build: { minify: true } },
+        vite: delivery ? {
+          resolve: { alias: [
+            { find: "./exerciseProvider.js", replacement: sidecar },
+            { find: "./financeProvider.js", replacement: resolve("src/api/noBundledFinance.ts") },
+            { find: "./nutritionProvider.js", replacement: resolve("src/api/noBundledNutrition.ts") },
+            { find: "./projectsProvider.js", replacement: resolve("src/api/noBundledProjects.ts") },
+            { find: "./playerProvider.js", replacement: resolve("src/api/noBundledPlayer.ts") },
+          ] },
+          build: { outDir: join(delivery, "dist-electron"), minify: true },
+        } : { build: { minify: true } },
       },
       preload: {
         input: "electron/preload.ts",
-        vite: { build: { minify: true } },
+        vite: delivery ? { build: { outDir: join(delivery, "dist-electron"), minify: true } } : { build: { minify: true } },
       },
     }),
   ],
   build: {
-    outDir: "dist",
+    outDir: delivery ? join(delivery, "dist") : "dist",
+    manifest: Boolean(delivery),
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 1500,
