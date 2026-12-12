@@ -179,8 +179,22 @@ const children = (section: NoteSection | undefined, all: NoteSection[]): NoteSec
   return out;
 };
 
+const EXAMPLE_ALIASES: Record<string, string> = {
+  "what is solved": "context",
+  "what goes in and what comes out": "case",
+  "what changes if": "expected result",
+};
+
+const ERROR_ALIASES: Record<string, string> = {
+  "what fails": "mistake",
+  "how to recognise it": "symptom",
+  "how to recognize it": "symptom",
+  "why it happens": "cause",
+  "how to fix it": "fix",
+};
+
 /** `- **Label:** text` bullets, tolerant of `- **Label**: text` and of missing bold. */
-function labeledFields(body: string, labels: string[]): Field[] {
+function labeledFields(body: string, labels: string[], aliases: Record<string, string> = {}): Field[] {
   const out: Field[] = [];
   const byLabel = new Map<string, Field>();
   for (const label of labels) byLabel.set(norm(label), { label, text: "" });
@@ -198,7 +212,8 @@ function labeledFields(body: string, labels: string[]): Field[] {
     if (!line) continue;
     const m = /^[-*]\s+\*\*(.+?)\:?\*\*\s*\:?\s*(.*)$/.exec(line);
     if (m && m[1]) {
-      const key = norm(m[1].replace(/\s*:\s*$/, ""));
+      const rawKey = norm(m[1].replace(/\s*:\s*$/, ""));
+      const key = aliases[rawKey] ?? rawKey;
       const field = byLabel.get(key);
       if (field) {
         field.text = (m[2] ?? "").trim();
@@ -287,7 +302,7 @@ export function readConcept(folder: string, vaultRoot: string): Concept {
   const ejemplos = top(all, ["ejemplos", "ejemplo", "examples", "example"]);
   if (!ejemplos) warnings.push(`falta la sección "## ${L.examples}"`);
   const examples: Example[] = children(ejemplos, all).map((s) => {
-    const fields = labeledFields(s.body, L.exampleFields);
+    const fields = labeledFields(s.body, L.exampleFields, EXAMPLE_ALIASES);
     warnings.push(...countFieldWarnings("Ejemplo", s.title, fields, L.exampleFields));
     return { title: s.title, fields };
   });
@@ -296,7 +311,7 @@ export function readConcept(folder: string, vaultRoot: string): Concept {
   const errores = top(all, ["errores comunes", "errores frecuentes", "errores tipicos", "errores típicos", "common mistakes", "common errors", "typical mistakes", "pitfalls"]);
   if (!errores) warnings.push(`falta la sección "## ${L.errors}"`);
   const errors: CommonError[] = children(errores, all).map((s) => {
-    const fields = labeledFields(s.body, L.errorFields);
+    const fields = labeledFields(s.body, L.errorFields, ERROR_ALIASES);
     warnings.push(...countFieldWarnings("Error", s.title, fields, L.errorFields));
     return { title: s.title, fields };
   });

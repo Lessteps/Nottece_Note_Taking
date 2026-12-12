@@ -524,4 +524,52 @@ describe("explicación en módulos funcionales", () => {
     expect(texts.some((t) => t.startsWith("## How it is organised"))).toBe(true);
     expect(texts.some((t) => t.startsWith("## How it works in the real world"))).toBe(true);
   });
+
+  it("reconoce etiquetas alternas de ejemplos y errores en inglés sin dejar tarjetas desconectadas", () => {
+    const altNote = [
+      "---",
+      'number: "4.0.1"',
+      'title: "First request"',
+      "subject: programming",
+      "---",
+      "",
+      "# 4.0.1 First request",
+      "",
+      "## Requires",
+      "*No prerequisites.*",
+      "",
+      "## Explanation",
+      "",
+      "### What it is",
+      "**In one sentence.** A client sends an HTTP request and a server returns an HTTP response.",
+      "",
+      "### How it is organised",
+      "- **Client:** sends requests.",
+      "",
+      "## Examples",
+      "",
+      "### Example 1 — Health check",
+      "- **What is solved:** Checking whether the server responds.",
+      "- **What goes in and what comes out:**",
+      "  ```http",
+      "  GET /health HTTP/1.1",
+      "  ```",
+      "- **Why it works:** The server matches `/health` and returns `200 OK`.",
+      "- **What changes if:** Requesting `/helth` returns `404 Not Found`.",
+      "",
+      "## Common mistakes",
+      "",
+      "### Mistake 1 — Confusing connection errors with 404",
+      "- **What fails:** Debugging routes when the server is stopped.",
+      "- **Why it happens:** Both show errors in the browser.",
+      "- **How to recognise it:** `ERR_CONNECTION_REFUSED` has no HTTP status code.",
+      "- **How to fix it:** Check DevTools Network tab first.",
+      "",
+    ].join("\n");
+    const { root, concepto } = makeVault(altNote);
+    const c = readConcept(concepto, root);
+    expect(c.warnings).toEqual([]);
+    const doc = buildConceptCanvas(c);
+    expect(verifyCanvas(doc)).toEqual([]);
+  });
 });
