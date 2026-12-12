@@ -530,4 +530,50 @@ describe("invariante: todo id que la app crea, la app lo puede reabrir", () => {
     expect(taskMd).toContain("Create `Programación/4 Backend/4.0 Nuevo desde cero/4.0 Nuevo desde cero.md`");
     expect(taskMd).not.toContain("The file must differ from the current one.");
   });
+
+  it("en un lote missingOnly mixto reemplaza y archiva ejercicios desactualizados (replaceExercises) mientras conserva los vigentes de otro tema", async () => {
+    const staleTopic = `${AREA}/4.10 Tema desactualizado`;
+    const additiveTopic = `${AREA}/4.11 Tema incompleto`;
+    put(`${staleTopic}/4.10 Tema desactualizado.md`, OLD_NOTE);
+    put(`${staleTopic}/4.10 Tema desactualizado.practica.md`, PRACTICA(["implement"], "mixed", 'plan: "implement=4/0/0"\n'));
+    put(`${staleTopic}/Ejercicios/implement/ej_implement_d1_1_0.md`, OLD_EX);
+    put(`${staleTopic}/Ejercicios/implement/ej_implement_d1_1_1.md`, OLD_EX);
+    put(`${staleTopic}/Ejercicios/implement/ej_implement_d1_1_2.md`, OLD_EX);
+    put(`${staleTopic}/Ejercicios/implement/ej_implement_d1_1_3.md`, OLD_EX);
+
+    put(`${additiveTopic}/4.11 Tema incompleto.md`, OLD_NOTE);
+    put(`${additiveTopic}/4.11 Tema incompleto.practica.md`, PRACTICA(["implement"], "mixed", 'plan: "implement=4/0/0"\n'));
+    put(`${additiveTopic}/Ejercicios/implement/ej_implement_d1_1_0.md`, OLD_EX);
+
+    const api = make();
+    const h = await api.study_topic_regenerate_handoff(
+      [staleTopic, additiveTopic],
+      "all",
+      true,
+      {
+        missingOnly: true,
+        includeRecommended: true,
+        work: [
+          { folder: staleTopic, steps: ["exercises"], replaceExercises: true },
+          { folder: additiveTopic, steps: ["exercises"] },
+        ],
+      },
+    );
+    const taskMd = read(h.task);
+    expect(taskMd).toContain("full update: replaces outdated exercises");
+    expect(taskMd).toContain("`implement` · difficulty 1 · 4 exercises");
+    expect(taskMd).toContain("`implement` · difficulty 1 · 3 exercises");
+
+    put(`${h.resultDir}/01 4.10 Tema desactualizado/ejercicios_implement_d1.json`, JSON.stringify([ex(1), ex(2), ex(3), ex(4)]));
+    put(`${h.resultDir}/02 4.11 Tema incompleto/ejercicios_implement_d1.json`, JSON.stringify([ex(5), ex(6), ex(7)]));
+
+    const v = await api.study_topic_regenerate_validate(h.id);
+    expect(v.topics.map((t) => t.state)).toEqual(["ok", "ok"]);
+    // En el tema desactualizado: se archivaron los 4 antiguos y quedaron los 4 nuevos
+    expect(fs.existsSync(abs(`${staleTopic}/Ejercicios/implement/ej_implement_d1_1_0.md`))).toBe(false);
+    expect(fs.readdirSync(abs(`${staleTopic}/Ejercicios/implement`)).filter((f) => /^ej_.*\.md$/i.test(f))).toHaveLength(4);
+    // En el tema aditivo: se conservó el existente y se añadieron los 3 faltantes
+    expect(read(`${additiveTopic}/Ejercicios/implement/ej_implement_d1_1_0.md`)).toBe(OLD_EX);
+    expect(fs.readdirSync(abs(`${additiveTopic}/Ejercicios/implement`)).filter((f) => /^ej_.*\.md$/i.test(f))).toHaveLength(4);
+  });
 });

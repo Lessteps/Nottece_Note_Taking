@@ -334,6 +334,39 @@ describe("Temas por área — lote", () => {
     expect(create).toHaveBeenCalledWith([F("A")], "all", true, expect.objectContaining({ work: [{ folder: F("A"), steps: ["exercises"] }] }));
   });
 
+  it("no bloquea temas con ejercicios desactualizados existentes y los incluye para actualizar con replaceExercises", async () => {
+    const toast = vi.fn();
+    useApp.setState({ toast } as never);
+    vi.mocked(api.mentorPlanTopicCatalog).mockResolvedValue({
+      loading: false,
+      rows: [
+        row("A", { exercises: 4, planExercises: 4, complete: false, outdated: { canvas: true, practica: true, exercises: true } }),
+        row("B", { theory: false, canvas: false, manifest: false, exercises: 0, complete: false }),
+        row("C", { exercises: 2, planExercises: 5, complete: false }),
+      ],
+    });
+    await mount();
+    await check("A");
+    await check("C");
+    await click("bulk-missing");
+    const review = byTest("batch-missing-review")!.textContent!;
+    expect(review).toContain("A: map, practice, exercises");
+    expect(review).not.toContain("requiere revisión antes de crear la tarea");
+    expect(review).toContain("actualizará ejercicios desactualizados con respaldo");
+    const create = vi.spyOn(api, "studyTopicRegenerateHandoff").mockResolvedValue({ id: "h3", what: "all", status: "waiting", prompt: "prompt-mix", topics: [], ready: { found: 0, expected: 2 }, log: [] } as never);
+    await click("batch-missing-create");
+    expect(toast).not.toHaveBeenCalledWith("error", expect.anything());
+    expect(create).toHaveBeenCalledWith([F("A"), F("C")], "all", true, {
+      missingOnly: true,
+      includeRecommended: true,
+      work: [
+        { folder: F("A"), steps: ["map", "practice", "exercises"], replaceExercises: true },
+        { folder: F("C"), steps: ["exercises"] },
+      ],
+    });
+    expect(byTest("handoff-regen-prompt")!.textContent).toBe("prompt-mix");
+  });
+
   it("«Generar lo que falta» sin nada pendiente avisa y no abre nada", async () => {
     const toast = vi.fn();
     useApp.setState({ toast } as never);

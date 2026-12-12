@@ -480,16 +480,17 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
     if (steps.includes("practice") || exercisesGap(r) || r.outdated?.exercises || r.practiceMismatch) steps.push("exercises");
     return steps;
   };
+  const needsExerciseReplace = (r: AreaTopicRow): boolean =>
+    r.exercises > 0 && Boolean(r.outdated?.exercises || r.practiceMismatch || r.outdated?.practica);
   const createMissingBatch = async (): Promise<void> => {
     if (!missingBatch?.length || missingBusy) return;
-    const invalid = missingBatch.find((r) => r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch));
-    if (invalid) {
-      useApp.getState().toast("error", `No se creó la tarea: «${invalid.title}» necesita revisar sus ejercicios desactualizados.`);
-      return;
-    }
     setMissingBusy(true);
     try {
-      const work = missingBatch.map((r) => ({ folder: r.folder, steps: missingSteps(r) }));
+      const work = missingBatch.map((r) => ({
+        folder: r.folder,
+        steps: missingSteps(r),
+        ...(needsExerciseReplace(r) ? { replaceExercises: true } : {}),
+      }));
       const h = await api.studyTopicRegenerateHandoff(work.map((w) => w.folder), "all", true, { missingOnly: true, includeRecommended: true, work });
       useRegenEngine.getState().putHandoff(h);
       setMissingHandoff(h);
@@ -1053,7 +1054,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
 
       {missingBatch && (
         <Modal title="Generar y actualizar temas seleccionados" onClose={() => { setMissingBatch(null); setMissingHandoff(null); }} width={760} footer={<><GhostButton onClick={() => { setMissingBatch(null); setMissingHandoff(null); }}>Cerrar</GhostButton>{!missingHandoff && <GhostButton disabled={missingBusy || missingBatch.some(isOutdated)} title={missingBatch.some(isOutdated) ? "La IA de la app todavía no actualiza piezas desactualizadas en este flujo" : undefined} onClick={() => { setGenChain(missingBatch); setMissingBatch(null); }} data-testid="batch-missing-internal">Usar IA de la app</GhostButton>}{!missingHandoff && <PrimaryButton disabled={missingBusy} onClick={() => void createMissingBatch()} data-testid="batch-missing-create">{missingBusy ? "Creando…" : "Crear prompt para todos"}</PrimaryButton>}</>}>
-          {missingHandoff ? <RegenHandoffPanel handoff={handoffs[missingHandoff.id] ?? missingHandoff} /> : <div data-testid="batch-missing-review" className="space-y-2"><p>Se creará una sola tarea con las piezas indicadas para cada tema (incluidos los temas todavía no creados en la bóveda). Los ejercicios existentes se conservan.</p><ul className="list-disc pl-5">{missingBatch.map((r) => <li key={r.folder}>{r.title}: {missingSteps(r).join(", ") || "revisar"}{!r.exists && " (se creará la carpeta al validar)"}{(r.exercises > 0 && (r.outdated?.exercises || r.practiceMismatch)) && " — requiere revisión antes de crear la tarea"}</li>)}</ul></div>}
+          {missingHandoff ? <RegenHandoffPanel handoff={handoffs[missingHandoff.id] ?? missingHandoff} /> : <div data-testid="batch-missing-review" className="space-y-2"><p>{missingBatch.some(needsExerciseReplace) ? "Se creará una sola tarea con las piezas faltantes y desactualizadas indicadas para cada tema (incluidos los temas todavía no creados en la bóveda). Los ejercicios al día se conservan; los desactualizados se respaldan y actualizan." : "Se creará una sola tarea con las piezas indicadas para cada tema (incluidos los temas todavía no creados en la bóveda). Los ejercicios existentes se conservan."}</p><ul className="list-disc pl-5">{missingBatch.map((r) => <li key={r.folder}>{r.title}: {missingSteps(r).join(", ") || "revisar"}{!r.exists && " (se creará la carpeta al validar)"}{needsExerciseReplace(r) && " (actualizará ejercicios desactualizados con respaldo)"}</li>)}</ul></div>}
         </Modal>
       )}
       {asking && <BulkConfirm plan={asking} onCancel={() => { setAsking(null); setAskSource(null); }} onConfirm={confirmBulk} onToggleOnlyOutdated={toggleOnlyOutdated} />}

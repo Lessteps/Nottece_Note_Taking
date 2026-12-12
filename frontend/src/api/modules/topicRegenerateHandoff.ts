@@ -112,7 +112,7 @@ export interface RegenHandoff {
 }
 
 type WorkStep = "theory" | "map" | "practice" | "exercises";
-interface BatchWork { folder: string; steps: WorkStep[] }
+interface BatchWork { folder: string; steps: WorkStep[]; replaceExercises?: boolean }
 interface Cell { skill: string; difficulty: number; count: number }
 interface StateTopic extends RegenHandoffTopic {
   /** copias hechas (relativas a la vault) */
@@ -122,6 +122,7 @@ interface StateTopic extends RegenHandoffTopic {
   out: string;
   cells: Cell[];
   steps?: WorkStep[];
+  replaceExercises?: boolean;
 }
 interface State extends Omit<RegenHandoff, "topics" | "ready" | "taskAbs"> {
   topics: StateTopic[];
@@ -325,6 +326,15 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     const L: string[] = [];
     const push = (...l: string[]): void => void L.push(...l);
     const many = s.topics.length > 1;
+    const hasAdditiveExercises = !!s.missingOnly && s.topics.some((t) => (t.steps ?? STEPS_OF[s.what]).includes("exercises") && !t.replaceExercises);
+    const hasReplaceExercises = s.topics.some((t) => (t.steps ?? STEPS_OF[s.what]).includes("exercises") && (!s.missingOnly || t.replaceExercises));
+    const exerciseRule = s.missingOnly
+      ? hasAdditiveExercises && hasReplaceExercises
+        ? "- For topics marked as additive (missing only), create only the missing exercises without replacing existing ones; for topics marked as full exercise update, generate all planned exercises (the app backs up and archives the outdated ones on validation)."
+        : hasAdditiveExercises
+          ? "- Create only the missing exercises requested below. Do not replace or remove existing exercises."
+          : null
+      : null;
     push(
       `# NoteVault regeneration task — ${WHAT_LABEL[s.what]}${many ? ` · ${s.topics.length} topics` : ` · ${s.topics[0]!.title}`}`,
       "",
@@ -339,7 +349,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       "## 1. Rules",
       "",
       "- Write ONLY the files listed in section 4. Do not touch anything else in the vault, do not edit the backups in `.trash`, and do not run git commands.",
-      ...(s.missingOnly ? ["- Create only the missing exercises requested below. Do not replace or remove existing exercises."] : []),
+      ...(exerciseRule ? [exerciseRule] : []),
       "- Do NOT draw or edit any `.canvas` by hand: the app regenerates each topic map from the note you write.",
       "- Follow the instructions of section 3 literally (they are the very prompts the app would send to its AI): headings, fields, language and style are a contract.",
       "- Everything that must be valid JSON is parsed by a program: escape newlines inside strings as `\\n`, escape quotes, and write NOTHING outside the JSON.",
@@ -364,7 +374,11 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       "",
       "- theory: checks the note is complete and the topic map can be generated from it (zero problems), then generates the map itself;",
       "- practice: parses your JSON with the app's own plan parser and writes the competency matrix into the topic's `.practica.md`;",
-      s.missingOnly ? "- exercises: checks each missing cell and adds exercise notes without replacing or removing existing ones;" : "- exercises: checks every planned cell has its exact count, with hints, solutions and rubrics; then writes exercise notes and archives the old ones;",
+      s.missingOnly && hasAdditiveExercises && hasReplaceExercises
+        ? "- exercises: for additive topics, checks each missing cell without replacing existing exercises; for outdated/updated topics, checks every planned cell and archives the old exercises after writing the new ones;"
+        : s.missingOnly && hasAdditiveExercises
+          ? "- exercises: checks each missing cell and adds exercise notes without replacing or removing existing ones;"
+          : "- exercises: checks every planned cell has its exact count, with hints, solutions and rubrics; then writes exercise notes and archives the old ones;",
       "- if something fails it lists the exact problems so you can fix them and run the validation again (or the person restores the backup).",
       "",
       "Checklist:",
@@ -394,6 +408,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       let folders = [...new Set(list)];
       if (!folders.length) throw new ApiError("Elige al menos un tema.");
       const work = new Map<string, WorkStep[]>();
+      const replaceByFolder = new Map<string, boolean>();
       const freshnessNotes: string[] = [];
       let autoPerTopic = false;
       if (options?.work) {
@@ -401,6 +416,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
           const folder = parseFolder(entry.folder, allowMissing);
           if (!folders.includes(folder) || work.has(folder) || !Array.isArray(entry.steps) || !entry.steps.length || entry.steps.some((step) => !["theory", "map", "practice", "exercises"].includes(step))) throw new ApiError("El alcance de la tarea contiene temas o piezas inválidos.");
           work.set(folder, [...new Set(entry.steps)]);
+          if (entry.replaceExercises === true) replaceByFolder.set(folder, true);
         }
         if (work.size !== folders.length) throw new ApiError("Falta el alcance de algún tema seleccionado.");
       } else if (onlyOutdated || (STEPS_OF[what].length > 1 && STEPS_OF[what].includes("theory"))) {
@@ -491,6 +507,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       }
       const steps = STEPS_OF[what];
       const stepsFor = (folder: string): readonly WorkStep[] => work.get(folder) ?? steps;
+      const topicMissingOnly = (folder: string): boolean => missingOnly && !replaceByFolder.get(folder);
       const at = nowDate();
       const space = folders[0]!.split("/")[0]!;
       const slug = folders.length === 1 ? safeSlug(path.posix.basename(folders[0]!)) : `${safeSlug(path.posix.basename(folders[0]!))} y ${folders.length - 1} mas`;
@@ -520,7 +537,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         if (steps.includes("practice")) plan.practice = practiceCtx(folder, allowMissing).messages;
         if (steps.includes("exercises") && !steps.includes("practice")) {
           // solo ejercicios (con o sin teoría nueva): las competencias son las del plan de práctica actual
-          plan.cells = cellsOf(folder, missingOnly, options?.includeRecommended !== false);
+          plan.cells = cellsOf(folder, topicMissingOnly(folder), options?.includeRecommended !== false);
           if (!plan.cells.length) throw new ApiError(`«${path.posix.basename(folder)}»: no hay competencias (skills) con las que generar ejercicios. Regenera antes la práctica.`);
           for (const c of plan.cells) plan.exercisePrompts.set(`${c.skill}|${c.difficulty}`, await exercisePrompt(folder, c.skill, c.difficulty, c.count));
         } else if (steps.includes("exercises")) {
@@ -557,7 +574,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         }
         fs.mkdirSync(backupAbs, { recursive: true });
         const out = rel(path.join(resultAbs, `${String(i + 1).padStart(2, "0")} ${safeSlug(name)}`));
-        return { folder, title: name, backup: rel(backupAbs), state: "pending", done: [], problems: [], created: [], restored: false, saved, preExercises, out, cells: plans[i]!.cells, ...((options?.work || autoPerTopic) ? { steps: [...steps] } : {}) };
+        return { folder, title: name, backup: rel(backupAbs), state: "pending", done: [], problems: [], created: [], restored: false, saved, preExercises, out, cells: plans[i]!.cells, ...((options?.work || autoPerTopic) ? { steps: [...steps] } : {}), ...(replaceByFolder.get(folder) ? { replaceExercises: true } : {}) };
       });
 
       // 3. el documento
@@ -625,16 +642,18 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
           );
         }
         if (steps.includes("exercises")) {
+          const additive = topicMissingOnly(t.folder);
           if (steps.includes("practice")) {
             md.push(
-              `#### Exercises — one file per skill × difficulty of YOUR practice plan`,
+              `#### Exercises — one file per skill × difficulty of YOUR practice plan${t.replaceExercises ? " (full update: replaces outdated exercises)" : ""}`,
               "",
-              `${missingOnly ? "For every skill and difficulty in the plan you wrote, subtract the existing exercise count below; only if the remainder is positive, write" : "For every skill and difficulty with a count above 0 in the plan you wrote, write"} \`${t.out}/ejercicios_<skill>_d<difficulty>.json\` (e.g. \`ejercicios_implement_d1.json\`): a JSON array containing exactly ${missingOnly ? "the remaining count" : "the count specified for that cell"}, built with the exercise instructions below.`,
+              `${additive ? "For every skill and difficulty in the plan you wrote, subtract the existing exercise count below; only if the remainder is positive, write" : "For every skill and difficulty with a count above 0 in the plan you wrote, write"} \`${t.out}/ejercicios_<skill>_d<difficulty>.json\` (e.g. \`ejercicios_implement_d1.json\`): a JSON array containing exactly ${additive ? "the remaining count" : "the count specified for that cell"}, built with the exercise instructions below.`,
+              ...(t.replaceExercises ? ["", `Outdated exercises are already backed up in \`${t.backup}\` and will be archived automatically on validation.`] : []),
               "",
               `Exercise instructions (the app's prompt for one cell, shown for the first skill of the OLD plan as a model — change the skill, difficulty and count to match the new plan):`,
               "",
             );
-            if (missingOnly) {
+            if (additive) {
               const existing = diskExercises(app.root, t.folder);
               const counts = new Map<string, number>();
               for (const ex of existing) { const key = `${ex.mode || ex.skill} · difficulty ${ex.difficulty}`; counts.set(key, (counts.get(key) ?? 0) + 1); }
@@ -648,9 +667,10 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
             } else {
               md.push(`Exercise format: JSON objects with \`title\`, \`statement\`, \`hints\`, \`solution\`, \`rubric\` (see the vault skills in \`${space}/_skills\`).`, "");
             }
-            md.push(missingOnly ? "- [ ] one `ejercicios_<skill>_d<n>.json` per cell whose count is still missing" : "- [ ] one `ejercicios_<skill>_d<n>.json` per skill × difficulty of the plan", "");
+            md.push(additive ? "- [ ] one `ejercicios_<skill>_d<n>.json` per cell whose count is still missing" : "- [ ] one `ejercicios_<skill>_d<n>.json` per skill × difficulty of the plan", "");
           } else {
-            md.push(`#### Exercises — ${t.cells.length} file(s), with the count specified for each cell`, "");
+            md.push(`#### Exercises — ${t.cells.length} file(s), with the count specified for each cell${t.replaceExercises ? " (full update: replaces outdated exercises)" : ""}`, "");
+            if (t.replaceExercises) md.push(`Outdated exercises are already backed up in \`${t.backup}\` and will be archived automatically on validation.`, "");
             for (const c of t.cells) {
               const m = plan.exercisePrompts.get(`${c.skill}|${c.difficulty}`) ?? [];
               const sys = m.find((x) => x.role === "system")?.content ?? "";
@@ -758,7 +778,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     t.problems = [];
     for (const step of steps) {
       if (t.done.includes(step)) continue;
-      const problems = step === "theory" ? applyTheory(t) : step === "map" ? applyMap(t) : step === "practice" ? applyPractice(t) : await applyExercises(t, s.what, !!s.strictExerciseContract, !!s.missingOnly);
+      const problems = step === "theory" ? applyTheory(t) : step === "map" ? applyMap(t) : step === "practice" ? applyPractice(t) : await applyExercises(t, s.what, !!s.strictExerciseContract, !!s.missingOnly && !t.replaceExercises);
       if (problems.length) {
         t.problems = problems;
         t.state = "error";
@@ -969,7 +989,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     return {
       ...rest,
       taskAbs: path.join(app.root, ...s.task.split("/")),
-      topics: topics.map(({ saved: _saved, preExercises: _pre, out: _out, cells: _cells, steps: _steps, ...pub }) => ({ ...pub, problems: [...pub.problems], created: [...pub.created], done: [...pub.done] })),
+      topics: topics.map(({ saved: _saved, preExercises: _pre, out: _out, cells: _cells, steps: _steps, replaceExercises: _replaceExercises, ...pub }) => ({ ...pub, problems: [...pub.problems], created: [...pub.created], done: [...pub.done] })),
       log: [...s.log],
       ready: { found, expected },
     };
