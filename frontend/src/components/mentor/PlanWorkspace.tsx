@@ -65,14 +65,43 @@ export function PlanWorkspace({ planId }: { planId: string }) {
   const atomicSidebarItems = useMemo<SidebarItem[]>(() => {
     if (!plan) return [];
     const list: SidebarItem[] = [
-      { id: "atomic:all", label: "All Areas", icon: <Sparkles />, hint: `${plan.subplans.length} areas` },
+      { id: "atomic:all", label: "All Areas (Main Path)", icon: <Sparkles />, hint: `${plan.subplans.length} areas` },
     ];
     for (const sp of plan.subplans) {
+      const groupTitleById = new Map<string, string>();
+      for (const g of sp.groups ?? []) groupTitleById.set(g.id, g.title);
+      const countsByGroup = new Map<string, number>();
+      const groupOrder: string[] = [];
+      for (const t of sp.topics) {
+        const gid = t.group || "general";
+        if (!countsByGroup.has(gid)) groupOrder.push(gid);
+        countsByGroup.set(gid, (countsByGroup.get(gid) ?? 0) + 1);
+      }
+      const color = focusColour(sp.areaId || sp.id) ?? "currentColor";
+      const subItems: SidebarItem[] | undefined =
+        groupOrder.length > 1
+          ? [
+              {
+                id: `atomic:area:${sp.id}`,
+                label: `${sp.area} (Main Path)`,
+                icon: <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />,
+                hint: `${sp.topics.length} topics`,
+              },
+              ...groupOrder.map((gid) => ({
+                id: `atomic:track:${sp.id}:${gid}`,
+                label: groupTitleById.get(gid) || (gid === "bases" ? "Bases" : sp.area),
+                icon: <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full opacity-65" style={{ background: color }} />,
+                hint: `${countsByGroup.get(gid) ?? 0} topics`,
+              })),
+            ]
+          : undefined;
+
       list.push({
         id: `atomic:area:${sp.id}`,
         label: sp.area,
-        icon: <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: focusColour(sp.areaId || sp.id) ?? "currentColor" }} />,
+        icon: <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />,
         hint: `${sp.topics.length} topics`,
+        ...(subItems ? { expandable: true, subItems } : {}),
       });
     }
     const hasBases = plan.subplans.some((sp) => sp.topics.some((t) => t.group === "bases"));

@@ -417,4 +417,70 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     act(() => root.unmount());
     host.remove();
   });
+
+  it("supports switching between Main Path (All) and Single Paths inside multi-track areas like Backend", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+
+    const multiTrackPlan = {
+      id: "plan-multi",
+      name: "Full Stack",
+      start: "2026-10-06",
+      end: "2027-04-05",
+      preconditions: { subjects: ["Programación"] },
+      subplans: [
+        {
+          id: "s-backend",
+          area: "Backend",
+          areaId: "backend",
+          groups: [
+            { id: "lang-python", title: "Python" },
+            { id: "apis", title: "APIs & FastAPI" },
+          ],
+          topics: [
+            { folder: "Programación/2.1 Python/2.1.1 Variables", title: "2.1.1 Variables", group: "lang-python" },
+            { folder: "Programación/4.1 APIs/4.1.1 HTTP Basics", title: "4.1.1 HTTP Basics", group: "apis" },
+          ],
+          weeks: [],
+        },
+      ],
+    } as unknown as import("../../lib/types").MentorPlan;
+
+    await act(async () => {
+      root.render(<AtomicMentorHome space="Programación" plan={multiTrackPlan} navSelection="atomic:area:s-backend" />);
+    });
+
+    const switcher = host.querySelector('[data-testid="atomic-path-switcher"]')!;
+    expect(switcher).not.toBeNull();
+    expect(switcher.textContent).toContain("Main Path (All)");
+    expect(switcher.textContent).toContain("Python");
+    expect(switcher.textContent).toContain("APIs & FastAPI");
+
+    // In Main Path, both Python and APIs phases are present
+    expect(host.textContent).toContain("APIs & FastAPI");
+    expect(host.textContent).toContain("First Output");
+
+    // Click "APIs & FastAPI" single path -> only APIs phase is shown (Python is filtered out)
+    const apisBtn = [...switcher.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("APIs & FastAPI"),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      apisBtn.click();
+    });
+    expect(host.querySelector('[data-testid="atomic-node-inspector"]')!.textContent).toContain("4.1.1 HTTP Basics");
+    expect(host.textContent).not.toContain("First Output");
+
+    // Click "Main Path (All)" -> returns to full Backend main path
+    const mainBtn = [...host.querySelectorAll('[data-testid="atomic-path-switcher"] button')].find((b) =>
+      b.textContent?.includes("Main Path (All)"),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      mainBtn.click();
+    });
+    expect(host.textContent).toContain("First Output");
+
+    act(() => root.unmount());
+    host.remove();
+  });
 });

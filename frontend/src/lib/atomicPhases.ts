@@ -46,6 +46,8 @@ export interface AtomicPhaseGroup {
   order: number;
   title: string;
   area: string;
+  trackId: string;
+  trackTitle: string;
   topics: PhaseTopicItem[];
   generatedCount: number;
   masteredCount: number;
@@ -56,10 +58,20 @@ export interface AtomicPhaseGroup {
   corrections: PhaseCorrectionEntry[];
 }
 
+export interface AtomicTrackSummary {
+  id: string;
+  title: string;
+  masteredCount: number;
+  totalCount: number;
+}
+
 export interface AtomicAreaSection {
   id: string;
   area: string;
   objective?: string;
+  activeTrackId?: string;
+  activeTrackTitle?: string;
+  tracks: AtomicTrackSummary[];
   phases: AtomicPhaseGroup[];
   generatedCount: number;
   masteredCount: number;
@@ -193,6 +205,8 @@ export function buildPhasedAtomicAreas(
             order: p.order,
             title: p.title,
             area: a.area,
+            trackId: norm(a.area) || "general",
+            trackTitle: a.area,
             topics: p.atoms.map((atom) => ({
               key: atom.folder,
               area: a.area,
@@ -213,6 +227,7 @@ export function buildPhasedAtomicAreas(
       return {
         id: a.area,
         area: a.area,
+        tracks: [{ id: norm(a.area) || "general", title: a.area, masteredCount: a.masteredAtoms, totalCount: a.totalAtoms }],
         phases,
         generatedCount: a.totalAtoms,
         masteredCount: a.masteredAtoms,
@@ -221,11 +236,24 @@ export function buildPhasedAtomicAreas(
     });
   }
 
+  let selectedSubplanId: string | null = null;
+  let selectedTrackId: string | null = null;
+  if (navSelection.startsWith("atomic:track:")) {
+    const rest = navSelection.slice("atomic:track:".length);
+    const sep = rest.indexOf(":");
+    if (sep > 0) {
+      selectedSubplanId = rest.slice(0, sep);
+      selectedTrackId = rest.slice(sep + 1);
+    }
+  } else if (navSelection.startsWith("atomic:area:")) {
+    selectedSubplanId = navSelection.slice("atomic:area:".length);
+  }
+
   const subplans: MentorPlan["subplans"] =
     navSelection === "atomic:bases"
       ? plan.subplans.filter((sp) => sp.topics.some((t) => t.group === "bases"))
-      : navSelection.startsWith("atomic:area:")
-        ? plan.subplans.filter((sp) => sp.id === navSelection.slice("atomic:area:".length))
+      : selectedSubplanId
+        ? plan.subplans.filter((sp) => sp.id === selectedSubplanId)
         : plan.subplans;
 
   const sections: AtomicAreaSection[] = [];
@@ -239,11 +267,23 @@ export function buildPhasedAtomicAreas(
     const groupTitles = new Map<string, string>();
     for (const g of sp.groups ?? []) groupTitles.set(g.id, g.title);
 
-    const phases: AtomicPhaseGroup[] = [];
+    const allPhases: AtomicPhaseGroup[] = [];
     const placedAtomFolders = new Set<string>();
     let phaseOrder = 0;
 
-    // 1. Existing generated _atomic/ phases belonging to this area come first
+    // Group plan topics first so we know every track/group in this area
+    const byGroupOrder: string[] = [];
+    const byGroup = new Map<string, typeof relevantTopics>();
+    for (const t of relevantTopics) {
+      const gid = t.group || "general";
+      if (!byGroup.has(gid)) {
+        byGroupOrder.push(gid);
+        byGroup.set(gid, []);
+      }
+      byGroup.get(gid)!.push(t);
+    }
+
+    // 1. Existing generated _atomic/ phases belonging to this area, matched to their exact track/group
     const matchingAtomicAreas = (scan?.areas ?? []).filter((a) => {
       const aNorm = norm(a.area);
       const spNorm = norm(sp.area);
@@ -251,7 +291,25 @@ export function buildPhasedAtomicAreas(
       return relevantTopics.some((t) => norm(t.folder).includes(aNorm));
     });
 
+    const resolveTrackForAtomicArea = (atomicAreaName: string): { id: string; title: string } => {
+      const aNorm = norm(atomicAreaName);
+      for (const gid of byGroupOrder) {
+        const gTitle = groupTitles.get(gid) || (gid === "bases" ? "Bases" : sp.area);
+        const gNorm = norm(gTitle);
+        if (aNorm.includes(gNorm) || gNorm.includes(aNorm)) {
+          return { id: gid, title: gTitle };
+        }
+        const gTopics = byGroup.get(gid) ?? [];
+        if (gTopics.some((t) => norm(t.folder).includes(aNorm))) {
+          return { id: gid, title: gTitle };
+        }
+      }
+      const firstGid = byGroupOrder[0] || "general";
+      return { id: firstGid, title: groupTitles.get(firstGid) || atomicAreaName };
+    };
+
     for (const atomicArea of matchingAtomicAreas) {
+      const track = resolveTrackForAtomicArea(atomicArea.area);
       for (const p of atomicArea.phases) {
         phaseOrder += 1;
         const topics: PhaseTopicItem[] = p.atoms.map((atom) => {
@@ -270,13 +328,15 @@ export function buildPhasedAtomicAreas(
             generatedAtom: atom,
           };
         });
-        phases.push(
+        allPhases.push(
           attachPhaseTelemetry(
             {
               key: `gen:${p.folder}`,
               order: phaseOrder,
               title: `${atomicArea.area} — ${p.title}`,
               area: atomicArea.area,
+              trackId: track.id,
+              trackTitle: track.title,
               topics,
             },
             allErrors,
@@ -286,17 +346,6 @@ export function buildPhasedAtomicAreas(
     }
 
     // 2. Partition plan topics cleanly into bounded Phases (grouped by subject + parent unit, max 8 per Phase)
-    const byGroupOrder: string[] = [];
-    const byGroup = new Map<string, typeof relevantTopics>();
-    for (const t of relevantTopics) {
-      const gid = t.group || "general";
-      if (!byGroup.has(gid)) {
-        byGroupOrder.push(gid);
-        byGroup.set(gid, []);
-      }
-      byGroup.get(gid)!.push(t);
-    }
-
     for (const gid of byGroupOrder) {
       const gTopics = byGroup.get(gid)!;
       const gTitle = groupTitles.get(gid) || (gid === "bases" ? "Bases" : sp.area);
@@ -357,13 +406,15 @@ export function buildPhasedAtomicAreas(
             ...(matched ? { generatedAtom: matched } : {}),
           };
         });
-        phases.push(
+        allPhases.push(
           attachPhaseTelemetry(
             {
               key: `plan:${sp.id}:${gid}:${pOrder}`,
               order: pOrder,
               title: m.title,
               area: sp.area,
+              trackId: gid,
+              trackTitle: gTitle,
               topics,
             },
             allErrors,
@@ -372,15 +423,43 @@ export function buildPhasedAtomicAreas(
       }
     }
 
-    const totalCount = phases.reduce((acc, p) => acc + p.totalCount, 0);
-    const generatedCount = phases.reduce((acc, p) => acc + p.generatedCount, 0);
-    const masteredCount = phases.reduce((acc, p) => acc + p.masteredCount, 0);
+    // Build track summaries across all phases of this area (for Main Path + Single Path switcher)
+    const trackMap = new Map<string, AtomicTrackSummary>();
+    for (const p of allPhases) {
+      const existing = trackMap.get(p.trackId);
+      if (existing) {
+        existing.masteredCount += p.masteredCount;
+        existing.totalCount += p.totalCount;
+      } else {
+        trackMap.set(p.trackId, {
+          id: p.trackId,
+          title: p.trackTitle,
+          masteredCount: p.masteredCount,
+          totalCount: p.totalCount,
+        });
+      }
+    }
+    const tracks = [...trackMap.values()];
+
+    // Filter to the selected Single Path if `atomic:track:<spId>:<trackId>` is active, renumbering phases cleanly 1..N
+    const visiblePhases = selectedTrackId
+      ? allPhases
+          .filter((p) => p.trackId === selectedTrackId)
+          .map((p, idx) => ({ ...p, order: idx + 1 }))
+      : allPhases;
+
+    const totalCount = visiblePhases.reduce((acc, p) => acc + p.totalCount, 0);
+    const generatedCount = visiblePhases.reduce((acc, p) => acc + p.generatedCount, 0);
+    const masteredCount = visiblePhases.reduce((acc, p) => acc + p.masteredCount, 0);
+    const activeTrack = selectedTrackId ? tracks.find((tr) => tr.id === selectedTrackId) : undefined;
 
     sections.push({
       id: sp.id,
       area: navSelection === "atomic:bases" ? `${sp.area} · Bases` : sp.area,
       objective: sp.objective,
-      phases,
+      ...(activeTrack ? { activeTrackId: activeTrack.id, activeTrackTitle: activeTrack.title } : {}),
+      tracks,
+      phases: visiblePhases,
       generatedCount,
       masteredCount,
       totalCount,

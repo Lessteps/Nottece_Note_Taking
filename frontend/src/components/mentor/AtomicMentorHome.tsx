@@ -75,6 +75,7 @@ export function AtomicMentorHome({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<TopicFilter>("all");
+  const [localNavOverride, setLocalNavOverride] = useState<string | null>(null);
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [selectedTopicKey, setSelectedTopicKey] = useState<string | null>(null);
   const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(null);
@@ -162,9 +163,15 @@ export function AtomicMentorHome({
     };
   }, [autoJob, reload, toast]);
 
+  const effectiveNav = onSelectNav ? navSelection : (localNavOverride ?? navSelection);
+  const selectNav = (id: string) => {
+    if (onSelectNav) onSelectNav(id);
+    else setLocalNavOverride(id);
+  };
+
   const areaSections = useMemo(
-    () => buildPhasedAtomicAreas(plan, data, navSelection),
-    [plan, data, navSelection],
+    () => buildPhasedAtomicAreas(plan, data, effectiveNav),
+    [plan, data, effectiveNav],
   );
 
   const flatGeneratedAtoms: AtomicUnit[] = useMemo(
@@ -387,9 +394,11 @@ export function AtomicMentorHome({
                 Atomic Learning Map · 100/100 Mastery Per Phase
               </p>
               <h1 className="mt-0.5 text-[20px] font-bold text-text">
-                {navSelection === "atomic:all"
-                  ? "All Areas & Phases"
-                  : inspectedArea?.area || "Atomic Learning"}
+                {effectiveNav === "atomic:all"
+                  ? "All Areas · Main Path"
+                  : inspectedArea?.activeTrackTitle
+                    ? `${inspectedArea.area} · ${inspectedArea.activeTrackTitle}`
+                    : inspectedArea?.area || "Atomic Learning"}
               </h1>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -416,6 +425,49 @@ export function AtomicMentorHome({
               </button>
             </div>
           </header>
+
+          {/* Path Switcher: Main Path (All) + Individual Single Paths (e.g. Python, APIs, Security) */}
+          {areaSections.length === 1 && areaSections[0]!.tracks.length > 1 && (
+            <div
+              data-testid="atomic-path-switcher"
+              className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-card/90 px-3.5 py-2.5"
+            >
+              <span className="mr-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-faint">
+                Paths:
+              </span>
+              <button
+                type="button"
+                onClick={() => selectNav(`atomic:area:${areaSections[0]!.id}`)}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors",
+                  !areaSections[0]!.activeTrackId
+                    ? "border-accent bg-accent text-white"
+                    : "border-line bg-panel text-dim hover:bg-hover hover:text-text",
+                )}
+              >
+                Main Path (All)
+              </button>
+              {areaSections[0]!.tracks.map((tr) => {
+                const active = areaSections[0]!.activeTrackId === tr.id;
+                return (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => selectNav(`atomic:track:${areaSections[0]!.id}:${tr.id}`)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors",
+                      active
+                        ? "border-accent bg-accent text-white"
+                        : "border-line bg-panel text-dim hover:bg-hover hover:text-text",
+                    )}
+                  >
+                    <span>{tr.title}</span>
+                    <span className="font-mono text-[10.5px] opacity-80">{tr.totalCount}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Compact Filter Pills (zero-count status pills are hidden automatically) */}
           <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter topics by status">
@@ -571,10 +623,10 @@ export function AtomicMentorHome({
                     <span className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-dim">
                       {areaBlock.masteredCount}/{areaBlock.totalCount} mastered
                     </span>
-                    {navSelection === "atomic:all" && onSelectNav && (
+                    {effectiveNav === "atomic:all" && (
                       <button
                         type="button"
-                        onClick={() => onSelectNav(`atomic:area:${areaBlock.id}`)}
+                        onClick={() => selectNav(`atomic:area:${areaBlock.id}`)}
                         className="rounded-lg border border-line px-2.5 py-1 font-sans text-[11.5px] font-semibold text-accent-text hover:bg-hover"
                       >
                         Focus Area
@@ -796,7 +848,11 @@ export function AtomicMentorHome({
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-[12px] font-bold text-text">
-                {inspectedArea ? `${inspectedArea.area} (Overall)` : "Overall Progress"}
+                {inspectedArea
+                  ? inspectedArea.activeTrackTitle
+                    ? `${inspectedArea.activeTrackTitle} (Path)`
+                    : `${inspectedArea.area} (Main Path)`
+                  : "Overall Progress"}
               </span>
               <span className="shrink-0 font-mono text-[11px] font-semibold text-accent-text">
                 {inspectedArea ? `${inspectedArea.masteredCount}/${inspectedArea.totalCount} · ${areaProgressPct}%` : "0/0 · 0%"}
