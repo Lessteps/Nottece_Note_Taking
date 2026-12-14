@@ -211,9 +211,24 @@ function practiceApply(
     /* the word bank never breaks grading */
   }
   // The mistakes of this attempt go to the competency's learning record, when its box is on.
+  // Supports both Canvas/Note topics (`.practica.md`) and Atomic Learning atoms (`atom.md`).
   try {
     const found = findAncestorTopicManifest(p, app.root);
-    if (found) {
+    let topicFolderAbs: string | null = found ? found.topicFolder : null;
+    if (!topicFolderAbs) {
+      let cur = path.dirname(p);
+      const rootNorm = path.resolve(app.root);
+      while (cur && cur.startsWith(rootNorm)) {
+        if (fs.existsSync(path.join(cur, "atom.md"))) {
+          topicFolderAbs = cur;
+          break;
+        }
+        const parent = path.dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+      }
+    }
+    if (topicFolderAbs) {
       const at = new Date().toISOString();
       const base = { at, exercise: ex.note_id, title: ex.title, score: result.score };
       const entries = result.errors.length
@@ -221,7 +236,7 @@ function practiceApply(
         : result.score < 60
           ? [{ ...base, category: "other", description: result.feedback, evidence: answer, fix: result.next_step }]
           : [];
-      recordLearning(app.root, app.rel(found.topicFolder).replace(/\\/g, "/"), String(ex.mode || ""), entries);
+      recordLearning(app.root, app.rel(topicFolderAbs).replace(/\\/g, "/"), String(ex.mode || ""), entries);
     }
   } catch {
     /* the learning record never breaks grading */

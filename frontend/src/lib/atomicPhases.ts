@@ -391,6 +391,7 @@ export function buildPhasedAtomicAreas(
       }
 
       // Merge tiny 1-2 item consecutive buckets into clean phases up to MAX_TOPICS_PER_PHASE
+      // Pass 1: chunk oversized buckets and merge tiny buckets backward into the previous phase
       const merged: Array<{ title: string; items: typeof relevantTopics }> = [];
       for (const b of buckets) {
         for (const chunk of chunkList(b.items, MAX_TOPICS_PER_PHASE)) {
@@ -408,7 +409,26 @@ export function buildPhasedAtomicAreas(
         }
       }
 
-      for (const m of merged) {
+      // Pass 2: forward-merge any leading/stray 1-2 item phase into the next phase in the same track
+      // so no phase is stranded with just 1 topic when neighboring topics exist
+      const balanced: Array<{ title: string; items: typeof relevantTopics }> = [];
+      for (let i = 0; i < merged.length; i++) {
+        const cur = merged[i]!;
+        const next = merged[i + 1];
+        if (cur.items.length <= 2 && next && cur.items.length + next.items.length <= MAX_TOPICS_PER_PHASE) {
+          next.items = [...cur.items, ...next.items];
+          next.title = cur.title;
+          continue;
+        }
+        const prev = balanced[balanced.length - 1];
+        if (cur.items.length <= 2 && prev && prev.items.length + cur.items.length <= MAX_TOPICS_PER_PHASE) {
+          prev.items.push(...cur.items);
+          continue;
+        }
+        balanced.push(cur);
+      }
+
+      for (const m of balanced) {
         phaseOrder += 1;
         const pOrder = phaseOrder;
         const topics: PhaseTopicItem[] = m.items.map((t, idx) => {
