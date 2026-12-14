@@ -58,7 +58,11 @@ export function PlanWorkspace({ planId }: { planId: string }) {
     }
     return { hints, basesToday };
   }, [plan, running, derived, today, reviews.data]);
-  const items = useMemo(() => (!plan ? [] : mode === "planeacion" ? planeacionItems(plan, pending, runOpts?.hints) : ejecucionItems(plan, runOpts)), [plan, mode, pending, runOpts]);
+  const isAtomic = learningSystem === "atomic";
+  const items = useMemo(
+    () => (!plan ? [] : mode === "planeacion" ? planeacionItems(plan, pending, runOpts?.hints) : ejecucionItems(plan, { ...runOpts, hideAreaRouteViews: isAtomic })),
+    [plan, mode, pending, runOpts, isAtomic],
+  );
   const active = !plan
     ? ""
     : mode === "planeacion"
@@ -100,20 +104,18 @@ export function PlanWorkspace({ planId }: { planId: string }) {
     else if (searchResults.topics.length > 0) handleSearchTopic(searchResults.topics[0]!);
   };
 
-  const isAtomic = learningSystem === "atomic";
-
   return (
     <>
       <MentorSidebar
-        items={isAtomic ? [] : items}
-        active={isAtomic ? "" : active}
+        items={items}
+        active={active}
         onSelect={onSelect}
         mode={mode}
         onMode={setMode}
         currentPlanId={planId}
-        topSlot={!isAtomic && plan ? <PlanSidebarSearchInput query={searchQuery} onChange={setSearchQuery} onEnter={handleSearchEnter} /> : undefined}
+        topSlot={plan ? <PlanSidebarSearchInput query={searchQuery} onChange={setSearchQuery} onEnter={handleSearchEnter} /> : undefined}
         navOverride={
-          !isAtomic && searchResults ? (
+          searchResults ? (
             <PlanSidebarSearchResults
               query={searchQuery}
               results={searchResults}

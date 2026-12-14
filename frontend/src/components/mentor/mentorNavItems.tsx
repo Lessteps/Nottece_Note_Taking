@@ -38,10 +38,10 @@ export function planeacionItems(plan: Pick<MentorPlan, "programmingPractice" | "
 const runIcon = (l: RunLink): ReactNode =>
   l.tab === "general" ? <Sun /> : l.tab === "ruta-general" ? <Route /> : l.tab === "bases" ? <Layers /> : l.tab === "practicas-diarias" ? <Dumbbell /> : l.tab === "proyectos" ? <FolderKanban /> : l.tab === "registros" ? <NotebookText /> : l.tab.startsWith("area:") ? dot(focusColour(l.areaId)) : <BookOpenCheck />;
 
-export function ejecucionItems(plan: Pick<MentorPlan, "subplans">, opts?: RunLinkOptions): SidebarItem[] {
+export function ejecucionItems(plan: Pick<MentorPlan, "subplans">, opts?: RunLinkOptions & { hideAreaRouteViews?: boolean }): SidebarItem[] {
   return ejecucionLinks(plan, opts).map((l) => {
     const item = toItem(l, runIcon(l));
-    if (!l.tab.startsWith("area:")) return item;
+    if (!l.tab.startsWith("area:") || opts?.hideAreaRouteViews) return item;
     const subplanId = l.tab.slice("area:".length);
     return { ...item, expandable: true, subItems: [
       { id: `ej:${runAreaInteractiveTab(subplanId)}`, label: "Ruta interactiva", icon: <Route /> },
