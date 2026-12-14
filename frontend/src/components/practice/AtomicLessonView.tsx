@@ -80,15 +80,29 @@ export function AtomicLessonView({
 
   const currentStep = steps[stepIdx] ?? steps[0]!;
   const activeExMeta = currentStep.kind === "exercise" ? atom.exercises[currentStep.index] : undefined;
+  const activeExRel = activeExMeta?.rel ?? null;
+  const activeExNoteId = activeExMeta?.noteId ?? null;
 
+  // Reset lesson navigation ONLY when switching to a different Atom folder (never on live progress reloads!)
   useEffect(() => {
     setStepIdx(0);
     setPeekOpen(false);
     setExampleRun(null);
-    const map: Record<string, boolean> = {};
-    for (const ex of atom.exercises) map[ex.noteId] = ex.mastered;
-    setLocalMastered(map);
-  }, [atom.folder, atom.exercises]);
+    setGraded(null);
+    setWaiting(null);
+  }, [atom.folder]);
+
+  // Keep mastered status synced when parent reloads after grading, without resetting step or wiping the grade card
+  useEffect(() => {
+    setLocalMastered((prev) => {
+      const next: Record<string, boolean> = { ...prev };
+      for (const ex of atom.exercises) {
+        if (ex.mastered) next[ex.noteId] = true;
+        else if (!(ex.noteId in next)) next[ex.noteId] = false;
+      }
+      return next;
+    });
+  }, [atom.exercises]);
 
   const loadExercise = useCallback(async (rel: string) => {
     setExLoading(true);
@@ -109,26 +123,28 @@ export function AtomicLessonView({
     }
   }, []);
 
+  // Load exercise ONLY when navigating to a different exercise file (stable string `activeExRel`),
+  // never when `atom.exercises` object references refresh after grading.
   useEffect(() => {
-    if (activeExMeta) {
-      void loadExercise(activeExMeta.rel);
+    if (activeExRel) {
+      void loadExercise(activeExRel);
     }
-  }, [activeExMeta, loadExercise]);
+  }, [activeExRel, loadExercise]);
 
   // Poll handoff response file automatically when waiting for external AI agent grading
   useEffect(() => {
     const reqId = waiting?.request;
-    if (!reqId || !activeExMeta) return;
+    if (!reqId || !activeExRel || !activeExNoteId) return;
     let alive = true;
     const timer = window.setInterval(() => {
       void api
-        .practiceReply(activeExMeta.rel, reqId, "")
+        .practiceReply(activeExRel, reqId, "")
         .then((res) => {
           if (!alive || !res?.graded) return;
           setWaiting(null);
           setGraded(res);
           if (res.result.score >= ATOMIC_MASTERY_SCORE) {
-            setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
+            setLocalMastered((prev) => ({ ...prev, [activeExNoteId]: true }));
           }
           onProgressChanged();
         })
@@ -140,7 +156,7 @@ export function AtomicLessonView({
       alive = false;
       window.clearInterval(timer);
     };
-  }, [waiting, activeExMeta, onProgressChanged]);
+  }, [waiting, activeExRel, activeExNoteId, onProgressChanged]);
 
   const runExampleLocally = async () => {
     if (!atom.exampleCode.trim()) return;
