@@ -52,11 +52,11 @@ function statusLabel(status: Exclude<TopicFilter, "all">): string {
   }
 }
 
-/** Gentle serpentine horizontal offset for compact circular map nodes (when labels are hidden). */
-function nodeOffsetClass(index: number, showAllLabels: boolean): string {
-  if (showAllLabels) return "translate-x-0";
-  const pattern = ["translate-x-0", "-translate-x-10", "translate-x-0", "translate-x-10"];
-  return pattern[index % pattern.length]!;
+/** Smooth Duolingo-style winding S-curve horizontal offset for open-canvas circular nodes. */
+function nodeOffsetPx(index: number, showAllLabels: boolean): number {
+  if (showAllLabels) return 0;
+  const curve = [0, 46, 74, 46, 0, -46, -74, -46];
+  return curve[index % curve.length]!;
 }
 
 export function AtomicMentorHome({
@@ -652,59 +652,38 @@ export function AtomicMentorHome({
                     key={phase.key}
                     data-testid="atomic-phase-card"
                     data-gate={phase.gate}
-                    className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-card/85 px-5 py-5 shadow-sm backdrop-blur-[2px]"
+                    className="flex flex-col items-center gap-6 py-2"
                   >
-                    {/* Phase Banner */}
-                    <div className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                      <div>
-                        <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-faint">
-                          Phase {String(phase.order).padStart(2, "0")} · {phase.masteredCount}/{phase.totalCount} mastered ({phase.progressPct}%)
-                        </p>
-                        <h3 className="text-[15.5px] font-bold text-text">{phase.title}</h3>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            "rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold",
-                            phase.gate === "mastered"
-                              ? "border-mint/40 bg-mint/15 text-mint"
-                              : phase.gate === "locked"
-                                ? "border-line bg-panel text-faint"
-                                : phase.gate === "ungenerated"
-                                  ? "border-line bg-panel text-dim"
-                                  : "border-accent/40 bg-accent-soft text-accent-text",
-                          )}
-                        >
-                          {phase.gate === "mastered"
-                            ? "Mastered"
-                            : phase.gate === "locked"
-                              ? "Locked"
-                              : phase.gate === "ungenerated"
-                                ? "Not Generated"
-                                : "In Progress"}
+                    {/* Open Phase Divider Header (NO box around the circles) */}
+                    <div className="flex w-full items-center gap-3">
+                      <div className="h-px flex-1 bg-line-strong/70" />
+                      <div className="flex flex-wrap items-center justify-center gap-2 text-center">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-faint">
+                          Phase {String(phase.order).padStart(2, "0")}
                         </span>
-
+                        <span className="text-faint">·</span>
+                        <h3 className="text-[14.5px] font-bold text-text">{phase.title}</h3>
                         {missingInPhase.length > 0 && (
                           <button
                             type="button"
                             onClick={() => selectAllMissingInPhase(phase)}
-                            className="rounded-lg border border-line bg-panel px-2.5 py-1 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text"
+                            className="ml-1 rounded-full border border-line bg-card/80 px-2.5 py-0.5 text-[11px] font-semibold text-dim hover:bg-hover hover:text-text"
                           >
                             {allMissingSelected ? "Unselect missing" : `Select ${missingInPhase.length} missing`}
                           </button>
                         )}
                       </div>
+                      <div className="h-px flex-1 bg-line-strong/70" />
                     </div>
 
-                    {/* Vertical Map Path of Circular Nodes */}
-                    <ol className={cn("flex w-full flex-col items-center py-2", showAllLabels && "items-stretch")}>
+                    {/* Open Winding Duolingo-Style Circular Nodes (NO box, NO stiff vertical sticks) */}
+                    <ol className={cn("flex w-full flex-col items-center gap-6 py-2", showAllLabels && "items-stretch gap-3")}>
                       {visibleTopics.map((t, idx) => {
                         const status = topicStatus(t);
                         const isSelected = selectedEntry?.topic.key === t.key;
-                        const isLast = idx === visibleTopics.length - 1;
                         const checked = Boolean(selectedMissing[t.key]);
                         const numLabel = String(t.atomOrder).padStart(2, "0");
+                        const offsetX = nodeOffsetPx(idx, showAllLabels);
 
                         return (
                           <li
@@ -712,43 +691,63 @@ export function AtomicMentorHome({
                             data-testid={t.generatedAtom ? "atomic-unit-card" : "atomic-missing-card"}
                             data-gate={t.generatedAtom?.gate ?? "ungenerated"}
                             className={cn(
-                              "relative flex flex-col",
-                              showAllLabels ? "w-full items-stretch" : "items-center",
+                              "relative flex",
+                              showAllLabels ? "w-full items-center" : "justify-center",
                             )}
                           >
                             <div
+                              style={offsetX ? { transform: `translateX(${offsetX}px)` } : undefined}
                               className={cn(
-                                "flex items-center gap-4 transition-transform",
-                                showAllLabels
-                                  ? "w-full rounded-xl px-2 py-1.5"
-                                  : "justify-center",
-                                !showAllLabels && nodeOffsetClass(idx, false),
+                                "relative flex items-center gap-4 transition-transform duration-200",
+                                showAllLabels ? "w-full px-1 py-1" : "flex-col justify-center",
                               )}
                             >
-                              {/* Circular Map Point */}
-                              <button
-                                type="button"
-                                data-testid="atomic-map-node"
-                                data-selected={isSelected ? "true" : "false"}
-                                title={`${t.title} — ${statusLabel(status)}`}
-                                aria-label={t.title}
-                                aria-pressed={isSelected}
-                                onClick={() => setSelectedTopicKey(t.key)}
+                              {/* Floating START callout pill above the active Available node */}
+                              {status === "in_progress" && !showAllLabels && (
+                                <div
+                                  className="pointer-events-none relative mb-1.5 rounded-xl border border-line-strong bg-card px-3.5 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider text-accent-text shadow-sm"
+                                >
+                                  START
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-b border-r border-line-strong bg-card"
+                                  />
+                                </div>
+                              )}
+
+                              {/* Outer halo ring for active/selected node + 3D tactile circular button */}
+                              <div
                                 className={cn(
-                                  "relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[13px] font-bold transition-all focus:outline-none",
-                                  status === "mastered"
-                                    ? "border-mint bg-mint text-white shadow-sm"
-                                    : status === "in_progress"
-                                      ? "border-accent bg-accent text-white shadow-md"
-                                      : status === "locked"
-                                        ? "border-line-strong bg-panel text-faint"
-                                        : "border-dashed border-line-strong bg-surface text-dim hover:border-accent hover:text-accent-text",
-                                  isSelected &&
-                                    "ring-4 ring-accent/35 ring-offset-2 ring-offset-card scale-105",
+                                  "flex items-center justify-center rounded-full p-1.5 transition-all",
+                                  status === "in_progress"
+                                    ? "ring-4 ring-accent/35"
+                                    : isSelected
+                                      ? "ring-4 ring-accent/45"
+                                      : "ring-0",
                                 )}
                               >
-                                <span>{status === "mastered" ? "100" : numLabel}</span>
-                              </button>
+                                <button
+                                  type="button"
+                                  data-testid="atomic-map-node"
+                                  data-selected={isSelected ? "true" : "false"}
+                                  title={`${t.title} — ${statusLabel(status)}`}
+                                  aria-label={t.title}
+                                  aria-pressed={isSelected}
+                                  onClick={() => setSelectedTopicKey(t.key)}
+                                  className={cn(
+                                    "relative flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold transition-all focus:outline-none active:translate-y-1",
+                                    status === "mastered"
+                                      ? "bg-mint text-white shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-mint)_65%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_65%,black)]"
+                                      : status === "in_progress"
+                                        ? "bg-accent text-white shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-accent)_65%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_65%,black)]"
+                                        : status === "locked"
+                                          ? "bg-panel text-faint border border-line-strong shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-line-strong)_80%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_80%,black)]"
+                                          : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-line-strong)_75%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_75%,black)]",
+                                  )}
+                                >
+                                  <span>{status === "mastered" ? "100" : numLabel}</span>
+                                </button>
+                              </div>
 
                               {/* Expanded Title & Description (only visible when Right Nav toggle is active) */}
                               {showAllLabels && (
@@ -759,7 +758,7 @@ export function AtomicMentorHome({
                                     "flex min-w-0 flex-1 cursor-pointer flex-col rounded-xl border px-3.5 py-2.5 transition-colors",
                                     isSelected
                                       ? "border-accent bg-accent-soft/40"
-                                      : "border-line bg-panel/70 hover:border-accent/60",
+                                      : "border-line bg-card/85 hover:border-accent/60",
                                   )}
                                 >
                                   <div className="flex items-center justify-between gap-2">
@@ -783,22 +782,6 @@ export function AtomicMentorHome({
                                 />
                               )}
                             </div>
-
-                            {/* Vertical Map Connector Line going down to next node */}
-                            {!isLast && (
-                              <div
-                                aria-hidden="true"
-                                className={cn(
-                                  "my-1 h-7 w-0.5 rounded-full",
-                                  showAllLabels ? "ml-9" : "",
-                                  status === "mastered"
-                                    ? "bg-mint/70"
-                                    : status === "in_progress"
-                                      ? "bg-accent/60"
-                                      : "bg-line-strong/70",
-                                )}
-                              />
-                            )}
                           </li>
                         );
                       })}
