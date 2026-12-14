@@ -2,20 +2,21 @@
 // La barra NO guarda estado propio: escribe las mismas claves de `navState` que ya leían `PlanView`, la Agenda y `PlanRun`
 // (`mentor.planTab.<id>`, `mentor.planSection.<id>`, `mentor.agendaView.<id>`, `mentor.agendaArea.<id>`, `mentor.runTab.<id>`), así que los enlaces profundos siguen valiendo.
 
-import { Layers, Sparkles } from "lucide-react";
+import { Dumbbell, FolderKanban, Layers, NotebookText, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { clampToPlan } from "../../lib/planSchedule";
 import { dayBases, deliverablesDefined } from "../../lib/planTopicsByArea";
 import { useLearningSystem } from "../../store/learningSystem";
 import { useMentor } from "../../store/mentor";
 import { AtomicMentorHome } from "./AtomicMentorHome";
+import { PlanRun } from "./PlanRun";
 import { usePersistedNav } from "../../store/navState";
 import { focusColour, liveDoneOf, scheduleOf } from "./agendaKit";
 import type { SidebarItem } from "../ModuleSidebar";
 import { useReviewItems } from "./AreaWork";
 import { MentorSidebar } from "./MentorSidebar";
 import {
-  activePlaneacionId, ejecucionLinks, modeSubject, openPlanTopic, pageAreaId, PAGE_ADD_AREA, PLAN_NAV_PREFIX, RUN_NAV_PREFIX, RUN_TAB_GENERAL, runAreaTab, runHints, runTabKey, runAreaInteractiveTab, runAreaInformativeTab, runTabOfTopic, selectEjecucion, selectPlaneacion, TOPIC_HIGHLIGHT_KEY, useMentorMode,
+  activePlaneacionId, ejecucionLinks, modeSubject, openPlanTopic, pageAreaId, PAGE_ADD_AREA, PLAN_NAV_PREFIX, RUN_NAV_PREFIX, RUN_TAB_GENERAL, RUN_TAB_RECORDS, runAreaTab, runHints, runTabKey, runAreaInteractiveTab, runAreaInformativeTab, runTabOfTopic, selectEjecucion, selectPlaneacion, TOPIC_HIGHLIGHT_KEY, useMentorMode,
 } from "./mentorNav";
 import { ejecucionItems, planeacionItems } from "./mentorNavItems";
 import { PlanSidebarSearchInput, PlanSidebarSearchResults, searchPlan, type PlanSearchAreaHit, type PlanSearchTopicHit } from "./PlanSidebarSearch";
@@ -117,6 +118,11 @@ export function PlanWorkspace({ planId }: { planId: string }) {
       const basesCount = plan.subplans.reduce((acc, sp) => acc + sp.topics.filter((t) => t.group === "bases").length, 0);
       list.push({ id: "atomic:bases", label: "Bases", icon: <Layers />, hint: `${basesCount} topics` });
     }
+    list.push(
+      { id: "atomic:daily-practice", label: "Daily Practice", icon: <Dumbbell />, sectionLabel: "PRACTICE & LOGS" },
+      { id: "atomic:projects", label: "Projects", icon: <FolderKanban /> },
+      { id: "atomic:registers", label: "Registers", icon: <NotebookText /> },
+    );
     return list;
   }, [plan]);
 
@@ -141,6 +147,9 @@ export function PlanWorkspace({ planId }: { planId: string }) {
   const onSelect = (id: string): void => {
     if (isAtomic) {
       setAtomicNavId(id);
+      if (id === "atomic:daily-practice") useNavState.getState().set(runTabKey(planId), "practicas-diarias");
+      else if (id === "atomic:projects") useNavState.getState().set(runTabKey(planId), "proyectos");
+      else if (id === "atomic:registers") useNavState.getState().set(runTabKey(planId), RUN_TAB_RECORDS);
       return;
     }
     if (id === `${PLAN_NAV_PREFIX}${PAGE_ADD_AREA}`) {
@@ -233,12 +242,20 @@ export function PlanWorkspace({ planId }: { planId: string }) {
           </div>
         </div>
         {learningSystem === "atomic" ? (
-          <AtomicMentorHome
-            space={plan?.preconditions?.subjects?.[0] || "Programación"}
-            plan={plan}
-            navSelection={atomicNavId}
-            onSelectNav={setAtomicNavId}
-          />
+          (atomicNavId === "atomic:daily-practice" || atomicNavId === "atomic:projects" || atomicNavId === "atomic:registers") &&
+          source.data &&
+          plan ? (
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5" data-testid="atomic-companion-view">
+              <PlanRun data={source.data} plan={plan} />
+            </div>
+          ) : (
+            <AtomicMentorHome
+              space={plan?.preconditions?.subjects?.[0] || "Programación"}
+              plan={plan}
+              navSelection={atomicNavId}
+              onSelectNav={setAtomicNavId}
+            />
+          )
         ) : (
           <PlanView planId={planId} source={source} />
         )}
