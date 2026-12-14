@@ -483,9 +483,11 @@ export function practiceApi(app: AppState) {
       try {
         reply = await sendChat(cfg, messages as any);
       } catch (e: any) {
-        throw new ApiError(
-          `No se pudo corregir: ${e instanceof AIError ? e.message : e.message || e}. Si no tienes API key configurada, usa «Entregar con Prompt IA».`,
-        );
+        const raw = String(e instanceof AIError ? e.message : e?.message || e);
+        const friendly = /401|authentication_error|Authentication Fails/i.test(raw)
+          ? "AI provider authentication failed (HTTP 401 — invalid or expired API key). Check your API key in Settings, or use \"Grade via Agent Handoff\"."
+          : `Could not grade answer: ${raw}. If you don't have an API key configured, use "Grade via Agent Handoff".`;
+        throw new ApiError(friendly);
       }
 
       const [p2, ex2] = getExercise(app, rel);
@@ -502,9 +504,11 @@ export function practiceApi(app: AppState) {
             { role: "user", content: GRADE_RETRY_INSTRUCTION },
           ] as any);
         } catch (retryError: any) {
-          throw new ApiError(
-            `No se pudo corregir: ${retryError instanceof AIError ? retryError.message : retryError?.message || retryError}. Si no tienes API key configurada, usa «Entregar con Prompt IA».`,
-          );
+          const raw = String(retryError instanceof AIError ? retryError.message : retryError?.message || retryError);
+          const friendly = /401|authentication_error|Authentication Fails/i.test(raw)
+            ? "AI provider authentication failed (HTTP 401 — invalid or expired API key). Check your API key in Settings, or use \"Grade via Agent Handoff\"."
+            : `Could not grade answer: ${raw}. If you don't have an API key configured, use "Grade via Agent Handoff".`;
+          throw new ApiError(friendly);
         }
         try {
           result = parseGradeReply(reply, ex2.rubric.length);
