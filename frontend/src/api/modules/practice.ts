@@ -53,6 +53,7 @@ import { isoDate } from "../../core/practice/reviewSchedule.js";
 import { isVocabularySkill } from "../../lib/englishSkillData.js";
 import { gradeDictation } from "../../core/english/dictationGrade.js";
 import { gradeProjectStructure } from "../../core/practice/projectStructureGrade.js";
+import { gradeExactOutput } from "../../core/practice/exactOutputGrade.js";
 import { recordLearning } from "../../core/practice/learningLog.js";
 import { findAncestorTopicManifest } from "../../core/practice/topic.js";
 import { parseTimer } from "../../core/practice/timer.js";
@@ -449,6 +450,13 @@ export function practiceApi(app: AppState) {
       // exact, instant, offline and with no AI at all.
       if (ex.mode === "project_structure" || (ex.subject === "programming" && ex.mode === "commands")) {
         return practiceApply(app, p, ex, gradeProjectStructure(ex, ans), "local", ans, hints, secs, seen);
+      }
+      // Trace exercises have a fixed deterministic expected output: grade locally, instantly, with zero AI calls.
+      if (ex.mode === "trace") {
+        const localTrace = gradeExactOutput(ex, ans);
+        if (localTrace) {
+          return practiceApply(app, p, ex, localTrace, "local", ans, hints, secs, seen);
+        }
       }
       const messages = practiceMessages(app.root, ex, ans, hints, secs, seen);
       const cfg = aiCfg();
