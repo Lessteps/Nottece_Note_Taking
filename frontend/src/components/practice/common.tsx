@@ -7,7 +7,7 @@ import { display, tick, type TimerSpec, type TimerState } from "../../lib/practi
 import type { PracticeResult } from "../../lib/types";
 import { cn } from "../ui";
 
-export const VERDICTS: Record<string, string> = { correct: "Correcto", partial: "Parcialmente correcto", incorrect: "Incorrecto" };
+export const VERDICTS: Record<string, string> = { correct: "Correct", partial: "Partially correct", incorrect: "Incorrect" };
 
 const _mdCache = new Map<string, { __html: string }>();
 const MAX_MD_CACHE = 300;
@@ -48,17 +48,22 @@ export function ResultCard({ result, quality, rubric, onRetry, banner }: {
     ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [result]);
   return (
-    <section ref={ref} aria-label="Corrección" className="flex flex-col gap-3 rounded-2xl border border-line-strong bg-card px-6 py-5">
+    <section ref={ref} aria-label="Grade" className="flex flex-col gap-3 rounded-2xl border border-line-strong bg-card px-6 py-5">
       <div className="flex items-baseline gap-3">
         <span className={cn("text-[34px] font-bold", scoreColour(result.score))}>
           {result.score}<span className="text-[16px] text-dim">/100</span>
         </span>
         <span className={cn("text-[15px] font-semibold", scoreColour(result.score))}>{VERDICTS[result.verdict] ?? result.verdict}</span>
-        {quality !== null && <span className="ml-auto text-[11.5px] text-faint">Calidad para el repaso espaciado: {quality}/5</span>}
+        {quality !== null && <span className="ml-auto text-[11.5px] text-faint">Spaced-repetition quality: {quality}/5</span>}
       </div>
+      {result.autoScored && (
+        <p className="text-[11.5px] text-faint">
+          Score was recalculated automatically from the rubric because the judge&apos;s score did not match it.
+        </p>
+      )}
       {banner}
       {rubric.length > 0 && (
-        <Block title="Rúbrica">
+        <Block title="Rubric">
           <ul className="flex flex-col gap-1">
             {rubric.map((item, i) => (
               <li key={i} className="flex gap-2 text-[13.5px]">
@@ -70,30 +75,30 @@ export function ResultCard({ result, quality, rubric, onRetry, banner }: {
         </Block>
       )}
       {result.errors.length > 0 && (
-        <Block title="Errores">
+        <Block title="Errors">
           <div className="flex flex-col gap-2.5">
             {result.errors.map((e, i) => (
               <div key={i} className="text-[13.5px]">
                 <b className="text-text">{e.category}</b>{e.anchor && <i className="text-dim"> · {e.anchor}</i>}
                 <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(e.description)} />
-                {e.evidence && <div className="text-[12.5px] text-dim">En tu respuesta: «{e.evidence}»</div>}
-                {e.fix && <div className="nv-prose nv-inline text-[13px]" dangerouslySetInnerHTML={md(`Cómo corregirlo: ${e.fix}`)} />}
+                {e.evidence && <div className="text-[12.5px] text-dim">In your answer: &ldquo;{e.evidence}&rdquo;</div>}
+                {e.fix && <div className="nv-prose nv-inline text-[13px]" dangerouslySetInnerHTML={md(`How to fix: ${e.fix}`)} />}
               </div>
             ))}
           </div>
         </Block>
       )}
-      {result.feedback && <Block title="Comentario"><div className="nv-prose nv-inline text-[14px]" dangerouslySetInnerHTML={md(result.feedback)} /></Block>}
-      {result.next_step && <Block title="Siguiente paso"><div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(result.next_step)} /></Block>}
+      {result.feedback && <Block title="Feedback"><div className="nv-prose nv-inline text-[14px]" dangerouslySetInnerHTML={md(result.feedback)} /></Block>}
+      {result.next_step && <Block title="Next step"><div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(result.next_step)} /></Block>}
       {result.example && (
-        <Block title="Ejemplo corregido">
+        <Block title="Corrected example">
           <pre className="whitespace-pre-wrap rounded-lg bg-panel px-3 py-2 font-mono text-[12.5px] text-text">{result.example}</pre>
         </Block>
       )}
       <div>
         <button type="button" onClick={onRetry}
           className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] text-dim hover:bg-hover hover:text-text">
-          <RotateCcw size={13} /> Nuevo intento
+          <RotateCcw size={13} /> Try again
         </button>
       </div>
     </section>

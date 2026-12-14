@@ -749,6 +749,7 @@ export const api = {
   canvasFileInfo: (rel: string) =>
     call<{ exists: boolean; kind?: string; title?: string; path?: string; text?: string }>("canvas_file_info", rel),
   practiceLoad: (rel: string) => call<import("./types").PracticeExercise>("practice_load", rel),
+  practiceHistory: (rel: string) => call<import("./types").PracticeHistory>("practice_history", rel),
   practiceSolution: (rel: string) => call<{ solution: string }>("practice_solution", rel),
   practiceSaveDraft: (rel: string, text: string) => call<{ ok: boolean }>("practice_save_draft", rel, text),
   practiceGrade: (rel: string, answer: string, hints: number, seconds: number, solutionSeen: boolean, via = "") =>
@@ -1082,6 +1083,48 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<import("./nutritionTypes").EstimatedDishResult>("nutri_estimate_dish", description),
   nutriScanLabel: (dataUrl: string) =>
     call<import("./nutritionTypes").ScannedNutritionLabel>("nutri_scan_label", dataUrl),
+  // Atomic Learning (System 3: phase-gated 100/100 mastery)
+  atomicScan: (opts?: { space?: string }) =>
+    call<import("./atomicTypes").AtomicScanResult>("atomic_scan", opts ?? {}),
+  atomicCreatePhase: (payload: { space?: string; area: string; title: string; order?: number }) =>
+    call<{ folder: string; title: string; order: number }>("atomic_create_phase", payload),
+  atomicCreateAtom: (payload: {
+    space?: string;
+    area: string;
+    phaseFolder: string;
+    title: string;
+    order?: number;
+    language?: string;
+    concept?: string;
+    exampleCode?: string;
+    exampleOutput?: string;
+    exampleExplanation?: string;
+    pitfall?: string;
+    prerequisites?: string[];
+    starterExercise?: {
+      title: string;
+      mode?: string;
+      discipline?: string;
+      difficulty?: number;
+      statement: string;
+      hints?: string[];
+      solution: string;
+      rubric: string[];
+    };
+  }) =>
+    call<{ folder: string; atomFile: string; exerciseFile?: string; atomId: string }>("atomic_create_atom", payload),
+  atomicAddExercise: (payload: {
+    atomFolder: string;
+    title: string;
+    mode?: string;
+    discipline?: string;
+    difficulty?: number;
+    statement: string;
+    hints?: string[];
+    solution: string;
+    rubric: string[];
+  }) =>
+    call<{ rel: string; noteId: string }>("atomic_add_exercise", payload),
 };
 
 /**

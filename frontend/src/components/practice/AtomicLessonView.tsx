@@ -1,0 +1,595 @@
+/**
+ * Interactive Atomic Lesson View (Duolingo-style step-by-step flow upgraded for real programming):
+ *   Step 0: Micro-Concept (<= 120 words + Common Pitfall)
+ *   Step 1: Worked Example (runnable locally via api.codeRun + Expected Output)
+ *   Step 2..N: Practice Exercises (AI grades & records errors; strict 100/100 required to advance!)
+ */
+
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ClipboardPaste,
+  Copy,
+  Lightbulb,
+  Lock,
+  Play,
+  Send,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "../../lib/bridge";
+import { copyText, readClipboard } from "../../lib/clipboard";
+import type { CodeRun, PracticeExercise, PracticeGraded, PracticeWaiting } from "../../lib/types";
+import { ATOMIC_MASTERY_SCORE, type AtomicUnit } from "../../lib/atomicTypes";
+import { useApp } from "../../store/app";
+import { cn } from "../ui";
+import { ConceptQuizPanel } from "./ConceptQuizPanel";
+import { PracticeCodeEditor } from "./PracticeCodeEditor";
+import { ProjectStructureLab } from "./ProjectStructureLab";
+import { md, ResultCard } from "./common";
+
+type LessonStep =
+  | { kind: "concept" }
+  | { kind: "example" }
+  | { kind: "exercise"; index: number };
+
+export function AtomicLessonView({
+  atom,
+  onBack,
+  onProgressChanged,
+  onNextAtom,
+}: {
+  atom: AtomicUnit;
+  onBack: () => void;
+  onProgressChanged: () => void;
+  onNextAtom?: () => void;
+}) {
+  const toast = useApp((s) => s.toast);
+  const steps: LessonStep[] = [
+    { kind: "concept" },
+    { kind: "example" },
+    ...atom.exercises.map((_, index): LessonStep => ({ kind: "exercise", index })),
+  ];
+
+  const [stepIdx, setStepIdx] = useState(0);
+  const [peekOpen, setPeekOpen] = useState(false);
+
+  // Local example runner state
+  const [exampleRun, setExampleRun] = useState<CodeRun | null>(null);
+  const [runningExample, setRunningExample] = useState(false);
+
+  // Active exercise state
+  const [exData, setExData] = useState<PracticeExercise | null>(null);
+  const [exLoading, setExLoading] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [graded, setGraded] = useState<PracticeGraded | null>(null);
+  const [waiting, setWaiting] = useState<PracticeWaiting | null>(null);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [localMastered, setLocalMastered] = useState<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    for (const ex of atom.exercises) map[ex.noteId] = ex.mastered;
+    return map;
+  });
+  const startedAt = useRef<number>(Date.now());
+
+  const currentStep = steps[stepIdx] ?? steps[0]!;
+  const activeExMeta = currentStep.kind === "exercise" ? atom.exercises[currentStep.index] : undefined;
+
+  useEffect(() => {
+    setStepIdx(0);
+    setPeekOpen(false);
+    setExampleRun(null);
+    const map: Record<string, boolean> = {};
+    for (const ex of atom.exercises) map[ex.noteId] = ex.mastered;
+    setLocalMastered(map);
+  }, [atom.folder, atom.exercises]);
+
+  const loadExercise = useCallback(async (rel: string) => {
+    setExLoading(true);
+    setGraded(null);
+    setWaiting(null);
+    setStatusMsg("");
+    setHintsUsed(0);
+    startedAt.current = Date.now();
+    try {
+      const loaded = await api.practiceLoad(rel);
+      setExData(loaded);
+      setAnswer(loaded.draft || "");
+    } catch (e) {
+      setExData(null);
+      setStatusMsg((e as Error).message || "Could not load exercise.");
+    } finally {
+      setExLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeExMeta) {
+      void loadExercise(activeExMeta.rel);
+    }
+  }, [activeExMeta, loadExercise]);
+
+  // Poll handoff response file automatically when waiting for external AI agent grading
+  useEffect(() => {
+    const reqId = waiting?.request;
+    if (!reqId || !activeExMeta) return;
+    let alive = true;
+    const timer = window.setInterval(() => {
+      void api
+        .practiceReply(activeExMeta.rel, reqId, "")
+        .then((res) => {
+          if (!alive || !res?.graded) return;
+          setWaiting(null);
+          setGraded(res);
+          if (res.result.score >= ATOMIC_MASTERY_SCORE) {
+            setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
+          }
+          onProgressChanged();
+        })
+        .catch(() => {
+          // still waiting
+        });
+    }, 2200);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [waiting, activeExMeta, onProgressChanged]);
+
+  const runExampleLocally = async () => {
+    if (!atom.exampleCode.trim()) return;
+    setRunningExample(true);
+    try {
+      const res = await api.codeRun(atom.exampleLang || atom.language || "python", atom.exampleCode, "");
+      setExampleRun(res);
+    } catch (e) {
+      toast("error", (e as Error).message || "Could not run example.");
+    } finally {
+      setRunningExample(false);
+    }
+  };
+
+  const submitForGrade = async (via = "") => {
+    if (!activeExMeta || !answer.trim()) {
+      setStatusMsg("Write your answer before submitting for grading.");
+      return;
+    }
+    setBusy(true);
+    setStatusMsg("");
+    try {
+      const secs = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+      const res = await api.practiceGrade(activeExMeta.rel, answer, hintsUsed, secs, false, via);
+      if (res.graded) {
+        setGraded(res);
+        setWaiting(null);
+        if (res.result.score >= ATOMIC_MASTERY_SCORE) {
+          setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
+        }
+        onProgressChanged();
+      } else {
+        setWaiting(res);
+        if (res.prompt) {
+          await copyText(res.prompt);
+          toast("info", "Grading prompt copied to clipboard. Waiting for AI grade...");
+        }
+      }
+    } catch (e) {
+      setStatusMsg((e as Error).message || "Grading failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pasteGrade = async () => {
+    const reqId = waiting?.request;
+    if (!reqId || !activeExMeta) return;
+    setBusy(true);
+    setStatusMsg("");
+    try {
+      const clip = await readClipboard();
+      if (!clip.trim()) {
+        setStatusMsg("Clipboard is empty. Copy the JSON grade first.");
+        return;
+      }
+      const res = await api.practiceReply(activeExMeta.rel, reqId, clip);
+      if (res.graded) {
+        setWaiting(null);
+        setGraded(res);
+        if (res.result.score >= ATOMIC_MASTERY_SCORE) {
+          setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
+        }
+        onProgressChanged();
+      }
+    } catch (e) {
+      setStatusMsg((e as Error).message || "Could not apply pasted grade.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const currentExerciseMastered = activeExMeta ? Boolean(localMastered[activeExMeta.noteId]) : true;
+  const allExercisesMastered =
+    atom.exercises.length > 0 && atom.exercises.every((ex) => Boolean(localMastered[ex.noteId]));
+  const isLastStep = stepIdx === steps.length - 1;
+  const progressPct = Math.round(((stepIdx + 1) / Math.max(1, steps.length)) * 100);
+
+  const canAdvance =
+    currentStep.kind === "concept" ||
+    currentStep.kind === "example" ||
+    currentExerciseMastered;
+
+  const isQuiz = exData?.mode.id === "pg_quiz" || exData?.mode.id === "pg_true_false";
+  const isProjectLab = exData?.mode.id === "project_structure" || exData?.mode.id === "commands";
+  const isCodeExercise =
+    Boolean(exData) &&
+    ["implement", "debug", "refactor", "cloze", "test", "port"].includes(exData!.mode.id);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-surface" data-testid="atomic-lesson-view">
+      {/* Top progress header */}
+      <header className="flex flex-none items-center gap-3 border-b border-line bg-card px-5 py-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text"
+        >
+          <ArrowLeft size={14} aria-hidden /> Atomic Path
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+            <span className="truncate font-semibold text-text">
+              A{String(atom.order).padStart(2, "0")} · {atom.title}
+            </span>
+            <span className="font-mono text-faint">
+              Step {stepIdx + 1} / {steps.length} · 100/100 required
+            </span>
+          </div>
+          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-panel">
+            <div
+              className="h-full rounded-full bg-accent transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        {currentStep.kind === "exercise" && (
+          <button
+            type="button"
+            onClick={() => setPeekOpen((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors",
+              peekOpen ? "border-accent bg-accent-soft text-accent-text" : "border-line text-dim hover:bg-hover hover:text-text",
+            )}
+          >
+            <BookOpen size={14} aria-hidden /> {peekOpen ? "Hide Concept" : "Peek Concept"}
+          </button>
+        )}
+      </header>
+
+      {/* Main step body */}
+      <div className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+          {/* STEP 1: MICRO-CONCEPT */}
+          {currentStep.kind === "concept" && (
+            <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6 shadow-sm" data-testid="atomic-step-concept">
+              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-accent-text">
+                <Sparkles size={14} aria-hidden /> Step 1 · Micro-Concept
+              </div>
+              <h1 className="text-[22px] font-bold text-text">{atom.title}</h1>
+              <div
+                className="nv-prose text-[15px] leading-relaxed text-text"
+                dangerouslySetInnerHTML={md(atom.concept || "No concept explanation yet.")}
+              />
+              {atom.pitfall && (
+                <div className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-[13.5px] text-text">
+                  <div className="mb-1 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-warn">
+                    <AlertTriangle size={13} aria-hidden /> Common Pitfall
+                  </div>
+                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(atom.pitfall)} />
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* STEP 2: ONE WORKED EXAMPLE */}
+          {currentStep.kind === "example" && (
+            <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6 shadow-sm" data-testid="atomic-step-example">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-mint">
+                  <Play size={14} aria-hidden /> Step 2 · Worked Example
+                </span>
+                {atom.exampleCode && (
+                  <button
+                    type="button"
+                    disabled={runningExample}
+                    onClick={() => void runExampleLocally()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+                  >
+                    <Play size={13} aria-hidden /> {runningExample ? "Running..." : "Run Locally"}
+                  </button>
+                )}
+              </div>
+
+              <h2 className="text-[19px] font-bold text-text">See how {atom.title} works</h2>
+
+              <pre className="overflow-x-auto rounded-xl border border-line bg-panel p-4 font-mono text-[13.5px] text-text">
+                {atom.exampleCode || "# No example code yet"}
+              </pre>
+
+              {atom.exampleExplanation && (
+                <div className="nv-prose text-[14.5px] text-dim" dangerouslySetInnerHTML={md(atom.exampleExplanation)} />
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-line bg-panel p-3.5">
+                  <p className="mb-1 font-mono text-[10.5px] uppercase tracking-wider text-faint">Expected Output</p>
+                  <pre className="whitespace-pre-wrap font-mono text-[13px] text-mint">
+                    {atom.exampleOutput || "(no output)"}
+                  </pre>
+                </div>
+                {exampleRun && (
+                  <div className="rounded-xl border border-line bg-panel p-3.5">
+                    <p className="mb-1 font-mono text-[10.5px] uppercase tracking-wider text-faint">
+                      Live Local Run (exit {exampleRun.exit_code})
+                    </p>
+                    <pre className="whitespace-pre-wrap font-mono text-[13px] text-text">
+                      {exampleRun.stdout || exampleRun.stderr || "(empty output)"}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* STEP 3..N: PRACTICE EXERCISES */}
+          {currentStep.kind === "exercise" && activeExMeta && (
+            <>
+              {peekOpen && (
+                <aside className="rounded-xl border border-accent/30 bg-accent-soft/40 p-4 text-[13.5px]">
+                  <p className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-accent-text">
+                    Quick Reference · {atom.title}
+                  </p>
+                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(atom.concept)} />
+                  {atom.exampleCode && (
+                    <pre className="mt-2 overflow-x-auto rounded-lg bg-panel p-2.5 font-mono text-[12px] text-text">
+                      {atom.exampleCode}
+                    </pre>
+                  )}
+                </aside>
+              )}
+
+              <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6 shadow-sm" data-testid="atomic-step-exercise">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                      Practice {currentStep.index + 1} of {atom.exercises.length} · {activeExMeta.mode}
+                    </span>
+                    <h2 className="mt-0.5 text-[19px] font-bold text-text">{activeExMeta.title}</h2>
+                  </div>
+                  {currentExerciseMastered ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mint/40 bg-mint/15 px-3 py-1 font-mono text-[11px] font-bold text-mint">
+                      <CheckCircle2 size={13} aria-hidden /> Mastered 100/100
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn/10 px-3 py-1 font-mono text-[11px] font-semibold text-warn">
+                      <Lock size={12} aria-hidden /> 100/100 Required
+                    </span>
+                  )}
+                </div>
+
+                {exLoading && <p className="text-[13.5px] text-dim">Loading exercise...</p>}
+
+                {!exLoading && exData && (
+                  <>
+                    <div
+                      className="nv-prose rounded-xl border border-line bg-panel px-4 py-3.5 text-[14.5px]"
+                      dangerouslySetInnerHTML={md(exData.statement)}
+                    />
+
+                    {/* Progressive Hints */}
+                    {exData.hints.length > 0 && (
+                      <div className="flex flex-col gap-2">
+                        {hintsUsed > 0 && (
+                          <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-dim">
+                            {exData.hints.slice(0, hintsUsed).map((h, i) => (
+                              <li key={i} className="nv-prose nv-inline" dangerouslySetInnerHTML={md(`**Hint ${i + 1}:** ${h}`)} />
+                            ))}
+                          </ul>
+                        )}
+                        {hintsUsed < exData.hints.length && (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setHintsUsed((n) => n + 1)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-[12px] text-dim hover:bg-hover hover:text-text"
+                            >
+                              <Lightbulb size={13} aria-hidden /> Show Hint ({hintsUsed}/{exData.hints.length})
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Answer input */}
+                    {isQuiz ? (
+                      <ConceptQuizPanel
+                        statement={exData.statement}
+                        mode={exData.mode.id}
+                        value={answer}
+                        disabled={busy || Boolean(waiting)}
+                        onChange={setAnswer}
+                      />
+                    ) : isProjectLab ? (
+                      <ProjectStructureLab
+                        statement={exData.statement}
+                        discipline={exData.discipline}
+                        value={answer}
+                        disabled={busy || Boolean(waiting)}
+                        onChange={setAnswer}
+                      />
+                    ) : isCodeExercise ? (
+                      <PracticeCodeEditor
+                        value={answer}
+                        onChange={setAnswer}
+                        language={exData.run_language || exData.code_lang || atom.language || "python"}
+                        disabled={busy || Boolean(waiting)}
+                        placeholder="Write your code here and test it locally before submitting for AI grading..."
+                        mode={exData.mode.id}
+                      />
+                    ) : (
+                      <textarea
+                        value={answer}
+                        onChange={(e) => setAnswer(e.target.value)}
+                        disabled={busy || Boolean(waiting)}
+                        rows={6}
+                        placeholder="Write your answer in English..."
+                        className="w-full rounded-xl border border-line bg-panel px-4 py-3 font-mono text-[13.5px] text-text focus:border-accent focus:outline-none"
+                      />
+                    )}
+
+                    {/* Submit actions (AI is called ONLY here for grading/marks) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy || Boolean(waiting) || !answer.trim()}
+                        onClick={() => void submitForGrade("")}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Send size={14} aria-hidden /> {busy ? "Grading..." : "Submit for AI Grade"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || Boolean(waiting) || !answer.trim()}
+                        onClick={() => void submitForGrade("agent")}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Copy size={13} aria-hidden /> Grade via Agent Handoff
+                      </button>
+                    </div>
+
+                    {waiting && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-accent-soft px-4 py-3 text-[13px] text-accent-text">
+                        <span>Waiting for AI agent grade... (auto-detects response file)</span>
+                        <button
+                          type="button"
+                          onClick={() => void pasteGrade()}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1 text-[12px] font-semibold text-white"
+                        >
+                          <ClipboardPaste size={13} aria-hidden /> Paste Grade JSON
+                        </button>
+                      </div>
+                    )}
+
+                    {statusMsg && (
+                      <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[12.5px] text-danger">
+                        {statusMsg}
+                      </p>
+                    )}
+
+                    {graded && (
+                      <ResultCard
+                        result={graded.result}
+                        quality={graded.quality}
+                        rubric={exData.rubric}
+                        onRetry={() => {
+                          setGraded(null);
+                          startedAt.current = Date.now();
+                        }}
+                        banner={
+                          graded.result.score < ATOMIC_MASTERY_SCORE ? (
+                            <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[12.5px] font-semibold text-warn">
+                              100/100 required to unlock the next step. Review the errors above (saved to your Error Log) and try again.
+                            </p>
+                          ) : (
+                            <p className="rounded-lg border border-mint/40 bg-mint/15 px-3 py-2 text-[12.5px] font-semibold text-mint">
+                              Perfect 100/100! Exercise mastered — you can advance now.
+                            </p>
+                          )
+                        }
+                      />
+                    )}
+                  </>
+                )}
+              </section>
+            </>
+          )}
+
+          {/* Celebration banner when entire Atom hits 100/100 */}
+          {allExercisesMastered && isLastStep && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mint/40 bg-mint/10 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <Trophy size={24} className="text-mint" aria-hidden />
+                <div>
+                  <h3 className="text-[15px] font-bold text-text">Atom Mastered (100/100)</h3>
+                  <p className="text-[12.5px] text-dim">All exercises passed at 100/100. The next Atom or Phase is now unlocked.</p>
+                </div>
+              </div>
+              {onNextAtom ? (
+                <button
+                  type="button"
+                  onClick={onNextAtom}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-mint px-4 py-2 text-[13px] font-bold text-bg hover:opacity-90"
+                >
+                  Next Atom <ArrowRight size={14} aria-hidden />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-mint px-4 py-2 text-[13px] font-bold text-bg hover:opacity-90"
+                >
+                  Back to Atomic Path
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom step navigation footer */}
+      <footer className="flex flex-none items-center justify-between border-t border-line bg-card px-5 py-3">
+        <button
+          type="button"
+          disabled={stepIdx === 0}
+          onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold text-dim hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <ArrowLeft size={14} aria-hidden /> Previous
+        </button>
+
+        {!isLastStep ? (
+          <button
+            type="button"
+            disabled={!canAdvance}
+            title={!canAdvance ? "Achieve 100/100 on this exercise to unlock the next step" : undefined}
+            onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {currentStep.kind === "concept"
+              ? "Continue to Example"
+              : currentStep.kind === "example"
+                ? "Start Practice"
+                : "Next Exercise"}{" "}
+            <ArrowRight size={14} aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!allExercisesMastered}
+            onClick={onNextAtom ?? onBack}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-mint px-4 py-2 text-[13px] font-bold text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {allExercisesMastered ? (onNextAtom ? "Continue to Next Atom" : "Finish Atom") : "100/100 Required to Finish"}
+          </button>
+        )}
+      </footer>
+    </div>
+  );
+}

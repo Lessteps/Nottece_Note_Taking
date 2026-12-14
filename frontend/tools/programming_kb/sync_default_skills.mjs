@@ -8,7 +8,7 @@ import { SPACE } from "./common.mjs";
 
 const frontend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const target = path.join(frontend, "src/core/programmingDefaultSkills.ts");
-const NAMES = ["resumen_teorico_skill", "mapa_skill", "practica_skill", "temario_skill", "subtemas_skill"];
+const NAMES = ["resumen_teorico_skill", "mapa_skill", "practica_skill", "temario_skill", "subtemas_skill", "atomic_skill"];
 
 const header = `/**
  * The default \`_skills/\` notes of a PROGRAMMING study space, written in ENGLISH: everything in the Programación space

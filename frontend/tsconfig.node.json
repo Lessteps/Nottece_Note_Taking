@@ -86,6 +86,7 @@
     "src/lib/planExternal.ts",
     "src/lib/masterSyllabus.ts",
     "src/lib/scopePlanApply.ts",
-    "src/lib/aiPlanOps.ts"
+    "src/lib/aiPlanOps.ts",
+    "src/lib/atomicTypes.ts"
   ]
 }

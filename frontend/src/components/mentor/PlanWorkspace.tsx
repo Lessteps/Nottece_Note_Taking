@@ -5,7 +5,9 @@
 import { useMemo, useState } from "react";
 import { clampToPlan } from "../../lib/planSchedule";
 import { dayBases, deliverablesDefined } from "../../lib/planTopicsByArea";
+import { useLearningSystem } from "../../store/learningSystem";
 import { useMentor } from "../../store/mentor";
+import { AtomicMentorHome } from "./AtomicMentorHome";
 import { usePersistedNav } from "../../store/navState";
 import { liveDoneOf, scheduleOf } from "./agendaKit";
 import { useReviewItems } from "./AreaWork";
@@ -24,6 +26,8 @@ import { useNavState } from "../../store/navState";
 export function PlanWorkspace({ planId }: { planId: string }) {
   const [addAreaOpen, setAddAreaOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const learningSystem = useLearningSystem((s) => s.system);
+  const setLearningSystem = useLearningSystem((s) => s.setSystem);
   const source = usePlanData(planId);
   const plan = source.data?.plan ?? null;
   const [mode, setMode] = useMentorMode(modeSubject(useMentor((s) => s.plans.find((p) => p.id === planId)), plan), planId);
@@ -117,8 +121,43 @@ export function PlanWorkspace({ planId }: { planId: string }) {
           ) : undefined
         }
       />
-      <main className="@container flex min-w-0 flex-1 flex-col bg-surface" aria-label={`Mentor: ${mode === "planeacion" ? "Planeación" : "Ejecución"}`}>
-        <PlanView planId={planId} source={source} />
+      <main className="@container flex min-w-0 flex-1 flex-col bg-surface" aria-label={`Mentor: ${learningSystem === "atomic" ? "Atomic Learning" : mode === "planeacion" ? "Planeación" : "Ejecución"}`}>
+        <div className="flex flex-none items-center justify-between gap-3 border-b border-line bg-card/70 px-4 py-2" data-testid="learning-system-bar">
+          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+            Learning System
+          </span>
+          <div role="radiogroup" aria-label="Learning system" className="inline-flex rounded-lg border border-line bg-panel p-0.5">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={learningSystem === "note_canvas"}
+              data-testid="learning-system-note-canvas"
+              onClick={() => setLearningSystem("note_canvas")}
+              className={`rounded-md px-3 py-1 text-[12px] font-semibold transition-colors ${
+                learningSystem === "note_canvas" ? "bg-accent text-white" : "text-dim hover:text-text"
+              }`}
+            >
+              Note / Canvas
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={learningSystem === "atomic"}
+              data-testid="learning-system-atomic"
+              onClick={() => setLearningSystem("atomic")}
+              className={`rounded-md px-3 py-1 text-[12px] font-semibold transition-colors ${
+                learningSystem === "atomic" ? "bg-accent text-white" : "text-dim hover:text-text"
+              }`}
+            >
+              Atomic Learning
+            </button>
+          </div>
+        </div>
+        {learningSystem === "atomic" ? (
+          <AtomicMentorHome space={plan?.preconditions?.subjects?.[0] || "Programación"} />
+        ) : (
+          <PlanView planId={planId} source={source} />
+        )}
       </main>
       {plan && (
         <AddToPlanDialog

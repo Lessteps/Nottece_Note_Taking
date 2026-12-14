@@ -37,8 +37,8 @@ export const JSON_CONTRACT = `{
      "evidence": "short quote from the answer",
      "fix": "English, how to fix it"}
   ],
-  "feedback": "Spanish, 2-5 sentences, teacher voice",
-  "next_step": "Spanish, one concrete action",
+  "feedback": "English, 2-5 sentences, teacher voice",
+  "next_step": "English, one concrete action",
   "example": "short corrected snippet (code, SQL, command, formula or sentence)"
 }`;
 
@@ -74,13 +74,20 @@ export interface GradeResult {
   feedback: string;
   next_step: string;
   example: string;
+  /** True when the score was recalculated from the rubric because the judge's one was missing or incoherent. */
+  autoScored?: boolean;
   raw?: string;
 }
 
+export type GradeParseErrorCode = "no-json" | "contract-echo" | "invalid";
+
 export class GradeParseError extends Error {
-  constructor(message: string) {
+  code: GradeParseErrorCode;
+
+  constructor(message: string, code: GradeParseErrorCode = "no-json") {
     super(message);
     this.name = "GradeParseError";
+    this.code = code;
   }
 }
 
@@ -133,8 +140,9 @@ function _systemMessage(ex: ExerciseNote): string {
     "",
     "Grading rules:",
     "- Score 0-100. Mark each rubric item true only when the answer clearly satisfies it.",
+    "- The JSON schema at the end is an example, not a grade: never copy its placeholder texts or values.",
     `- Classify every real error with one category of: ${ERROR_CATEGORIES.join(", ")}.`,
-    '- Write "feedback" and "next_step" in Spanish; write "description" and "fix" in English.',
+    '- Write "feedback", "next_step", "description" and "fix" in English.',
     '- Never reveal the full solution unless the verdict is "correct". Otherwise name ' +
       'the concept that blocks the learner and ask one guiding question in "next_step".',
     '- Always include a short corrected "example" when there is an error.',
@@ -225,70 +233,117 @@ export function buildGradingMessages(
 }
 export const build_grading_messages = buildGradingMessages;
 
-function _findJsonObject(text: string): Record<string, any> | null {
-  const stripped = text.trim();
-  const candidates: string[] = [stripped];
+const CONTRACT_PLACEHOLDERS = [
+  "Spanish, 2-5 sentences, teacher voice",
+  "Spanish, one concrete action",
+  "short corrected snippet (code, SQL, command, formula or sentence)",
+  "English, one sentence",
+  "English, how to fix it",
+  "short quote from the answer",
+  "exact anchor text from the list",
+];
+
+/** True when the object is the JSON example embedded in the grading prompt, not a real grade. */
+function _looksLikeContract(data: Record<string, any>): boolean {
+  if (String(data.verdict ?? "").includes("|")) return true;
+
+  const texts: string[] = [data.feedback, data.next_step, data.example].map((v) => String(v ?? ""));
+  const rawErrors = Array.isArray(data.errors) ? data.errors : [];
+  for (const item of rawErrors) {
+    if (item && typeof item === "object") {
+      const err = item as Record<string, any>;
+      for (const key of ["category", "anchor", "description", "evidence", "fix"]) {
+        texts.push(String(err[key] ?? ""));
+      }
+    } else {
+      texts.push(String(item ?? ""));
+    }
+  }
+
+  const joined = texts.join("\n").toLowerCase();
+  if (CONTRACT_PLACEHOLDERS.some((p) => joined.includes(p.toLowerCase()))) return true;
+  return rawErrors.some(
+    (item) => item && typeof item === "object" && String((item as Record<string, any>).category ?? "").trim().toLowerCase().startsWith("one of:"),
+  );
+}
+
+function _looksLikeGrade(data: Record<string, any>): boolean {
+  return "score" in data || "verdict" in data || "feedback" in data || "next_step" in data || Array.isArray(data.rubric);
+}
+
+/** Every JSON object in the reply, in the order it appears (whole text, fences, then balanced braces). */
+function _jsonObjects(text: string): Record<string, any>[] {
+  const found: Record<string, any>[] = [];
+  const seen = new Set<string>();
+
+  const add = (raw: string): void => {
+    const candidate = raw.trim();
+    if (!candidate || seen.has(candidate)) return;
+    seen.add(candidate);
+    try {
+      const data = JSON.parse(candidate);
+      if (typeof data === "object" && data !== null && !Array.isArray(data)) found.push(data);
+    } catch {
+      // not a complete object
+    }
+  };
+
+  add(text);
 
   let match: RegExpExecArray | null;
   const fenceRe = new RegExp(_FENCED_JSON_RE.source, "gi");
   while ((match = fenceRe.exec(text)) !== null) {
-    candidates.push(match[1]!.trim());
+    add(match[1] ?? "");
   }
 
-  for (const candidate of candidates) {
-    try {
-      const data = JSON.parse(candidate);
-      if (typeof data === "object" && data !== null && !Array.isArray(data)) {
-        return data;
-      }
-    } catch {
-      // continue
-    }
-  }
-
-  // Scan for balanced braces {...}
+  // Scan for balanced braces {...}, ignoring braces inside strings.
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === "{") {
-      let depth = 0;
-      let inString = false;
-      let escape = false;
-      for (let j = i; j < text.length; j++) {
-        const c = text[j]!;
-        if (escape) {
-          escape = false;
-          continue;
-        }
-        if (c === "\\") {
-          escape = true;
-          continue;
-        }
-        if (c === '"') {
-          inString = !inString;
-          continue;
-        }
-        if (!inString) {
-          if (c === "{") depth++;
-          else if (c === "}") {
-            depth--;
-            if (depth === 0) {
-              const sub = text.slice(i, j + 1);
-              try {
-                const data = JSON.parse(sub);
-                if (typeof data === "object" && data !== null && !Array.isArray(data)) {
-                  return data;
-                }
-              } catch {
-                // continue search
-              }
-              break;
-            }
+    if (text[i] !== "{") continue;
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+    for (let j = i; j < text.length; j++) {
+      const c = text[j]!;
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (c === "\\") {
+        escape = true;
+        continue;
+      }
+      if (c === '"') {
+        inString = !inString;
+        continue;
+      }
+      if (!inString) {
+        if (c === "{") depth++;
+        else if (c === "}") {
+          depth--;
+          if (depth === 0) {
+            add(text.slice(i, j + 1));
+            break;
           }
         }
       }
     }
   }
 
-  return null;
+  return found;
+}
+
+/**
+ * The last object that looks like a grade and is not the schema example. A reply may quote the
+ * prompt (with the example JSON) before writing the real correction, so the first object is not enough.
+ */
+function _pickGradeObject(objects: Record<string, any>[]): Record<string, any> | null {
+  if (!objects.length) return null;
+  const gradeLike = objects.filter(_looksLikeGrade);
+  const pool = gradeLike.length ? gradeLike : objects;
+  for (let i = pool.length - 1; i >= 0; i--) {
+    if (!_looksLikeContract(pool[i]!)) return pool[i]!;
+  }
+  return pool[pool.length - 1]!;
 }
 
 function _asBool(value: unknown): boolean {
@@ -297,17 +352,20 @@ function _asBool(value: unknown): boolean {
   return _TRUE_WORDS.has(String(value ?? "").trim().toLowerCase());
 }
 
-function _asScore(value: unknown): number {
+/** A real numeric score, or null when the judge did not give one. */
+function _asScore(value: unknown): number | null {
   if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
     return Math.max(0, Math.min(100, Math.round(value)));
   }
-  const s = String(value ?? "");
-  const m = /-?\d+(?:\.\d+)?/.exec(s);
-  if (m) {
-    const n = Math.round(parseFloat(m[0]!));
-    return Math.max(0, Math.min(100, Number.isFinite(n) ? n : 0));
+  if (typeof value === "string" && value.trim() !== "") {
+    const m = /-?\d+(?:\.\d+)?/.exec(value);
+    if (m) {
+      const n = Math.round(parseFloat(m[0]!));
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, n));
+    }
   }
-  return 0;
+  return null;
 }
 
 function _verdict(value: unknown, score: number): string {
@@ -339,36 +397,77 @@ function _gradeError(item: unknown): GradeError | null {
 }
 
 export function parseGradeReply(text: string, rubricLen: number): GradeResult {
-  const data = _findJsonObject(text || "");
-  if (!data) {
+  const objects = _jsonObjects(text || "");
+  if (!objects.length) {
     throw new GradeParseError(
       "No se encontró un objeto JSON con la corrección en la respuesta de la IA.",
+      "no-json",
+    );
+  }
+  const data = _pickGradeObject(objects)!;
+  if (_looksLikeContract(data)) {
+    throw new GradeParseError(
+      "La respuesta contiene la plantilla de corrección, no una corrección real. " +
+        "Copia la respuesta completa del asistente (el objeto JSON con tu nota) y vuelve a intentarlo.",
+      "contract-echo",
     );
   }
 
-  const score = _asScore(data.score);
-  const rawRubric = Array.isArray(data.rubric) ? data.rubric : [];
-  let rubric = rawRubric.map(_asBool);
-  while (rubric.length < rubricLen) {
+  const expected = Math.max(0, rubricLen);
+  const rawRubric = Array.isArray(data.rubric) ? data.rubric : null;
+  if (!rawRubric && expected > 0) {
+    throw new GradeParseError(
+      "La corrección no incluye la rúbrica: no se puede verificar ni calcular la nota.",
+      "invalid",
+    );
+  }
+  let rubric = (rawRubric ?? []).map(_asBool);
+  while (rubric.length < expected) {
     rubric.push(false);
   }
-  rubric = rubric.slice(0, Math.max(0, rubricLen));
+  rubric = rubric.slice(0, expected);
+
+  let score = _asScore(data.score);
+  let autoScored = false;
+  // The rubric is the checklist the judge itself filled in: when its score is missing or clearly
+  // contradicts that checklist, the score is calculated from the rubric instead of trusting it.
+  if (expected > 0 && (rawRubric?.length ?? 0) >= expected) {
+    const implied = Math.round((100 * rubric.filter(Boolean).length) / expected);
+    if (score === null || Math.abs(score - implied) > 30) {
+      score = implied;
+      autoScored = true;
+    }
+  }
+  if (score === null) {
+    throw new GradeParseError("La corrección no incluye una nota válida (score).", "invalid");
+  }
 
   const rawErrors = Array.isArray(data.errors) ? data.errors : [];
   const errors: GradeError[] = rawErrors.map(_gradeError).filter((e): e is GradeError => e !== null);
 
   return {
     score,
-    verdict: _verdict(data.verdict, score),
+    verdict: autoScored ? _verdict(undefined, score) : _verdict(data.verdict, score),
     rubric,
     errors,
     feedback: String(data.feedback || "").trim(),
     next_step: String(data.next_step || "").trim(),
     example: String(data.example || "").trim(),
+    autoScored,
     raw: text || "",
   };
 }
 export const parse_grade_reply = parseGradeReply;
+
+/** One retry is worth it when the judge echoed the prompt or broke the JSON contract. */
+export function isRetryableGradeError(error: unknown): boolean {
+  return error instanceof GradeParseError;
+}
+
+export const GRADE_RETRY_INSTRUCTION =
+  "Tu respuesta anterior no era una corrección válida: repetía la plantilla o le faltaban datos. " +
+  "Devuelve SOLO el objeto JSON con la corrección real: una nota numérica de 0 a 100, un booleano " +
+  "por cada ítem de la rúbrica y los textos reales, sin copiar los marcadores del ejemplo.";
 
 export function qualityFrom(
   result: GradeResult,

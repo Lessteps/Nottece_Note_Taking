@@ -1,0 +1,104 @@
+/**
+ * Shared data types for NoteVault's Atomic Learning System (System 3).
+ * Shared between renderer (`src/components`, `src/store`, `src/lib/bridge`) and core (`src/core/atomic`).
+ */
+
+export type LearningSystem = "note_canvas" | "atomic";
+
+export type AtomicGateState = "locked" | "unlocked" | "mastered";
+
+/** Mastery requires an exact 100/100 score on every exercise in an Atom/Phase. */
+export const ATOMIC_MASTERY_SCORE = 100;
+
+export interface AtomicExerciseStatus {
+  rel: string;
+  noteId: string;
+  title: string;
+  mode: string;
+  discipline: string;
+  difficulty: number;
+  bestScore: number | null;
+  mastered: boolean;
+  attempts: number;
+  unresolvedErrors: number;
+}
+
+export interface RawAtomicExercise {
+  rel: string;
+  noteId: string;
+  title: string;
+  mode: string;
+  discipline: string;
+  difficulty: number;
+}
+
+export interface RawAtomicUnit {
+  id: string;
+  order: number;
+  title: string;
+  folder: string;
+  atomFile: string;
+  phaseId: string;
+  area: string;
+  space: string;
+  language: string;
+  concept: string;
+  exampleCode: string;
+  exampleLang: string;
+  exampleOutput: string;
+  exampleExplanation: string;
+  pitfall: string;
+  prerequisites: string[];
+  exercises: RawAtomicExercise[];
+}
+
+export interface AtomicUnit extends Omit<RawAtomicUnit, "exercises"> {
+  exercises: AtomicExerciseStatus[];
+  gate: AtomicGateState;
+  masteredCount: number;
+  totalExercises: number;
+  unresolvedErrors: number;
+}
+
+export interface RawAtomicPhase {
+  id: string;
+  order: number;
+  title: string;
+  folder: string;
+  area: string;
+  space: string;
+  atoms: RawAtomicUnit[];
+}
+
+export interface AtomicPhase extends Omit<RawAtomicPhase, "atoms"> {
+  atoms: AtomicUnit[];
+  gate: AtomicGateState;
+  masteredAtoms: number;
+  totalAtoms: number;
+  unresolvedErrors: number;
+}
+
+export interface AtomicAreaTrack {
+  space: string;
+  area: string;
+  phases: AtomicPhase[];
+  totalAtoms: number;
+  masteredAtoms: number;
+  unresolvedErrors: number;
+}
+
+export interface AtomicErrorSummary {
+  id: string;
+  subject: string;
+  category: string;
+  anchor: string;
+  description: string;
+  repeatCount: number;
+  exerciseNoteId: string;
+  lastSeen: string;
+}
+
+export interface AtomicScanResult {
+  areas: AtomicAreaTrack[];
+  unresolvedErrors: AtomicErrorSummary[];
+}

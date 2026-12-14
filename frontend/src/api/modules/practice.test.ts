@@ -43,6 +43,26 @@ const REPLY = JSON.stringify({
   example: "k^2",
 });
 
+// The JSON example embedded in the grading prompt: what an agent echoes when it
+// copies the schema instead of grading.
+const ECHO = JSON.stringify({
+  score: 0,
+  verdict: "correct | partial | incorrect",
+  rubric: [true, false, true, true, false],
+  errors: [
+    {
+      category: "one of: conceptual, logical",
+      anchor: 'exact anchor text from the list, or ""',
+      description: "English, one sentence",
+      evidence: "short quote from the answer",
+      fix: "English, how to fix it",
+    },
+  ],
+  feedback: "Spanish, 2-5 sentences, teacher voice",
+  next_step: "Spanish, one concrete action",
+  example: "short corrected snippet (code, SQL, command, formula or sentence)",
+});
+
 describe("practiceApi", () => {
   let tmpDir: string;
   let app: AppState;
@@ -288,6 +308,19 @@ Aislamiento de dependencias para el proyecto.
     expect(attempts[0]!.transport).toBe("bridge");
   });
 
+  it("returns the full saved history, including passed and failed attempts beyond the summary limit", () => {
+    const store = new PracticeAttemptStore(tmpDir);
+    const file = store._path("mat.logica.induccion.e01");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const attempts = Array.from({ length: 35 }, (_, i) => ({ at: `2026-01-${String(i % 28 + 1).padStart(2, "0")}`, score: i % 2 ? 90 : 30, verdict: i % 2 ? "correct" : "incorrect", answer: `respuesta ${i}`, errors: [], rubric: [] }));
+    fs.writeFileSync(file, JSON.stringify({ note_id: "mat.logica.induccion.e01", attempts }), "utf8");
+    const history = api.practice_history("Impares.md") as any;
+    expect(history.attempts).toHaveLength(35);
+    expect(history.attempts[0]).toMatchObject({ score: 30, answer: "respuesta 0" });
+    expect(history.attempts[1]).toMatchObject({ score: 90, answer: "respuesta 1" });
+    expect(history.attempts[34].answer).toBe("respuesta 34");
+  });
+
   it("test_handoff_file_answered_by_an_agent", async () => {
     const out = (await api.practice_grade(
       "Impares.md",
@@ -305,6 +338,65 @@ Aislamiento de dependencias para el proyecto.
       any
     >;
     expect(finished.graded).toBe(true);
+  });
+
+  it("test_agent_flow_copies_a_self_contained_prompt", async () => {
+    const out = (await api.practice_grade(
+      "Impares.md",
+      "respuesta",
+      0,
+      0,
+      false,
+      "agent",
+    )) as Record<string, any>;
+
+    expect(out.graded).toBe(false);
+    expect(out.agent).toBe(true);
+    // One block with the judge prompt and the exact file to write into.
+    expect(out.prompt).toContain("respuesta");
+    expect(out.prompt).toContain(String(out.response_file));
+    expect(out.prompt).toContain("Do not claim you executed code");
+    expect(out.prompt).toContain("Paste grade");
+    const restored = api.practice_load("Impares.md") as Record<string, any>;
+    expect(restored.pending.id).toBe(out.request);
+    expect(restored.pending.prompt).toBe(out.prompt);
+    expect((api.practice_reply("Impares.md", out.request) as any).waiting).toBe(true);
+
+    fs.writeFileSync(out.response_file, REPLY, "utf-8");
+    const finished = api.practice_reply("Impares.md", out.request) as Record<
+      string,
+      any
+    >;
+    expect(finished.graded).toBe(true);
+    expect(finished.result.score).toBe(80);
+  });
+
+  it("test_agent_echo_of_the_prompt_is_rejected_without_recording", async () => {
+    const out = (await api.practice_grade(
+      "Impares.md",
+      "respuesta",
+      0,
+      0,
+      false,
+      "agent",
+    )) as Record<string, any>;
+
+    fs.writeFileSync(out.response_file, ECHO, "utf-8");
+
+    expect(() => api.practice_reply("Impares.md", out.request)).toThrow(ApiError);
+
+    // Nothing recorded: no attempt, no error, no SRS. The request stays pending so
+    // the agent can rewrite the response.
+    const attempts = new PracticeAttemptStore(tmpDir).attempts(
+      "mat.logica.induccion.e01",
+    );
+    expect(attempts).toEqual([]);
+    const loaded = api.practice_load("Impares.md") as Record<string, any>;
+    expect(loaded.pending?.id).toBe(out.request);
+    fs.writeFileSync(out.response_file, REPLY, "utf-8");
+    const recovered = api.practice_reply("Impares.md", out.request) as Record<string, any>;
+    expect(recovered.graded).toBe(true);
+    expect(new PracticeAttemptStore(tmpDir).attempts("mat.logica.induccion.e01")).toHaveLength(1);
   });
 
   it("test_give_up_shows_solution_and_records_zero", () => {

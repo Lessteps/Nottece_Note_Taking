@@ -6,6 +6,7 @@
 import { AppConfig } from "./appConfig.js";
 import { AppState } from "./appState.js";
 import { appApi } from "./modules/app.js";
+import { atomicApi } from "./modules/atomic.js";
 import { assistantApi } from "./modules/assistant.js";
 import { calendarApi } from "./modules/calendar.js";
 import { canvasApi } from "./modules/canvas.js";
@@ -84,6 +85,7 @@ export function buildRegistry(app: AppState): Registry {
     ...curriculumHandoffApi(app),
     ...curriculumAutoApi(app),
     ...practiceApi(app),
+    ...atomicApi(app),
     ...ladderApi(app),
     ...canvasApi(app),
     ...mediaApi(app),

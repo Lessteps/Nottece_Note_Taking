@@ -78,7 +78,7 @@ export function buildReevaluationMessages(input: ReevaluationInput): Array<{ rol
     "Prefer 3-6 skills that really serve THIS topic over covering the catalogue. For each give how many exercises at difficulty 1 (basic), 2 (intermediate) and 3 (advanced); 0 where a level makes no sense or is not allowed. Typical totals per skill: 3-10; central skills get more.",
     "STRICT SCOPE RULE: Never choose a skill or difficulty level (2 or 3) that would force exercises to introduce functions, operators, data structures, or control flow belonging to later topics (e.g., never use input() or variables in a Getting Started topic, never use lists or == before they are taught, never use if/else before Control Flow). If a topic's own scope only supports basic exercises, set difficulty 2 and 3 to 0 rather than leaking future concepts.",
     "Answer with ONE JSON object and nothing else:",
-    '{"topic_type":"theoretical|procedural|mixed","skills":[{"skill":"<id>","difficulties":{"1":n,"2":n,"3":n},"why":"<one short sentence in Spanish>"}],"summary":"<one sentence in Spanish>"}',
+    '{"topic_type":"theoretical|procedural|mixed","skills":[{"skill":"<id>","difficulties":{"1":n,"2":n,"3":n},"why":"<one short sentence in English>"}],"summary":"<one sentence in English>"}',
     ...(input.archetype ? ["", `${archetypePromptBlock(input.archetype, input.taughtBefore ?? [])}\nPreferred skills for this archetype: ${ARCHETYPE_SKILLS[input.archetype].join(", ") || "the area's code skills"}.`] : []),
     "",
     `Catalogue for subject "${input.subject}":`,
@@ -114,8 +114,8 @@ export function buildSkillOptionsMessages(input: ReevaluationInput): Array<{ rol
       "THIS TIME the user will choose, so list EVERY skill of the catalogue (all of them), each once:",
       '  "recommended": true only for the 3-6 that serve this topic best (skills of its branch, or vocabulary ones when the topic has words to drill), false for the rest;',
       '  "difficulties": how many exercises at 1/2/3 you would suggest (also for the not recommended ones, as a default; 0 where a level is not allowed);',
-      '  "why": ONE short Spanish sentence: why it is or is not recommended for THIS topic;',
-      '  "how": ONE short Spanish sentence: how the student would probably practise this topic with this skill (a concrete example of exercise).',
+      '  "why": ONE short English sentence: why it is or is not recommended for THIS topic;',
+      '  "how": ONE short English sentence: how the student would probably practise this topic with this skill (a concrete example of exercise).',
       'Format: {"skills":[{"skill":"<id>","recommended":true,"difficulties":{"1":n,"2":n,"3":n},"why":"...","how":"..."}],"summary":"<one sentence>"}',
     ].join("\n");
     return [{ role: "system", content: `${system!.content}${englishExtra}` }, user!];
