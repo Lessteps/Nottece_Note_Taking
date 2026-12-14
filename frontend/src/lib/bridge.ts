@@ -1125,6 +1125,14 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     rubric: string[];
   }) =>
     call<{ rel: string; noteId: string }>("atomic_add_exercise", payload),
+  atomicAutoEngine: () =>
+    call<import("./atomicTypes").AtomicAutoEngineStatus>("atomic_auto_engine"),
+  atomicAutoStart: (payload: { targets: import("./atomicPrompt").AtomicTopicPromptTarget[] }) =>
+    call<{ jobId: string; total: number }>("atomic_auto_start", payload),
+  atomicAutoStatus: (jobId: string) =>
+    call<import("./atomicTypes").AtomicAutoJob>("atomic_auto_status", jobId),
+  atomicAutoCancel: (jobId: string) =>
+    call<{ ok: boolean }>("atomic_auto_cancel", jobId),
 };
 
 /**

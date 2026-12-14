@@ -6,10 +6,10 @@
  * - Supports clicking any missing topic for a single English prompt or multi-selecting for batch prompts.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
-import type { AtomicScanResult, AtomicUnit } from "../../lib/atomicTypes";
+import type { AtomicAutoEngineStatus, AtomicAutoJob, AtomicScanResult, AtomicUnit } from "../../lib/atomicTypes";
 import {
   buildPhasedAtomicAreas,
   type AtomicPhaseGroup,
@@ -50,6 +50,9 @@ export function AtomicMentorHome({
   const [filter, setFilter] = useState<TopicFilter>("all");
   const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(null);
   const [selectedMissing, setSelectedMissing] = useState<Record<string, AtomicTopicPromptTarget>>({});
+  const [engine, setEngine] = useState<AtomicAutoEngineStatus>({ ready: false, reason: "", label: "" });
+  const [autoJob, setAutoJob] = useState<AtomicAutoJob | null>(null);
+  const lastCreatedCountRef = useRef(0);
   const [promptModal, setPromptModal] = useState<{ open: boolean; title: string; prompt: string }>({
     open: false,
     title: "",
@@ -76,6 +79,59 @@ export function AtomicMentorHome({
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    let alive = true;
+    const check = api.atomicAutoEngine;
+    if (typeof check !== "function") return;
+    void check()
+      .then((res) => {
+        if (alive && res) setEngine(res);
+      })
+      .catch(() => {
+        // leave engine unready; Copy Prompt fallback remains available
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Poll running in-app automated generation job and live-reload vault as atoms finish
+  useEffect(() => {
+    if (!autoJob || autoJob.done) return;
+    let alive = true;
+    const timer = window.setInterval(() => {
+      void api
+        .atomicAutoStatus(autoJob.id)
+        .then((next) => {
+          if (!alive) return;
+          setAutoJob(next);
+          if (next.created.length > lastCreatedCountRef.current) {
+            lastCreatedCountRef.current = next.created.length;
+            void reload();
+          }
+          if (next.done) {
+            void reload();
+            if (next.created.length > 0 && next.failed.length === 0 && !next.cancelled) {
+              toast("info", `Generated ${next.created.length} atomic topic${next.created.length === 1 ? "" : "s"}.`);
+            } else if (next.error) {
+              toast("error", next.error);
+            } else if (next.failed.length > 0) {
+              toast("error", `Generated ${next.created.length}, failed ${next.failed.length}: ${next.failed[0]?.reason ?? ""}`);
+            } else if (next.cancelled) {
+              toast("info", "Atomic generation cancelled.");
+            }
+          }
+        })
+        .catch(() => {
+          if (alive) setAutoJob((prev) => (prev ? { ...prev, done: true } : null));
+        });
+    }, 650);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [autoJob, reload, toast]);
 
   const areaSections = useMemo(
     () => buildPhasedAtomicAreas(plan, data, navSelection),
@@ -124,9 +180,44 @@ export function AtomicMentorHome({
     language: t.language,
   });
 
-  const openSinglePrompt = (t: PhaseTopicItem) => {
-    const prompt = buildAtomicGenerationPrompt([toTarget(t)]);
-    setPromptModal({ open: true, title: `Generate Atomic Topic: ${t.title}`, prompt });
+  const startAutoGeneration = async (targets: AtomicTopicPromptTarget[]) => {
+    if (targets.length === 0) return;
+    if (!engine.ready) {
+      const prompt = buildAtomicGenerationPrompt(targets);
+      setPromptModal({
+        open: true,
+        title:
+          targets.length === 1
+            ? `Generate Atomic Topic: ${targets[0]!.title}`
+            : `Generate ${targets.length} Selected Atomic Topics`,
+        prompt,
+      });
+      return;
+    }
+    try {
+      lastCreatedCountRef.current = 0;
+      const started = await api.atomicAutoStart({ targets });
+      setSelectedMissing({});
+      setAutoJob({
+        id: started.jobId,
+        total: started.total,
+        finished: 0,
+        current: targets[0]?.title ?? "",
+        done: false,
+        cancelled: false,
+        error: "",
+        log: [],
+        created: [],
+        failed: [],
+        skipped: 0,
+      });
+    } catch (e) {
+      toast("error", (e as Error).message || "Could not start automated Atomic generation.");
+    }
+  };
+
+  const handleGenerateSingle = (t: PhaseTopicItem) => {
+    void startAutoGeneration([toTarget(t)]);
   };
 
   const toggleSelectMissing = (t: PhaseTopicItem) => {
@@ -162,6 +253,13 @@ export function AtomicMentorHome({
       prompt,
     });
   };
+
+  const cancelAutoJob = async () => {
+    if (!autoJob || autoJob.done) return;
+    await api.atomicAutoCancel(autoJob.id);
+  };
+
+  const isAutoGenerating = Boolean(autoJob && !autoJob.done);
 
   const copyPromptNow = async () => {
     await copyText(promptModal.prompt);
@@ -253,6 +351,68 @@ export function AtomicMentorHome({
           ))}
         </div>
 
+        {/* Live in-app automated generation progress banner */}
+        {autoJob && (
+          <div
+            data-testid="atomic-auto-banner"
+            className="flex flex-col gap-2 rounded-xl border border-accent/40 bg-card px-4 py-3 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-accent-text">
+                  {autoJob.done
+                    ? autoJob.cancelled
+                      ? "Generation Cancelled"
+                      : autoJob.error || autoJob.failed.length > 0
+                        ? "Generation Completed with Issues"
+                        : "Generation Complete"
+                    : `Auto-Generating (${autoJob.finished}/${autoJob.total})${engine.label ? ` · ${engine.label}` : ""}`}
+                </p>
+                <p className="truncate text-[13px] text-text">
+                  {autoJob.done
+                    ? `Created ${autoJob.created.length} topic${autoJob.created.length === 1 ? "" : "s"}${autoJob.skipped ? `, skipped ${autoJob.skipped}` : ""}${autoJob.failed.length ? `, failed ${autoJob.failed.length}` : ""}.`
+                    : autoJob.current
+                      ? `Generating "${autoJob.current}"...`
+                      : "Preparing generation..."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {!autoJob.done ? (
+                  <button
+                    type="button"
+                    onClick={() => void cancelAutoJob()}
+                    className="rounded-lg border border-line px-3 py-1.5 text-[12px] font-semibold text-dim hover:bg-hover hover:text-text"
+                  >
+                    Cancel
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAutoJob(null)}
+                    className="rounded-lg border border-line px-3 py-1.5 text-[12px] font-semibold text-dim hover:bg-hover hover:text-text"
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-panel">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-300",
+                  autoJob.done && autoJob.failed.length === 0 && !autoJob.error ? "bg-mint" : "bg-accent",
+                )}
+                style={{ width: `${autoJob.total > 0 ? Math.round((autoJob.finished / autoJob.total) * 100) : 0}%` }}
+              />
+            </div>
+            {autoJob.failed.length > 0 && (
+              <p className="text-[12px] text-danger">
+                Failed: {autoJob.failed.map((f) => `${f.title} (${f.reason})`).join(" · ")}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Batch selection action bar */}
         {selectedTargets.length > 0 && (
           <div
@@ -270,12 +430,24 @@ export function AtomicMentorHome({
               >
                 Clear
               </button>
+              {engine.ready && (
+                <button
+                  type="button"
+                  onClick={openBatchPrompt}
+                  className="rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-semibold text-dim hover:text-text"
+                >
+                  Copy Prompt
+                </button>
+              )}
               <button
                 type="button"
-                onClick={openBatchPrompt}
-                className="rounded-lg bg-accent px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-strong"
+                disabled={isAutoGenerating}
+                onClick={() => void startAutoGeneration(selectedTargets)}
+                className="rounded-lg bg-accent px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
               >
-                Generate Batch Prompt ({selectedTargets.length})
+                {engine.ready
+                  ? `Generate Selected (${selectedTargets.length})`
+                  : `Generate Batch Prompt (${selectedTargets.length})`}
               </button>
             </div>
           </div>
@@ -546,10 +718,11 @@ export function AtomicMentorHome({
                             <div className="flex items-center justify-end">
                               <button
                                 type="button"
-                                onClick={() => openSinglePrompt(t)}
-                                className="rounded-lg border border-accent/50 bg-accent-soft px-3 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-accent hover:text-white"
+                                disabled={isAutoGenerating}
+                                onClick={() => handleGenerateSingle(t)}
+                                className="rounded-lg border border-accent/50 bg-accent-soft px-3 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                Generate
+                                {isAutoGenerating && autoJob?.current === t.title ? "Generating..." : "Generate"}
                               </button>
                             </div>
                           </div>
@@ -564,12 +737,17 @@ export function AtomicMentorHome({
         ))}
       </div>
 
-      {/* Atomic Generation Prompt Modal (Single or Batch) */}
+      {/* Atomic Generation Prompt Modal (Fallback when in-app AI is not configured or manual prompt requested) */}
       {promptModal.open && (
         <Modal title={promptModal.title} onClose={() => setPromptModal((m) => ({ ...m, open: false }))} width={720}>
           <div className="flex flex-col gap-3">
+            {!engine.ready && engine.reason && (
+              <div className="rounded-xl border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-[12.5px] text-text">
+                {engine.reason}
+              </div>
+            )}
             <p className="text-[12.5px] text-dim">
-              Copy and paste this prompt into Antigravity (or any AI coding agent with vault access). It follows <code className="font-mono text-text">atomic_skill.md</code> and <code className="font-mono text-text">atomic_practice_skill.md</code> and writes strictly inside <code className="font-mono text-text">{space}/_atomic/</code>.
+              Copy and paste this prompt into an AI coding agent with vault access, or configure an AI provider in Settings for one-click in-app generation. It follows <code className="font-mono text-text">atomic_skill.md</code> and <code className="font-mono text-text">atomic_practice_skill.md</code> and writes strictly inside <code className="font-mono text-text">{space}/_atomic/</code>.
             </p>
             <textarea
               readOnly

@@ -5,12 +5,17 @@
  * PracticeAttemptStore and StudyErrorManager (zero AI calls here; AI is invoked only via practice_grade).
  */
 
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { withAiSignal } from "../../core/aiAbort.js";
+import { AIConfig } from "../../core/aiClient.js";
 import { ApiError } from "../../core/errors.js";
 import { parseFrontmatter } from "../../core/frontmatter.js";
 import { markOwnWrite } from "../../core/ownWrites.js";
 import { PracticeAttemptStore } from "../../core/practice/attempts.js";
+import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
+import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { StudyErrorManager } from "../../core/studyErrorManager.js";
 import { computeAtomicGates, type ExerciseAttemptStats } from "../../core/atomic/atomicGate.js";
 import { parseAtomMarkdown, parseOrderPrefix, stripOrderPrefix } from "../../core/atomic/atomicParser.js";
@@ -24,15 +29,38 @@ import {
 } from "../../core/atomic/atomicScaffold.js";
 import type {
   AtomicAreaTrack,
+  AtomicAutoEngineStatus,
+  AtomicAutoJob,
   AtomicErrorSummary,
   AtomicScanResult,
   RawAtomicExercise,
   RawAtomicPhase,
   RawAtomicUnit,
 } from "../../core/atomic/atomicTypes.js";
+import {
+  atomicTargetPaths,
+  buildAtomicAutoFixMessage,
+  buildAtomicAutoMessages,
+  parseAtomicAutoReply,
+  type AtomicTopicPromptTarget,
+} from "../../lib/atomicPrompt.js";
+import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
+import { askStructured } from "./study.js";
 
 export const ATOMIC_ROOT_DIR = "_atomic";
+const MAX_ATOMIC_AUTO_BATCH = 50;
+const MAX_ATOMIC_AUTO_CONSECUTIVE_FAILURES = 3;
+
+export interface AtomicAutoHooks {
+  ask?: (
+    cfg: AIConfig,
+    messages: Array<{ role: string; content: string }>,
+    accept: (reply: string) => boolean,
+  ) => Promise<string>;
+  aiConfig?: () => AIConfig;
+}
 
 function listSubdirs(dir: string): string[] {
   try {
@@ -144,7 +172,186 @@ export interface AddAtomicExercisePayload {
   rubric: string[];
 }
 
-export function atomicApi(app: AppState) {
+function atomicEngineStatus(cfg: AIConfig): AtomicAutoEngineStatus {
+  if (cfg.is_bridge) {
+    return {
+      ready: false,
+      reason:
+        "In-app AI is in Bridge mode (no direct API). Configure an API key, Claude Code, or local model in Settings for one-click generation, or use Copy Prompt.",
+      label: "",
+    };
+  }
+  if (cfg.info.needs_key && !cfg.api_key) {
+    return {
+      ready: false,
+      reason: `Missing API key for ${cfg.info.label} in AI Settings. Add your key for one-click generation, or use Copy Prompt.`,
+      label: "",
+    };
+  }
+  return {
+    ready: true,
+    reason: "",
+    label: `${cfg.info.label}${cfg.model ? ` · ${cfg.model}` : ""}`,
+  };
+}
+
+export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
+  const autoJobs = new Map<string, { job: AtomicAutoJob; ctl: AbortController }>();
+  let autoRunning = false;
+  const ask = hooks.ask ?? askStructured;
+  const aiCfg = (): AIConfig => (hooks.aiConfig ? hooks.aiConfig() : AIConfig.fromDict(AppConfig.get_ai_config()));
+
+  const skillsOf = (space: string): { atomicSkill?: string; atomicPracticeSkill?: string } => {
+    try {
+      const all = readSkillTemplates(app.root, space);
+      return {
+        atomicSkill: all.find((s) => s.title === "atomic_skill")?.content,
+        atomicPracticeSkill: all.find((s) => s.title === "atomic_practice_skill")?.content,
+      };
+    } catch {
+      return {};
+    }
+  };
+
+  async function writeGeneratedAtom(
+    target: AtomicTopicPromptTarget,
+    cfg: AIConfig,
+    signal: AbortSignal,
+    say: (line: string) => void,
+  ): Promise<{ created: boolean; folder: string }> {
+    const paths = atomicTargetPaths(target);
+    const atomAbs = path.join(app.root, ...paths.atomFolder.split("/"));
+    const atomFileAbs = path.join(atomAbs, "atom.md");
+    if (fs.existsSync(atomFileAbs)) {
+      return { created: false, folder: paths.atomFolder };
+    }
+
+    const skills = skillsOf(target.space || "Programación");
+    const msgs = buildAtomicAutoMessages(target, skills);
+    const accept = (reply: string): boolean => parseAtomicAutoReply(reply).ok;
+
+    let reply = await withAiSignal(signal, () => ask(cfg, msgs, accept));
+    let parsed = parseAtomicAutoReply(reply);
+
+    if (!parsed.ok && !signal.aborted) {
+      say(`  ↻ Retrying "${target.title}": ${parsed.error}`);
+      const fixMsgs = [
+        ...msgs,
+        { role: "assistant" as const, content: reply },
+        { role: "user" as const, content: buildAtomicAutoFixMessage(parsed.error) },
+      ];
+      reply = await withAiSignal(signal, () => ask(cfg, fixMsgs, accept));
+      parsed = parseAtomicAutoReply(reply);
+    }
+
+    if (!parsed.ok) {
+      throw new Error(parsed.error);
+    }
+
+    const lang = target.language || "python";
+    const md = buildAtomMarkdown({
+      atomId: paths.atomId,
+      phaseId: paths.phaseId,
+      order: target.atomOrder,
+      title: target.title,
+      area: target.area,
+      language: lang,
+      prerequisites: target.prerequisites ?? [],
+      concept: parsed.data.concept,
+      exampleCode: parsed.data.exampleCode,
+      exampleOutput: parsed.data.exampleOutput,
+      exampleExplanation: parsed.data.exampleExplanation,
+      pitfall: parsed.data.pitfall,
+    });
+    writeAtomicFile(atomFileAbs, md);
+
+    const modeCounters = new Map<string, number>();
+    for (const ex of parsed.data.exercises) {
+      const mode = sanitizeFolderSegment(ex.mode || "implement") || "implement";
+      const idx = (modeCounters.get(mode) ?? 0) + 1;
+      modeCounters.set(mode, idx);
+      const noteId = `ej_${mode}_${slugId(paths.atomId)}_${idx}`;
+      const exAbs = path.join(atomAbs, "Ejercicios", mode, `${noteId}.md`);
+      const exMd = buildAtomicExerciseMarkdown({
+        noteId,
+        title: ex.title,
+        mode,
+        discipline: lang,
+        difficulty: ex.difficulty,
+        atomId: paths.atomId,
+        phaseId: paths.phaseId,
+        topicLabel: target.title,
+        statement: ex.statement,
+        hints: ex.hints,
+        solution: ex.solution,
+        rubric: ex.rubric,
+      });
+      writeAtomicFile(exAbs, exMd);
+    }
+
+    evictExerciseIndexPrefix(atomAbs);
+    invalidateVaultCaches(app.root);
+    return { created: true, folder: paths.atomFolder };
+  }
+
+  async function runAutoJob(job: AtomicAutoJob, targets: AtomicTopicPromptTarget[], signal: AbortSignal): Promise<void> {
+    const say = (line: string): void => void job.log.push(line);
+    const cfg = aiCfg();
+    let streak = 0;
+
+    for (const target of targets) {
+      if (signal.aborted) {
+        job.cancelled = true;
+        say("Cancelled. Any already-generated topics were kept.");
+        break;
+      }
+      job.current = target.title;
+      const paths = atomicTargetPaths(target);
+      const atomAbs = path.join(app.root, ...paths.atomFolder.split("/"));
+      const existedBefore = fs.existsSync(path.join(atomAbs, "atom.md"));
+
+      if (existedBefore) {
+        job.skipped += 1;
+        job.finished += 1;
+        say(`Skipped "${target.title}" (already generated).`);
+        continue;
+      }
+
+      say(`Generating "${target.title}"...`);
+      try {
+        const res = await writeGeneratedAtom(target, cfg, signal, say);
+        if (res.created) {
+          job.created.push(res.folder);
+          say(`✓ Generated "${target.title}"`);
+        } else {
+          job.skipped += 1;
+        }
+        streak = 0;
+      } catch (e) {
+        // Roll back partial folder so no broken half-written atom is left behind
+        try {
+          fs.rmSync(atomAbs, { recursive: true, force: true });
+        } catch {
+          // already absent
+        }
+        if (signal.aborted) {
+          job.cancelled = true;
+          break;
+        }
+        const reason = (e as Error).message.slice(0, 240);
+        job.failed.push({ title: target.title, reason });
+        say(`✗ "${target.title}": ${reason}`);
+        if (++streak >= MAX_ATOMIC_AUTO_CONSECUTIVE_FAILURES) {
+          job.error = `Stopped after ${MAX_ATOMIC_AUTO_CONSECUTIVE_FAILURES} consecutive failures: ${reason}`;
+          say(`✗ ${job.error}`);
+          break;
+        }
+      }
+      job.finished += 1;
+    }
+    job.current = "";
+  }
+
   return {
     atomic_scan(opts: { space?: string } = {}): AtomicScanResult {
       const attemptStore = new PracticeAttemptStore(app.root);
@@ -391,6 +598,72 @@ export function atomicApi(app: AppState) {
       });
       writeAtomicFile(exAbs, exMd);
       return { rel: app.rel(exAbs).replace(/\\/g, "/"), noteId };
+    },
+
+    /** Whether Nottece's configured in-app AI engine can generate Atomic topics directly. */
+    atomic_auto_engine(): AtomicAutoEngineStatus {
+      return atomicEngineStatus(aiCfg());
+    },
+
+    /** Start automated in-app generation for 1 or N missing Atomic topics. */
+    atomic_auto_start(input: { targets: AtomicTopicPromptTarget[] }): { jobId: string; total: number } {
+      const status = atomicEngineStatus(aiCfg());
+      if (!status.ready) throw new ApiError(status.reason);
+      if (autoRunning) throw new ApiError("An Atomic topic generation job is already running.");
+      const rawTargets = Array.isArray(input?.targets) ? input.targets : [];
+      const targets = rawTargets.filter((t) => t && String(t.title || "").trim() && String(t.area || "").trim());
+      if (targets.length === 0) throw new ApiError("Select at least one missing topic to generate.");
+      if (targets.length > MAX_ATOMIC_AUTO_BATCH) {
+        throw new ApiError(`Too many topics at once (${targets.length}). Maximum per batch is ${MAX_ATOMIC_AUTO_BATCH}.`);
+      }
+
+      const job: AtomicAutoJob = {
+        id: crypto.randomUUID(),
+        total: targets.length,
+        finished: 0,
+        current: "",
+        done: false,
+        cancelled: false,
+        error: "",
+        log: [],
+        created: [],
+        failed: [],
+        skipped: 0,
+      };
+      const ctl = new AbortController();
+      autoJobs.set(job.id, { job, ctl });
+      autoRunning = true;
+
+      void runAutoJob(job, targets, ctl.signal)
+        .catch((e) => {
+          job.error = (e as Error).message;
+          job.log.push(`✗ ${job.error}`);
+        })
+        .finally(() => {
+          invalidateVaultCaches(app.root);
+          job.done = true;
+          autoRunning = false;
+        });
+
+      return { jobId: job.id, total: job.total };
+    },
+
+    atomic_auto_status(jobId: string): AtomicAutoJob {
+      const entry = autoJobs.get(String(jobId));
+      if (!entry) throw new ApiError("That Atomic generation job no longer exists.");
+      return {
+        ...entry.job,
+        log: entry.job.log.slice(-200),
+        created: [...entry.job.created],
+        failed: [...entry.job.failed],
+      };
+    },
+
+    atomic_auto_cancel(jobId: string): { ok: boolean } {
+      const entry = autoJobs.get(String(jobId));
+      if (!entry) return { ok: false };
+      entry.ctl.abort();
+      return { ok: true };
     },
   };
 }

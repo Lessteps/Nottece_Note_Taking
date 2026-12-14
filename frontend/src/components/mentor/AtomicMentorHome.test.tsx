@@ -131,9 +131,30 @@ const mockScanResult: AtomicScanResult = {
   ],
 };
 
+const mockAutoEngine = vi.fn(async () => ({ ready: false, reason: "In-app AI is in Bridge mode.", label: "" }));
+const mockAutoStart = vi.fn(async (_payload: unknown) => ({ jobId: "job-1", total: 1 }));
+const mockAutoStatus = vi.fn(async (_jobId: string) => ({
+  id: "job-1",
+  total: 1,
+  finished: 1,
+  current: "",
+  done: true,
+  cancelled: false,
+  error: "",
+  log: ["✓ Generated"],
+  created: ["Programación/_atomic/Software Engineering/Phase 01 - Foundations/A01 - 22.1 Software engineering"],
+  failed: [],
+  skipped: 0,
+}));
+const mockAutoCancel = vi.fn(async (_jobId: string) => ({ ok: true }));
+
 vi.mock("../../lib/bridge", () => ({
   api: {
     atomicScan: vi.fn(async () => mockScanResult),
+    atomicAutoEngine: () => mockAutoEngine(),
+    atomicAutoStart: (payload: unknown) => mockAutoStart(payload),
+    atomicAutoStatus: (jobId: string) => mockAutoStatus(jobId),
+    atomicAutoCancel: (jobId: string) => mockAutoCancel(jobId),
     practiceLoad: vi.fn(async () => ({
       note_id: "e1",
       title: "Print startup log",
@@ -311,5 +332,52 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     for (const p of areas[0]!.phases) {
       expect(p.topics.length).toBeLessThanOrEqual(MAX_TOPICS_PER_PHASE);
     }
+  });
+
+  it("triggers one-click in-app automated generation when AI engine is ready", async () => {
+    mockAutoEngine.mockResolvedValueOnce({ ready: true, reason: "", label: "Claude · sonnet" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+
+    const mockPlan = {
+      id: "plan-auto",
+      name: "Full Stack",
+      start: "2026-10-06",
+      end: "2027-04-05",
+      preconditions: { subjects: ["Programación"] },
+      subplans: [
+        {
+          id: "s-se",
+          area: "Software Engineering",
+          areaId: "software-engineering",
+          groups: [{ id: "foundation", title: "Foundations" }],
+          topics: [
+            { folder: "Programación/22 Software Engineering/22.1 Software engineering", title: "22.1 Software engineering", group: "foundation" },
+          ],
+          weeks: [],
+        },
+      ],
+    } as unknown as import("../../lib/types").MentorPlan;
+
+    await act(async () => {
+      root.render(<AtomicMentorHome space="Programación" plan={mockPlan} navSelection="atomic:area:s-se" />);
+    });
+
+    const genBtn = [...host.querySelectorAll('[data-testid="atomic-missing-card"] button')].find(
+      (b) => b.textContent === "Generate",
+    ) as HTMLButtonElement;
+    expect(genBtn).toBeDefined();
+
+    await act(async () => {
+      genBtn.click();
+    });
+
+    expect(mockAutoStart).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-testid="atomic-auto-banner"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="atomic-prompt-textarea"]')).toBeNull();
+
+    act(() => root.unmount());
+    host.remove();
   });
 });

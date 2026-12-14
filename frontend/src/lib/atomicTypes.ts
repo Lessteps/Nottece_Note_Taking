@@ -102,3 +102,23 @@ export interface AtomicScanResult {
   areas: AtomicAreaTrack[];
   unresolvedErrors: AtomicErrorSummary[];
 }
+
+export interface AtomicAutoEngineStatus {
+  ready: boolean;
+  reason: string;
+  label: string;
+}
+
+export interface AtomicAutoJob {
+  id: string;
+  total: number;
+  finished: number;
+  current: string;
+  done: boolean;
+  cancelled: boolean;
+  error: string;
+  log: string[];
+  created: string[];
+  failed: Array<{ title: string; reason: string }>;
+  skipped: number;
+}
