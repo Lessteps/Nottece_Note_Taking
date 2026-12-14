@@ -20,7 +20,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText, readClipboard } from "../../lib/clipboard";
 import type { CodeRun, PracticeExercise, PracticeGraded, PracticeWaiting } from "../../lib/types";
@@ -153,8 +153,9 @@ export function AtomicLessonView({
           setGraded(res);
           if (res.result.score >= ATOMIC_MASTERY_SCORE) {
             setLocalMastered((prev) => ({ ...prev, [activeExNoteId]: true }));
+            // Defer heavy vault scan until idle so scrolling the grade card stays 60fps smooth
+            window.setTimeout(() => onProgressChanged(), 450);
           }
-          onProgressChanged();
         })
         .catch(() => {
           // still waiting
@@ -194,8 +195,8 @@ export function AtomicLessonView({
         setWaiting(null);
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
+          window.setTimeout(() => onProgressChanged(), 450);
         }
-        onProgressChanged();
       } else {
         setWaiting(res);
         if (res.prompt) {
@@ -254,6 +255,19 @@ export function AtomicLessonView({
     Boolean(exData) &&
     ["implement", "debug", "refactor", "cloze", "test", "port"].includes(exData!.mode.id);
 
+  // Memoize all Markdown + KaTeX + highlight.js renders so typing/scrolling never re-parses Markdown
+  const conceptHtml = useMemo(() => md(atom.concept || "No concept explanation yet."), [atom.concept]);
+  const pitfallHtml = useMemo(() => (atom.pitfall ? md(atom.pitfall) : null), [atom.pitfall]);
+  const exampleExplHtml = useMemo(
+    () => (atom.exampleExplanation ? md(atom.exampleExplanation) : null),
+    [atom.exampleExplanation],
+  );
+  const statementHtml = useMemo(() => (exData?.statement ? md(exData.statement) : null), [exData?.statement]);
+  const hintHtmls = useMemo(
+    () => (exData?.hints ?? []).map((h, i) => md(`**Hint ${i + 1}:** ${h}`)),
+    [exData?.hints],
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-surface" data-testid="atomic-lesson-view">
       {/* Top progress header */}
@@ -309,14 +323,14 @@ export function AtomicLessonView({
               <h1 className="text-[22px] font-bold text-text">{atom.title}</h1>
               <div
                 className="nv-prose text-[15px] leading-relaxed text-text"
-                dangerouslySetInnerHTML={md(atom.concept || "No concept explanation yet.")}
+                dangerouslySetInnerHTML={conceptHtml}
               />
-              {atom.pitfall && (
+              {pitfallHtml && (
                 <div className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-[13.5px] text-text">
                   <div className="mb-1 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-warn">
                     <AlertTriangle size={13} aria-hidden /> Common Pitfall
                   </div>
-                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(atom.pitfall)} />
+                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={pitfallHtml} />
                 </div>
               )}
             </section>
@@ -347,8 +361,8 @@ export function AtomicLessonView({
                 {atom.exampleCode || "# No example code yet"}
               </pre>
 
-              {atom.exampleExplanation && (
-                <div className="nv-prose text-[14.5px] text-dim" dangerouslySetInnerHTML={md(atom.exampleExplanation)} />
+              {exampleExplHtml && (
+                <div className="nv-prose text-[14.5px] text-dim" dangerouslySetInnerHTML={exampleExplHtml} />
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -380,7 +394,7 @@ export function AtomicLessonView({
                   <p className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-accent-text">
                     Quick Reference · {atom.title}
                   </p>
-                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(atom.concept)} />
+                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={conceptHtml} />
                   {atom.exampleCode && (
                     <pre className="mt-2 overflow-x-auto rounded-lg bg-panel p-2.5 font-mono text-[12px] text-text">
                       {atom.exampleCode}
@@ -412,18 +426,20 @@ export function AtomicLessonView({
 
                 {!exLoading && exData && (
                   <>
-                    <div
-                      className="nv-prose rounded-xl border border-line bg-panel px-4 py-3.5 text-[14.5px]"
-                      dangerouslySetInnerHTML={md(exData.statement)}
-                    />
+                    {statementHtml && (
+                      <div
+                        className="nv-prose rounded-xl border border-line bg-panel px-4 py-3.5 text-[14.5px]"
+                        dangerouslySetInnerHTML={statementHtml}
+                      />
+                    )}
 
                     {/* Progressive Hints */}
                     {exData.hints.length > 0 && (
                       <div className="flex flex-col gap-2">
                         {hintsUsed > 0 && (
                           <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-dim">
-                            {exData.hints.slice(0, hintsUsed).map((h, i) => (
-                              <li key={i} className="nv-prose nv-inline" dangerouslySetInnerHTML={md(`**Hint ${i + 1}:** ${h}`)} />
+                            {hintHtmls.slice(0, hintsUsed).map((html, i) => (
+                              <li key={i} className="nv-prose nv-inline" dangerouslySetInnerHTML={html} />
                             ))}
                           </ul>
                         )}

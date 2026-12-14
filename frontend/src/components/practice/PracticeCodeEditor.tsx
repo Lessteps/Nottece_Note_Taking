@@ -113,6 +113,11 @@ export function PracticeCodeEditor({
     requestAnimationFrame(() => keepCaretVisible(el));
   };
 
+  const highlightedHtml = useMemo(
+    () => highlightCode(value || placeholder, normLang) + (value.endsWith("\n") ? " " : ""),
+    [value, placeholder, normLang],
+  );
+
   const lines = useMemo(() => Math.max(1, value.split("\n").length), [value]);
   const indentGuides = useMemo(
     () => value.split("\n").flatMap((line, lineIndex) => {
@@ -562,7 +567,7 @@ export function PracticeCodeEditor({
           {/* Active line highlight bar */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 right-0 bg-accent-soft/25 transition-all duration-75"
+            className="pointer-events-none absolute left-0 right-0 bg-accent-soft/25"
             style={{
               top: PAD_TOP + activeLine * LINE_HEIGHT,
               height: LINE_HEIGHT,
@@ -586,7 +591,7 @@ export function PracticeCodeEditor({
                 />
               ))}
             </div>
-            <code className="nv-code-highlight" dangerouslySetInnerHTML={{ __html: highlightCode(value || placeholder, normLang) + (value.endsWith("\n") ? " " : "") }} />
+            <code className="nv-code-highlight" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
           </pre>
           <textarea
             ref={textareaRef}
