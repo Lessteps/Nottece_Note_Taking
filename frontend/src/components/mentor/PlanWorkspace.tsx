@@ -100,18 +100,20 @@ export function PlanWorkspace({ planId }: { planId: string }) {
     else if (searchResults.topics.length > 0) handleSearchTopic(searchResults.topics[0]!);
   };
 
+  const isAtomic = learningSystem === "atomic";
+
   return (
     <>
       <MentorSidebar
-        items={items}
-        active={active}
+        items={isAtomic ? [] : items}
+        active={isAtomic ? "" : active}
         onSelect={onSelect}
         mode={mode}
         onMode={setMode}
         currentPlanId={planId}
-        topSlot={plan ? <PlanSidebarSearchInput query={searchQuery} onChange={setSearchQuery} onEnter={handleSearchEnter} /> : undefined}
+        topSlot={!isAtomic && plan ? <PlanSidebarSearchInput query={searchQuery} onChange={setSearchQuery} onEnter={handleSearchEnter} /> : undefined}
         navOverride={
-          searchResults ? (
+          !isAtomic && searchResults ? (
             <PlanSidebarSearchResults
               query={searchQuery}
               results={searchResults}
