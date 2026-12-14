@@ -1,0 +1,391 @@
+/**
+ * Pure phase-grouping helper for Atomic Learning.
+ * Ensures NO area ever dumps 50-100+ topics into one flat list:
+ * - Groups plan topics by their subject/group AND parent unit number (e.g. 2.1.2, 4.1, 6.0)
+ *   and splits any remaining large chunk into sequential Phases of at most MAX_TOPICS_PER_PHASE (8).
+ * - Maps unresolved errors and corrections to their exact Phase (never dumping them in one global wall).
+ */
+
+import type { AtomicErrorSummary, AtomicScanResult, AtomicUnit } from "./atomicTypes";
+import type { MentorPlan } from "./types";
+
+export const MAX_TOPICS_PER_PHASE = 8;
+
+export interface PhaseTopicItem {
+  key: string;
+  area: string;
+  subplanId: string;
+  phaseOrder: number;
+  phaseTitle: string;
+  atomOrder: number;
+  title: string;
+  description: string;
+  prerequisites: string[];
+  language: string;
+  generatedAtom?: AtomicUnit;
+}
+
+export interface PhaseErrorEntry {
+  id: string;
+  category: string;
+  description: string;
+  repeatCount: number;
+  exerciseNoteId: string;
+}
+
+export interface PhaseCorrectionEntry {
+  exerciseTitle: string;
+  noteId: string;
+  bestScore: number;
+  attempts: number;
+  mastered: boolean;
+}
+
+export interface AtomicPhaseGroup {
+  key: string;
+  order: number;
+  title: string;
+  area: string;
+  topics: PhaseTopicItem[];
+  generatedCount: number;
+  masteredCount: number;
+  totalCount: number;
+  progressPct: number;
+  gate: "locked" | "unlocked" | "mastered" | "ungenerated";
+  errors: PhaseErrorEntry[];
+  corrections: PhaseCorrectionEntry[];
+}
+
+export interface AtomicAreaSection {
+  id: string;
+  area: string;
+  objective?: string;
+  phases: AtomicPhaseGroup[];
+  generatedCount: number;
+  masteredCount: number;
+  totalCount: number;
+}
+
+function norm(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function inferLanguage(area: string, groupTitle: string): string {
+  const txt = `${area} ${groupTitle}`.toLowerCase();
+  if (txt.includes("python")) return "python";
+  if (txt.includes("typescript")) return "typescript";
+  if (txt.includes("javascript")) return "javascript";
+  if (txt.includes("sql") || txt.includes("database")) return "sql";
+  if (txt.includes("html")) return "html";
+  if (txt.includes("css")) return "css";
+  if (txt.includes("shell") || txt.includes("terminal") || txt.includes("git") || txt.includes("tooling")) return "shell";
+  return "python";
+}
+
+/** Extracts parent unit key like "2.1.2" from "2.1.2.3 Booleans", or "4.1" from "4.1.2 Stateless". */
+function parentUnitKey(title: string): string | null {
+  const m = /^(\d+(?:\.\d+)+)\b/.exec(title.trim());
+  if (!m || !m[1]) return null;
+  const parts = m[1].split(".");
+  if (parts.length >= 4) return parts.slice(0, 3).join(".");
+  if (parts.length === 3) return parts.slice(0, 3).join(".");
+  return parts.slice(0, 2).join(".");
+}
+
+function cleanTitle(title: string): string {
+  return title.replace(/^\d+(?:\.\d+)*\s+/, "").trim() || title.trim();
+}
+
+function chunkList<T>(items: T[], maxSize: number): T[][] {
+  if (items.length <= maxSize) return [items];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += maxSize) {
+    chunks.push(items.slice(i, i + maxSize));
+  }
+  return chunks;
+}
+
+function attachPhaseTelemetry(
+  phase: Omit<AtomicPhaseGroup, "generatedCount" | "masteredCount" | "totalCount" | "progressPct" | "gate" | "errors" | "corrections">,
+  allErrors: readonly AtomicErrorSummary[],
+): AtomicPhaseGroup {
+  const noteIds = new Set<string>();
+  const corrections: PhaseCorrectionEntry[] = [];
+  let generatedCount = 0;
+  let masteredCount = 0;
+
+  for (const t of phase.topics) {
+    const atom = t.generatedAtom;
+    if (!atom) continue;
+    generatedCount += 1;
+    if (atom.gate === "mastered") masteredCount += 1;
+    for (const ex of atom.exercises) {
+      noteIds.add(ex.noteId);
+      if (ex.attempts > 0 && ex.bestScore !== null) {
+        corrections.push({
+          exerciseTitle: ex.title,
+          noteId: ex.noteId,
+          bestScore: ex.bestScore,
+          attempts: ex.attempts,
+          mastered: ex.mastered,
+        });
+      }
+    }
+  }
+
+  const errors: PhaseErrorEntry[] = allErrors
+    .filter((e) => e.exerciseNoteId && noteIds.has(e.exerciseNoteId))
+    .map((e) => ({
+      id: e.id,
+      category: e.category,
+      description: e.description,
+      repeatCount: e.repeatCount,
+      exerciseNoteId: e.exerciseNoteId,
+    }));
+
+  const totalCount = phase.topics.length;
+  const progressPct = totalCount > 0 ? Math.round((masteredCount / totalCount) * 100) : 0;
+  const allAtomsLocked =
+    generatedCount > 0 &&
+    generatedCount === totalCount &&
+    phase.topics.every((t) => t.generatedAtom?.gate === "locked");
+
+  const gate: AtomicPhaseGroup["gate"] =
+    generatedCount === 0
+      ? "ungenerated"
+      : masteredCount === totalCount && totalCount > 0
+        ? "mastered"
+        : allAtomsLocked
+          ? "locked"
+          : "unlocked";
+
+  return {
+    ...phase,
+    generatedCount,
+    masteredCount,
+    totalCount,
+    progressPct,
+    gate,
+    errors,
+    corrections,
+  };
+}
+
+export function buildPhasedAtomicAreas(
+  plan: MentorPlan | null | undefined,
+  scan: AtomicScanResult | null,
+  navSelection: string,
+): AtomicAreaSection[] {
+  const allErrors = scan?.unresolvedErrors ?? [];
+  const allGeneratedAtoms = (scan?.areas ?? []).flatMap((a) => a.phases.flatMap((p) => p.atoms));
+  const byTitle = new Map<string, AtomicUnit>();
+  for (const atom of allGeneratedAtoms) {
+    byTitle.set(norm(atom.title), atom);
+  }
+
+  // Standalone fallback (no Mentor plan loaded)
+  if (!plan) {
+    return (scan?.areas ?? []).map((a) => {
+      const phases = a.phases.map((p) =>
+        attachPhaseTelemetry(
+          {
+            key: p.folder,
+            order: p.order,
+            title: p.title,
+            area: a.area,
+            topics: p.atoms.map((atom) => ({
+              key: atom.folder,
+              area: a.area,
+              subplanId: a.area,
+              phaseOrder: p.order,
+              phaseTitle: p.title,
+              atomOrder: atom.order,
+              title: atom.title,
+              description: atom.concept || `Focused atomic unit on ${atom.title}.`,
+              prerequisites: atom.prerequisites,
+              language: atom.language,
+              generatedAtom: atom,
+            })),
+          },
+          allErrors,
+        ),
+      );
+      return {
+        id: a.area,
+        area: a.area,
+        phases,
+        generatedCount: a.totalAtoms,
+        masteredCount: a.masteredAtoms,
+        totalCount: a.totalAtoms,
+      };
+    });
+  }
+
+  const subplans: MentorPlan["subplans"] =
+    navSelection === "atomic:bases"
+      ? plan.subplans.filter((sp) => sp.topics.some((t) => t.group === "bases"))
+      : navSelection.startsWith("atomic:area:")
+        ? plan.subplans.filter((sp) => sp.id === navSelection.slice("atomic:area:".length))
+        : plan.subplans;
+
+  const sections: AtomicAreaSection[] = [];
+
+  for (const sp of subplans) {
+    const relevantTopics =
+      navSelection === "atomic:bases"
+        ? sp.topics.filter((t) => t.group === "bases")
+        : sp.topics;
+
+    const groupTitles = new Map<string, string>();
+    for (const g of sp.groups ?? []) groupTitles.set(g.id, g.title);
+
+    const phases: AtomicPhaseGroup[] = [];
+    const placedAtomFolders = new Set<string>();
+    let phaseOrder = 0;
+
+    // 1. Existing generated _atomic/ phases belonging to this area come first
+    const matchingAtomicAreas = (scan?.areas ?? []).filter((a) => {
+      const aNorm = norm(a.area);
+      const spNorm = norm(sp.area);
+      if (aNorm === spNorm || aNorm.includes(spNorm) || spNorm.includes(aNorm)) return true;
+      return relevantTopics.some((t) => norm(t.folder).includes(aNorm));
+    });
+
+    for (const atomicArea of matchingAtomicAreas) {
+      for (const p of atomicArea.phases) {
+        phaseOrder += 1;
+        const topics: PhaseTopicItem[] = p.atoms.map((atom) => {
+          placedAtomFolders.add(atom.folder);
+          return {
+            key: atom.folder,
+            area: atomicArea.area,
+            subplanId: sp.id,
+            phaseOrder,
+            phaseTitle: p.title,
+            atomOrder: atom.order,
+            title: atom.title,
+            description: atom.concept || `Focused atomic unit on ${atom.title}.`,
+            prerequisites: atom.prerequisites,
+            language: atom.language,
+            generatedAtom: atom,
+          };
+        });
+        phases.push(
+          attachPhaseTelemetry(
+            {
+              key: `gen:${p.folder}`,
+              order: phaseOrder,
+              title: `${atomicArea.area} — ${p.title}`,
+              area: atomicArea.area,
+              topics,
+            },
+            allErrors,
+          ),
+        );
+      }
+    }
+
+    // 2. Partition plan topics cleanly into bounded Phases (grouped by subject + parent unit, max 8 per Phase)
+    const byGroupOrder: string[] = [];
+    const byGroup = new Map<string, typeof relevantTopics>();
+    for (const t of relevantTopics) {
+      const gid = t.group || "general";
+      if (!byGroup.has(gid)) {
+        byGroupOrder.push(gid);
+        byGroup.set(gid, []);
+      }
+      byGroup.get(gid)!.push(t);
+    }
+
+    for (const gid of byGroupOrder) {
+      const gTopics = byGroup.get(gid)!;
+      const gTitle = groupTitles.get(gid) || (gid === "bases" ? "Bases" : sp.area);
+      const lang = inferLanguage(sp.area, gTitle);
+
+      // Sub-group by parent unit number (e.g. 2.1.2, 2.1.3) while preserving original route order
+      const buckets: Array<{ label: string; items: typeof relevantTopics }> = [];
+      for (const t of gTopics) {
+        const matched = byTitle.get(norm(t.title));
+        if (matched && placedAtomFolders.has(matched.folder)) continue;
+
+        const uKey = parentUnitKey(t.title);
+        const last = buckets[buckets.length - 1];
+        if (uKey && last && last.label === uKey && last.items.length < MAX_TOPICS_PER_PHASE) {
+          last.items.push(t);
+        } else if (!uKey && last && last.label === gid && last.items.length < MAX_TOPICS_PER_PHASE) {
+          last.items.push(t);
+        } else {
+          buckets.push({ label: uKey || gid, items: [t] });
+        }
+      }
+
+      // Merge tiny 1-2 item consecutive buckets into clean phases up to MAX_TOPICS_PER_PHASE
+      const merged: Array<{ title: string; items: typeof relevantTopics }> = [];
+      for (const b of buckets) {
+        for (const chunk of chunkList(b.items, MAX_TOPICS_PER_PHASE)) {
+          const prev = merged[merged.length - 1];
+          if (prev && prev.items.length + chunk.length <= MAX_TOPICS_PER_PHASE && chunk.length <= 2) {
+            prev.items.push(...chunk);
+          } else {
+            const firstTitle = cleanTitle(chunk[0]?.title || gTitle);
+            const phaseLabel =
+              buckets.length <= 1
+                ? gTitle
+                : `${gTitle} · ${firstTitle}`;
+            merged.push({ title: phaseLabel, items: [...chunk] });
+          }
+        }
+      }
+
+      for (const m of merged) {
+        phaseOrder += 1;
+        const pOrder = phaseOrder;
+        const topics: PhaseTopicItem[] = m.items.map((t, idx) => {
+          const matched = byTitle.get(norm(t.title));
+          const prevTitles = m.items.slice(Math.max(0, idx - 2), idx).map((x) => x.title);
+          return {
+            key: `${sp.id}::${t.folder}`,
+            area: sp.area,
+            subplanId: sp.id,
+            phaseOrder: pOrder,
+            phaseTitle: m.title,
+            atomOrder: idx + 1,
+            title: t.title,
+            description: matched?.concept || `Atomic concept, worked example, and 100/100 practice for ${cleanTitle(t.title)}.`,
+            prerequisites: prevTitles,
+            language: lang,
+            ...(matched ? { generatedAtom: matched } : {}),
+          };
+        });
+        phases.push(
+          attachPhaseTelemetry(
+            {
+              key: `plan:${sp.id}:${gid}:${pOrder}`,
+              order: pOrder,
+              title: m.title,
+              area: sp.area,
+              topics,
+            },
+            allErrors,
+          ),
+        );
+      }
+    }
+
+    const totalCount = phases.reduce((acc, p) => acc + p.totalCount, 0);
+    const generatedCount = phases.reduce((acc, p) => acc + p.generatedCount, 0);
+    const masteredCount = phases.reduce((acc, p) => acc + p.masteredCount, 0);
+
+    sections.push({
+      id: sp.id,
+      area: navSelection === "atomic:bases" ? `${sp.area} · Bases` : sp.area,
+      objective: sp.objective,
+      phases,
+      generatedCount,
+      masteredCount,
+      totalCount,
+    });
+  }
+
+  return sections;
+}

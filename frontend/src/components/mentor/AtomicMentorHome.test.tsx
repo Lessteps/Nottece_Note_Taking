@@ -171,7 +171,13 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(phases).toHaveLength(2);
     expect(phases[0]!.getAttribute("data-gate")).toBe("unlocked");
     expect(phases[1]!.getAttribute("data-gate")).toBe("locked");
-    expect(host.querySelector('[data-testid="atomic-error-strip"]')!.textContent).toContain("Batch identifier typo");
+    // Per-phase progress bars and per-phase errors/corrections live inside Phase 1 only
+    expect(host.querySelectorAll('[data-testid="atomic-phase-progress"]')).toHaveLength(2);
+    expect(phases[0]!.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("Batch identifier typo");
+    expect(phases[0]!.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("80/100");
+    expect(phases[1]!.querySelector('[data-testid="atomic-phase-telemetry"]')).toBeNull();
+    // Generated cards never show a "Generate" button
+    expect(phases[0]!.textContent).not.toContain("Generate");
 
     const unitButtons = [...host.querySelectorAll('[data-testid="atomic-unit-card"] button')].filter(
       (b) => b.textContent?.includes("Start Lesson") || b.textContent?.includes("Locked"),
@@ -237,12 +243,12 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     const missingCards = [...host.querySelectorAll('[data-testid="atomic-missing-card"]')];
     expect(missingCards).toHaveLength(2);
     expect(host.textContent).toContain("22.1 Software engineering");
-    expect(host.textContent).toContain("Not generated yet");
+    expect(host.textContent).toContain("Not generated");
 
-    // Click single missing topic -> opens prompt modal
-    const firstPromptBtn = missingCards[0]!.querySelectorAll("button")[1] as HTMLButtonElement;
+    // Click single missing topic's Generate button -> opens prompt modal
+    const firstGenerateBtn = [...missingCards[0]!.querySelectorAll("button")].find((b) => b.textContent === "Generate") as HTMLButtonElement;
     await act(async () => {
-      firstPromptBtn.click();
+      firstGenerateBtn.click();
     });
     const ta = host.querySelector('[data-testid="atomic-prompt-textarea"]') as HTMLTextAreaElement;
     expect(ta).not.toBeNull();
@@ -273,5 +279,37 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
 
     act(() => root.unmount());
     host.remove();
+  });
+
+  it("automatically partitions oversized flat groups (>8 topics) into bounded Phases", async () => {
+    const { buildPhasedAtomicAreas, MAX_TOPICS_PER_PHASE } = await import("../../lib/atomicPhases");
+    const bigPlan = {
+      id: "plan-big",
+      name: "Big",
+      start: "2026-10-06",
+      end: "2027-04-05",
+      preconditions: { subjects: ["Programación"] },
+      subplans: [
+        {
+          id: "s-big",
+          area: "Backend",
+          areaId: "backend",
+          groups: [{ id: "lang-python", title: "Python" }],
+          topics: Array.from({ length: 20 }, (_, i) => ({
+            folder: `Programación/2.1 Python/2.1.${i + 1} Topic ${i + 1}`,
+            title: `2.1.${i + 1} Topic ${i + 1}`,
+            group: "lang-python",
+          })),
+          weeks: [],
+        },
+      ],
+    } as unknown as import("../../lib/types").MentorPlan;
+
+    const areas = buildPhasedAtomicAreas(bigPlan, { areas: [], unresolvedErrors: [] }, "atomic:area:s-big");
+    expect(areas).toHaveLength(1);
+    expect(areas[0]!.phases.length).toBeGreaterThanOrEqual(3);
+    for (const p of areas[0]!.phases) {
+      expect(p.topics.length).toBeLessThanOrEqual(MAX_TOPICS_PER_PHASE);
+    }
   });
 });
