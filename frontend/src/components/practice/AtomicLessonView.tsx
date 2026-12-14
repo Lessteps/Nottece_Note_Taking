@@ -456,7 +456,11 @@ export function AtomicLessonView({
                         onChange={setAnswer}
                         language={exData.run_language || exData.code_lang || atom.language || "python"}
                         disabled={busy || Boolean(waiting)}
-                        placeholder="Write your code here and test it locally before submitting for AI grading..."
+                        placeholder={
+                          exData.local_grade
+                            ? "Write your code here and click Check Answer for instant grading..."
+                            : "Write your code here and test it locally before submitting for AI grading..."
+                        }
                         mode={exData.mode.id}
                       />
                     ) : (
@@ -470,24 +474,39 @@ export function AtomicLessonView({
                       />
                     )}
 
-                    {/* Submit actions (AI is called ONLY here for grading/marks) */}
+                    {/* Submit actions: show instant Check Answer when locally gradable; show AI Grade ONLY when AI is required */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busy || Boolean(waiting) || !answer.trim()}
-                        onClick={() => void submitForGrade("")}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Send size={14} aria-hidden /> {busy ? "Grading..." : "Submit for AI Grade"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy || Boolean(waiting) || !answer.trim()}
-                        onClick={() => void submitForGrade("agent")}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Copy size={13} aria-hidden /> Grade via Agent Handoff
-                      </button>
+                      {exData.local_grade ? (
+                        <button
+                          type="button"
+                          data-testid="atomic-check-local-btn"
+                          disabled={busy || !answer.trim()}
+                          onClick={() => void submitForGrade("")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={14} aria-hidden /> {busy ? "Checking..." : "Check Answer"}
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            data-testid="atomic-submit-ai-btn"
+                            disabled={busy || Boolean(waiting) || !answer.trim()}
+                            onClick={() => void submitForGrade("")}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Send size={14} aria-hidden /> {busy ? "Grading..." : "Submit for AI Grade"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy || Boolean(waiting) || !answer.trim()}
+                            onClick={() => void submitForGrade("agent")}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Copy size={13} aria-hidden /> Grade via Agent Handoff
+                          </button>
+                        </>
+                      )}
                     </div>
 
                     {waiting && (

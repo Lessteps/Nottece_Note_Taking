@@ -53,7 +53,7 @@ import { isoDate } from "../../core/practice/reviewSchedule.js";
 import { isVocabularySkill } from "../../lib/englishSkillData.js";
 import { gradeDictation } from "../../core/english/dictationGrade.js";
 import { gradeProjectStructure } from "../../core/practice/projectStructureGrade.js";
-import { gradeExactOutput } from "../../core/practice/exactOutputGrade.js";
+import { gradeCodeByOutput, gradeExactOutput, isLocallyGradable } from "../../core/practice/exactOutputGrade.js";
 import { recordLearning } from "../../core/practice/learningLog.js";
 import { findAncestorTopicManifest } from "../../core/practice/topic.js";
 import { parseTimer } from "../../core/practice/timer.js";
@@ -357,6 +357,7 @@ export function practiceApi(app: AppState) {
         difficulty: ex.difficulty,
         level: ex.level,
         assistance: ex.assistance,
+        local_grade: isLocallyGradable(ex),
         timer: {
           kind: spec.kind,
           seconds: spec.seconds,
@@ -456,6 +457,13 @@ export function practiceApi(app: AppState) {
         const localTrace = gradeExactOutput(ex, ans);
         if (localTrace) {
           return practiceApply(app, p, ex, localTrace, "local", ans, hints, secs, seen);
+        }
+      }
+      // Fixed-output code exercises (`implement`, `cloze`, `debug`): run locally and compare exact stdout (zero AI calls).
+      if (isLocallyGradable(ex)) {
+        const localCode = await gradeCodeByOutput(ex, ans);
+        if (localCode) {
+          return practiceApply(app, p, ex, localCode, "local", ans, hints, secs, seen);
         }
       }
       const messages = practiceMessages(app.root, ex, ans, hints, secs, seen);

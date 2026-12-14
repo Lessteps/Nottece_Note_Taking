@@ -884,11 +884,16 @@ export interface PracticeResult {
   feedback: string;
   next_step: string;
   example: string;
+  /** The score was recalculated from the rubric because the judge's one was missing or incoherent. */
+  autoScored?: boolean;
 }
 
 export interface PracticeAttempt { at: string; score: number; verdict: string; quality: number | null; seconds: number; transport: string }
+export interface PracticeHistoryAttempt extends PracticeAttempt { answer?: string; feedback?: string; next_step?: string; example?: string; errors?: Array<{ category: string; description: string; evidence?: string; fix?: string }>; rubric?: boolean[]; hints_used?: number; solution_seen?: boolean; counted?: boolean; no_count_reason?: string }
+export interface PracticeHistory { title: string; rubric: string[]; attempts: PracticeHistoryAttempt[] }
 
-export interface PracticePending { id: string; answer: string; hints_used: number; seconds: number; solution_seen: boolean }
+
+export interface PracticePending { id: string; answer: string; hints_used: number; seconds: number; solution_seen: boolean; prompt?: string }
 
 export interface PracticeExercise {
   path: string;
@@ -901,6 +906,8 @@ export interface PracticeExercise {
   difficulty: number;
   level: string;
   assistance: "helper" | "nohelp";
+  /** True when the exercise can be graded deterministically locally (no AI call needed). */
+  local_grade?: boolean;
   timer: import("./practiceTimer").TimerSpec;
   statement: string;
   /** English listening: the text the app plays aloud (shown only after grading). */
@@ -929,6 +936,7 @@ export interface PracticeWaiting {
   request_path?: string;
   response_file?: string;
   bridge?: boolean;
+  agent?: boolean;
   prompt?: string;
   url?: string;
   label?: string;

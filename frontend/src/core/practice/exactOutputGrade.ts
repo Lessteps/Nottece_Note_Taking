@@ -1,10 +1,17 @@
 /**
- * Deterministic local grader for fixed-output exercises (e.g. `trace` output prediction).
- * Exact, instant, offline, and zero AI calls — AI is reserved only for open-ended exercises.
+ * Deterministic local grader for fixed-output exercises:
+ * 1. `trace`: compares learner's predicted text directly against expected output.
+ * 2. `implement` / `cloze` / `debug` with fixed expected output: runs learner code locally via `runCode`,
+ *    checks exit_code === 0 and exact stdout match against expected output.
+ * Exact, instant, offline, and zero AI calls — AI is reserved strictly for open-ended exercises.
  */
 
+import { runCode } from "../codeDebugger.js";
 import type { ExerciseNote } from "./exerciseNote.js";
 import type { GradeResult } from "./grading.js";
+
+const CODE_OUTPUT_MODES = new Set(["implement", "cloze", "debug"]);
+const RUNNABLE_DISCIPLINES = new Set(["python", "javascript", "typescript", "node", "bash", "sh"]);
 
 function stripOuterFence(raw: string): string {
   const trimmed = raw.trim();
@@ -21,39 +28,88 @@ function normalizeOutput(raw: string): string {
     .replace(/^\n+|\n+$/g, "");
 }
 
-/**
- * Extracts a deterministic expected output string from an exercise's `solution` or `mastery_signal`.
- * Returns `null` if no unambiguous expected output is present.
- */
-export function extractExpectedOutput(ex: Pick<ExerciseNote, "solution" | "mastery_signal">): string | null {
-  const sources = [ex.solution || "", ex.mastery_signal || ""];
-  for (const src of sources) {
-    const trimmed = src.trim();
-    if (!trimmed) continue;
-    const textFence = trimmed.match(/```(?:text|txt|output|console)?[ \t]*\n([\s\S]*?)```/i);
-    if (textFence && textFence[1] !== undefined) {
-      const norm = normalizeOutput(textFence[1]);
-      if (norm.length > 0) return norm;
-    }
-    // Plain non-fenced solution (no markdown headings)
-    if (!trimmed.includes("```") && !/^#/m.test(trimmed)) {
-      const norm = normalizeOutput(trimmed);
-      if (norm.length > 0) return norm;
-    }
+function extractTextFence(src: string): string | null {
+  const trimmed = (src || "").trim();
+  if (!trimmed) return null;
+  const textFence = trimmed.match(/```(?:text|txt|output|console)[ \t]*\n([\s\S]*?)```/i);
+  if (textFence && textFence[1] !== undefined) {
+    const norm = normalizeOutput(textFence[1]);
+    if (norm.length > 0) return norm;
   }
   return null;
 }
 
 /**
- * Grades a `trace` / fixed-output answer deterministically against the expected output.
- * Returns `null` if the exercise does not have a deterministic expected output (falls back to AI).
+ * Extracts a deterministic expected output string from an exercise.
+ * - For `trace`: checks `solution` and `mastery_signal` (fenced or plain).
+ * - For code modes (`implement`, `cloze`, `debug`): checks `mastery_signal`, `solution`, and `statement` for a ```text block.
  */
-export function gradeExactOutput(ex: Pick<ExerciseNote, "solution" | "mastery_signal" | "rubric">, answer: string): GradeResult | null {
-  const expected = extractExpectedOutput(ex);
-  if (expected === null) return null;
+export function extractExpectedOutput(
+  ex: Pick<ExerciseNote, "solution" | "mastery_signal"> & Partial<Pick<ExerciseNote, "statement" | "mode">>,
+): string | null {
+  const mode = String(ex.mode || "trace").toLowerCase();
 
-  const actual = normalizeOutput(answer);
-  const rubricCount = Math.max(1, ex.rubric?.length ?? 1);
+  if (mode === "trace") {
+    const sources = [ex.solution || "", ex.mastery_signal || ""];
+    for (const src of sources) {
+      const trimmed = src.trim();
+      if (!trimmed) continue;
+      const fenced = trimmed.match(/```(?:text|txt|output|console)?[ \t]*\n([\s\S]*?)```/i);
+      if (fenced && fenced[1] !== undefined) {
+        const norm = normalizeOutput(fenced[1]);
+        if (norm.length > 0) return norm;
+      }
+      if (!trimmed.includes("```") && !/^#/m.test(trimmed)) {
+        const norm = normalizeOutput(trimmed);
+        if (norm.length > 0) return norm;
+      }
+    }
+    return null;
+  }
+
+  // Code modes: require an explicit ```text / ```output / ```console block in mastery_signal, solution, or statement
+  for (const src of [ex.mastery_signal || "", ex.solution || "", ex.statement || ""]) {
+    const found = extractTextFence(src);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+export function extractTestStdin(ex: Pick<ExerciseNote, "frontmatter">): string | null {
+  const raw = ex.frontmatter?.test_stdin ?? ex.frontmatter?.stdin;
+  if (typeof raw === "string") return raw.replace(/\\n/g, "\n");
+  if (Array.isArray(raw)) return raw.map((x) => String(x)).join("\n");
+  return null;
+}
+
+/**
+ * Returns true when an exercise can be graded 100% locally without AI.
+ * Used both by `practice_load` (to hide AI grading buttons) and `practice_grade`.
+ */
+export function isLocallyGradable(ex: ExerciseNote): boolean {
+  if (ex.mode === "ls_dictation" && Boolean((ex.audio_text || "").trim())) return true;
+  if (ex.mode === "project_structure" || (ex.subject === "programming" && ex.mode === "commands")) return true;
+  if (ex.mode === "trace") return extractExpectedOutput(ex) !== null;
+
+  if (ex.subject === "programming" && CODE_OUTPUT_MODES.has(ex.mode)) {
+    const lang = String(ex.code_lang || ex.discipline || "").toLowerCase();
+    if (!RUNNABLE_DISCIPLINES.has(lang)) return false;
+    if (extractExpectedOutput(ex) === null) return false;
+    // Interactive input() exercises require explicit `test_stdin` in frontmatter to grade deterministically
+    const usesInput = /\binput\s*\(/.test(ex.solution || "");
+    if (usesInput && extractTestStdin(ex) === null) return false;
+    return true;
+  }
+  return false;
+}
+
+function buildOutputComparisonResult(
+  expected: string,
+  actualRaw: string,
+  rubricCount: number,
+  kind: "trace" | "code",
+): GradeResult {
+  const actual = normalizeOutput(actualRaw);
 
   if (actual === expected) {
     return {
@@ -61,7 +117,10 @@ export function gradeExactOutput(ex: Pick<ExerciseNote, "solution" | "mastery_si
       verdict: "correct",
       rubric: Array(rubricCount).fill(true),
       errors: [],
-      feedback: "Exact match! Your predicted output matches the expected terminal output line for line (graded locally, no AI needed).",
+      feedback:
+        kind === "code"
+          ? "Exact match (100/100)! Your code ran with exit code 0 and produced the exact expected output."
+          : "Exact match (100/100)! Your predicted output matches the expected terminal output line for line.",
       next_step: "Continue to the next exercise.",
       example: expected,
     };
@@ -94,6 +153,7 @@ export function gradeExactOutput(ex: Pick<ExerciseNote, "solution" | "mastery_si
       ? ` Expected ${expLines.length} line${expLines.length === 1 ? "" : "s"}, got ${actLines.length}.`
       : "";
   const actualLineEvidence = actLines[firstDiffLine - 1] ?? "(missing line)";
+  const expectedLineHint = expLines[firstDiffLine - 1] ?? "(no line expected)";
 
   return {
     score,
@@ -101,15 +161,69 @@ export function gradeExactOutput(ex: Pick<ExerciseNote, "solution" | "mastery_si
     rubric,
     errors: [
       {
-        category: "logical",
+        category: kind === "code" ? "implementation" : "logical",
         anchor: "",
-        description: `Predicted output differs from the expected output starting at line ${firstDiffLine}.${lineCountDiff}`,
+        description: `Output differs from the expected result starting at line ${firstDiffLine}.${lineCountDiff}`,
         evidence: actualLineEvidence,
-        fix: `Re-trace the code top to bottom and check the exact text, spacing, and capitalization on line ${firstDiffLine}.`,
+        fix: `Check exact spelling, spacing, and capitalization on line ${firstDiffLine} (got "${actualLineEvidence}", expected "${expectedLineHint}").`,
       },
     ],
-    feedback: `Not quite yet (${score}/100). Your predicted output differs starting at line ${firstDiffLine}.${lineCountDiff} Check exact spelling, capitalization, and line order without adding extra quotes.`,
-    next_step: `Trace line ${firstDiffLine} of the code again and update your predicted output to reach 100/100.`,
+    feedback: `Not quite yet (${score}/100). Your output differs starting at line ${firstDiffLine}: got "${actualLineEvidence}" instead of "${expectedLineHint}".${lineCountDiff}`,
+    next_step: `Fix line ${firstDiffLine} so your output matches character for character, then check again to reach 100/100.`,
     example: "",
   };
+}
+
+/**
+ * Grades a `trace` / fixed-output answer deterministically against the expected output.
+ */
+export function gradeExactOutput(
+  ex: Pick<ExerciseNote, "solution" | "mastery_signal" | "rubric"> & Partial<Pick<ExerciseNote, "statement" | "mode">>,
+  answer: string,
+): GradeResult | null {
+  const expected = extractExpectedOutput(ex);
+  if (expected === null) return null;
+  return buildOutputComparisonResult(expected, answer, Math.max(1, ex.rubric?.length ?? 1), "trace");
+}
+
+/**
+ * Runs the learner's code locally via `runCode` and compares stdout against the expected output.
+ * Returns `null` if the exercise is not locally gradable (falls back to AI).
+ */
+export async function gradeCodeByOutput(
+  ex: ExerciseNote,
+  code: string,
+  runner: typeof runCode = runCode,
+): Promise<GradeResult | null> {
+  if (!isLocallyGradable(ex) || !CODE_OUTPUT_MODES.has(ex.mode)) return null;
+  const expected = extractExpectedOutput(ex);
+  if (expected === null) return null;
+
+  const lang = String(ex.code_lang || ex.discipline || "python").toLowerCase();
+  const stdin = extractTestStdin(ex) ?? "";
+  const rubricCount = Math.max(1, ex.rubric?.length ?? 1);
+
+  const outcome = await runner(lang, code, { stdin });
+  if (!outcome.ok || (outcome.exit_code ?? 0) !== 0) {
+    const errText = (outcome.stderr || "Code exited with a non-zero status.").trim().slice(0, 320);
+    return {
+      score: 0,
+      verdict: "incorrect",
+      rubric: Array(rubricCount).fill(false),
+      errors: [
+        {
+          category: /SyntaxError|IndentationError/i.test(errText) ? "syntax" : "implementation",
+          anchor: "",
+          description: `Code failed to execute cleanly (exit ${outcome.exit_code ?? 1}): ${errText.split("\n").pop() || errText}`,
+          evidence: errText,
+          fix: "Fix the error reported by the runtime and run your code again until it exits with code 0.",
+        },
+      ],
+      feedback: `Your code raised an error before producing the expected output (exit ${outcome.exit_code ?? 1}): ${errText}`,
+      next_step: "Fix the runtime/syntax error shown above and test locally before checking again.",
+      example: "",
+    };
+  }
+
+  return buildOutputComparisonResult(expected, outcome.stdout || "", rubricCount, "code");
 }
