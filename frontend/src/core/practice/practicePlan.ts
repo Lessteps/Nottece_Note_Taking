@@ -76,6 +76,7 @@ export function buildReevaluationMessages(input: ReevaluationInput): Array<{ rol
     '  "mixed": both weigh about the same (a method that must also be justified), e.g. gcd and lcm.',
     "STEP 2 - skills. Choose ONLY skill ids from the catalogue, and ONLY ones that suit the topic_type: each catalogue line says which types it suits. A skill that does not suit the type must NOT be chosen (for example `drill`, quick calculation, is never right for a theoretical topic).",
     "Prefer 3-6 skills that really serve THIS topic over covering the catalogue. For each give how many exercises at difficulty 1 (basic), 2 (intermediate) and 3 (advanced); 0 where a level makes no sense or is not allowed. Typical totals per skill: 3-10; central skills get more.",
+    "STRICT SCOPE RULE: Never choose a skill or difficulty level (2 or 3) that would force exercises to introduce functions, operators, data structures, or control flow belonging to later topics (e.g., never use input() or variables in a Getting Started topic, never use lists or == before they are taught, never use if/else before Control Flow). If a topic's own scope only supports basic exercises, set difficulty 2 and 3 to 0 rather than leaking future concepts.",
     "Answer with ONE JSON object and nothing else:",
     '{"topic_type":"theoretical|procedural|mixed","skills":[{"skill":"<id>","difficulties":{"1":n,"2":n,"3":n},"why":"<one short sentence in Spanish>"}],"summary":"<one sentence in Spanish>"}',
     ...(input.archetype ? ["", `${archetypePromptBlock(input.archetype, input.taughtBefore ?? [])}\nPreferred skills for this archetype: ${ARCHETYPE_SKILLS[input.archetype].join(", ") || "the area's code skills"}.`] : []),
@@ -312,7 +313,7 @@ export function planCount(plan: PracticePlan | null, skill: string, difficulty: 
 const STAR_HEAD = ["★ Fácil", "★★ Media", "★★★ Difícil"];
 
 /** The markdown block that goes into the `.practica.md`. */
-export function renderPlanSection(plan: PracticePlan, labels: Record<string, string> = {}): string {
+export function renderPlanSection(plan: PracticePlan, labels: Record<string, string> = {}, eol: "\n" | "\r\n" = "\n"): string {
   const cell = (n: number) => (n > 0 ? String(n) : "—");
   const rows = plan.skills.map(
     (s) =>
@@ -331,7 +332,7 @@ export function renderPlanSection(plan: PracticePlan, labels: Record<string, str
     PLAN_END,
   ]
     .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
-    .join("\n");
+    .join(eol);
 }
 
 /** Reads the plan back out of a `.practica.md`; null when it has none or it is corrupt. */
@@ -368,16 +369,18 @@ export function setFrontmatterKey(text: string, key: string, value: string): str
  * Everything else in the file is left byte for byte.
  */
 export function applyPlanToPractica(text: string, plan: PracticePlan, labels: Record<string, string> = {}): string {
+  // The section must use the file's own ending: joining it with "\n" into a CRLF note
+  // produced mixed endings and CodeMirror then merged the lines after the lone LF.
+  const eol: "\n" | "\r\n" = text.includes("\r\n") ? "\r\n" : "\n";
   let out = setFrontmatterKey(text, "skills", `[${plan.skills.map((s) => s.skill).join(", ")}]`);
   // The competency matrix reads this line: rows are these skills, cells these counts.
   out = setFrontmatterKey(out, "plan", `"${planToString(plan)}"`);
   if (plan.topicType) out = setFrontmatterKey(out, "topic_type", plan.topicType);
   if (plan.branch) out = setFrontmatterKey(out, "branch", plan.branch);
-  const section = renderPlanSection(plan, labels);
+  const section = renderPlanSection(plan, labels, eol);
   const a = out.indexOf(PLAN_START);
   const b = out.indexOf(PLAN_END);
   if (a >= 0 && b > a) return out.slice(0, a) + section + out.slice(b + PLAN_END.length);
-  const eol = out.includes("\r\n") ? "\r\n" : "\n";
   return out.replace(/\s*$/, "") + eol + eol + section + eol;
 }
 
