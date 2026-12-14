@@ -731,7 +731,7 @@ export function AtomicMentorHome({
                         const isSelected = selectedEntry?.topic.key === t.key;
                         const showDetailsBesideNode = isSelected || showAllLabels;
                         const checked = Boolean(selectedMissing[t.key]);
-                        const numLabel = String(t.atomOrder).padStart(2, "0");
+                        const numLabel = String(t.sequenceNumber);
                         const offsetX = nodeOffsetPx(idx, showAllLabels);
 
                         return (
@@ -837,7 +837,7 @@ export function AtomicMentorHome({
                                         ) : (
                                           <p>
                                             <span className="font-semibold text-text">What you will learn: </span>
-                                            1 micro-concept, 1 runnable example, and 2–3 exercises gated at 100/100
+                                            1 micro-concept, 1 runnable example, and 4–6 exercises gated at 100/100
                                             {t.prerequisites.length > 0 ? ` · Prereqs: ${t.prerequisites.join(", ")}` : ""}.
                                           </p>
                                         )}

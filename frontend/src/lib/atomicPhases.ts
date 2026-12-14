@@ -18,6 +18,8 @@ export interface PhaseTopicItem {
   phaseOrder: number;
   phaseTitle: string;
   atomOrder: number;
+  /** Continuous 1-based position across the active path/area (1, 2, 3, ..., 10, ...) without resetting per phase. */
+  sequenceNumber: number;
   title: string;
   description: string;
   prerequisites: string[];
@@ -214,6 +216,7 @@ export function buildPhasedAtomicAreas(
               phaseOrder: p.order,
               phaseTitle: p.title,
               atomOrder: atom.order,
+              sequenceNumber: 0,
               title: atom.title,
               description: atom.concept || `Focused atomic unit on ${atom.title}.`,
               prerequisites: atom.prerequisites,
@@ -224,11 +227,16 @@ export function buildPhasedAtomicAreas(
           allErrors,
         ),
       );
+      let seq = 0;
+      const numberedPhases = phases.map((p) => ({
+        ...p,
+        topics: p.topics.map((t) => ({ ...t, sequenceNumber: ++seq })),
+      }));
       return {
         id: a.area,
         area: a.area,
         tracks: [{ id: norm(a.area) || "general", title: a.area, masteredCount: a.masteredAtoms, totalCount: a.totalAtoms }],
-        phases,
+        phases: numberedPhases,
         generatedCount: a.totalAtoms,
         masteredCount: a.masteredAtoms,
         totalCount: a.totalAtoms,
@@ -343,6 +351,7 @@ export function buildPhasedAtomicAreas(
             phaseOrder,
             phaseTitle: p.title,
             atomOrder: atom.order,
+            sequenceNumber: 0,
             title: atom.title,
             description: atom.concept || `Focused atomic unit on ${atom.title}.`,
             prerequisites: atom.prerequisites,
@@ -441,6 +450,7 @@ export function buildPhasedAtomicAreas(
             phaseOrder: pOrder,
             phaseTitle: m.title,
             atomOrder: idx + 1,
+            sequenceNumber: 0,
             title: t.title,
             description: matched?.concept || `Atomic concept, worked example, and 100/100 practice for ${cleanTitle(t.title)}.`,
             prerequisites: prevTitles,
@@ -483,12 +493,18 @@ export function buildPhasedAtomicAreas(
     }
     const tracks = [...trackMap.values()];
 
-    // Filter to the selected Single Path if `atomic:track:<spId>:<trackId>` is active, renumbering phases cleanly 1..N
-    const visiblePhases = selectedTrackId
+    // Filter to the selected Single Path if `atomic:track:<spId>:<trackId>` is active,
+    // renumbering phases 1..N and assigning continuous 1..M sequence numbers across all phases
+    let seq = 0;
+    const visiblePhases = (selectedTrackId
       ? allPhases
           .filter((p) => p.trackId === selectedTrackId)
           .map((p, idx) => ({ ...p, order: idx + 1 }))
-      : allPhases;
+      : allPhases
+    ).map((p) => ({
+      ...p,
+      topics: p.topics.map((t) => ({ ...t, sequenceNumber: ++seq })),
+    }));
 
     const totalCount = visiblePhases.reduce((acc, p) => acc + p.totalCount, 0);
     const generatedCount = visiblePhases.reduce((acc, p) => acc + p.generatedCount, 0);

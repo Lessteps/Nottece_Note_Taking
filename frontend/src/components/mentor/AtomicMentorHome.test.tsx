@@ -193,9 +193,11 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(phases[0]!.getAttribute("data-gate")).toBe("unlocked");
     expect(phases[1]!.getAttribute("data-gate")).toBe("locked");
 
-    // Circular map nodes exist, and labels are hidden by default until toggled
+    // Circular map nodes exist with continuous numbering across phases (1, 2 — never resetting to 1 on Phase 2)
     const mapNodes = [...host.querySelectorAll('[data-testid="atomic-map-node"]')] as HTMLButtonElement[];
     expect(mapNodes).toHaveLength(2);
+    expect(mapNodes[0]!.textContent).toBe("1");
+    expect(mapNodes[1]!.textContent).toBe("2");
     expect(host.querySelectorAll('[data-testid="atomic-node-label"]')).toHaveLength(0);
 
     // Zero-count "Completed (100/100)" filter pill is hidden when 0 topics are completed
