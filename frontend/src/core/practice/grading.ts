@@ -127,6 +127,13 @@ function _systemMessage(ex: ExerciseNote): string {
     }
   }
 
+  if (ex.frontmatter.learning_system === "atomic") {
+    lines.push(
+      "ATOMIC LEARNING MODE (strict 100/100 mastery gate): This exercise belongs to a single-concept Atomic Learning unit. " +
+        "Award 100 ONLY when EVERY rubric criterion is clearly true with exact output/behaviour. " +
+        "If any criterion fails, score strictly below 100, name the exact blocking concept in English, and record structured errors so NoteVault logs them in the learner's error tracker.",
+    );
+  }
   if (ex.frontmatter.chapter) {
     lines.push(`Current chapter (mandatory focus): ${ex.frontmatter.chapter}`);
   }

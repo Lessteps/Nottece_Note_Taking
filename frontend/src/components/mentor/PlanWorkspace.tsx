@@ -2,6 +2,7 @@
 // La barra NO guarda estado propio: escribe las mismas claves de `navState` que ya leían `PlanView`, la Agenda y `PlanRun`
 // (`mentor.planTab.<id>`, `mentor.planSection.<id>`, `mentor.agendaView.<id>`, `mentor.agendaArea.<id>`, `mentor.runTab.<id>`), así que los enlaces profundos siguen valiendo.
 
+import { Layers, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { clampToPlan } from "../../lib/planSchedule";
 import { dayBases, deliverablesDefined } from "../../lib/planTopicsByArea";
@@ -9,7 +10,8 @@ import { useLearningSystem } from "../../store/learningSystem";
 import { useMentor } from "../../store/mentor";
 import { AtomicMentorHome } from "./AtomicMentorHome";
 import { usePersistedNav } from "../../store/navState";
-import { liveDoneOf, scheduleOf } from "./agendaKit";
+import { focusColour, liveDoneOf, scheduleOf } from "./agendaKit";
+import type { SidebarItem } from "../ModuleSidebar";
 import { useReviewItems } from "./AreaWork";
 import { MentorSidebar } from "./MentorSidebar";
 import {
@@ -28,6 +30,7 @@ export function PlanWorkspace({ planId }: { planId: string }) {
   const [searchQuery, setSearchQuery] = useState("");
   const learningSystem = useLearningSystem((s) => s.system);
   const setLearningSystem = useLearningSystem((s) => s.setSystem);
+  const [atomicNavId, setAtomicNavId] = useState<string>("atomic:all");
   const source = usePlanData(planId);
   const plan = source.data?.plan ?? null;
   const [mode, setMode] = useMentorMode(modeSubject(useMentor((s) => s.plans.find((p) => p.id === planId)), plan), planId);
@@ -59,16 +62,50 @@ export function PlanWorkspace({ planId }: { planId: string }) {
     return { hints, basesToday };
   }, [plan, running, derived, today, reviews.data]);
   const isAtomic = learningSystem === "atomic";
+  const atomicSidebarItems = useMemo<SidebarItem[]>(() => {
+    if (!plan) return [];
+    const list: SidebarItem[] = [
+      { id: "atomic:all", label: "All Areas", icon: <Sparkles />, hint: `${plan.subplans.length} areas` },
+    ];
+    for (const sp of plan.subplans) {
+      list.push({
+        id: `atomic:area:${sp.id}`,
+        label: sp.area,
+        icon: <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: focusColour(sp.areaId || sp.id) ?? "currentColor" }} />,
+        hint: `${sp.topics.length} topics`,
+      });
+    }
+    const hasBases = plan.subplans.some((sp) => sp.topics.some((t) => t.group === "bases"));
+    if (hasBases) {
+      const basesCount = plan.subplans.reduce((acc, sp) => acc + sp.topics.filter((t) => t.group === "bases").length, 0);
+      list.push({ id: "atomic:bases", label: "Bases", icon: <Layers />, hint: `${basesCount} topics` });
+    }
+    return list;
+  }, [plan]);
+
   const items = useMemo(
-    () => (!plan ? [] : mode === "planeacion" ? planeacionItems(plan, pending, runOpts?.hints) : ejecucionItems(plan, { ...runOpts, hideAreaRouteViews: isAtomic })),
-    [plan, mode, pending, runOpts, isAtomic],
+    () =>
+      !plan
+        ? []
+        : isAtomic
+          ? atomicSidebarItems
+          : mode === "planeacion"
+            ? planeacionItems(plan, pending, runOpts?.hints)
+            : ejecucionItems(plan, runOpts),
+    [plan, mode, pending, runOpts, isAtomic, atomicSidebarItems],
   );
   const active = !plan
     ? ""
-    : mode === "planeacion"
-      ? activePlaneacionId(tab, section, agendaArea, plan.subplans.map((x) => x.id), !!plan.programmingPractice)
-      : `${RUN_NAV_PREFIX}${(ejecucionLinks(plan, runOpts).some((l) => l.tab === runTab) || plan.subplans.some((s) => runTab === runAreaInteractiveTab(s.id) || runTab === runAreaInformativeTab(s.id))) ? runTab : RUN_TAB_GENERAL}`;
+    : isAtomic
+      ? atomicNavId
+      : mode === "planeacion"
+        ? activePlaneacionId(tab, section, agendaArea, plan.subplans.map((x) => x.id), !!plan.programmingPractice)
+        : `${RUN_NAV_PREFIX}${(ejecucionLinks(plan, runOpts).some((l) => l.tab === runTab) || plan.subplans.some((s) => runTab === runAreaInteractiveTab(s.id) || runTab === runAreaInformativeTab(s.id))) ? runTab : RUN_TAB_GENERAL}`;
   const onSelect = (id: string): void => {
+    if (isAtomic) {
+      setAtomicNavId(id);
+      return;
+    }
     if (id === `${PLAN_NAV_PREFIX}${PAGE_ADD_AREA}`) {
       setAddAreaOpen(true);
       return;
@@ -112,6 +149,7 @@ export function PlanWorkspace({ planId }: { planId: string }) {
         onSelect={onSelect}
         mode={mode}
         onMode={setMode}
+        hideModeSwitch={isAtomic}
         currentPlanId={planId}
         topSlot={plan ? <PlanSidebarSearchInput query={searchQuery} onChange={setSearchQuery} onEnter={handleSearchEnter} /> : undefined}
         navOverride={
@@ -158,7 +196,12 @@ export function PlanWorkspace({ planId }: { planId: string }) {
           </div>
         </div>
         {learningSystem === "atomic" ? (
-          <AtomicMentorHome space={plan?.preconditions?.subjects?.[0] || "Programación"} />
+          <AtomicMentorHome
+            space={plan?.preconditions?.subjects?.[0] || "Programación"}
+            plan={plan}
+            navSelection={atomicNavId}
+            onSelectNav={setAtomicNavId}
+          />
         ) : (
           <PlanView planId={planId} source={source} />
         )}

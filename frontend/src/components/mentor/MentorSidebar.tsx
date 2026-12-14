@@ -9,7 +9,7 @@ import { MentorModeSwitch } from "./MentorModeSwitch";
 import { MentorPlanSelector } from "./MentorPlanSelector";
 import { AREAS_VIEW, type MentorMode } from "./mentorNav";
 
-export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPlanId, currentBuildId, areasActive, topSlot, navOverride }: {
+export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPlanId, currentBuildId, areasActive, topSlot, navOverride, hideModeSwitch }: {
   items: SidebarItem[];
   active: string;
   onSelect: (id: string) => void;
@@ -21,6 +21,8 @@ export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPl
   areasActive?: boolean;
   topSlot?: ReactNode;
   navOverride?: ReactNode;
+  /** Hide Planeación | Ejecución toggle (used in unified Atomic Learning mode). */
+  hideModeSwitch?: boolean;
 }) {
   return (
     <ModuleSidebar
@@ -32,7 +34,7 @@ export function MentorSidebar({ items, active, onSelect, mode, onMode, currentPl
       navOverride={navOverride}
       footer={
         <div className="flex flex-none flex-col gap-1.5 border-t border-line p-2">
-          <MentorModeSwitch mode={mode} onChange={onMode} />
+          {!hideModeSwitch && <MentorModeSwitch mode={mode} onChange={onMode} />}
           <MentorPlanSelector {...(currentPlanId ? { currentPlanId } : {})} {...(currentBuildId ? { currentBuildId } : {})} />
           <button
             type="button"

@@ -202,4 +202,76 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     act(() => root.unmount());
     host.remove();
   });
+
+  it("shows all plan areas and ungenerated topics, and opens single and batch generation prompts", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+
+    const mockPlan = {
+      id: "plan-1",
+      name: "Full Stack",
+      start: "2026-10-06",
+      end: "2027-04-05",
+      preconditions: { subjects: ["Programación"] },
+      subplans: [
+        {
+          id: "s-se",
+          area: "Software Engineering",
+          areaId: "software-engineering",
+          objective: "Requirements and design",
+          groups: [{ id: "foundation", title: "Foundations" }],
+          topics: [
+            { folder: "Programación/22 Software Engineering/22.1 Software engineering", title: "22.1 Software engineering", group: "foundation" },
+            { folder: "Programación/22 Software Engineering/22.2 Software requirements", title: "22.2 Software requirements", group: "foundation" },
+          ],
+          weeks: [],
+        },
+      ],
+    } as unknown as import("../../lib/types").MentorPlan;
+
+    await act(async () => {
+      root.render(<AtomicMentorHome space="Programación" plan={mockPlan} navSelection="atomic:area:s-se" />);
+    });
+
+    const missingCards = [...host.querySelectorAll('[data-testid="atomic-missing-card"]')];
+    expect(missingCards).toHaveLength(2);
+    expect(host.textContent).toContain("22.1 Software engineering");
+    expect(host.textContent).toContain("Not generated yet");
+
+    // Click single missing topic -> opens prompt modal
+    const firstPromptBtn = missingCards[0]!.querySelectorAll("button")[1] as HTMLButtonElement;
+    await act(async () => {
+      firstPromptBtn.click();
+    });
+    const ta = host.querySelector('[data-testid="atomic-prompt-textarea"]') as HTMLTextAreaElement;
+    expect(ta).not.toBeNull();
+    expect(ta.value).toContain("22.1 Software engineering");
+    expect(ta.value).toContain("atomic_practice_skill");
+
+    // Close modal, multi-select both missing topics -> open batch prompt
+    const closeBtn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Close") as HTMLButtonElement;
+    await act(async () => {
+      closeBtn.click();
+    });
+
+    const selectAllBtn = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Select 2 missing")) as HTMLButtonElement;
+    await act(async () => {
+      selectAllBtn.click();
+    });
+
+    const batchBar = host.querySelector('[data-testid="atomic-batch-bar"]')!;
+    expect(batchBar.textContent).toContain("2 missing topics selected");
+    const batchBtn = [...batchBar.querySelectorAll("button")].find((b) => b.textContent?.includes("Generate Batch Prompt (2)")) as HTMLButtonElement;
+    await act(async () => {
+      batchBtn.click();
+    });
+
+    const batchTa = host.querySelector('[data-testid="atomic-prompt-textarea"]') as HTMLTextAreaElement;
+    expect(batchTa.value).toContain("22.1 Software engineering");
+    expect(batchTa.value).toContain("22.2 Software requirements");
+
+    act(() => root.unmount());
+    host.remove();
+  });
 });
