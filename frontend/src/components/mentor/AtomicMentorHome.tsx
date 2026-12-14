@@ -765,7 +765,7 @@ export function AtomicMentorHome({
 
                                 <div
                                   className={cn(
-                                    "flex items-center justify-center rounded-full p-1.5 transition-all",
+                                    "flex h-[82px] w-[82px] items-center justify-center rounded-full transition-all",
                                     status === "in_progress"
                                       ? "ring-4 ring-accent/35"
                                       : isSelected
@@ -782,14 +782,14 @@ export function AtomicMentorHome({
                                     aria-pressed={isSelected}
                                     onClick={() => setSelectedTopicKey(t.key)}
                                     className={cn(
-                                      "relative flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold transition-all focus:outline-none active:translate-y-1",
+                                      "relative -translate-y-[2.5px] flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold transition-all focus:outline-none active:translate-y-[1px]",
                                       status === "mastered"
-                                        ? "bg-mint text-white shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-mint)_65%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_65%,black)]"
+                                        ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
                                         : status === "in_progress"
-                                          ? "bg-accent text-white shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-accent)_65%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_65%,black)]"
+                                          ? "bg-accent text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)]"
                                           : status === "locked"
-                                            ? "bg-panel text-faint border border-line-strong shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-line-strong)_80%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_80%,black)]"
-                                            : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_6px_0_0_color-mix(in_srgb,var(--color-line-strong)_75%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_75%,black)]",
+                                            ? "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]"
+                                            : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]",
                                     )}
                                   >
                                     <span>{status === "mastered" ? "100" : numLabel}</span>
