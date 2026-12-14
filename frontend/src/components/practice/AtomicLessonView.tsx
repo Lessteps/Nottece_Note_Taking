@@ -77,6 +77,14 @@ export function AtomicLessonView({
     return map;
   });
   const startedAt = useRef<number>(Date.now());
+  const editorAnchorRef = useRef<HTMLDivElement>(null);
+
+  const retryExercise = () => {
+    setGraded(null);
+    setStatusMsg("");
+    startedAt.current = Date.now();
+    editorAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const currentStep = steps[stepIdx] ?? steps[0]!;
   const activeExMeta = currentStep.kind === "exercise" ? atom.exercises[currentStep.index] : undefined;
@@ -434,6 +442,7 @@ export function AtomicLessonView({
                     )}
 
                     {/* Answer input */}
+                    <div ref={editorAnchorRef} />
                     {isQuiz ? (
                       <ConceptQuizPanel
                         statement={exData.statement}
@@ -533,10 +542,7 @@ export function AtomicLessonView({
                         result={graded.result}
                         quality={graded.quality}
                         rubric={exData.rubric}
-                        onRetry={() => {
-                          setGraded(null);
-                          startedAt.current = Date.now();
-                        }}
+                        onRetry={retryExercise}
                         banner={
                           graded.result.score < ATOMIC_MASTERY_SCORE ? (
                             <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[12.5px] font-semibold text-warn">
@@ -599,31 +605,42 @@ export function AtomicLessonView({
           <ArrowLeft size={14} aria-hidden /> Previous
         </button>
 
-        {!isLastStep ? (
-          <button
-            type="button"
-            disabled={!canAdvance}
-            title={!canAdvance ? "Achieve 100/100 on this exercise to unlock the next step" : undefined}
-            onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {currentStep.kind === "concept"
-              ? "Continue to Example"
-              : currentStep.kind === "example"
-                ? "Start Practice"
-                : "Next Exercise"}{" "}
-            <ArrowRight size={14} aria-hidden />
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!allExercisesMastered}
-            onClick={onNextAtom ?? onBack}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-mint px-4 py-2 text-[13px] font-bold text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {allExercisesMastered ? (onNextAtom ? "Continue to Next Atom" : "Finish Atom") : "100/100 Required to Finish"}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {currentStep.kind === "exercise" && graded && (
+            <button
+              type="button"
+              onClick={retryExercise}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-accent/50 bg-accent-soft px-3.5 py-2 text-[13px] font-semibold text-accent-text hover:bg-accent hover:text-white transition-colors"
+            >
+              {graded.result.score < ATOMIC_MASTERY_SCORE ? "Fix & Try Again" : "Repeat Exercise"}
+            </button>
+          )}
+          {!isLastStep ? (
+            <button
+              type="button"
+              disabled={!canAdvance}
+              title={!canAdvance ? "Achieve 100/100 on this exercise to unlock the next step" : undefined}
+              onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {currentStep.kind === "concept"
+                ? "Continue to Example"
+                : currentStep.kind === "example"
+                  ? "Start Practice"
+                  : "Next Exercise"}{" "}
+              <ArrowRight size={14} aria-hidden />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!allExercisesMastered}
+              onClick={onNextAtom ?? onBack}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-mint px-4 py-2 text-[13px] font-bold text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {allExercisesMastered ? (onNextAtom ? "Continue to Next Atom" : "Finish Atom") : "100/100 Required to Finish"}
+            </button>
+          )}
+        </div>
       </footer>
     </div>
   );
