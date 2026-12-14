@@ -202,18 +202,23 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     const filterTabTexts = [...host.querySelectorAll('[role="tab"]')].map((el) => el.textContent || "");
     expect(filterTabTexts.some((t) => t.includes("Completed (100/100)"))).toBe(false);
 
-    // Right panel has BOTH progress bars (overall area + active phase), inspector, and Phase 1 errors/corrections
+    // Right panel has BOTH progress bars (overall area + active phase) and Phase 1 errors/corrections — NO node inspector box
     const rightPanel = host.querySelector('[data-testid="atomic-right-panel"]')!;
     expect(rightPanel.querySelector('[data-testid="atomic-area-progress"]')).not.toBeNull();
     expect(rightPanel.querySelector('[data-testid="atomic-phase-progress"]')).not.toBeNull();
-    expect(rightPanel.querySelector('[data-testid="atomic-node-inspector"]')!.textContent).toContain("Single print() call");
-    expect(rightPanel.querySelector('[data-testid="atomic-inspector-learn"]')!.textContent).toContain("Use print() to output one line.");
+    expect(rightPanel.querySelector('[data-testid="atomic-node-inspector"]')).toBeNull();
     expect(rightPanel.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("Batch identifier typo");
     expect(rightPanel.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("80/100");
-    // Generated node inspector never shows a "Generate" button
-    expect(rightPanel.querySelector('[data-testid="atomic-node-inspector"]')!.textContent).not.toContain("Generate");
 
-    // Toggle "Show All Labels" in right nav bar -> reveals all titles & descriptions on the map
+    // Selected node's Title, Description, What you will learn, and Start Lesson appear directly to the RIGHT of the circular node on the map
+    const inlineDetails = host.querySelector('[data-testid="atomic-node-inline-details"]')!;
+    expect(inlineDetails).not.toBeNull();
+    expect(inlineDetails.textContent).toContain("Single print() call");
+    expect(inlineDetails.textContent).toContain("Use print() to output one line.");
+    expect(inlineDetails.querySelector('[data-testid="atomic-inspector-learn"]')!.textContent).toContain("Print startup log");
+    expect(inlineDetails.textContent).not.toContain("Generate");
+
+    // Toggle "Show All Labels" in right nav bar -> reveals all titles & descriptions beside every circle on the map
     const toggleBtn = rightPanel.querySelector('[data-testid="atomic-toggle-labels"]') as HTMLButtonElement;
     await act(async () => {
       toggleBtn.click();
@@ -223,22 +228,21 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(labels[0]!.textContent).toContain("Single print() call");
     expect(labels[1]!.textContent).toContain("Storing text in variables");
 
-    // Clicking Node 2 updates the right inspector (NO popup) and switches Phase telemetry to Phase 2 (which has no errors)
+    // Clicking Node 2 moves the inline inspector to Node 2 (right beside Node 2) and switches Phase telemetry to Phase 2 (no errors)
     await act(async () => {
       mapNodes[1]!.click();
     });
-    expect(rightPanel.querySelector('[data-testid="atomic-node-inspector"]')!.textContent).toContain("Storing text in variables");
     expect(rightPanel.querySelector('[data-testid="atomic-phase-telemetry"]')).toBeNull();
-    const lockedStartBtn = [...rightPanel.querySelectorAll('[data-testid="atomic-node-inspector"] button')].find(
+    const lockedStartBtn = [...host.querySelectorAll('[data-testid="atomic-node-inspector"] button')].find(
       (b) => b.textContent?.includes("Locked"),
     ) as HTMLButtonElement;
     expect(lockedStartBtn.disabled).toBe(true);
 
-    // Click Node 1 back and launch Concept -> Example -> Practice flow from the right inspector
+    // Click Node 1 back and launch Concept -> Example -> Practice flow from the inline button beside Node 1
     await act(async () => {
       mapNodes[0]!.click();
     });
-    const startBtn = [...rightPanel.querySelectorAll('[data-testid="atomic-node-inspector"] button')].find(
+    const startBtn = [...host.querySelectorAll('[data-testid="atomic-node-inspector"] button')].find(
       (b) => b.textContent?.includes("Start Lesson"),
     ) as HTMLButtonElement;
     expect(startBtn.disabled).toBe(false);
@@ -299,12 +303,12 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
 
     const missingCards = [...host.querySelectorAll('[data-testid="atomic-missing-card"]')];
     expect(missingCards).toHaveLength(2);
-    const inspector = host.querySelector('[data-testid="atomic-node-inspector"]')!;
-    expect(inspector.textContent).toContain("22.1 Software engineering");
-    expect(inspector.textContent).toContain("Not Generated");
+    const inlineDetails = host.querySelector('[data-testid="atomic-node-inline-details"]')!;
+    expect(inlineDetails.textContent).toContain("22.1 Software engineering");
+    expect(inlineDetails.textContent).toContain("Not Generated");
 
-    // Click single missing topic's Generate button in the right inspector -> opens prompt modal fallback
-    const firstGenerateBtn = [...inspector.querySelectorAll("button")].find((b) => b.textContent === "Generate") as HTMLButtonElement;
+    // Click single missing topic's Generate button inline beside the circle -> opens prompt modal fallback
+    const firstGenerateBtn = [...inlineDetails.querySelectorAll("button")].find((b) => b.textContent === "Generate") as HTMLButtonElement;
     await act(async () => {
       firstGenerateBtn.click();
     });
@@ -468,7 +472,7 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     await act(async () => {
       apisBtn.click();
     });
-    expect(host.querySelector('[data-testid="atomic-node-inspector"]')!.textContent).toContain("4.1.1 HTTP Basics");
+    expect(host.querySelector('[data-testid="atomic-node-inline-details"]')!.textContent).toContain("4.1.1 HTTP Basics");
     expect(host.textContent).not.toContain("First Output");
 
     // Click "Main Path (All)" -> returns to full Backend main path
