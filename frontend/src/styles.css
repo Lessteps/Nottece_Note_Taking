@@ -630,6 +630,51 @@ body {
   color: #d4d4d4;
 }
 
+/* Light-mode Code Editor Highlight Palette (VS Code Light+ inspired) */
+[data-theme="light"] .nv-code-highlight {
+  color: var(--nv-text);
+}
+[data-theme="light"] .nv-code-highlight .hljs-keyword,
+[data-theme="light"] .nv-code-highlight .hljs-selector-tag {
+  color: #7c3aed;
+  font-weight: 600;
+}
+[data-theme="light"] .nv-code-highlight .hljs-built_in,
+[data-theme="light"] .nv-code-highlight .hljs-type,
+[data-theme="light"] .nv-code-highlight .hljs-title.class_ {
+  color: #0f766e;
+}
+[data-theme="light"] .nv-code-highlight .hljs-function .hljs-title,
+[data-theme="light"] .nv-code-highlight .hljs-title.function_ {
+  color: #1d4ed8;
+}
+[data-theme="light"] .nv-code-highlight .hljs-string,
+[data-theme="light"] .nv-code-highlight .hljs-attr,
+[data-theme="light"] .nv-code-highlight .hljs-template-tag {
+  color: #a31515;
+}
+[data-theme="light"] .nv-code-highlight .hljs-number,
+[data-theme="light"] .nv-code-highlight .hljs-literal {
+  color: #098658;
+}
+[data-theme="light"] .nv-code-highlight .hljs-comment,
+[data-theme="light"] .nv-code-highlight .hljs-quote {
+  color: #6b7280;
+  font-style: italic;
+}
+[data-theme="light"] .nv-code-highlight .hljs-variable,
+[data-theme="light"] .nv-code-highlight .hljs-params {
+  color: #001080;
+}
+[data-theme="light"] .nv-code-highlight .hljs-meta,
+[data-theme="light"] .nv-code-highlight .hljs-decorator {
+  color: #9a3412;
+}
+[data-theme="light"] .nv-code-highlight .hljs-punctuation,
+[data-theme="light"] .nv-code-highlight .hljs-operator {
+  color: var(--nv-text);
+}
+
 /* Tables. */
 .nv-prose table {
   width: 100%;
