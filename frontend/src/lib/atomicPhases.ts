@@ -249,9 +249,20 @@ export function buildPhasedAtomicAreas(
     selectedSubplanId = navSelection.slice("atomic:area:".length);
   }
 
+  const basesGroupIdsOf = (sp: MentorPlan["subplans"][number]): Set<string> => {
+    const ids = new Set<string>(["bases"]);
+    for (const g of sp.groups ?? []) {
+      if (g.kind === "bases") ids.add(g.id);
+    }
+    return ids;
+  };
+
   const subplans: MentorPlan["subplans"] =
     navSelection === "atomic:bases"
-      ? plan.subplans.filter((sp) => sp.topics.some((t) => t.group === "bases"))
+      ? plan.subplans.filter((sp) => {
+          const bIds = basesGroupIdsOf(sp);
+          return sp.topics.some((t) => Boolean(t.group && bIds.has(t.group)));
+        })
       : selectedSubplanId
         ? plan.subplans.filter((sp) => sp.id === selectedSubplanId)
         : plan.subplans;
@@ -259,29 +270,40 @@ export function buildPhasedAtomicAreas(
   const sections: AtomicAreaSection[] = [];
 
   for (const sp of subplans) {
+    const bIds = basesGroupIdsOf(sp);
     const relevantTopics =
       navSelection === "atomic:bases"
-        ? sp.topics.filter((t) => t.group === "bases")
-        : sp.topics;
+        ? sp.topics.filter((t) => Boolean(t.group && bIds.has(t.group)))
+        : sp.topics.filter((t) => !t.group || !bIds.has(t.group));
+
+    const orderedGroups = [...(sp.groups ?? [])]
+      .filter((g) => (navSelection === "atomic:bases" ? g.kind === "bases" : g.kind !== "bases"))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
     const groupTitles = new Map<string, string>();
-    for (const g of sp.groups ?? []) groupTitles.set(g.id, g.title);
+    for (const g of orderedGroups) groupTitles.set(g.id, g.title);
 
     const allPhases: AtomicPhaseGroup[] = [];
     const placedAtomFolders = new Set<string>();
     let phaseOrder = 0;
 
-    // Group plan topics first so we know every track/group in this area
+    // Group plan topics in the exact order defined by sp.groups (matching Canvas mode's groupTabsOf)
     const byGroupOrder: string[] = [];
     const byGroup = new Map<string, typeof relevantTopics>();
+    for (const g of orderedGroups) {
+      byGroupOrder.push(g.id);
+      byGroup.set(g.id, []);
+    }
     for (const t of relevantTopics) {
-      const gid = t.group || "general";
+      const gid = t.group && byGroup.has(t.group) ? t.group : (t.group || "general");
       if (!byGroup.has(gid)) {
         byGroupOrder.push(gid);
         byGroup.set(gid, []);
       }
       byGroup.get(gid)!.push(t);
     }
+    // Keep only groups that actually have topics
+    const activeGroupOrder = byGroupOrder.filter((gid) => (byGroup.get(gid)?.length ?? 0) > 0);
 
     // 1. Existing generated _atomic/ phases belonging to this area, matched to their exact track/group
     const matchingAtomicAreas = (scan?.areas ?? []).filter((a) => {
@@ -293,7 +315,7 @@ export function buildPhasedAtomicAreas(
 
     const resolveTrackForAtomicArea = (atomicAreaName: string): { id: string; title: string } => {
       const aNorm = norm(atomicAreaName);
-      for (const gid of byGroupOrder) {
+      for (const gid of activeGroupOrder) {
         const gTitle = groupTitles.get(gid) || (gid === "bases" ? "Bases" : sp.area);
         const gNorm = norm(gTitle);
         if (aNorm.includes(gNorm) || gNorm.includes(aNorm)) {
@@ -304,7 +326,7 @@ export function buildPhasedAtomicAreas(
           return { id: gid, title: gTitle };
         }
       }
-      const firstGid = byGroupOrder[0] || "general";
+      const firstGid = activeGroupOrder[0] || "general";
       return { id: firstGid, title: groupTitles.get(firstGid) || atomicAreaName };
     };
 
@@ -346,7 +368,7 @@ export function buildPhasedAtomicAreas(
     }
 
     // 2. Partition plan topics cleanly into bounded Phases (grouped by subject + parent unit, max 8 per Phase)
-    for (const gid of byGroupOrder) {
+    for (const gid of activeGroupOrder) {
       const gTopics = byGroup.get(gid)!;
       const gTitle = groupTitles.get(gid) || (gid === "bases" ? "Bases" : sp.area);
       const lang = inferLanguage(sp.area, gTitle);

@@ -68,28 +68,36 @@ export function PlanWorkspace({ planId }: { planId: string }) {
       { id: "atomic:all", label: "All Areas (Main Path)", icon: <Sparkles />, hint: `${plan.subplans.length} areas` },
     ];
     for (const sp of plan.subplans) {
+      const basesIds = new Set<string>(["bases"]);
+      for (const g of sp.groups ?? []) if (g.kind === "bases") basesIds.add(g.id);
+      const areaTopics = sp.topics.filter((t) => !t.group || !basesIds.has(t.group));
+      const orderedGroups = [...(sp.groups ?? [])]
+        .filter((g) => g.kind !== "bases")
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       const groupTitleById = new Map<string, string>();
-      for (const g of sp.groups ?? []) groupTitleById.set(g.id, g.title);
+      for (const g of orderedGroups) groupTitleById.set(g.id, g.title);
       const countsByGroup = new Map<string, number>();
       const groupOrder: string[] = [];
-      for (const t of sp.topics) {
+      for (const g of orderedGroups) groupOrder.push(g.id);
+      for (const t of areaTopics) {
         const gid = t.group || "general";
-        if (!countsByGroup.has(gid)) groupOrder.push(gid);
+        if (!groupOrder.includes(gid)) groupOrder.push(gid);
         countsByGroup.set(gid, (countsByGroup.get(gid) ?? 0) + 1);
       }
+      const activeGroups = groupOrder.filter((gid) => (countsByGroup.get(gid) ?? 0) > 0);
       const color = focusColour(sp.areaId || sp.id) ?? "currentColor";
       const subItems: SidebarItem[] | undefined =
-        groupOrder.length > 1
+        activeGroups.length > 1
           ? [
               {
                 id: `atomic:area:${sp.id}`,
                 label: `${sp.area} (Main Path)`,
                 icon: <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: color }} />,
-                hint: `${sp.topics.length} topics`,
+                hint: `${areaTopics.length} topics`,
               },
-              ...groupOrder.map((gid) => ({
+              ...activeGroups.map((gid) => ({
                 id: `atomic:track:${sp.id}:${gid}`,
-                label: groupTitleById.get(gid) || (gid === "bases" ? "Bases" : sp.area),
+                label: groupTitleById.get(gid) || sp.area,
                 icon: <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full opacity-65" style={{ background: color }} />,
                 hint: `${countsByGroup.get(gid) ?? 0} topics`,
               })),
@@ -100,7 +108,7 @@ export function PlanWorkspace({ planId }: { planId: string }) {
         id: `atomic:area:${sp.id}`,
         label: sp.area,
         icon: <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />,
-        hint: `${sp.topics.length} topics`,
+        hint: `${areaTopics.length} topics`,
         ...(subItems ? { expandable: true, subItems } : {}),
       });
     }

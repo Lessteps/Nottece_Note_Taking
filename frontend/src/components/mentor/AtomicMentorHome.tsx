@@ -613,25 +613,43 @@ export function AtomicMentorHome({
           {areaSections.map((areaBlock) => (
             <div key={areaBlock.id} className="flex flex-col gap-6" data-testid="atomic-area-section">
               {areaSections.length > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card/90 px-4 py-2.5">
-                  <div>
-                    <h2 className="text-[16px] font-bold text-text">{areaBlock.area}</h2>
-                    {areaBlock.objective && <p className="text-[12px] text-dim">{areaBlock.objective}</p>}
+                <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-card/90 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-[16px] font-bold text-text">{areaBlock.area}</h2>
+                      {areaBlock.objective && <p className="text-[12px] text-dim">{areaBlock.objective}</p>}
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-[11px]">
+                      <span className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-dim">
+                        {areaBlock.masteredCount}/{areaBlock.totalCount} mastered
+                      </span>
+                      {effectiveNav === "atomic:all" && (
+                        <button
+                          type="button"
+                          onClick={() => selectNav(`atomic:area:${areaBlock.id}`)}
+                          className="rounded-lg border border-line px-2.5 py-1 font-sans text-[11.5px] font-semibold text-accent-text hover:bg-hover"
+                        >
+                          Main Path
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 font-mono text-[11px]">
-                    <span className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-dim">
-                      {areaBlock.masteredCount}/{areaBlock.totalCount} mastered
-                    </span>
-                    {effectiveNav === "atomic:all" && (
-                      <button
-                        type="button"
-                        onClick={() => selectNav(`atomic:area:${areaBlock.id}`)}
-                        className="rounded-lg border border-line px-2.5 py-1 font-sans text-[11.5px] font-semibold text-accent-text hover:bg-hover"
-                      >
-                        Focus Area
-                      </button>
-                    )}
-                  </div>
+                  {/* Direct sub-route pills for every area right inside All Areas too */}
+                  {areaBlock.tracks.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2" data-testid="atomic-area-tracks">
+                      {areaBlock.tracks.map((tr) => (
+                        <button
+                          key={tr.id}
+                          type="button"
+                          onClick={() => selectNav(`atomic:track:${areaBlock.id}:${tr.id}`)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11.5px] font-semibold text-dim hover:border-accent hover:text-accent-text"
+                        >
+                          <span>{tr.title}</span>
+                          <span className="font-mono text-[10px] opacity-80">{tr.totalCount}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
