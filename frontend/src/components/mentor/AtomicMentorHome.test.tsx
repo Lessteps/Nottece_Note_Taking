@@ -202,13 +202,15 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     const filterTabTexts = [...host.querySelectorAll('[role="tab"]')].map((el) => el.textContent || "");
     expect(filterTabTexts.some((t) => t.includes("Completed (100/100)"))).toBe(false);
 
-    // Right panel has BOTH progress bars (overall area + active phase) and Phase 1 errors/corrections — NO node inspector box
+    // Right slim vertical rail has ONLY the two vertical progress bars + Labels toggle (NO full sidebar or inspector box)
     const rightPanel = host.querySelector('[data-testid="atomic-right-panel"]')!;
     expect(rightPanel.querySelector('[data-testid="atomic-area-progress"]')).not.toBeNull();
     expect(rightPanel.querySelector('[data-testid="atomic-phase-progress"]')).not.toBeNull();
     expect(rightPanel.querySelector('[data-testid="atomic-node-inspector"]')).toBeNull();
-    expect(rightPanel.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("Batch identifier typo");
-    expect(rightPanel.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("80/100");
+    // Phase 1 errors & corrections live inline inside Phase 1 only (Phase 2 has none)
+    expect(phases[0]!.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("Batch identifier typo");
+    expect(phases[0]!.querySelector('[data-testid="atomic-phase-telemetry"]')!.textContent).toContain("80/100");
+    expect(phases[1]!.querySelector('[data-testid="atomic-phase-telemetry"]')).toBeNull();
 
     // Selected node's Title, Description, What you will learn, and Start Lesson appear directly to the RIGHT of the circular node on the map
     const inlineDetails = host.querySelector('[data-testid="atomic-node-inline-details"]')!;
@@ -228,11 +230,11 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(labels[0]!.textContent).toContain("Single print() call");
     expect(labels[1]!.textContent).toContain("Storing text in variables");
 
-    // Clicking Node 2 moves the inline inspector to Node 2 (right beside Node 2) and switches Phase telemetry to Phase 2 (no errors)
+    // Clicking Node 2 moves the inline inspector to Node 2 (right beside Node 2) and updates the vertical Phase progress bar to P02
     await act(async () => {
       mapNodes[1]!.click();
     });
-    expect(rightPanel.querySelector('[data-testid="atomic-phase-telemetry"]')).toBeNull();
+    expect(rightPanel.textContent).toContain("P02");
     const lockedStartBtn = [...host.querySelectorAll('[data-testid="atomic-node-inspector"] button')].find(
       (b) => b.textContent?.includes("Locked"),
     ) as HTMLButtonElement;

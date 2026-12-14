@@ -675,6 +675,37 @@ export function AtomicMentorHome({
                       <div className="h-px flex-1 bg-line-strong/70" />
                     </div>
 
+                    {/* Per-Phase Errors & Corrections (compact inline strip, only shown if this Phase has telemetry) */}
+                    {(phase.errors.length > 0 || phase.corrections.length > 0) && (
+                      <div
+                        data-testid="atomic-phase-telemetry"
+                        className="flex w-full max-w-xl flex-wrap items-center justify-center gap-2 rounded-xl border border-line bg-card/85 px-3.5 py-2 text-[12px]"
+                      >
+                        {phase.errors.map((err) => (
+                          <span
+                            key={err.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-warn/30 bg-warn/10 px-2 py-0.5 text-dim"
+                          >
+                            <span className="font-mono text-[10px] font-bold uppercase text-danger">
+                              {err.category}{err.repeatCount > 1 ? ` · x${err.repeatCount}` : ""}
+                            </span>
+                            <span className="truncate max-w-[220px]">{err.description}</span>
+                          </span>
+                        ))}
+                        {phase.corrections.map((c) => (
+                          <span
+                            key={c.noteId}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-0.5"
+                          >
+                            <span className="truncate max-w-[160px] text-text">{c.exerciseTitle}</span>
+                            <span className={cn("font-mono text-[10.5px] font-bold", c.mastered ? "text-mint" : "text-warn")}>
+                              {c.bestScore}/100
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Open Winding Duolingo-Style Circular Nodes with inline text directly to the right of the node */}
                     <ol className={cn("flex w-full flex-col items-center gap-6 py-2", showAllLabels && "items-stretch gap-4")}>
                       {visibleTopics.map((t, idx) => {
@@ -868,55 +899,43 @@ export function AtomicMentorHome({
         </div>
       </div>
 
-      {/* RIGHT SIDEBAR: Two Progress Bars + Map Labels Toggle + Selected Node Inspector + Phase Errors */}
+      {/* SLIM RIGHT VERTICAL PROGRESS RAIL (NO full sidebar — just Labels toggle + 2 vertical progress bars) */}
       <aside
         data-testid="atomic-right-panel"
-        className="flex w-[340px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-card px-4 py-5"
+        aria-label="Progress and map labels"
+        className="flex w-[88px] shrink-0 flex-col items-center justify-start gap-5 py-5 pr-3 pl-1"
       >
-        {/* Right Panel Header + Toggle All Titles & Descriptions Button */}
-        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-faint">
-              Map Overview
-            </p>
-            <h2 className="text-[15px] font-bold text-text">
-              {inspectedArea?.area || "Progress & Inspector"}
-            </h2>
-          </div>
-          <button
-            type="button"
-            data-testid="atomic-toggle-labels"
-            aria-pressed={showAllLabels}
-            onClick={() => setShowAllLabels((v) => !v)}
-            className={cn(
-              "rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors",
-              showAllLabels
-                ? "border-accent bg-accent text-white"
-                : "border-line-strong bg-panel text-text hover:bg-hover",
-            )}
-          >
-            {showAllLabels ? "Hide Labels" : "Show All Labels"}
-          </button>
-        </div>
+        {/* Toggle All Titles & Descriptions */}
+        <button
+          type="button"
+          data-testid="atomic-toggle-labels"
+          aria-pressed={showAllLabels}
+          title={showAllLabels ? "Hide all titles and descriptions on the map" : "Show all titles and descriptions on the map"}
+          onClick={() => setShowAllLabels((v) => !v)}
+          className={cn(
+            "w-full rounded-xl border px-2 py-1.5 text-center text-[11px] font-semibold leading-tight transition-colors",
+            showAllLabels
+              ? "border-accent bg-accent text-white shadow-sm"
+              : "border-line-strong bg-card/90 text-text hover:bg-hover",
+          )}
+        >
+          {showAllLabels ? "Hide Labels" : "Labels"}
+        </button>
 
-        {/* TWO PROGRESS BARS AT THE RIGHT: 1) Overall Area Progress, 2) Active Phase Progress */}
-        <div className="flex flex-col gap-3 rounded-xl border border-line bg-panel/70 p-3.5">
-          {/* Bar 1: Overall Area Progress (e.g. All Python) */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[12px] font-bold text-text">
-                {inspectedArea
-                  ? inspectedArea.activeTrackTitle
-                    ? `${inspectedArea.activeTrackTitle} (Path)`
-                    : `${inspectedArea.area} (Main Path)`
-                  : "Overall Progress"}
-              </span>
-              <span className="shrink-0 font-mono text-[11px] font-semibold text-accent-text">
-                {inspectedArea ? `${inspectedArea.masteredCount}/${inspectedArea.totalCount} · ${areaProgressPct}%` : "0/0 · 0%"}
-              </span>
-            </div>
+        {/* TWO VERTICAL PROGRESS BARS side-by-side: 1) Overall Path/Area, 2) Active Phase */}
+        <div className="flex items-end justify-center gap-4 pt-2">
+          {/* Vertical Bar 1: Overall Area / Path */}
+          <div
+            className="flex flex-col items-center gap-1.5"
+            title={
+              inspectedArea
+                ? `${inspectedArea.activeTrackTitle || inspectedArea.area}: ${inspectedArea.masteredCount}/${inspectedArea.totalCount} mastered (${areaProgressPct}%)`
+                : "Overall progress"
+            }
+          >
+            <span className="font-mono text-[10px] font-bold text-accent-text">{areaProgressPct}%</span>
             <div
-              className="h-2 w-full overflow-hidden rounded-full bg-surface"
+              className="flex h-48 w-3 flex-col justify-end overflow-hidden rounded-full border border-line-strong/60 bg-card/90 p-[1px]"
               role="progressbar"
               aria-label="Overall area progress"
               aria-valuenow={areaProgressPct}
@@ -925,26 +944,27 @@ export function AtomicMentorHome({
               data-testid="atomic-area-progress"
             >
               <div
-                className="h-full rounded-full bg-accent transition-all duration-300"
-                style={{ width: `${areaProgressPct}%` }}
+                className="w-full rounded-full bg-accent transition-all duration-300"
+                style={{ height: `${areaProgressPct}%` }}
               />
             </div>
+            <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-faint">
+              Path
+            </span>
           </div>
 
-          {/* Bar 2: Active Phase Progress */}
-          <div className="flex flex-col gap-1.5 border-t border-line pt-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[12px] font-bold text-text">
-                {inspectedPhase
-                  ? `Phase ${String(inspectedPhase.order).padStart(2, "0")}: ${inspectedPhase.title}`
-                  : "Phase Progress"}
-              </span>
-              <span className="shrink-0 font-mono text-[11px] font-semibold text-mint">
-                {inspectedPhase ? `${inspectedPhase.masteredCount}/${inspectedPhase.totalCount} · ${phaseProgressPct}%` : "0/0 · 0%"}
-              </span>
-            </div>
+          {/* Vertical Bar 2: Active Phase */}
+          <div
+            className="flex flex-col items-center gap-1.5"
+            title={
+              inspectedPhase
+                ? `Phase ${String(inspectedPhase.order).padStart(2, "0")} (${inspectedPhase.title}): ${inspectedPhase.masteredCount}/${inspectedPhase.totalCount} mastered (${phaseProgressPct}%)`
+                : "Phase progress"
+            }
+          >
+            <span className="font-mono text-[10px] font-bold text-mint">{phaseProgressPct}%</span>
             <div
-              className="h-2 w-full overflow-hidden rounded-full bg-surface"
+              className="flex h-48 w-3 flex-col justify-end overflow-hidden rounded-full border border-line-strong/60 bg-card/90 p-[1px]"
               role="progressbar"
               aria-label={inspectedPhase ? `Phase ${inspectedPhase.order} progress` : "Phase progress"}
               aria-valuenow={phaseProgressPct}
@@ -954,58 +974,17 @@ export function AtomicMentorHome({
             >
               <div
                 className={cn(
-                  "h-full rounded-full transition-all duration-300",
-                  inspectedPhase?.gate === "mastered" ? "bg-mint" : "bg-accent",
+                  "w-full rounded-full transition-all duration-300",
+                  inspectedPhase?.gate === "mastered" ? "bg-mint" : "bg-mint/80",
                 )}
-                style={{ width: `${phaseProgressPct}%` }}
+                style={{ height: `${phaseProgressPct}%` }}
               />
             </div>
+            <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-faint">
+              {inspectedPhase ? `P${String(inspectedPhase.order).padStart(2, "0")}` : "Phase"}
+            </span>
           </div>
         </div>
-
-        {/* PER-PHASE ERRORS & CORRECTIONS (isolated to the active Phase) */}
-        {inspectedPhase && (inspectedPhase.errors.length > 0 || inspectedPhase.corrections.length > 0) && (
-          <div
-            data-testid="atomic-phase-telemetry"
-            className="flex flex-col gap-3 rounded-xl border border-line bg-panel/70 p-3.5"
-          >
-            {inspectedPhase.errors.length > 0 && (
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-warn">
-                  Phase {String(inspectedPhase.order).padStart(2, "0")} Errors ({inspectedPhase.errors.length})
-                </p>
-                <ul className="mt-1.5 flex flex-col gap-1.5">
-                  {inspectedPhase.errors.map((err) => (
-                    <li key={err.id} className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-[12px]">
-                      <span className="font-mono text-[10px] font-bold uppercase text-danger">
-                        {err.category}{err.repeatCount > 1 ? ` · x${err.repeatCount}` : ""}
-                      </span>
-                      <p className="mt-0.5 text-dim">{err.description}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {inspectedPhase.corrections.length > 0 && (
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent-text">
-                  Phase {String(inspectedPhase.order).padStart(2, "0")} Corrections ({inspectedPhase.corrections.length})
-                </p>
-                <ul className="mt-1.5 flex flex-col gap-1.5">
-                  {inspectedPhase.corrections.map((c) => (
-                    <li key={c.noteId} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-1.5 text-[12px]">
-                      <span className="truncate font-medium text-text">{c.exerciseTitle}</span>
-                      <span className={cn("shrink-0 font-mono text-[11px] font-bold", c.mastered ? "text-mint" : "text-warn")}>
-                        {c.bestScore}/100 ({c.attempts}x)
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
       </aside>
 
       {/* Atomic Generation Prompt Modal (Fallback when in-app AI is not configured or manual prompt requested) */}
