@@ -1155,6 +1155,16 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     via: "api" | "paste";
     jsonText?: string;
   }) => call<{ folder: string; title: string }>("atomic_mastery_create", payload),
+  atomicPortfolioSync: (opts?: { space?: string; push?: boolean }) =>
+    call<{
+      ok: boolean;
+      exportedFiles: number;
+      portfolioPath: string;
+      committed: boolean;
+      pushed: boolean;
+      message: string;
+      setupPrompt: string;
+    }>("atomic_portfolio_sync", opts ?? {}),
 };
 
 /**

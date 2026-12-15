@@ -115,6 +115,51 @@ export function AtomicMentorHome({
   const [masteryBusy, setMasteryBusy] = useState(false);
   const [masteryError, setMasteryError] = useState("");
   const [activeReviewMode, setActiveReviewMode] = useState(false);
+  const [portfolioMenuOpen, setPortfolioMenuOpen] = useState(false);
+  const [portfolioBusy, setPortfolioBusy] = useState(false);
+  const [autoSyncGithub, setAutoSyncGithub] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("nv.atomic.autoSyncGithub") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleAutoSyncGithub = () => {
+    setAutoSyncGithub((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("nv.atomic.autoSyncGithub", String(next));
+      } catch {
+        // ignore
+      }
+      toast("info", next ? "Auto-Sync to GitHub enabled on 100/100 progress." : "Auto-Sync to GitHub paused.");
+      return next;
+    });
+  };
+
+  const runPortfolioSync = async (push: boolean, copyPromptOnly = false) => {
+    setPortfolioBusy(true);
+    try {
+      const res = await api.atomicPortfolioSync({ space, push });
+      if (copyPromptOnly) {
+        const ok = await copyText(res.setupPrompt);
+        toast(
+          ok ? "info" : "error",
+          ok
+            ? "Portfolio AI Setup Prompt copied! Paste it into your AI agent to create your public GitHub portfolio repo & UI."
+            : "Could not copy prompt.",
+        );
+      } else {
+        toast(res.pushed || !push ? "info" : "error", res.message);
+      }
+      setPortfolioMenuOpen(false);
+    } catch (e) {
+      toast("error", (e as Error).message || "Portfolio sync failed.");
+    } finally {
+      setPortfolioBusy(false);
+    }
+  };
   const activeAtomStorageKey = `nv.atomic.activeAtom:${space}`;
   const mapScrollStorageKey = `nv.atomic.mapScroll:${space}`;
   const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(() => {
@@ -464,7 +509,12 @@ export function AtomicMentorHome({
           setActiveReviewMode(false);
           void reload();
         }}
-        onProgressChanged={() => void reload()}
+        onProgressChanged={() => {
+          void reload();
+          if (autoSyncGithub) {
+            void api.atomicPortfolioSync({ space, push: true }).catch(() => {});
+          }
+        }}
         onNextAtom={
           nextUnlockedAtom
             ? () => {
@@ -549,6 +599,66 @@ export function AtomicMentorHome({
                   </span>
                 </button>
               )}
+              {/* GitHub Portfolio Sync & AI Public Repo Setup Menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  data-testid="atomic-portfolio-btn"
+                  disabled={portfolioBusy}
+                  onClick={() => setPortfolioMenuOpen((v) => !v)}
+                  className="rounded-xl border border-line-strong bg-panel px-3 py-1.5 text-[12px] font-semibold text-text hover:bg-hover disabled:opacity-50"
+                >
+                  {portfolioBusy ? "Syncing..." : "GitHub Portfolio"}
+                </button>
+                {portfolioMenuOpen && (
+                  <div
+                    data-testid="atomic-portfolio-menu"
+                    className="absolute right-0 top-full z-30 mt-2 flex w-[310px] flex-col gap-2 rounded-xl border border-line-strong bg-card p-3.5 text-left shadow-xl"
+                  >
+                    <div className="flex items-center justify-between border-b border-line pb-2">
+                      <p className="text-[12.5px] font-bold text-text">Proof of Mastery · GitHub</p>
+                      <button
+                        type="button"
+                        onClick={() => setPortfolioMenuOpen(false)}
+                        className="rounded px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <p className="text-[11.5px] text-dim">
+                      Exports mastered code, open-ended explanations, resolved errors, and stats to{" "}
+                      <code className="font-mono text-text">_portfolio/</code>.
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="atomic-publish-github-btn"
+                      disabled={portfolioBusy}
+                      onClick={() => void runPortfolioSync(true, false)}
+                      className="w-full rounded-lg bg-accent px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+                    >
+                      Publish Progress to GitHub
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="atomic-portfolio-ai-prompt-btn"
+                      disabled={portfolioBusy}
+                      onClick={() => void runPortfolioSync(false, true)}
+                      className="w-full rounded-lg border border-accent/40 bg-accent-soft/40 px-3 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-accent-soft disabled:opacity-50"
+                    >
+                      Copy AI Prompt: Create Public Portfolio Repo &amp; UI
+                    </button>
+                    <label className="mt-1 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px] text-text">
+                      <span>Auto-Sync on 100/100</span>
+                      <input
+                        type="checkbox"
+                        checked={autoSyncGithub}
+                        onChange={toggleAutoSyncGithub}
+                        className="accent-[var(--color-accent)]"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => void reload()}

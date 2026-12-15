@@ -6,6 +6,7 @@
  */
 
 import * as crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { withAiSignal } from "../../core/aiAbort.js";
@@ -20,6 +21,7 @@ import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { StudyErrorManager } from "../../core/studyErrorManager.js";
 import { computeAtomicGates, type ExerciseAttemptStats } from "../../core/atomic/atomicGate.js";
 import { computeAtomicGamification, type GamificationAttemptSample } from "../../core/atomic/atomicGamification.js";
+import { buildPortfolioSetupPrompt, exportAtomicPortfolio } from "../../core/atomic/portfolioExport.js";
 import { parseAtomMarkdown, parseOrderPrefix, stripOrderPrefix } from "../../core/atomic/atomicParser.js";
 import {
   buildAtomMarkdown,
@@ -1093,6 +1095,61 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       return {
         folder: app.rel(masteryAbs).replace(/\\/g, "/"),
         title,
+      };
+    },
+
+    /**
+     * Export verified Atomic Learning progress, code solutions, and open explanations
+     * into `<vaultRoot>/_portfolio/` and optionally commit & push to GitHub.
+     */
+    atomic_portfolio_sync(input: { space?: string; push?: boolean } = {}): {
+      ok: boolean;
+      exportedFiles: number;
+      portfolioPath: string;
+      committed: boolean;
+      pushed: boolean;
+      message: string;
+      setupPrompt: string;
+    } {
+      const scan = this.atomic_scan({ space: input?.space });
+      const { portfolioDir, exportedFiles, snapshot } = exportAtomicPortfolio(app.root, scan);
+      const setupPrompt = buildPortfolioSetupPrompt(app.root);
+      let committed = false;
+      let pushed = false;
+      let message = `Exported ${exportedFiles} portfolio files to _portfolio/ (${snapshot.summary.masteredAtoms} Atoms, ${snapshot.summary.totalMasteredExercises} mastered exercises).`;
+
+      if (input?.push) {
+        try {
+          execFileSync("git", ["add", "_portfolio"], { cwd: app.root, stdio: "pipe" });
+          const statusOut = execFileSync("git", ["status", "--porcelain", "_portfolio"], {
+            cwd: app.root,
+            encoding: "utf-8",
+            stdio: "pipe",
+          }).trim();
+          if (statusOut) {
+            const msg = `chore(portfolio): sync progress (Lv ${snapshot.summary.level}, ${snapshot.summary.masteredAtoms} atoms, ${snapshot.summary.totalMasteredExercises} exercises)`;
+            execFileSync("git", ["commit", "-m", msg], { cwd: app.root, stdio: "pipe" });
+            committed = true;
+          }
+          execFileSync("git", ["push"], { cwd: app.root, stdio: "pipe" });
+          pushed = true;
+          message = committed
+            ? `Published ${exportedFiles} portfolio files and pushed to GitHub!`
+            : "Portfolio is already up to date on GitHub.";
+        } catch (e) {
+          const errMsg = String((e as { stderr?: Buffer | string; message?: string })?.stderr || (e as Error).message || e).trim().slice(0, 220);
+          message = `Exported ${exportedFiles} files locally, but Git push failed: ${errMsg}`;
+        }
+      }
+
+      return {
+        ok: true,
+        exportedFiles,
+        portfolioPath: portfolioDir.replace(/\\/g, "/"),
+        committed,
+        pushed,
+        message,
+        setupPrompt,
       };
     },
   };
