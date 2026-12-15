@@ -16,8 +16,17 @@ const okRun = {
   runtime: "Python 3.13",
 };
 
+// What the interactive terminal reports once the script has finished (Python runs there unless stdin is pre-filled).
+let termResult: typeof okRun = okRun;
+const finishedTerm = (r: typeof okRun) => ({
+  alive: false, exit_code: r.exit_code, ms: r.ms, timed_out: r.timed_out, runtime: r.runtime,
+  chunks: [...(r.stdout ? [{ kind: "stdout", text: r.stdout }] : []), ...(r.stderr ? [{ kind: "stderr", text: r.stderr }] : [])],
+  stdout: r.stdout, stderr: r.stderr,
+});
 const invoke = vi.fn(async (method: string, ..._args: unknown[]) => {
   if (method === "code_run") return okRun;
+  if (method === "code_term_start") return { sessionId: "term-1", runtime: termResult.runtime };
+  if (method === "code_term_read") return finishedTerm(termResult);
   return {};
 });
 (window as unknown as { nv: unknown }).nv = { invoke: (m: string, a: unknown[]) => invoke(m, ...(a ?? [])) };
@@ -31,6 +40,7 @@ const button = (re: RegExp) => [...container.querySelectorAll("button")].find((b
 
 beforeEach(() => {
   invoke.mockClear();
+  termResult = okRun;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -57,7 +67,7 @@ describe("PracticeCodeEditor", () => {
     await flush();
 
     expect(container.textContent).toContain("Python");
-    expect(container.textContent).toContain("Modo: implement");
+    expect(container.textContent).toContain("Mode: implement");
     const textarea = container.querySelector("textarea")!;
     expect(textarea.value).toBe(code);
     expect(container.textContent).toContain("1");
@@ -86,10 +96,10 @@ describe("PracticeCodeEditor", () => {
     act(() => loadBtn.click());
     await flush();
 
-    expect(onChange).toHaveBeenCalledWith(starter);
+    expect(onChange).toHaveBeenCalledWith(starter, false);
   });
 
-  it("executes code via api.codeRun and displays stdout in live console", async () => {
+  it("runs Python in the interactive terminal and displays stdout in the live console", async () => {
     act(() => {
       root.render(
         <PracticeCodeEditor
@@ -102,19 +112,19 @@ describe("PracticeCodeEditor", () => {
     });
     await flush();
 
-    const execBtn = button(/Ejecutar/);
+    const execBtn = button(/^Run/);
     expect(execBtn).toBeDefined();
     act(() => execBtn.click());
     await flush();
 
-    expect(invoke).toHaveBeenCalledWith("code_run", "python", "print('Result: 42')", "");
+    expect(invoke).toHaveBeenCalledWith("code_term_start", "python", "print('Result: 42')");
     expect(container.textContent).toContain("Result: 42");
     expect(container.textContent).toContain("Exit 0");
     expect(container.textContent).toContain("15ms");
   });
 
   it("displays stderr when code execution fails", async () => {
-    invoke.mockResolvedValueOnce({
+    termResult = {
       ok: false,
       stdout: "",
       stderr: "SyntaxError: invalid syntax",
@@ -123,7 +133,7 @@ describe("PracticeCodeEditor", () => {
       timed_out: false,
       truncated: false,
       runtime: "python",
-    });
+    };
 
     act(() => {
       root.render(
@@ -137,7 +147,7 @@ describe("PracticeCodeEditor", () => {
     });
     await flush();
 
-    const execBtn = button(/Ejecutar/);
+    const execBtn = button(/^Run/);
     act(() => execBtn.click());
     await flush();
 
@@ -222,7 +232,7 @@ describe("PracticeCodeEditor", () => {
     await flush();
 
     // Deleted all 4 spaces at once instead of leaving 3 spaces
-    expect(onChange).toHaveBeenCalledWith("");
+    expect(onChange).toHaveBeenCalledWith("", false);
   });
 
   it("deletes matching auto-closed bracket pair on backspace", async () => {
@@ -249,7 +259,7 @@ describe("PracticeCodeEditor", () => {
     await flush();
 
     // Deletes both '(' and ')'
-    expect(onChange).toHaveBeenCalledWith("foo");
+    expect(onChange).toHaveBeenCalledWith("foo", false);
   });
 
   it("auto-closes brackets when typing opening pair", async () => {
@@ -275,6 +285,6 @@ describe("PracticeCodeEditor", () => {
     await flush();
 
     // Auto-inserts matching closing bracket
-    expect(onChange).toHaveBeenCalledWith("def bar()");
+    expect(onChange).toHaveBeenCalledWith("def bar()", true);
   });
 });

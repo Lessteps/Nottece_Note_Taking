@@ -7,8 +7,8 @@ import { defaultSkillsFor, ensureDefaultSkills } from "./defaultSkills";
 import { PROGRAMMING_DEFAULT_SKILLS } from "./programmingDefaultSkills";
 
 describe("programming default skills", () => {
-  it("has the five notes, none of them talking maths or English", () => {
-    expect(Object.keys(PROGRAMMING_DEFAULT_SKILLS).sort()).toEqual(["mapa_skill", "practica_skill", "resumen_teorico_skill", "subtemas_skill", "temario_skill"]);
+  it("has the seven notes, none of them talking maths or English", () => {
+    expect(Object.keys(PROGRAMMING_DEFAULT_SKILLS).sort()).toEqual(["atomic_practice_skill", "atomic_skill", "mapa_skill", "practica_skill", "resumen_teorico_skill", "subtemas_skill", "temario_skill"]);
     expect(defaultSkillsFor("programming")).toBe(PROGRAMMING_DEFAULT_SKILLS);
     for (const text of Object.values(PROGRAMMING_DEFAULT_SKILLS)) {
       expect(text).toContain("domain: programming");
@@ -40,7 +40,7 @@ describe("programming default skills", () => {
     fs.writeFileSync(path.join(root, "Matemáticas", "_skills", "canvas_skill.md"), "SOLO MATEMÁTICAS", "utf-8");
     space("Programación", "programming");
     const created = ensureDefaultSkills(root, "Programación", [], "programming");
-    expect(created).toHaveLength(5);
+    expect(created).toHaveLength(7);
     expect(fs.existsSync(path.join(root, "Programación", "_skills", "canvas_skill.md"))).toBe(false);
     expect(fs.readFileSync(path.join(root, "Programación", "_skills", "temario_skill.md"), "utf-8")).toContain("Windows apps");
     fs.rmSync(root, { recursive: true, force: true });

@@ -199,3 +199,17 @@ describe("parseExerciseArray: enunciados con bloques de código", () => {
     expect(parseExerciseArray("Claro:\n```json\n[" + plain + "]\n```")).toHaveLength(1);
   });
 });
+
+describe("the scope rule of the reevaluation prompt", () => {
+  const system = (subject: string) =>
+    buildReevaluationMessages({ subject, title: "1.2", topicType: "procedural", catalog: catalogFor(subject), theory: [] })[0]!.content;
+
+  it("is given to programming topics", () => {
+    expect(system("programming")).toContain("STRICT SCOPE RULE");
+  });
+
+  it("is not given to mathematics or English, whose topics have no input() or if/else", () => {
+    expect(system("mathematics")).not.toContain("STRICT SCOPE RULE");
+    expect(system("english")).not.toContain("STRICT SCOPE RULE");
+  });
+});
