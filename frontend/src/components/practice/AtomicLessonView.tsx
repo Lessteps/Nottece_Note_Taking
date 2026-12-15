@@ -38,6 +38,18 @@ type LessonStep =
   | { kind: "example" }
   | { kind: "exercise"; index: number };
 
+/**
+ * If the learner already mastered at least one exercise in this Atom and still has
+ * unfinished exercises remaining, resume directly at the first unmastered exercise
+ * so they never have to click through or redo already-completed exercises.
+ */
+function computeInitialStepIndex(atom: AtomicUnit): number {
+  const hasMastered = atom.exercises.some((ex) => ex.mastered);
+  if (!hasMastered) return 0;
+  const firstUnmastered = atom.exercises.findIndex((ex) => !ex.mastered);
+  return firstUnmastered >= 0 ? 2 + firstUnmastered : 0;
+}
+
 export function AtomicLessonView({
   atom,
   onBack,
@@ -56,7 +68,7 @@ export function AtomicLessonView({
     ...atom.exercises.map((_, index): LessonStep => ({ kind: "exercise", index })),
   ];
 
-  const [stepIdx, setStepIdx] = useState(0);
+  const [stepIdx, setStepIdx] = useState(() => computeInitialStepIndex(atom));
   const [peekOpen, setPeekOpen] = useState(false);
 
   // Local example runner state
@@ -94,13 +106,15 @@ export function AtomicLessonView({
   const activeExNoteId = activeExMeta?.noteId ?? null;
 
   // Reset lesson navigation ONLY when switching to a different Atom folder (never on live progress reloads!)
+  // Auto-resume at the first unmastered exercise if the learner already completed earlier exercises.
   useEffect(() => {
-    setStepIdx(0);
+    setStepIdx(computeInitialStepIndex(atom));
     setPeekOpen(false);
     setExampleRun(null);
     setGraded(null);
     setWaiting(null);
     setPastedJson("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atom.folder]);
 
   // Keep mastered status synced when parent reloads after grading, without resetting step or wiping the grade card
@@ -115,7 +129,7 @@ export function AtomicLessonView({
     });
   }, [atom.exercises]);
 
-  const loadExercise = useCallback(async (rel: string) => {
+  const loadExercise = useCallback(async (rel: string, noteId: string) => {
     setExLoading(true);
     setGraded(null);
     setWaiting(null);
@@ -127,6 +141,9 @@ export function AtomicLessonView({
       const loaded = await api.practiceLoad(rel);
       setExData(loaded);
       setAnswer(loaded.draft || "");
+      if (loaded.history?.some((h) => Number(h.score) >= ATOMIC_MASTERY_SCORE)) {
+        setLocalMastered((prev) => (prev[noteId] ? prev : { ...prev, [noteId]: true }));
+      }
     } catch (e) {
       setExData(null);
       setStatusMsg((e as Error).message || "Could not load exercise.");
@@ -138,10 +155,10 @@ export function AtomicLessonView({
   // Load exercise ONLY when navigating to a different exercise file (stable string `activeExRel`),
   // never when `atom.exercises` object references refresh after grading.
   useEffect(() => {
-    if (activeExRel) {
-      void loadExercise(activeExRel);
+    if (activeExRel && activeExNoteId) {
+      void loadExercise(activeExRel, activeExNoteId);
     }
-  }, [activeExRel, loadExercise]);
+  }, [activeExRel, activeExNoteId, loadExercise]);
 
   // Poll handoff response file automatically when waiting for external local AI agent grading
   useEffect(() => {
@@ -275,6 +292,10 @@ export function AtomicLessonView({
     }
   };
 
+  const firstUnmasteredExIdx = atom.exercises.findIndex((ex) => !localMastered[ex.noteId]);
+  const maxUnlockedStepIdx =
+    firstUnmasteredExIdx === -1 ? steps.length - 1 : 2 + firstUnmasteredExIdx;
+
   const currentExerciseMastered = activeExMeta ? Boolean(localMastered[activeExMeta.noteId]) : true;
   const allExercisesMastered =
     atom.exercises.length > 0 && atom.exercises.every((ex) => Boolean(localMastered[ex.noteId]));
@@ -326,11 +347,50 @@ export function AtomicLessonView({
               Step {stepIdx + 1} / {steps.length} · 100/100 required
             </span>
           </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-panel">
-            <div
-              className="h-full rounded-full bg-accent transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel">
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <div className="hidden items-center gap-1 sm:flex" role="tablist" aria-label="Lesson steps">
+              {steps.map((s, idx) => {
+                const locked = idx > maxUnlockedStepIdx;
+                const exMeta = s.kind === "exercise" ? atom.exercises[s.index] : undefined;
+                const done = s.kind === "exercise" && exMeta ? Boolean(localMastered[exMeta.noteId]) : idx < stepIdx;
+                const active = idx === stepIdx;
+                const label =
+                  s.kind === "concept"
+                    ? "Concept"
+                    : s.kind === "example"
+                      ? "Example"
+                      : `Ex ${s.index + 1}`;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => setStepIdx(idx)}
+                    data-testid={`atomic-step-pill-${idx}`}
+                    title={locked ? "Master previous exercises (100/100) to unlock" : `Jump to ${label}`}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors",
+                      active
+                        ? "border-accent bg-accent text-white"
+                        : done
+                          ? "border-mint/40 bg-mint/15 text-mint hover:bg-mint/25"
+                          : locked
+                            ? "cursor-not-allowed border-line/60 bg-panel text-faint opacity-50"
+                            : "border-line bg-panel text-dim hover:bg-hover hover:text-text",
+                    )}
+                  >
+                    {done && s.kind === "exercise" && <CheckCircle2 size={10} aria-hidden />}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -490,6 +550,28 @@ export function AtomicLessonView({
                               <Lightbulb size={13} aria-hidden /> Show Hint ({hintsUsed}/{exData.hints.length})
                             </button>
                           </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Already-mastered banner so the learner knows they do NOT have to redo it */}
+                    {currentExerciseMastered && !graded && (
+                      <div
+                        data-testid="atomic-already-mastered-banner"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-mint/40 bg-mint/10 px-4 py-2.5 text-[12.5px] text-mint"
+                      >
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
+                          <CheckCircle2 size={15} aria-hidden />
+                          Already mastered (100/100) — you don&apos;t need to redo this exercise to progress.
+                        </span>
+                        {!isLastStep && (
+                          <button
+                            type="button"
+                            onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
+                            className="inline-flex items-center gap-1 rounded-lg bg-mint px-3 py-1 text-[12px] font-bold text-bg hover:opacity-90"
+                          >
+                            Next Exercise <ArrowRight size={13} aria-hidden />
+                          </button>
                         )}
                       </div>
                     )}
