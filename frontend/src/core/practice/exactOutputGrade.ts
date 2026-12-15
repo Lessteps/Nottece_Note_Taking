@@ -10,7 +10,7 @@ import { runCode } from "../codeDebugger.js";
 import type { ExerciseNote } from "./exerciseNote.js";
 import type { GradeResult } from "./grading.js";
 
-const CODE_OUTPUT_MODES = new Set(["implement", "cloze", "debug"]);
+const CODE_OUTPUT_MODES = new Set(["implement", "cloze", "debug", "refactor"]);
 const RUNNABLE_DISCIPLINES = new Set(["python", "javascript", "typescript", "node", "bash", "sh"]);
 
 function stripOuterFence(raw: string): string {
@@ -83,6 +83,25 @@ export function extractTestStdin(ex: Pick<ExerciseNote, "frontmatter">): string 
 }
 
 /**
+ * Extracts local unit test assertions (Python `assert ...` or JS/TS `assert(...)`)
+ * from `frontmatter.test_code` or a `## Tests` fenced code block in the exercise body.
+ */
+export function extractUnitTestCode(
+  ex: Partial<Pick<ExerciseNote, "frontmatter" | "statement" | "solution">> & { raw?: string },
+): string | null {
+  const fmTest = ex.frontmatter?.test_code;
+  if (typeof fmTest === "string" && fmTest.trim()) return stripOuterFence(fmTest);
+  for (const src of [String(ex.raw || ""), String(ex.solution || ""), String(ex.statement || "")]) {
+    if (!src) continue;
+    const sec = src.match(/(?:^|\n)##\s+(?:Tests|Unit Tests)\s*\n([\s\S]*?)(?=\n##\s+|$)/i);
+    if (!sec || !sec[1]) continue;
+    const fence = sec[1].match(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/);
+    if (fence && fence[1]?.trim()) return fence[1].trim();
+  }
+  return null;
+}
+
+/**
  * Returns true when an exercise can be graded 100% locally without AI.
  * Used both by `practice_load` (to hide AI grading buttons) and `practice_grade`.
  */
@@ -94,6 +113,8 @@ export function isLocallyGradable(ex: ExerciseNote): boolean {
   if (ex.subject === "programming" && CODE_OUTPUT_MODES.has(ex.mode)) {
     const lang = String(ex.code_lang || ex.discipline || "").toLowerCase();
     if (!RUNNABLE_DISCIPLINES.has(lang)) return false;
+    // Local unit tests (`## Tests` or `test_code`) allow instant grading of functions & edge cases
+    if (extractUnitTestCode(ex) !== null) return true;
     if (extractExpectedOutput(ex) === null) return false;
     // Interactive input() exercises require explicit `test_stdin` in frontmatter to grade deterministically
     const usesInput = /\binput\s*\(/.test(ex.solution || "");
@@ -196,12 +217,56 @@ export async function gradeCodeByOutput(
   runner: typeof runCode = runCode,
 ): Promise<GradeResult | null> {
   if (!isLocallyGradable(ex) || !CODE_OUTPUT_MODES.has(ex.mode)) return null;
-  const expected = extractExpectedOutput(ex);
-  if (expected === null) return null;
-
   const lang = String(ex.code_lang || ex.discipline || "python").toLowerCase();
   const stdin = extractTestStdin(ex) ?? "";
   const rubricCount = Math.max(1, ex.rubric?.length ?? 1);
+  const unitTests = extractUnitTestCode(ex);
+
+  // Path 1: Multi-case local unit tests (`## Tests` or `frontmatter.test_code`)
+  if (unitTests) {
+    const combined = `${code}\n\n${unitTests}\n`;
+    const outcome = await runner(lang, combined, { stdin });
+    if (outcome.ok && (outcome.exit_code ?? 0) === 0) {
+      return {
+        score: 100,
+        verdict: "correct",
+        rubric: Array(rubricCount).fill(true),
+        errors: [],
+        feedback: "All local unit tests passed (100/100)! Your solution handles every required case cleanly.",
+        next_step: "Continue to the next exercise.",
+        example: "",
+      };
+    }
+    const errText = (outcome.stderr || outcome.stdout || "One or more unit tests failed.").trim().slice(0, 360);
+    const lastLine = errText.split("\n").filter(Boolean).pop() || errText;
+    const isSyntax = /SyntaxError|IndentationError/i.test(errText);
+    const isAssert = /AssertionError|assert/i.test(errText);
+    return {
+      score: isSyntax ? 0 : 40,
+      verdict: isSyntax ? "incorrect" : "partial",
+      rubric: Array(rubricCount).fill(false),
+      errors: [
+        {
+          category: isSyntax ? "syntax" : isAssert ? "logical" : "implementation",
+          anchor: "",
+          description: isAssert
+            ? `Unit test assertion failed: ${lastLine}`
+            : `Code failed during test execution (exit ${outcome.exit_code ?? 1}): ${lastLine}`,
+          evidence: errText,
+          fix: isAssert
+            ? "Check the failing assertion and verify edge cases in your function/logic."
+            : "Fix the runtime or syntax error reported above and re-run.",
+        },
+      ],
+      feedback: `Not quite yet (${isSyntax ? 0 : 40}/100). ${isAssert ? "A unit test failed" : "Your code raised an error"}: ${lastLine}`,
+      next_step: "Inspect the failing test/error above, fix your code, and click Check Answer again.",
+      example: "",
+    };
+  }
+
+  // Path 2: Deterministic exact stdout comparison
+  const expected = extractExpectedOutput(ex);
+  if (expected === null) return null;
 
   const outcome = await runner(lang, code, { stdin });
   if (!outcome.ok || (outcome.exit_code ?? 0) !== 0) {

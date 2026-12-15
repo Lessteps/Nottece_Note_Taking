@@ -234,6 +234,14 @@ export function AtomicLessonView({
           // ignore
         }
       }
+      // Pre-load buggy/starter code for debug, refactor, and cloze exercises so learners can edit directly
+      if (
+        !restoredDraft &&
+        loaded.code &&
+        ["debug", "refactor", "cloze"].includes(loaded.mode?.id || "")
+      ) {
+        restoredDraft = loaded.code;
+      }
       setAnswer(restoredDraft);
       if (loaded.history?.some((h) => Number(h.score) >= ATOMIC_MASTERY_SCORE)) {
         setLocalMastered((prev) => (prev[noteId] ? prev : { ...prev, [noteId]: true }));
