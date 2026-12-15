@@ -8,9 +8,11 @@ import { cn } from "../ui";
 export interface QuizQuestion {
   id: number;
   prompt: string;
-  kind: "multiple_choice" | "true_false";
+  kind: "multiple_choice" | "true_false" | "open";
   options: Array<{ letter: string; text: string }>;
 }
+
+const OPEN_QUESTION_RE = /^(?:why|explain|describe|how|what|compare|justify|state|name)\b/i;
 
 export function parseStatementQuestions(statement: string, isTrueFalse: boolean): QuizQuestion[] {
   const lines = statement.split("\n").map((l) => l.trim());
@@ -36,10 +38,12 @@ export function parseStatementQuestions(statement: string, isTrueFalse: boolean)
         questions.push(current as QuizQuestion);
       }
       const qNum = parseInt(qMatch[2]!, 10);
+      const promptText = qMatch[4]!.replace(/\*\*/g, "").trim();
+      const isOpen = isTrueFalse && OPEN_QUESTION_RE.test(promptText);
       current = {
         id: qNum,
-        prompt: qMatch[4]!.replace(/\*\*/g, "").trim(),
-        kind: isTrueFalse ? "true_false" : "multiple_choice",
+        prompt: promptText,
+        kind: isOpen ? "open" : isTrueFalse ? "true_false" : "multiple_choice",
         options: [],
       };
       continue;
@@ -140,7 +144,7 @@ export function ConceptQuizPanel({
   const [choices, setChoices] = useState<Record<number, UserChoice>>({});
 
   useEffect(() => {
-    // Parse existing answer into choices if any (supporting multi-line justifications)
+    // Parse existing answer into choices if any (supporting multi-line justifications & open questions)
     const lines = value.split("\n");
     const map: Record<number, UserChoice> = {};
     let lastId: number | null = null;
@@ -153,6 +157,13 @@ export function ConceptQuizPanel({
           verdict: rawV === "TRUE" || rawV === "VERDADERO" ? "True" : rawV === "FALSE" || rawV === "FALSO" ? "False" : rawV,
           reason: m[3] || "",
         };
+        lastId = id;
+        continue;
+      }
+      const openM = /^(\d+)[\.\)]\s+(.*)/.exec(l.trim());
+      if (openM) {
+        const id = parseInt(openM[1]!, 10);
+        map[id] = { verdict: "", reason: openM[2] || "" };
         lastId = id;
       } else if (lastId !== null && l.trim()) {
         map[lastId]!.reason = map[lastId]!.reason ? `${map[lastId]!.reason}\n${l}` : l;
@@ -169,7 +180,11 @@ export function ConceptQuizPanel({
     const serialized = questions
       .map((q) => {
         const c = next[q.id];
-        if (!c || !c.verdict) return null;
+        if (!c) return null;
+        if (q.kind === "open") {
+          return c.reason.trim() ? `${q.id}. ${c.reason.trim()}` : null;
+        }
+        if (!c.verdict) return null;
         return `${q.id}. ${c.verdict}${c.reason.trim() ? ` — ${c.reason.trim()}` : ""}`;
       })
       .filter(Boolean)
@@ -198,7 +213,12 @@ export function ConceptQuizPanel({
           <HelpCircle size={14} /> {isTrueFalse ? "True / False Check" : "Multiple Choice (A–D)"}
         </span>
         <span className="text-[11.5px] text-faint">
-          {Object.values(choices).filter((c) => Boolean(c.verdict)).length} of {questions.length} answered
+          {questions.filter((q) => {
+            const c = choices[q.id];
+            if (!c) return false;
+            return q.kind === "open" ? Boolean(c.reason.trim()) : Boolean(c.verdict);
+          }).length}{" "}
+          of {questions.length} answered
         </span>
       </div>
 
@@ -245,7 +265,7 @@ export function ConceptQuizPanel({
                     );
                   })}
                 </div>
-              ) : (
+              ) : q.kind === "true_false" ? (
                 <div className="flex gap-2">
                   {(["True", "False"] as const).map((v) => {
                     const selected = current.verdict === v;
@@ -271,18 +291,25 @@ export function ConceptQuizPanel({
                     );
                   })}
                 </div>
-              )}
+              ) : null}
 
-              {/* Justification input (multi-line; Shift+Enter or Enter adds a new line) */}
+              {/* Justification / Open Answer input (auto-expanding multi-line; Shift+Enter adds a new line) */}
               <div className="mt-1 flex flex-col gap-1">
                 <label className="text-[11.5px] text-faint flex items-center gap-1">
-                  <PenLine size={11} /> Brief justification (the rule or mechanism that decides it):
+                  <PenLine size={11} />{" "}
+                  {q.kind === "open"
+                    ? "Your explanation (open answer):"
+                    : "Brief justification (optional if answered below):"}
                 </label>
                 <AutoGrowTextarea
                   disabled={disabled}
                   value={current.reason}
                   onChange={(next) => handleUpdate(q.id, current.verdict, next)}
-                  placeholder="Briefly explain why you chose this answer... (Shift+Enter for new line)"
+                  placeholder={
+                    q.kind === "open"
+                      ? "Write your explanation here... (Shift+Enter for new line)"
+                      : "Briefly explain why you chose this answer... (Shift+Enter for new line)"
+                  }
                 />
               </div>
             </div>
