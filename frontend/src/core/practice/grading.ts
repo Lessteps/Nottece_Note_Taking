@@ -278,6 +278,23 @@ function _looksLikeGrade(data: Record<string, any>): boolean {
   return "score" in data || "verdict" in data || "feedback" in data || "next_step" in data || Array.isArray(data.rubric);
 }
 
+/**
+ * Sanitize text copied from web AI chat interfaces (Markdown hard line-break backslashes `\\\n`
+ * and HTML entities like `&#x20;`, `&quot;`, `&amp;`, `&nbsp;`) so JSON.parse succeeds cleanly.
+ */
+function _cleanWebPastedText(text: string): string {
+  return text
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\\\r?\n/g, "\n");
+}
+
 /** Every JSON object in the reply, in the order it appears (whole text, fences, then balanced braces). */
 function _jsonObjects(text: string): Record<string, any>[] {
   const found: Record<string, any>[] = [];
@@ -295,46 +312,52 @@ function _jsonObjects(text: string): Record<string, any>[] {
     }
   };
 
-  add(text);
+  const scan = (src: string): void => {
+    add(src);
 
-  let match: RegExpExecArray | null;
-  const fenceRe = new RegExp(_FENCED_JSON_RE.source, "gi");
-  while ((match = fenceRe.exec(text)) !== null) {
-    add(match[1] ?? "");
-  }
+    let match: RegExpExecArray | null;
+    const fenceRe = new RegExp(_FENCED_JSON_RE.source, "gi");
+    while ((match = fenceRe.exec(src)) !== null) {
+      add(match[1] ?? "");
+    }
 
-  // Scan for balanced braces {...}, ignoring braces inside strings.
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== "{") continue;
-    let depth = 0;
-    let inString = false;
-    let escape = false;
-    for (let j = i; j < text.length; j++) {
-      const c = text[j]!;
-      if (escape) {
-        escape = false;
-        continue;
-      }
-      if (c === "\\") {
-        escape = true;
-        continue;
-      }
-      if (c === '"') {
-        inString = !inString;
-        continue;
-      }
-      if (!inString) {
-        if (c === "{") depth++;
-        else if (c === "}") {
-          depth--;
-          if (depth === 0) {
-            add(text.slice(i, j + 1));
-            break;
+    // Scan for balanced braces {...}, ignoring braces inside strings.
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] !== "{") continue;
+      let depth = 0;
+      let inString = false;
+      let escape = false;
+      for (let j = i; j < src.length; j++) {
+        const c = src[j]!;
+        if (escape) {
+          escape = false;
+          continue;
+        }
+        if (c === "\\") {
+          escape = true;
+          continue;
+        }
+        if (c === '"') {
+          inString = !inString;
+          continue;
+        }
+        if (!inString) {
+          if (c === "{") depth++;
+          else if (c === "}") {
+            depth--;
+            if (depth === 0) {
+              add(src.slice(i, j + 1));
+              break;
+            }
           }
         }
       }
     }
-  }
+  };
+
+  scan(text);
+  const cleaned = _cleanWebPastedText(text);
+  if (cleaned !== text) scan(cleaned);
 
   return found;
 }

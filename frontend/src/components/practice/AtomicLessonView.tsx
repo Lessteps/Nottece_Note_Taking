@@ -19,6 +19,7 @@ import {
   Send,
   Sparkles,
   Trophy,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
@@ -70,6 +71,7 @@ export function AtomicLessonView({
   const [busy, setBusy] = useState(false);
   const [graded, setGraded] = useState<PracticeGraded | null>(null);
   const [waiting, setWaiting] = useState<PracticeWaiting | null>(null);
+  const [pastedJson, setPastedJson] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [localMastered, setLocalMastered] = useState<Record<string, boolean>>(() => {
     const map: Record<string, boolean> = {};
@@ -98,6 +100,7 @@ export function AtomicLessonView({
     setExampleRun(null);
     setGraded(null);
     setWaiting(null);
+    setPastedJson("");
   }, [atom.folder]);
 
   // Keep mastered status synced when parent reloads after grading, without resetting step or wiping the grade card
@@ -116,6 +119,7 @@ export function AtomicLessonView({
     setExLoading(true);
     setGraded(null);
     setWaiting(null);
+    setPastedJson("");
     setStatusMsg("");
     setHintsUsed(0);
     startedAt.current = Date.now();
@@ -139,10 +143,10 @@ export function AtomicLessonView({
     }
   }, [activeExRel, loadExercise]);
 
-  // Poll handoff response file automatically when waiting for external AI agent grading
+  // Poll handoff response file automatically when waiting for external local AI agent grading
   useEffect(() => {
     const reqId = waiting?.request;
-    if (!reqId || !activeExRel || !activeExNoteId) return;
+    if (!reqId || waiting?.bridge || !activeExRel || !activeExNoteId) return;
     let alive = true;
     const timer = window.setInterval(() => {
       void api
@@ -199,9 +203,15 @@ export function AtomicLessonView({
         }
       } else {
         setWaiting(res);
+        setPastedJson("");
         if (res.prompt) {
           await copyText(res.prompt);
-          toast("info", "Grading prompt copied to clipboard. Waiting for AI grade...");
+          toast(
+            "info",
+            res.bridge
+              ? "Prompt copied! Paste it in your Web AI (ChatGPT, Claude, Gemini…) and paste the JSON reply below."
+              : "Grading prompt copied to clipboard. Waiting for AI agent grade...",
+          );
         }
       }
     } catch (e) {
@@ -211,30 +221,57 @@ export function AtomicLessonView({
     }
   };
 
-  const pasteGrade = async () => {
+  const applyGradeJson = async (rawText: string) => {
     const reqId = waiting?.request;
     if (!reqId || !activeExMeta) return;
+    if (!rawText.trim()) {
+      setStatusMsg("Paste the JSON grade from your AI first.");
+      return;
+    }
     setBusy(true);
     setStatusMsg("");
     try {
-      const clip = await readClipboard();
-      if (!clip.trim()) {
-        setStatusMsg("Clipboard is empty. Copy the JSON grade first.");
-        return;
-      }
-      const res = await api.practiceReply(activeExMeta.rel, reqId, clip);
+      const res = await api.practiceReply(activeExMeta.rel, reqId, rawText);
       if (res.graded) {
         setWaiting(null);
+        setPastedJson("");
         setGraded(res);
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
+          window.setTimeout(() => onProgressChanged(), 450);
         }
-        onProgressChanged();
       }
     } catch (e) {
       setStatusMsg((e as Error).message || "Could not apply pasted grade.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const pasteGrade = async () => {
+    try {
+      const clip = await readClipboard();
+      if (!clip.trim()) {
+        setStatusMsg("Clipboard is empty. Copy the JSON grade first, or paste it into the box below.");
+        return;
+      }
+      await applyGradeJson(clip);
+    } catch (e) {
+      setStatusMsg((e as Error).message || "Could not read clipboard. Paste the JSON into the box below.");
+    }
+  };
+
+  const discardWaiting = async () => {
+    const reqId = waiting?.request;
+    setWaiting(null);
+    setPastedJson("");
+    setStatusMsg("");
+    if (reqId && activeExMeta) {
+      try {
+        await api.practiceDiscard(activeExMeta.rel, reqId);
+      } catch {
+        // ignore if already closed
+      }
     }
   };
 
@@ -524,6 +561,17 @@ export function AtomicLessonView({
                           </button>
                           <button
                             type="button"
+                            data-testid="atomic-web-ai-btn"
+                            disabled={busy || Boolean(waiting) || !answer.trim()}
+                            onClick={() => void submitForGrade("bridge")}
+                            title="Copy the grading prompt to paste into any Web AI (ChatGPT, Claude, Gemini…), then paste the JSON reply back here"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent-soft/40 px-3.5 py-2 text-[12.5px] font-semibold text-accent-text hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Sparkles size={13} aria-hidden /> Web AI (Copy / Paste)
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="atomic-agent-handoff-btn"
                             disabled={busy || Boolean(waiting) || !answer.trim()}
                             onClick={() => void submitForGrade("agent")}
                             className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
@@ -535,15 +583,71 @@ export function AtomicLessonView({
                     </div>
 
                     {waiting && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-accent-soft px-4 py-3 text-[13px] text-accent-text">
-                        <span>Waiting for AI agent grade... (auto-detects response file)</span>
-                        <button
-                          type="button"
-                          onClick={() => void pasteGrade()}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1 text-[12px] font-semibold text-white"
-                        >
-                          <ClipboardPaste size={13} aria-hidden /> Paste Grade JSON
-                        </button>
+                      <div
+                        data-testid="atomic-waiting-panel"
+                        className="flex flex-col gap-3 rounded-xl border border-accent/40 bg-accent-soft/60 px-4 py-3.5 text-[13px] text-text"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-accent-text">
+                            {waiting.bridge
+                              ? "Prompt copied! Paste it into your Web AI (ChatGPT, Claude, Gemini…), then paste the JSON reply below."
+                              : "Waiting for AI agent grade... (auto-detects response file, or paste the JSON reply below)"}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {waiting.prompt && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void copyText(waiting.prompt!).then((ok) =>
+                                    toast(ok ? "info" : "error", ok ? "Prompt copied again." : "Could not copy prompt."),
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-card px-2.5 py-1 text-[11.5px] font-semibold text-accent-text hover:bg-hover"
+                              >
+                                <Copy size={12} aria-hidden /> Copy Prompt
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void pasteGrade()}
+                              className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+                            >
+                              <ClipboardPaste size={12} aria-hidden /> Paste from Clipboard
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void discardWaiting()}
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text disabled:opacity-50"
+                            >
+                              <X size={12} aria-hidden /> Cancel
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          <textarea
+                            data-testid="atomic-paste-json-input"
+                            value={pastedJson}
+                            onChange={(e) => setPastedJson(e.target.value)}
+                            disabled={busy}
+                            rows={4}
+                            placeholder='Paste the JSON grade from your Web AI here (e.g. { "score": 100, "verdict": "correct", ... })'
+                            className="w-full rounded-lg border border-line bg-card px-3 py-2 font-mono text-[12px] text-text focus:border-accent focus:outline-none"
+                          />
+                          <div className="flex items-center justify-end">
+                            <button
+                              type="button"
+                              data-testid="atomic-apply-json-btn"
+                              disabled={busy || !pastedJson.trim()}
+                              onClick={() => void applyGradeJson(pastedJson)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <CheckCircle2 size={13} aria-hidden /> {busy ? "Applying..." : "Apply Pasted Grade"}
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
 
