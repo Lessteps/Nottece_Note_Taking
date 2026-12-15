@@ -61,6 +61,19 @@ export function parseStatementQuestions(statement: string, isTrueFalse: boolean)
     questions.push(current as QuizQuestion);
   }
 
+  // Fallback for single-statement True/False exercises (e.g. a blockquote `> "..."` without a "1." prefix)
+  if (questions.length === 0 && isTrueFalse && statement.trim()) {
+    const quoted = lines
+      .filter((l) => l.startsWith(">"))
+      .map((l) => l.replace(/^>\s*/, ""))
+      .join(" ")
+      .trim();
+    const prompt = quoted || lines.filter((l) => l && !l.startsWith("#")).join(" ").trim();
+    if (prompt) {
+      questions.push({ id: 1, prompt, kind: "true_false", options: [] });
+    }
+  }
+
   return questions;
 }
 
@@ -96,8 +109,9 @@ export function ConceptQuizPanel({
       const m = /^(\d+)[\.\)]\s*([A-Da-d]|Verdadero|Falso|True|False)\b(?:\s*[:—\-]\s*(.*))?/i.exec(l.trim());
       if (m) {
         const id = parseInt(m[1]!, 10);
+        const rawV = m[2]!.toUpperCase();
         map[id] = {
-          verdict: m[2]!.toUpperCase() === "TRUE" ? "Verdadero" : m[2]!.toUpperCase() === "FALSE" ? "Falso" : m[2]!.toUpperCase(),
+          verdict: rawV === "TRUE" || rawV === "VERDADERO" ? "True" : rawV === "FALSE" || rawV === "FALSO" ? "False" : rawV,
           reason: m[3] || "",
         };
       }
@@ -123,17 +137,26 @@ export function ConceptQuizPanel({
   };
 
   if (questions.length === 0) {
-    return null;
+    return (
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        rows={5}
+        placeholder="Write your answer and justification..."
+        className="w-full rounded-xl border border-line bg-panel px-4 py-3 font-mono text-[13px] text-text focus:border-accent focus:outline-none"
+      />
+    );
   }
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-4">
       <div className="flex items-center justify-between border-b border-line pb-2">
         <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-accent-text">
-          <HelpCircle size={14} /> {isTrueFalse ? "Cuestionario Verdadero / Falso" : "Preguntas de Opción Múltiple (A–D)"}
+          <HelpCircle size={14} /> {isTrueFalse ? "True / False Check" : "Multiple Choice (A–D)"}
         </span>
         <span className="text-[11.5px] text-faint">
-          {Object.keys(choices).length} de {questions.length} respondidas
+          {Object.values(choices).filter((c) => Boolean(c.verdict)).length} of {questions.length} answered
         </span>
       </div>
 
@@ -182,7 +205,7 @@ export function ConceptQuizPanel({
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  {["Verdadero", "Falso"].map((v) => {
+                  {(["True", "False"] as const).map((v) => {
                     const selected = current.verdict === v;
                     return (
                       <button
@@ -191,9 +214,9 @@ export function ConceptQuizPanel({
                         disabled={disabled}
                         onClick={() => handleUpdate(q.id, v, current.reason)}
                         className={cn(
-                          "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition-all",
+                          "flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all",
                           selected
-                            ? v === "Verdadero"
+                            ? v === "True"
                               ? "border-mint bg-mint/15 text-mint"
                               : "border-warn bg-warn/15 text-warn"
                             : "border-line bg-surface text-dim hover:bg-hover hover:text-text",
@@ -211,15 +234,15 @@ export function ConceptQuizPanel({
               {/* Justification input */}
               <div className="mt-1 flex flex-col gap-1">
                 <label className="text-[11.5px] text-faint flex items-center gap-1">
-                  <PenLine size={11} /> Justificación breve (el mecanismo o regla que lo decide):
+                  <PenLine size={11} /> Brief justification (the rule or mechanism that decides it):
                 </label>
                 <input
                   type="text"
                   disabled={disabled}
                   value={current.reason}
                   onChange={(e) => handleUpdate(q.id, current.verdict, e.target.value)}
-                  placeholder="Explica brevemente por qué elegiste esta opción..."
-                  className="rounded-md border border-line bg-card px-2.5 py-1 text-[12.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
+                  placeholder="Briefly explain why you chose this answer..."
+                  className="rounded-md border border-line bg-card px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
