@@ -183,7 +183,8 @@ export function buildAtomicAutoMessages(
     "3. Zero scope leakage: NEVER use functions, operators, collections, or control flow not taught in this Atom or its listed prerequisites.",
     "4. Match topic type: theoretical topics use concept skills only (pg_true_false, pg_classify, pg_compare, pg_quiz, explain, find_error); procedural topics use trace/cloze/implement/debug/test/commands/query; mixed topics start with 1-2 concept checks then code.",
     "5. Produce 4 to 6 progressive exercises (D1 recognition/trace -> D1 guided implement/cloze -> D2 applied automation task -> D2 behavioural pitfall/debug -> D3 edge-case boss) with 2 to 4 unambiguous binary rubric items each for 100/100 grading.",
-    "6. Reply with ONLY ONE valid JSON object (no markdown fences, no commentary before or after).",
+    "6. NO HIDDEN RUBRIC REQUIREMENTS: Every exercise statement MUST include a short '**What your answer must include:**' (or '**Requirements:**') bullet list that tells the learner EVERY concept, output, or mechanism the rubric checks — without spoiling the answer or True/False verdict.",
+    "7. Reply with ONLY ONE valid JSON object (no markdown fences, no commentary before or after).",
     ...skillHints,
   ].join("\n\n");
 

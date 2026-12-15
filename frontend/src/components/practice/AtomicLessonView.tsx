@@ -630,6 +630,23 @@ export function AtomicLessonView({
                       />
                     )}
 
+                    {/* Transparent Grading Checklist for non-quiz exercises so expectations are never hidden */}
+                    {!isQuiz && exData.rubric.length > 0 && (
+                      <details className="rounded-xl border border-line/80 bg-panel/60 px-4 py-2.5 text-[12.5px]">
+                        <summary className="cursor-pointer select-none font-mono text-[11px] font-semibold uppercase tracking-wider text-dim hover:text-text">
+                          What gets checked ({exData.rubric.length} criteria for 100/100)
+                        </summary>
+                        <ul className="mt-2 flex flex-col gap-1 text-dim">
+                          {exData.rubric.map((item, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className="font-mono text-[11px] text-accent-text">{idx + 1}.</span>
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+
                     {/* Progressive Hints */}
                     {exData.hints.length > 0 && (
                       <div className="flex flex-col gap-2">
