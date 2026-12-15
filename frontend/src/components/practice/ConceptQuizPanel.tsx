@@ -1,7 +1,7 @@
 // Interactive quiz and true/false assessment panel for conceptual programming exercises.
 // Parses statement lines into structured questions and updates the answer text with selections and justifications.
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { CheckCircle2, HelpCircle, ToggleLeft, PenLine } from "lucide-react";
 import { cn } from "../ui";
 
@@ -20,6 +20,11 @@ export function parseStatementQuestions(statement: string, isTrueFalse: boolean)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     if (!line) continue;
+
+    // Never parse requirements / justification checklists as separate quiz questions
+    if (/^\*{0,2}(?:what your .* must include|requirements|checklist|grading criteria|evaluation criteria)\s*:?\*{0,2}$/i.test(line)) {
+      break;
+    }
 
     // Detect question start: "1. What is..." or "**1.** ..." or "1) ..."
     const qMatch = /^(\*\*|\b)?(\d+)[\.\)](\*\*)?\s+(.*)/.exec(line);
@@ -80,6 +85,39 @@ export function parseStatementQuestions(statement: string, isTrueFalse: boolean)
 interface UserChoice {
   verdict: string; // "A"|"B"|"C"|"D" or "Verdadero"|"Falso"
   reason: string;
+}
+
+function AutoGrowTextarea({
+  value,
+  disabled,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  disabled: boolean;
+  placeholder: string;
+  onChange: (next: string) => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(52, el.scrollHeight)}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={2}
+      disabled={disabled}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full overflow-hidden resize-none rounded-md border border-line bg-card px-2.5 py-1.5 text-[12.5px] leading-relaxed text-text placeholder:text-faint focus:border-accent focus:outline-none"
+    />
+  );
 }
 
 export function ConceptQuizPanel({
@@ -240,13 +278,11 @@ export function ConceptQuizPanel({
                 <label className="text-[11.5px] text-faint flex items-center gap-1">
                   <PenLine size={11} /> Brief justification (the rule or mechanism that decides it):
                 </label>
-                <textarea
-                  rows={2}
+                <AutoGrowTextarea
                   disabled={disabled}
                   value={current.reason}
-                  onChange={(e) => handleUpdate(q.id, current.verdict, e.target.value)}
+                  onChange={(next) => handleUpdate(q.id, current.verdict, next)}
                   placeholder="Briefly explain why you chose this answer... (Shift+Enter for new line)"
-                  className="resize-y rounded-md border border-line bg-card px-2.5 py-1.5 text-[12.5px] leading-relaxed text-text placeholder:text-faint focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
