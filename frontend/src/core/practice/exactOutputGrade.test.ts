@@ -89,4 +89,44 @@ describe("exactOutputGrade (deterministic local grading for fixed-output trace &
     });
     expect(isLocallyGradable(inputEx)).toBe(false);
   });
+
+  it("grades function-based exercises locally via frontmatter.test_code assertions", async () => {
+    const ex = new ExerciseNote({
+      subject: "programming",
+      discipline: "python",
+      code_lang: "python",
+      mode: "implement",
+      statement: "Write add_tax(amount).",
+      solution: "def add_tax(a): return a * 1.1",
+      rubric: ["Returns amount with 10% tax"],
+      frontmatter: { test_code: "assert round(add_tax(100), 2) == 110.0" },
+    });
+
+    expect(isLocallyGradable(ex)).toBe(true);
+    const pass = await gradeCodeByOutput(ex, "def add_tax(a): return a * 1.1", async () => ({
+      ok: true,
+      exit_code: 0,
+      stdout: "",
+      stderr: "",
+      timed_out: false,
+      ms: 12,
+      truncated: false,
+      runtime: "python",
+    }));
+    expect(pass?.score).toBe(100);
+    expect(pass?.verdict).toBe("correct");
+
+    const fail = await gradeCodeByOutput(ex, "def add_tax(a): return a", async () => ({
+      ok: false,
+      exit_code: 1,
+      stdout: "",
+      stderr: "AssertionError: expected 110.0",
+      timed_out: false,
+      ms: 12,
+      truncated: false,
+      runtime: "python",
+    }));
+    expect(fail?.score).toBe(40);
+    expect(fail?.errors[0]?.category).toBe("logical");
+  });
 });

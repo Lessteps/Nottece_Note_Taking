@@ -445,7 +445,22 @@ export function AtomicLessonView({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2 text-[11.5px]">
             <span className="truncate font-semibold text-text">
-              A{String(atom.order).padStart(2, "0")} · {atom.title}
+              {atom.isMasteryChallenge ? (
+                <span className="mr-1.5 rounded bg-purple-600/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-purple-400">
+                  ★ PURPLE MASTERY
+                </span>
+              ) : atom.isRemediation ? (
+                <span className="mr-1.5 rounded bg-warn/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-warn">
+                  ERROR FIX
+                </span>
+              ) : reviewMode ? (
+                <span className="mr-1.5 rounded bg-warn/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-warn">
+                  ACTIVE REVIEW
+                </span>
+              ) : (
+                `A${String(atom.order).padStart(2, "0")} · `
+              )}
+              {atom.title}
             </span>
             <span className="font-mono text-faint">
               Step {stepIdx + 1} / {steps.length} · 100/100 required
