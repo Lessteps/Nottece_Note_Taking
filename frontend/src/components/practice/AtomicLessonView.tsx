@@ -124,6 +124,8 @@ export function AtomicLessonView({
   const startedAt = useRef<number>(Date.now());
   const editorAnchorRef = useRef<HTMLDivElement>(null);
   const lessonScrollRef = useRef<HTMLDivElement>(null);
+  const draftsByRelRef = useRef<Record<string, string>>({});
+  const saveDraftTimerRef = useRef<number | null>(null);
 
   const retryExercise = () => {
     setGraded(null);
@@ -170,16 +172,34 @@ export function AtomicLessonView({
     }
   }, [atom.folder, stepIdx]);
 
-  // Persist unsaved answer draft so Ctrl+R reload never loses in-progress work
+  // Lossless draft updater: saves immediately to memory + localStorage, and debounces disk save via api.practiceSaveDraft
+  const handleAnswerChange = useCallback(
+    (next: string) => {
+      setAnswer(next);
+      if (!activeExRel) return;
+      draftsByRelRef.current[activeExRel] = next;
+      try {
+        if (next) localStorage.setItem(draftStorageKey(activeExRel), next);
+        else localStorage.removeItem(draftStorageKey(activeExRel));
+      } catch {
+        // ignore storage errors
+      }
+      if (saveDraftTimerRef.current) window.clearTimeout(saveDraftTimerRef.current);
+      const relSnapshot = activeExRel;
+      saveDraftTimerRef.current = window.setTimeout(() => {
+        if (typeof api.practiceSaveDraft === "function") {
+          void api.practiceSaveDraft(relSnapshot, next).catch(() => {});
+        }
+      }, 500);
+    },
+    [activeExRel],
+  );
+
   useEffect(() => {
-    if (!activeExRel || exLoading) return;
-    try {
-      if (answer.trim()) localStorage.setItem(draftStorageKey(activeExRel), answer);
-      else localStorage.removeItem(draftStorageKey(activeExRel));
-    } catch {
-      // ignore
-    }
-  }, [activeExRel, answer, exLoading]);
+    return () => {
+      if (saveDraftTimerRef.current) window.clearTimeout(saveDraftTimerRef.current);
+    };
+  }, []);
 
   // Restore & flush lesson scroll position across Ctrl+R reloads
   useEffect(() => {
@@ -226,14 +246,14 @@ export function AtomicLessonView({
     try {
       const loaded = await api.practiceLoad(rel);
       setExData(loaded);
-      let restoredDraft = loaded.draft || "";
-      if (!restoredDraft) {
-        try {
-          restoredDraft = localStorage.getItem(draftStorageKey(rel)) || "";
-        } catch {
-          // ignore
-        }
+      const memDraft = draftsByRelRef.current[rel];
+      let lsDraft = "";
+      try {
+        lsDraft = localStorage.getItem(draftStorageKey(rel)) || "";
+      } catch {
+        // ignore
       }
+      let restoredDraft = memDraft !== undefined ? memDraft : lsDraft || loaded.draft || "";
       // Pre-load buggy/starter code for debug, refactor, and cloze exercises so learners can edit directly
       if (
         !restoredDraft &&
@@ -242,6 +262,7 @@ export function AtomicLessonView({
       ) {
         restoredDraft = loaded.code;
       }
+      draftsByRelRef.current[rel] = restoredDraft;
       setAnswer(restoredDraft);
       if (loaded.history?.some((h) => Number(h.score) >= ATOMIC_MASTERY_SCORE)) {
         setLocalMastered((prev) => (prev[noteId] ? prev : { ...prev, [noteId]: true }));
@@ -316,6 +337,7 @@ export function AtomicLessonView({
       if (res.graded) {
         setGraded(res);
         setWaiting(null);
+        delete draftsByRelRef.current[activeExMeta.rel];
         try { localStorage.removeItem(draftStorageKey(activeExMeta.rel)); } catch { /* ignore */ }
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
@@ -356,6 +378,7 @@ export function AtomicLessonView({
         setWaiting(null);
         setPastedJson("");
         setGraded(res);
+        delete draftsByRelRef.current[activeExMeta.rel];
         try { localStorage.removeItem(draftStorageKey(activeExMeta.rel)); } catch { /* ignore */ }
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
@@ -432,18 +455,18 @@ export function AtomicLessonView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-surface" data-testid="atomic-lesson-view">
-      {/* Top progress header */}
-      <header className="flex flex-none items-center gap-3 border-b border-line bg-card px-5 py-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text"
-        >
-          <ArrowLeft size={14} aria-hidden /> Atomic Path
-        </button>
+      {/* Top progress header (responsive, never clips off right edge) */}
+      <header className="flex flex-none flex-col gap-2 border-b border-line bg-card px-5 py-2.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text"
+          >
+            <ArrowLeft size={14} aria-hidden /> Atomic Path
+          </button>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2 text-[12px]">
             <span className="truncate font-semibold text-text">
               {atom.isMasteryChallenge ? (
                 <span className="mr-1.5 rounded bg-purple-600/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-purple-400">
@@ -462,69 +485,70 @@ export function AtomicLessonView({
               )}
               {atom.title}
             </span>
-            <span className="font-mono text-faint">
+            <span className="shrink-0 font-mono text-[11px] text-faint">
               Step {stepIdx + 1} / {steps.length} · 100/100 required
             </span>
           </div>
-          <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel">
-              <div
-                className="h-full rounded-full bg-accent transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-            <div className="hidden items-center gap-1 sm:flex" role="tablist" aria-label="Lesson steps">
-              {steps.map((s, idx) => {
-                const locked = idx > maxUnlockedStepIdx;
-                const exMeta = s.kind === "exercise" ? atom.exercises[s.index] : undefined;
-                const done = s.kind === "exercise" && exMeta ? Boolean(localMastered[exMeta.noteId]) : idx < stepIdx;
-                const active = idx === stepIdx;
-                const label =
-                  s.kind === "concept"
-                    ? "Concept"
-                    : s.kind === "example"
-                      ? "Example"
-                      : `Ex ${s.index + 1}`;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={locked}
-                    onClick={() => setStepIdx(idx)}
-                    data-testid={`atomic-step-pill-${idx}`}
-                    title={locked ? "Master previous exercises (100/100) to unlock" : `Jump to ${label}`}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors",
-                      active
-                        ? "border-accent bg-accent text-white"
-                        : done
-                          ? "border-mint/40 bg-mint/15 text-mint hover:bg-mint/25"
-                          : locked
-                            ? "cursor-not-allowed border-line/60 bg-panel text-faint opacity-50"
-                            : "border-line bg-panel text-dim hover:bg-hover hover:text-text",
-                    )}
-                  >
-                    {done && s.kind === "exercise" && <CheckCircle2 size={10} aria-hidden />}
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+
+          {currentStep.kind === "exercise" && (
+            <button
+              type="button"
+              onClick={() => setPeekOpen((v) => !v)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                peekOpen ? "border-accent bg-accent-soft text-accent-text" : "border-line text-dim hover:bg-hover hover:text-text",
+              )}
+            >
+              <BookOpen size={14} aria-hidden /> {peekOpen ? "Hide Concept" : "Peek Concept"}
+            </button>
+          )}
         </div>
 
-        {currentStep.kind === "exercise" && (
-          <button
-            type="button"
-            onClick={() => setPeekOpen((v) => !v)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors",
-              peekOpen ? "border-accent bg-accent-soft text-accent-text" : "border-line text-dim hover:bg-hover hover:text-text",
-            )}
-          >
-            <BookOpen size={14} aria-hidden /> {peekOpen ? "Hide Concept" : "Peek Concept"}
-          </button>
-        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="h-2 min-w-[120px] flex-1 overflow-hidden rounded-full bg-panel">
+            <div
+              className="h-full rounded-full bg-accent transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lesson steps">
+            {steps.map((s, idx) => {
+              const locked = idx > maxUnlockedStepIdx;
+              const exMeta = s.kind === "exercise" ? atom.exercises[s.index] : undefined;
+              const done = s.kind === "exercise" && exMeta ? Boolean(localMastered[exMeta.noteId]) : idx < stepIdx;
+              const active = idx === stepIdx;
+              const label =
+                s.kind === "concept"
+                  ? "Concept"
+                  : s.kind === "example"
+                    ? "Example"
+                    : `Ex ${s.index + 1}`;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => setStepIdx(idx)}
+                  data-testid={`atomic-step-pill-${idx}`}
+                  title={locked ? "Master previous exercises (100/100) to unlock" : `Jump to ${label}`}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors",
+                    active
+                      ? "border-accent bg-accent text-white"
+                      : done
+                        ? "border-mint/40 bg-mint/15 text-mint hover:bg-mint/25"
+                        : locked
+                          ? "cursor-not-allowed border-line/60 bg-panel text-faint opacity-50"
+                          : "border-line bg-panel text-dim hover:bg-hover hover:text-text",
+                  )}
+                >
+                  {done && s.kind === "exercise" && <CheckCircle2 size={10} aria-hidden />}
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
       {/* Main step body */}
@@ -730,7 +754,7 @@ export function AtomicLessonView({
                         mode={exData.mode.id}
                         value={answer}
                         disabled={busy || Boolean(waiting)}
-                        onChange={setAnswer}
+                        onChange={handleAnswerChange}
                       />
                     ) : isProjectLab ? (
                       <ProjectStructureLab
@@ -738,12 +762,12 @@ export function AtomicLessonView({
                         discipline={exData.discipline}
                         value={answer}
                         disabled={busy || Boolean(waiting)}
-                        onChange={setAnswer}
+                        onChange={handleAnswerChange}
                       />
                     ) : isCodeExercise ? (
                       <PracticeCodeEditor
                         value={answer}
-                        onChange={setAnswer}
+                        onChange={handleAnswerChange}
                         language={exData.run_language || exData.code_lang || atom.language || "python"}
                         disabled={busy || Boolean(waiting)}
                         placeholder={
@@ -756,7 +780,7 @@ export function AtomicLessonView({
                     ) : (
                       <textarea
                         value={answer}
-                        onChange={(e) => setAnswer(e.target.value)}
+                        onChange={(e) => handleAnswerChange(e.target.value)}
                         disabled={busy || Boolean(waiting)}
                         rows={6}
                         placeholder="Write your answer in English..."

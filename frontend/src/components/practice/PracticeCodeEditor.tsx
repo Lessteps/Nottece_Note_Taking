@@ -179,7 +179,18 @@ export function PracticeCodeEditor({
     setShowConsole(true);
     try {
       const res = await api.codeRun(normLang, codeToRun, stdin);
-      setRunOutcome(res);
+      // If the script failed with EOFError (called input() with empty stdin), auto-open the stdin panel and guide the learner
+      if (!res.ok && /EOFError/i.test(res.stderr || "") && !stdin.trim()) {
+        setShowStdin(true);
+        setRunOutcome({
+          ...res,
+          stderr:
+            (res.stderr || "").trimEnd() +
+            '\n\nTip: Your script calls input(). Enter one sample value per line in the "stdin" box above, then press Run again.',
+        });
+      } else {
+        setRunOutcome(res);
+      }
     } catch (e: any) {
       setRunOutcome({
         ok: false,
