@@ -97,7 +97,61 @@ export function AtomicMentorHome({
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [selectedTopicKey, setSelectedTopicKey] = useState<string | null>(null);
   const [attemptsPopoverKey, setAttemptsPopoverKey] = useState<string | null>(null);
-  const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(null);
+  const activeAtomStorageKey = `nv.atomic.activeAtom:${space}`;
+  const mapScrollStorageKey = `nv.atomic.mapScroll:${space}`;
+  const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(activeAtomStorageKey) || null;
+    } catch {
+      return null;
+    }
+  });
+  const mapScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      if (activeAtomFolder) localStorage.setItem(activeAtomStorageKey, activeAtomFolder);
+      else localStorage.removeItem(activeAtomStorageKey);
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeAtomFolder, activeAtomStorageKey]);
+
+  // Restore Atomic Path scroll position when viewing the path (including after Ctrl+R reload)
+  useEffect(() => {
+    if (activeAtomFolder || loading) return;
+    const el = mapScrollRef.current;
+    if (!el) return;
+    try {
+      const saved = Number(localStorage.getItem(mapScrollStorageKey) || "0");
+      if (Number.isFinite(saved) && saved > 0) {
+        requestAnimationFrame(() => {
+          if (mapScrollRef.current) mapScrollRef.current.scrollTop = saved;
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }, [activeAtomFolder, loading, mapScrollStorageKey]);
+
+  // Flush Atomic Path scroll position before Ctrl+R relaunch
+  useEffect(() => {
+    const flush = () => {
+      const el = mapScrollRef.current;
+      if (!el) return;
+      try {
+        localStorage.setItem(mapScrollStorageKey, String(Math.round(el.scrollTop)));
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener("nv:before-relaunch", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("nv:before-relaunch", flush);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, [mapScrollStorageKey]);
   const [selectedMissing, setSelectedMissing] = useState<Record<string, AtomicTopicPromptTarget>>({});
   const [engine, setEngine] = useState<AtomicAutoEngineStatus>({ ready: false, reason: "", label: "" });
   const [autoJob, setAutoJob] = useState<AtomicAutoJob | null>(null);
@@ -398,6 +452,14 @@ export function AtomicMentorHome({
     <div className="flex min-h-0 flex-1 overflow-hidden bg-surface" data-testid="atomic-mentor-home">
       {/* LEFT / CENTER: Vertical Circular Map Canvas */}
       <div
+        ref={mapScrollRef}
+        onScroll={(e) => {
+          try {
+            localStorage.setItem(mapScrollStorageKey, String(Math.round(e.currentTarget.scrollTop)));
+          } catch {
+            // ignore
+          }
+        }}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         style={{
           backgroundImage:

@@ -47,6 +47,50 @@ export function loadPinnedIds(vault: string | null | undefined): Set<string> {
   } catch { return new Set(); }
 }
 
+const SESSION_TABS_KEY = "nv.sessionTabs";
+
+interface PersistedSessionTabs {
+  openTabs: AppTab[];
+  activeTabId: string | null;
+}
+
+function sessionTabsKey(vault: string | null | undefined): string {
+  return `${SESSION_TABS_KEY}:${vault || "default"}`;
+}
+
+function loadSessionTabs(vault: string | null | undefined): PersistedSessionTabs | null {
+  try {
+    const raw = localStorage.getItem(sessionTabsKey(vault));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedSessionTabs;
+    if (!Array.isArray(parsed?.openTabs) || parsed.openTabs.length === 0) return null;
+    const valid = parsed.openTabs.filter(
+      (t) =>
+        t &&
+        typeof t === "object" &&
+        typeof t.tabId === "string" &&
+        (t.kind === "module" || t.kind === "note" || t.kind === "canvas"),
+    );
+    if (valid.length === 0) return null;
+    const activeTabId =
+      parsed.activeTabId && valid.some((t) => t.tabId === parsed.activeTabId)
+        ? parsed.activeTabId
+        : valid[valid.length - 1]!.tabId;
+    return { openTabs: valid, activeTabId };
+  } catch {
+    return null;
+  }
+}
+
+function saveSessionTabs(vault: string | null | undefined, openTabs: AppTab[], activeTabId: string | null): void {
+  if (!vault || openTabs.length === 0) return;
+  try {
+    localStorage.setItem(sessionTabsKey(vault), JSON.stringify({ openTabs, activeTabId }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function savePinned(vault: string | null | undefined, ids: Set<string>) {
   try { localStorage.setItem(pinnedStorageKey(vault), JSON.stringify([...ids])); } catch {}
 }
@@ -375,6 +419,13 @@ export const useApp = create<State>((setState, get) => {
       const sameTabs =
         nextTabs.length === prev.tabs.length &&
         nextTabs.every((p, i) => p === prev.tabs[i]);
+      if (
+        next.vault &&
+        next.openTabs.length > 0 &&
+        (next.openTabs !== prev.openTabs || next.activeTabId !== prev.activeTabId)
+      ) {
+        saveSessionTabs(next.vault, next.openTabs, next.activeTabId);
+      }
       return {
         ...partial,
         active: nextActive,
@@ -426,11 +477,33 @@ export const useApp = create<State>((setState, get) => {
         const r = await api.getRendering().catch(() => null);
         if (r) applyRenderingSettings(r);
       }
-      const pinned = loadPinnedIds(info.vault_path || info.vault_name);
-      set({ info, theme: info.theme, vault: info.vault_path || info.vault_name, pinnedTabIds: pinned });
-      // Open the "home" module tab by default if no tabs
+      const vaultKey = info.vault_path || info.vault_name;
+      const pinned = loadPinnedIds(vaultKey);
+      set({ info, theme: info.theme, vault: vaultKey, pinnedTabIds: pinned });
+      // Restore the user's previous tabs & active position (e.g. after Ctrl+R reload),
+      // falling back to the "home" module tab when no saved session exists.
       if (get().openTabs.length === 0) {
-        get().setModule("home");
+        const saved = loadSessionTabs(vaultKey);
+        if (saved && saved.openTabs.length > 0) {
+          const moduleTabs = saved.openTabs.filter((t) => t.kind === "module");
+          const fileTabs = saved.openTabs.filter((t): t is Extract<AppTab, { path: string }> => t.kind === "note" || t.kind === "canvas");
+          if (moduleTabs.length > 0) {
+            const activeModuleTab = moduleTabs.find((t) => t.tabId === saved.activeTabId);
+            set({
+              openTabs: moduleTabs,
+              activeTabId: activeModuleTab ? activeModuleTab.tabId : moduleTabs[moduleTabs.length - 1]!.tabId,
+            });
+          }
+          for (const ft of fileTabs) {
+            await get().openNote(ft.path, { pin: true }).catch(() => {});
+          }
+          if (saved.activeTabId && get().openTabs.some((t) => t.tabId === saved.activeTabId)) {
+            set({ activeTabId: saved.activeTabId });
+          }
+        }
+        if (get().openTabs.length === 0) {
+          get().setModule("home");
+        }
       }
     } catch (e) {
       get().toast("error", (e as Error).message);

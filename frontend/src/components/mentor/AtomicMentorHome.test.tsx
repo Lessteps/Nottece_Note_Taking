@@ -190,6 +190,7 @@ vi.mock("../../lib/bridge", () => ({
 
 afterEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   document.body.innerHTML = "";
 });
 

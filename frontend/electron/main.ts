@@ -158,13 +158,32 @@ function createWindow() {
     if (!mod || input.alt) return;
     if (input.key.toLowerCase() === "r") {
       event.preventDefault();
-      if (DEV_URL && !input.shift) {
-        win?.webContents.reloadIgnoringCache();
-        return;
-      }
-      app.releaseSingleInstanceLock();
-      app.relaunch();
-      app.exit(0);
+      const targetWin = win;
+      void (async () => {
+        try {
+          // Give the renderer a chance to flush unsaved drafts, scroll positions, and navigation history
+          await targetWin?.webContents.executeJavaScript(
+            `window.dispatchEvent(new Event("nv:before-relaunch")); true;`,
+            true,
+          );
+        } catch {
+          // ignore if renderer is already unloading
+        }
+        try {
+          targetWin?.webContents.session.flushStorageData();
+        } catch {
+          // ignore
+        }
+        if (DEV_URL && !input.shift) {
+          targetWin?.webContents.reloadIgnoringCache();
+          return;
+        }
+        // Small tick so Chromium flushes LevelDB localStorage cleanly before relaunch
+        await new Promise((r) => setTimeout(r, 60));
+        app.releaseSingleInstanceLock();
+        app.relaunch();
+        app.exit(0);
+      })();
     }
   });
   restartFileWatcher();

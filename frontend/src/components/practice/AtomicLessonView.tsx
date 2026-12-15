@@ -38,15 +38,40 @@ type LessonStep =
   | { kind: "example" }
   | { kind: "exercise"; index: number };
 
+function stepStorageKey(atomFolder: string): string {
+  return `nv.atomic.step:${atomFolder}`;
+}
+
+function draftStorageKey(exRel: string): string {
+  return `nv.atomic.draft:${exRel}`;
+}
+
+function lessonScrollStorageKey(atomFolder: string): string {
+  return `nv.atomic.lessonScroll:${atomFolder}`;
+}
+
 /**
- * If the learner already mastered at least one exercise in this Atom and still has
- * unfinished exercises remaining, resume directly at the first unmastered exercise
- * so they never have to click through or redo already-completed exercises.
+ * Restore the exact step the learner was on (e.g. after Ctrl+R reload) if it's still
+ * valid and unlocked; otherwise if they already mastered earlier exercises in this Atom,
+ * resume directly at the first unmastered exercise.
  */
 function computeInitialStepIndex(atom: AtomicUnit): number {
+  const maxStep = 1 + atom.exercises.length;
+  const firstUnmastered = atom.exercises.findIndex((ex) => !ex.mastered);
+  const maxUnlocked = firstUnmastered === -1 ? maxStep : 2 + firstUnmastered;
+  try {
+    const raw = localStorage.getItem(stepStorageKey(atom.folder));
+    if (raw !== null) {
+      const parsed = Number(raw);
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= maxUnlocked) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
   const hasMastered = atom.exercises.some((ex) => ex.mastered);
   if (!hasMastered) return 0;
-  const firstUnmastered = atom.exercises.findIndex((ex) => !ex.mastered);
   return firstUnmastered >= 0 ? 2 + firstUnmastered : 0;
 }
 
@@ -92,6 +117,7 @@ export function AtomicLessonView({
   });
   const startedAt = useRef<number>(Date.now());
   const editorAnchorRef = useRef<HTMLDivElement>(null);
+  const lessonScrollRef = useRef<HTMLDivElement>(null);
 
   const retryExercise = () => {
     setGraded(null);
@@ -129,6 +155,60 @@ export function AtomicLessonView({
     });
   }, [atom.exercises]);
 
+  // Persist current step index so Ctrl+R reload keeps the learner on the exact same step
+  useEffect(() => {
+    try {
+      localStorage.setItem(stepStorageKey(atom.folder), String(stepIdx));
+    } catch {
+      // ignore
+    }
+  }, [atom.folder, stepIdx]);
+
+  // Persist unsaved answer draft so Ctrl+R reload never loses in-progress work
+  useEffect(() => {
+    if (!activeExRel || exLoading) return;
+    try {
+      if (answer.trim()) localStorage.setItem(draftStorageKey(activeExRel), answer);
+      else localStorage.removeItem(draftStorageKey(activeExRel));
+    } catch {
+      // ignore
+    }
+  }, [activeExRel, answer, exLoading]);
+
+  // Restore & flush lesson scroll position across Ctrl+R reloads
+  useEffect(() => {
+    if (exLoading) return;
+    const key = lessonScrollStorageKey(atom.folder);
+    try {
+      const saved = Number(localStorage.getItem(key) || "0");
+      if (Number.isFinite(saved) && saved > 0) {
+        requestAnimationFrame(() => {
+          if (lessonScrollRef.current) lessonScrollRef.current.scrollTop = saved;
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }, [atom.folder, stepIdx, exLoading]);
+
+  useEffect(() => {
+    const key = lessonScrollStorageKey(atom.folder);
+    const flush = () => {
+      if (!lessonScrollRef.current) return;
+      try {
+        localStorage.setItem(key, String(Math.round(lessonScrollRef.current.scrollTop)));
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener("nv:before-relaunch", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("nv:before-relaunch", flush);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, [atom.folder]);
+
   const loadExercise = useCallback(async (rel: string, noteId: string) => {
     setExLoading(true);
     setGraded(null);
@@ -140,7 +220,15 @@ export function AtomicLessonView({
     try {
       const loaded = await api.practiceLoad(rel);
       setExData(loaded);
-      setAnswer(loaded.draft || "");
+      let restoredDraft = loaded.draft || "";
+      if (!restoredDraft) {
+        try {
+          restoredDraft = localStorage.getItem(draftStorageKey(rel)) || "";
+        } catch {
+          // ignore
+        }
+      }
+      setAnswer(restoredDraft);
       if (loaded.history?.some((h) => Number(h.score) >= ATOMIC_MASTERY_SCORE)) {
         setLocalMastered((prev) => (prev[noteId] ? prev : { ...prev, [noteId]: true }));
       }
@@ -214,6 +302,7 @@ export function AtomicLessonView({
       if (res.graded) {
         setGraded(res);
         setWaiting(null);
+        try { localStorage.removeItem(draftStorageKey(activeExMeta.rel)); } catch { /* ignore */ }
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
           window.setTimeout(() => onProgressChanged(), 450);
@@ -253,6 +342,7 @@ export function AtomicLessonView({
         setWaiting(null);
         setPastedJson("");
         setGraded(res);
+        try { localStorage.removeItem(draftStorageKey(activeExMeta.rel)); } catch { /* ignore */ }
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
           window.setTimeout(() => onProgressChanged(), 450);
@@ -409,7 +499,17 @@ export function AtomicLessonView({
       </header>
 
       {/* Main step body */}
-      <div className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6">
+      <div
+        ref={lessonScrollRef}
+        onScroll={(e) => {
+          try {
+            localStorage.setItem(lessonScrollStorageKey(atom.folder), String(Math.round(e.currentTarget.scrollTop)));
+          } catch {
+            // ignore
+          }
+        }}
+        className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6"
+      >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           {/* STEP 1: MICRO-CONCEPT */}
           {currentStep.kind === "concept" && (
