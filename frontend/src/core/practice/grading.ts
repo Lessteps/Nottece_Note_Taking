@@ -33,13 +33,13 @@ export const JSON_CONTRACT = `{
   "errors": [
     {"category": "one of: ${ERROR_CATEGORIES.join(", ")}",
      "anchor": "exact anchor text from the list, or \\"\\"",
-     "description": "English, one sentence",
+     "description": "English, <= 12 words, direct",
      "evidence": "short quote from the answer",
-     "fix": "English, how to fix it"}
+     "fix": "English, <= 12 words, exact fix"}
   ],
-  "feedback": "English, 2-5 sentences, teacher voice",
-  "next_step": "English, one concrete action",
-  "example": "short corrected snippet (code, SQL, command, formula or sentence)"
+  "feedback": "English, 1 short sentence (<= 22 words). Do not repeat details already in errors.",
+  "next_step": "English, 1 short concrete action (<= 16 words)",
+  "example": "short corrected snippet (1-2 lines max)"
 }`;
 
 const _VERDICTS: Record<string, string> = {
@@ -149,6 +149,7 @@ function _systemMessage(ex: ExerciseNote): string {
     "- Score 0-100. Mark each rubric item true only when the answer clearly satisfies it.",
     "- The JSON schema at the end is an example, not a grade: never copy its placeholder texts or values.",
     `- Classify every real error with one category of: ${ERROR_CATEGORIES.join(", ")}.`,
+    "- Be ultra-concise: keep feedback to 1 short sentence (<= 22 words), error descriptions/fixes to <= 12 words each, and NEVER repeat the same explanation across errors, feedback, and next_step.",
     '- Write "feedback", "next_step", "description" and "fix" in English.',
     '- Never reveal the full solution unless the verdict is "correct". Otherwise name ' +
       'the concept that blocks the learner and ask one guiding question in "next_step".',

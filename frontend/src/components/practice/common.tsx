@@ -74,20 +74,29 @@ export function ResultCard({ result, quality, rubric, onRetry, banner }: {
           </ul>
         </Block>
       )}
-      {result.errors.length > 0 && (
-        <Block title="Errors">
-          <div className="flex flex-col gap-2.5">
-            {result.errors.map((e, i) => (
-              <div key={i} className="text-[13.5px]">
-                <b className="text-text">{e.category}</b>{e.anchor && <i className="text-dim"> · {e.anchor}</i>}
-                <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(e.description)} />
-                {e.evidence && <div className="text-[12.5px] text-dim">In your answer: &ldquo;{e.evidence}&rdquo;</div>}
-                {e.fix && <div className="nv-prose nv-inline text-[13px]" dangerouslySetInnerHTML={md(`How to fix: ${e.fix}`)} />}
-              </div>
-            ))}
-          </div>
-        </Block>
-      )}
+      {result.errors.length > 0 && (() => {
+        const seen = new Set<string>();
+        const uniqueErrors = result.errors.filter((e) => {
+          const key = `${e.category}|${e.description.trim().toLowerCase()}|${e.evidence.trim().toLowerCase()}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        return (
+          <Block title="Errors">
+            <div className="flex flex-col gap-2.5">
+              {uniqueErrors.map((e, i) => (
+                <div key={i} className="text-[13.5px]">
+                  <b className="text-text">{e.category}</b>{e.anchor && <i className="text-dim"> · {e.anchor}</i>}
+                  <div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(e.description)} />
+                  {e.evidence && <div className="text-[12.5px] text-dim">In your answer: &ldquo;{e.evidence}&rdquo;</div>}
+                  {e.fix && <div className="nv-prose nv-inline text-[13px]" dangerouslySetInnerHTML={md(`How to fix: ${e.fix}`)} />}
+                </div>
+              ))}
+            </div>
+          </Block>
+        );
+      })()}
       {result.feedback && <Block title="Feedback"><div className="nv-prose nv-inline text-[14px]" dangerouslySetInnerHTML={md(result.feedback)} /></Block>}
       {result.next_step && <Block title="Next step"><div className="nv-prose nv-inline text-[13.5px]" dangerouslySetInnerHTML={md(result.next_step)} /></Block>}
       {result.example && (
