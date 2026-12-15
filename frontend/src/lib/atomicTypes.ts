@@ -81,6 +81,8 @@ export interface RawAtomicUnit {
   masteryUnit?: AtomicUnit | null;
   /** True when the Atom's Level-2 Purple Mastery challenge has been mastered at 100/100. */
   purpleMastered?: boolean;
+  /** Spaced-repetition active review schedule computed from attempt history (3, 7, 14, 30, 60, 120d ladder). */
+  review?: AtomicReviewInfo | null;
 }
 
 export interface AtomicUnit extends Omit<RawAtomicUnit, "exercises"> {
@@ -127,6 +129,13 @@ export interface AtomicErrorSummary {
   repeatCount: number;
   exerciseNoteId: string;
   lastSeen: string;
+}
+
+export interface AtomicReviewInfo {
+  status: "fresh" | "due_soon" | "overdue";
+  nextReviewDate: string;
+  daysUntilDue: number;
+  level: number;
 }
 
 export interface AtomicAchievement {

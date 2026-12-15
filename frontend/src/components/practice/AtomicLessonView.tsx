@@ -55,8 +55,12 @@ function lessonScrollStorageKey(atomFolder: string): string {
  * valid and unlocked; otherwise if they already mastered earlier exercises in this Atom,
  * resume directly at the first unmastered exercise.
  */
-function computeInitialStepIndex(atom: AtomicUnit): number {
+function computeInitialStepIndex(atom: AtomicUnit, reviewMode = false): number {
   const maxStep = 1 + atom.exercises.length;
+  if (reviewMode && atom.exercises.length > 0) {
+    // Active Review mode: jump directly to the highest-difficulty (last) exercise to test recall fast
+    return maxStep;
+  }
   const firstUnmastered = atom.exercises.findIndex((ex) => !ex.mastered);
   const maxUnlocked = firstUnmastered === -1 ? maxStep : 2 + firstUnmastered;
   try {
@@ -77,11 +81,13 @@ function computeInitialStepIndex(atom: AtomicUnit): number {
 
 export function AtomicLessonView({
   atom,
+  reviewMode = false,
   onBack,
   onProgressChanged,
   onNextAtom,
 }: {
   atom: AtomicUnit;
+  reviewMode?: boolean;
   onBack: () => void;
   onProgressChanged: () => void;
   onNextAtom?: () => void;
@@ -93,7 +99,7 @@ export function AtomicLessonView({
     ...atom.exercises.map((_, index): LessonStep => ({ kind: "exercise", index })),
   ];
 
-  const [stepIdx, setStepIdx] = useState(() => computeInitialStepIndex(atom));
+  const [stepIdx, setStepIdx] = useState(() => computeInitialStepIndex(atom, reviewMode));
   const [peekOpen, setPeekOpen] = useState(false);
 
   // Local example runner state
@@ -134,14 +140,14 @@ export function AtomicLessonView({
   // Reset lesson navigation ONLY when switching to a different Atom folder (never on live progress reloads!)
   // Auto-resume at the first unmastered exercise if the learner already completed earlier exercises.
   useEffect(() => {
-    setStepIdx(computeInitialStepIndex(atom));
+    setStepIdx(computeInitialStepIndex(atom, reviewMode));
     setPeekOpen(false);
     setExampleRun(null);
     setGraded(null);
     setWaiting(null);
     setPastedJson("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atom.folder]);
+  }, [atom.folder, reviewMode]);
 
   // Keep mastered status synced when parent reloads after grading, without resetting step or wiping the grade card
   useEffect(() => {

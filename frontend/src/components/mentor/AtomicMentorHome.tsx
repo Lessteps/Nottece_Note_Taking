@@ -114,6 +114,7 @@ export function AtomicMentorHome({
   const [masteryPasteJson, setMasteryPasteJson] = useState("");
   const [masteryBusy, setMasteryBusy] = useState(false);
   const [masteryError, setMasteryError] = useState("");
+  const [activeReviewMode, setActiveReviewMode] = useState(false);
   const activeAtomStorageKey = `nv.atomic.activeAtom:${space}`;
   const mapScrollStorageKey = `nv.atomic.mapScroll:${space}`;
   const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(() => {
@@ -283,6 +284,14 @@ export function AtomicMentorHome({
     [activeAtomFolder, flatGeneratedAtoms],
   );
 
+  const overdueReviewAtoms = useMemo(
+    () =>
+      flatGeneratedAtoms.filter(
+        (a) => !a.isRemediation && !a.isMasteryChallenge && a.review?.status === "overdue",
+      ),
+    [flatGeneratedAtoms],
+  );
+
   const nextUnlockedAtom = useMemo(() => {
     if (!activeAtom) return null;
     const idx = flatGeneratedAtoms.findIndex((a) => a.folder === activeAtom.folder);
@@ -449,12 +458,21 @@ export function AtomicMentorHome({
     return (
       <AtomicLessonView
         atom={activeAtom}
+        reviewMode={activeReviewMode}
         onBack={() => {
           setActiveAtomFolder(null);
+          setActiveReviewMode(false);
           void reload();
         }}
         onProgressChanged={() => void reload()}
-        onNextAtom={nextUnlockedAtom ? () => setActiveAtomFolder(nextUnlockedAtom.folder) : undefined}
+        onNextAtom={
+          nextUnlockedAtom
+            ? () => {
+                setActiveReviewMode(false);
+                setActiveAtomFolder(nextUnlockedAtom.folder);
+              }
+            : undefined
+        }
       />
     );
   }
@@ -554,6 +572,36 @@ export function AtomicMentorHome({
               </button>
             </div>
           </header>
+
+          {/* Automatic Spaced Repetition Active Review Alert Banner */}
+          {overdueReviewAtoms.length > 0 && (
+            <div
+              data-testid="atomic-review-due-banner"
+              className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-warn/50 bg-warn/10 px-4 py-2.5 text-[12.5px]"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-warn">
+                  🔔 Active Review Due ({overdueReviewAtoms.length})
+                </span>
+                <span className="text-text">
+                  Renew mastery before forgetting:{" "}
+                  <strong className="font-semibold">{overdueReviewAtoms[0]!.title}</strong>
+                  {overdueReviewAtoms.length > 1 ? ` +${overdueReviewAtoms.length - 1} more` : ""}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="atomic-start-quick-review-btn"
+                onClick={() => {
+                  setActiveReviewMode(true);
+                  setActiveAtomFolder(overdueReviewAtoms[0]!.folder);
+                }}
+                className="rounded-lg bg-warn px-3 py-1 text-[12px] font-bold text-white hover:opacity-95"
+              >
+                Start Quick Review →
+              </button>
+            </div>
+          )}
 
           {/* Path Switcher: Main Path (All) + Individual Single Paths (e.g. Python, APIs, Security) */}
           {areaSections.length === 1 && areaSections[0]!.tracks.length > 1 && (
@@ -896,11 +944,13 @@ export function AtomicMentorHome({
                                 <div
                                   className={cn(
                                     "relative flex h-[82px] w-[82px] items-center justify-center rounded-full transition-all",
-                                    status === "in_progress"
-                                      ? "ring-4 ring-accent/35"
-                                      : isSelected
-                                        ? "ring-4 ring-accent/45"
-                                        : "ring-0",
+                                    t.generatedAtom?.review?.status === "overdue"
+                                      ? "ring-4 ring-warn/65"
+                                      : status === "in_progress"
+                                        ? "ring-4 ring-accent/35"
+                                        : isSelected
+                                          ? "ring-4 ring-accent/45"
+                                          : "ring-0",
                                   )}
                                 >
                                   <button

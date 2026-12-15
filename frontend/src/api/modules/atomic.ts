@@ -15,6 +15,7 @@ import { parseFrontmatter } from "../../core/frontmatter.js";
 import { markOwnWrite } from "../../core/ownWrites.js";
 import { PracticeAttemptStore } from "../../core/practice/attempts.js";
 import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
+import { addPractice, daysUntil, isoDate, newReview } from "../../core/practice/reviewSchedule.js";
 import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { StudyErrorManager } from "../../core/studyErrorManager.js";
 import { computeAtomicGates, type ExerciseAttemptStats } from "../../core/atomic/atomicGate.js";
@@ -424,6 +425,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
               let totalSeconds = 0;
               let passedAttempts = 0;
               let failedAttempts = 0;
+              const chronologicalEvents: Array<{ at: string; date: string; skill: string; passed: boolean }> = [];
 
               for (const ex of exercises) {
                 const record = attemptStore.load(ex.noteId);
@@ -432,8 +434,18 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                   const sc = Number(att.score);
                   const secs = Math.max(0, Number(att.seconds) || 0);
                   totalSeconds += secs;
+                  const atStr = String(att.at || "");
+                  const dayMatch = /^(\d{4}-\d{2}-\d{2})/.exec(atStr);
+                  if (dayMatch) {
+                    chronologicalEvents.push({
+                      at: atStr,
+                      date: dayMatch[1]!,
+                      skill: ex.mode || "implement",
+                      passed: Number.isFinite(sc) && sc >= 100,
+                    });
+                  }
                   allAttemptSamples.push({
-                    at: String(att.at || ""),
+                    at: atStr,
                     score: Number.isFinite(sc) ? sc : 0,
                     hintsUsed: Number(att.hints_used) || 0,
                     seconds: secs,
@@ -446,7 +458,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                   atomAttempts.push({
                     exerciseTitle: ex.title,
                     noteId: ex.noteId,
-                    at: String(att.at || ""),
+                    at: atStr,
                     score: Number.isFinite(sc) ? sc : 0,
                     verdict: String(att.verdict || ""),
                     seconds: secs,
@@ -457,6 +469,32 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
               }
 
               atomAttempts.sort((a, b) => b.at.localeCompare(a.at));
+
+              // Compute topic-level spaced repetition review schedule (3, 7, 14, 30, 60, 120d ladder)
+              let reviewInfo: RawAtomicUnit["review"] = null;
+              const allExMasteredHere =
+                exercises.length > 0 &&
+                exercises.every((ex) => {
+                  const st = statsByNoteId.get(ex.noteId);
+                  return st?.bestScore !== null && (st?.bestScore ?? 0) >= 100;
+                });
+              if (allExMasteredHere && chronologicalEvents.length > 0) {
+                chronologicalEvents.sort((a, b) => a.at.localeCompare(b.at));
+                let rState = newReview(parsed.title, app.rel(atomAbs).replace(/\\/g, "/"), "programming");
+                for (const ev of chronologicalEvents) {
+                  rState = addPractice(rState, { date: ev.date, skill: ev.skill, passed: ev.passed });
+                }
+                if (rState.next) {
+                  const todayKey = isoDate(new Date());
+                  const delta = daysUntil(rState.next, todayKey);
+                  reviewInfo = {
+                    status: delta <= 0 ? "overdue" : delta === 1 ? "due_soon" : "fresh",
+                    nextReviewDate: rState.next,
+                    daysUntilDue: delta,
+                    level: rState.level,
+                  };
+                }
+              }
 
               const atomRelFolder = app.rel(atomAbs).replace(/\\/g, "/");
               const exNoteIds = new Set(exercises.map((e) => e.noteId));
@@ -629,6 +667,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 nodeErrors,
                 masteryUnit,
                 purpleMastered,
+                review: reviewInfo,
               });
             });
 
