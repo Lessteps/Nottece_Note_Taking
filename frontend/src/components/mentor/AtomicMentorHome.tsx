@@ -1022,6 +1022,12 @@ export function AtomicMentorHome({
                         const numLabel = String(t.sequenceNumber);
                         const offsetX = nodeOffsetPx(idx, showAllLabels);
 
+                        const hasOpenPopover =
+                          errorGenPopoverKey === t.key ||
+                          attemptsPopoverKey === t.key ||
+                          masteryPopoverKey === t.key ||
+                          expandedBranchKey === t.key;
+
                         return (
                           <li
                             key={t.key}
@@ -1029,6 +1035,7 @@ export function AtomicMentorHome({
                             data-gate={t.generatedAtom?.gate ?? "ungenerated"}
                             className={cn(
                               "relative flex",
+                              hasOpenPopover ? "z-40" : "z-0",
                               showAllLabels ? "w-full items-center" : "w-full justify-center",
                             )}
                           >
