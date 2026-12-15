@@ -13,6 +13,8 @@ export interface AtomicTopicPromptTarget {
   /** Optional prerequisite topic titles taught earlier in the same area/phase. */
   prerequisites?: string[];
   language?: string;
+  /** True when generating an end-of-phase Capstone combining every topic in the phase. */
+  isCapstone?: boolean;
 }
 
 function sanitizeSegment(name: string): string {
@@ -77,11 +79,11 @@ export function buildAtomicGenerationPrompt(targets: readonly AtomicTopicPromptT
     const prereqs = t.prerequisites?.length ? t.prerequisites.join(", ") : "None (entry atom)";
     const lang = t.language || "python";
     return [
-      `### ${idx + 1}. ${t.title}`,
+      `### ${idx + 1}. ${t.title}${t.isCapstone ? " (PHASE CAPSTONE — SYNTHESIS)" : ""}`,
       `- **Area:** ${t.area}`,
       `- **Phase:** Phase ${String(t.phaseOrder).padStart(2, "0")} — ${t.phaseTitle}`,
       `- **Language:** ${lang}`,
-      `- **Allowed prerequisites:** ${prereqs}`,
+      `- **${t.isCapstone ? "Topics to combine (ALL required in practice)" : "Allowed prerequisites"}:** ${prereqs}`,
       `- **Atom file:** \`${p.atomFile}\``,
       `- **Exercises folder:** \`${p.exercisesDir}/<mode>/ej_<mode>_${p.atomId}_<n>.md\``,
       `- **IDs:** \`phase_id: "${p.phaseId}"\`, \`atom_id: "${p.atomId}"\`, \`order: ${t.atomOrder}\``,
@@ -186,12 +188,14 @@ export function buildAtomicAutoMessages(
   ].join("\n\n");
 
   const user = [
-    `Generate the Atomic Learning lesson and exercises for:`,
+    target.isCapstone
+      ? `Generate an INTEGRATIVE PHASE CAPSTONE Atomic lesson and 4 to 6 synthesis exercises that combine ALL topics taught in this phase (never introduce untaught future topics):`
+      : `Generate the Atomic Learning lesson and exercises for:`,
     `- Area: ${target.area}`,
     `- Phase ${String(target.phaseOrder).padStart(2, "0")}: ${target.phaseTitle}`,
     `- Atom Title: ${target.title}`,
     `- Language / Discipline: ${lang}`,
-    `- Allowed Prerequisites: ${prereqs}`,
+    `- ${target.isCapstone ? "Topics to Combine (combine ALL of these across the exercises)" : "Allowed Prerequisites"}: ${prereqs}`,
     "",
     "Return ONLY one valid JSON object with this exact shape:",
     "{",

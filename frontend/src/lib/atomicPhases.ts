@@ -24,6 +24,8 @@ export interface PhaseTopicItem {
   description: string;
   prerequisites: string[];
   language: string;
+  /** True when this node is the integrative end-of-phase Capstone combining all topics in the phase. */
+  isCapstone?: boolean;
   generatedAtom?: AtomicUnit;
 }
 
@@ -117,6 +119,49 @@ function chunkList<T>(items: T[], maxSize: number): T[][] {
     chunks.push(items.slice(i, i + maxSize));
   }
   return chunks;
+}
+
+function isCapstoneTitle(title: string): boolean {
+  return /\b(capstone|phase\s+\d+\s+(review|boss|synthesis|capstone))\b/i.test(title);
+}
+
+/**
+ * Ensures every multi-topic phase ends with a Phase Capstone node that combines all topics in that phase.
+ * If the phase already ends with a generated Capstone atom, marks it as `isCapstone: true` without duplicating.
+ */
+function appendPhaseCapstone(
+  phase: Omit<AtomicPhaseGroup, "generatedCount" | "masteredCount" | "totalCount" | "progressPct" | "gate" | "errors" | "corrections">,
+  subplanId: string,
+  byTitle: ReadonlyMap<string, AtomicUnit>,
+): Omit<AtomicPhaseGroup, "generatedCount" | "masteredCount" | "totalCount" | "progressPct" | "gate" | "errors" | "corrections"> {
+  if (phase.topics.length < 2) return phase;
+  const marked = phase.topics.map((t) => (isCapstoneTitle(t.title) ? { ...t, isCapstone: true } : t));
+  if (marked.some((t) => t.isCapstone)) {
+    return { ...phase, topics: marked };
+  }
+  const regularTitles = marked.map((t) => cleanTitle(t.title));
+  const capstoneTitle = `Phase ${String(phase.order).padStart(2, "0")} Capstone`;
+  const matched = byTitle.get(norm(capstoneTitle));
+  const lang = marked[0]?.language || "python";
+  const preview = regularTitles.slice(0, 4).join(", ") + (regularTitles.length > 4 ? ` +${regularTitles.length - 4} more` : "");
+  const capstoneNode: PhaseTopicItem = {
+    key: matched ? matched.folder : `${phase.key}::capstone`,
+    area: phase.area,
+    subplanId,
+    phaseOrder: phase.order,
+    phaseTitle: phase.title,
+    atomOrder: marked.length + 1,
+    sequenceNumber: 0,
+    title: matched?.title || capstoneTitle,
+    description:
+      matched?.concept ||
+      `Integrative Phase Capstone combining all ${marked.length} topics (${preview}). Master at 100/100 to complete this phase.`,
+    prerequisites: marked.map((t) => t.title),
+    language: lang,
+    isCapstone: true,
+    ...(matched ? { generatedAtom: matched } : {}),
+  };
+  return { ...phase, topics: [...marked, capstoneNode] };
 }
 
 function attachPhaseTelemetry(
@@ -361,15 +406,19 @@ export function buildPhasedAtomicAreas(
         });
         allPhases.push(
           attachPhaseTelemetry(
-            {
-              key: `gen:${p.folder}`,
-              order: phaseOrder,
-              title: `${atomicArea.area} — ${p.title}`,
-              area: atomicArea.area,
-              trackId: track.id,
-              trackTitle: track.title,
-              topics,
-            },
+            appendPhaseCapstone(
+              {
+                key: `gen:${p.folder}`,
+                order: phaseOrder,
+                title: `${atomicArea.area} — ${p.title}`,
+                area: atomicArea.area,
+                trackId: track.id,
+                trackTitle: track.title,
+                topics,
+              },
+              sp.id,
+              byTitle,
+            ),
             allErrors,
           ),
         );
@@ -460,15 +509,19 @@ export function buildPhasedAtomicAreas(
         });
         allPhases.push(
           attachPhaseTelemetry(
-            {
-              key: `plan:${sp.id}:${gid}:${pOrder}`,
-              order: pOrder,
-              title: m.title,
-              area: sp.area,
-              trackId: gid,
-              trackTitle: gTitle,
-              topics,
-            },
+            appendPhaseCapstone(
+              {
+                key: `plan:${sp.id}:${gid}:${pOrder}`,
+                order: pOrder,
+                title: m.title,
+                area: sp.area,
+                trackId: gid,
+                trackTitle: gTitle,
+                topics,
+              },
+              sp.id,
+              byTitle,
+            ),
             allErrors,
           ),
         );

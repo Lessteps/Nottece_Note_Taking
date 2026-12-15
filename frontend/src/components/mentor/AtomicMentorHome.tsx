@@ -257,6 +257,7 @@ export function AtomicMentorHome({
     title: t.title,
     prerequisites: t.prerequisites,
     language: t.language,
+    ...(t.isCapstone ? { isCapstone: true } : {}),
   });
 
   const startAutoGeneration = async (targets: AtomicTopicPromptTarget[]) => {
@@ -777,6 +778,7 @@ export function AtomicMentorHome({
                                     type="button"
                                     data-testid="atomic-map-node"
                                     data-selected={isSelected ? "true" : "false"}
+                                    data-capstone={t.isCapstone ? "true" : "false"}
                                     title={`${t.title} — ${statusLabel(status)}`}
                                     aria-label={t.title}
                                     aria-pressed={isSelected}
@@ -786,10 +788,16 @@ export function AtomicMentorHome({
                                       status === "mastered"
                                         ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
                                         : status === "in_progress"
-                                          ? "bg-accent text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)]"
+                                          ? t.isCapstone
+                                            ? "bg-warn text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)]"
+                                            : "bg-accent text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)]"
                                           : status === "locked"
-                                            ? "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]"
-                                            : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]",
+                                            ? t.isCapstone
+                                              ? "bg-panel text-warn border-2 border-warn/50 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)]"
+                                              : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]"
+                                            : t.isCapstone
+                                              ? "bg-card text-warn border-2 border-dashed border-warn/70 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)] hover:border-warn active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)]"
+                                              : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]",
                                     )}
                                   >
                                     <span>{status === "mastered" ? "100" : numLabel}</span>
@@ -808,6 +816,11 @@ export function AtomicMentorHome({
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
                                     <h4 className="text-[15px] font-bold leading-snug text-text">{t.title}</h4>
+                                    {t.isCapstone && (
+                                      <span className="rounded-full border border-warn/50 bg-warn/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-warn">
+                                        Phase Capstone
+                                      </span>
+                                    )}
                                     <span
                                       className={cn(
                                         "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",

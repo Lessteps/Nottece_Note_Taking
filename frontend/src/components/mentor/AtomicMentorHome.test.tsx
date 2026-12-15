@@ -306,7 +306,9 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     });
 
     const missingCards = [...host.querySelectorAll('[data-testid="atomic-missing-card"]')];
-    expect(missingCards).toHaveLength(2);
+    // 2 plan topics + 1 auto-appended Phase Capstone node at the end of the multi-topic phase
+    expect(missingCards).toHaveLength(3);
+    expect(host.querySelectorAll('[data-testid="atomic-map-node"][data-capstone="true"]')).toHaveLength(1);
     const inlineDetails = host.querySelector('[data-testid="atomic-node-inline-details"]')!;
     expect(inlineDetails.textContent).toContain("22.1 Software engineering");
     expect(inlineDetails.textContent).toContain("Not Generated");
@@ -321,20 +323,20 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(ta.value).toContain("22.1 Software engineering");
     expect(ta.value).toContain("atomic_practice_skill");
 
-    // Close modal, multi-select both missing topics -> open batch prompt
+    // Close modal, multi-select all 3 missing topics (2 topics + Phase Capstone) -> open batch prompt
     const closeBtn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Close") as HTMLButtonElement;
     await act(async () => {
       closeBtn.click();
     });
 
-    const selectAllBtn = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Select 2 missing")) as HTMLButtonElement;
+    const selectAllBtn = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Select 3 missing")) as HTMLButtonElement;
     await act(async () => {
       selectAllBtn.click();
     });
 
     const batchBar = host.querySelector('[data-testid="atomic-batch-bar"]')!;
-    expect(batchBar.textContent).toContain("2 missing topics selected");
-    const batchBtn = [...batchBar.querySelectorAll("button")].find((b) => b.textContent?.includes("Generate Batch Prompt (2)")) as HTMLButtonElement;
+    expect(batchBar.textContent).toContain("3 missing topics selected");
+    const batchBtn = [...batchBar.querySelectorAll("button")].find((b) => b.textContent?.includes("Generate Batch Prompt (3)")) as HTMLButtonElement;
     await act(async () => {
       batchBtn.click();
     });
@@ -375,7 +377,11 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(areas).toHaveLength(1);
     expect(areas[0]!.phases.length).toBeGreaterThanOrEqual(3);
     for (const p of areas[0]!.phases) {
-      expect(p.topics.length).toBeLessThanOrEqual(MAX_TOPICS_PER_PHASE);
+      const nonCapstone = p.topics.filter((t) => !t.isCapstone);
+      expect(nonCapstone.length).toBeLessThanOrEqual(MAX_TOPICS_PER_PHASE);
+      if (nonCapstone.length >= 2) {
+        expect(p.topics[p.topics.length - 1]!.isCapstone).toBe(true);
+      }
     }
   });
 
