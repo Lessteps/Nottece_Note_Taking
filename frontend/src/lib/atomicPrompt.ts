@@ -467,8 +467,16 @@ export function parseAtomicAutoReply(
   } catch {
     try {
       parsed = JSON.parse(extractJsonObject(cleanWebPastedJson(raw)));
-    } catch (e) {
-      return { ok: false, error: `Invalid JSON: ${(e as Error).message}` };
+    } catch {
+      try {
+        const mdUnescaped = cleanWebPastedJson(raw)
+          .replace(/\\\\"/g, '\\"')
+          .replace(/\\\\n/g, "\\n")
+          .replace(/\\\\t/g, "\\t");
+        parsed = JSON.parse(extractJsonObject(mdUnescaped));
+      } catch (e) {
+        return { ok: false, error: `Invalid JSON: ${(e as Error).message}` };
+      }
     }
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {

@@ -295,6 +295,17 @@ function _cleanWebPastedText(text: string): string {
     .replace(/\\\r?\n/g, "\n");
 }
 
+/**
+ * Second-stage cleanup for Markdown-escaped web copies (e.g. ChatGPT/Gemini rich copy)
+ * where `\"` inside JSON strings becomes `\\"` and prematurely closes the string.
+ */
+function _unescapeMarkdownWebJson(text: string): string {
+  return _cleanWebPastedText(text)
+    .replace(/\\\\"/g, '\\"')
+    .replace(/\\\\n/g, "\\n")
+    .replace(/\\\\t/g, "\\t");
+}
+
 /** Every JSON object in the reply, in the order it appears (whole text, fences, then balanced braces). */
 function _jsonObjects(text: string): Record<string, any>[] {
   const found: Record<string, any>[] = [];
@@ -358,6 +369,10 @@ function _jsonObjects(text: string): Record<string, any>[] {
   scan(text);
   const cleaned = _cleanWebPastedText(text);
   if (cleaned !== text) scan(cleaned);
+  if (found.length === 0) {
+    const unescaped = _unescapeMarkdownWebJson(text);
+    if (unescaped !== cleaned && unescaped !== text) scan(unescaped);
+  }
 
   return found;
 }
