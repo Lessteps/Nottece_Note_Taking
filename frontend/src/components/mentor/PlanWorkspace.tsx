@@ -3,7 +3,7 @@
 // (`mentor.planTab.<id>`, `mentor.planSection.<id>`, `mentor.agendaView.<id>`, `mentor.agendaArea.<id>`, `mentor.runTab.<id>`), así que los enlaces profundos siguen valiendo.
 
 import { Dumbbell, FolderKanban, Layers, NotebookText, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { clampToPlan } from "../../lib/planSchedule";
 import { dayBases, deliverablesDefined } from "../../lib/planTopicsByArea";
 import { useLearningSystem } from "../../store/learningSystem";
@@ -31,7 +31,15 @@ export function PlanWorkspace({ planId }: { planId: string }) {
   const [searchQuery, setSearchQuery] = useState("");
   const learningSystem = useLearningSystem((s) => s.system);
   const setLearningSystem = useLearningSystem((s) => s.setSystem);
-  const [atomicNavId, setAtomicNavId] = useState<string>("atomic:all");
+  const [atomicNavId, setAtomicNavId] = usePersistedNav<string>(`mentor.atomicNav.${planId}`, "atomic:all");
+
+  // Keep PlanRun's active tab synced when restoring a persisted Atomic companion tab (Daily Practice / Projects / Registers)
+  useEffect(() => {
+    if (learningSystem !== "atomic") return;
+    if (atomicNavId === "atomic:daily-practice") useNavState.getState().set(runTabKey(planId), "practicas-diarias");
+    else if (atomicNavId === "atomic:projects") useNavState.getState().set(runTabKey(planId), "proyectos");
+    else if (atomicNavId === "atomic:registers") useNavState.getState().set(runTabKey(planId), RUN_TAB_RECORDS);
+  }, [learningSystem, atomicNavId, planId]);
   const source = usePlanData(planId);
   const plan = source.data?.plan ?? null;
   const [mode, setMode] = useMentorMode(modeSubject(useMentor((s) => s.plans.find((p) => p.id === planId)), plan), planId);
