@@ -24,6 +24,7 @@ import {
   buildAtomicExerciseMarkdown,
   formatAtomFolder,
   formatPhaseFolder,
+  formatRemediationFolder,
   sanitizeFolderSegment,
   slugId,
 } from "../../core/atomic/atomicScaffold.js";
@@ -34,6 +35,7 @@ import type {
   AtomicAutoJob,
   AtomicErrorSummary,
   AtomicScanResult,
+  AtomicUnit,
   RawAtomicExercise,
   RawAtomicPhase,
   RawAtomicUnit,
@@ -42,8 +44,10 @@ import {
   atomicTargetPaths,
   buildAtomicAutoFixMessage,
   buildAtomicAutoMessages,
+  buildErrorRemediationMessages,
   parseAtomicAutoReply,
   type AtomicTopicPromptTarget,
+  type ErrorRemediationTarget,
 } from "../../lib/atomicPrompt.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
@@ -445,11 +449,95 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
 
               atomAttempts.sort((a, b) => b.at.localeCompare(a.at));
 
+              const atomRelFolder = app.rel(atomAbs).replace(/\\/g, "/");
+              const exNoteIds = new Set(exercises.map((e) => e.noteId));
+              const nodeErrors = unresolvedErrors.filter((er) => exNoteIds.has(er.exerciseNoteId));
+
+              // Scan error-remediation sub-branches under `<AtomFolder>/_remediation/R*`
+              const remediations: AtomicUnit[] = [];
+              const remRoot = path.join(atomAbs, "_remediation");
+              if (fs.existsSync(remRoot)) {
+                const remDirs = listSubdirs(remRoot);
+                let prevRemMastered = true;
+                remDirs.forEach((remName, rIdx) => {
+                  const remAbs = path.join(remRoot, remName);
+                  const remFileAbs = path.join(remAbs, "atom.md");
+                  if (!fs.existsSync(remFileAbs)) return;
+                  const remRaw = fs.readFileSync(remFileAbs, "utf-8");
+                  const remOrder = parseOrderPrefix(remName, rIdx + 1);
+                  const remParsed = parseAtomMarkdown(remRaw, stripOrderPrefix(remName), remOrder);
+                  const remExercises = collectExercises(app, remAbs);
+
+                  const remExStatuses = remExercises.map((rex) => {
+                    const rec = attemptStore.load(rex.noteId);
+                    let bestScore: number | null = null;
+                    for (const att of rec.attempts) {
+                      const sc = Number(att.score);
+                      if (Number.isFinite(sc)) bestScore = bestScore === null ? sc : Math.max(bestScore, sc);
+                    }
+                    const mastered = bestScore !== null && bestScore >= 100;
+                    return {
+                      ...rex,
+                      bestScore,
+                      mastered,
+                      attempts: rec.attempts.length,
+                      unresolvedErrors: errorsByNoteId.get(rex.noteId) ?? 0,
+                    };
+                  });
+                  const remMasteredCount = remExStatuses.filter((x) => x.mastered).length;
+                  const remAllMastered = remExStatuses.length > 0 && remMasteredCount === remExStatuses.length;
+                  const remGate: AtomicUnit["gate"] = !prevRemMastered
+                    ? "locked"
+                    : remAllMastered
+                      ? "mastered"
+                      : "unlocked";
+                  prevRemMastered = remAllMastered;
+
+                  // Auto-resolve targeted StudyErrorManager errors once this remediation sub-branch hits 100/100
+                  if (remAllMastered && remParsed.sourceErrorIds?.length) {
+                    for (const errId of remParsed.sourceErrorIds) {
+                      try {
+                        errManager.markResolved(errId, true);
+                      } catch {
+                        // ignore already resolved / missing
+                      }
+                    }
+                  }
+
+                  remediations.push({
+                    id: remParsed.id,
+                    order: remParsed.order,
+                    title: remParsed.title,
+                    folder: app.rel(remAbs).replace(/\\/g, "/"),
+                    atomFile: app.rel(remFileAbs).replace(/\\/g, "/"),
+                    phaseId: remParsed.phaseId || phaseId,
+                    area: remParsed.area || areaName,
+                    space,
+                    language: remParsed.language,
+                    concept: remParsed.concept,
+                    exampleCode: remParsed.exampleCode,
+                    exampleLang: remParsed.exampleLang,
+                    exampleOutput: remParsed.exampleOutput,
+                    exampleExplanation: remParsed.exampleExplanation,
+                    pitfall: remParsed.pitfall,
+                    prerequisites: remParsed.prerequisites,
+                    exercises: remExStatuses,
+                    gate: remGate,
+                    masteredCount: remMasteredCount,
+                    totalExercises: remExStatuses.length,
+                    unresolvedErrors: remExStatuses.reduce((a, x) => a + x.unresolvedErrors, 0),
+                    isRemediation: true,
+                    sourceErrorIds: remParsed.sourceErrorIds ?? [],
+                    parentAtomFolder: atomRelFolder,
+                  });
+                });
+              }
+
               rawAtoms.push({
                 id: parsed.id,
                 order: parsed.order,
                 title: parsed.title,
-                folder: app.rel(atomAbs).replace(/\\/g, "/"),
+                folder: atomRelFolder,
                 atomFile: app.rel(atomFileAbs).replace(/\\/g, "/"),
                 phaseId: parsed.phaseId || phaseId,
                 area: parsed.area || areaName,
@@ -468,6 +556,8 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 passedAttempts,
                 failedAttempts,
                 recentAttempts: atomAttempts.slice(0, 6),
+                remediations,
+                nodeErrors,
               });
             });
 
@@ -690,6 +780,112 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       if (!entry) return { ok: false };
       entry.ctl.abort();
       return { ok: true };
+    },
+
+    /**
+     * Create an error-remediation sub-branch (`<AtomFolder>/_remediation/R<NN> - <slug>/`)
+     * either via In-App API (`via: "api"`) or by pasting a JSON response from Web AI (`via: "paste"`).
+     */
+    async atomic_remediation_create(input: {
+      atomFolder: string;
+      atomTitle: string;
+      area: string;
+      phaseId: string;
+      language?: string;
+      errorIds: string[];
+      errors?: ErrorRemediationTarget["errors"];
+      via: "api" | "paste";
+      jsonText?: string;
+    }): Promise<{ folder: string; title: string; order: number }> {
+      const atomFolder = String(input?.atomFolder || "").trim();
+      if (!atomFolder) throw new ApiError("Parent atom folder is required.");
+      const atomAbs = path.join(app.root, ...atomFolder.split("/"));
+      if (!fs.existsSync(atomAbs)) throw new ApiError("Parent atom folder not found.");
+
+      const remRoot = path.join(atomAbs, "_remediation");
+      fs.mkdirSync(remRoot, { recursive: true });
+      const existing = listSubdirs(remRoot);
+      const nextOrder =
+        existing.reduce((max, name, idx) => Math.max(max, parseOrderPrefix(name, idx + 1)), 0) + 1;
+
+      const lang = String(input.language || "python").trim() || "python";
+      let rawReply = String(input.jsonText || "").trim();
+
+      if (input.via === "api") {
+        const cfg = aiCfg();
+        const status = atomicEngineStatus(cfg);
+        if (!status.ready) throw new ApiError(status.reason);
+        const messages = buildErrorRemediationMessages({
+          atomTitle: input.atomTitle,
+          atomFolder,
+          area: input.area,
+          language: lang,
+          branchOrder: nextOrder,
+          errors: input.errors ?? [],
+        });
+        rawReply = await ask(cfg, messages, (reply) => parseAtomicAutoReply(reply, 1).ok);
+      } else if (!rawReply) {
+        throw new ApiError("Paste the JSON response from your Web AI first.");
+      }
+
+      const parsed = parseAtomicAutoReply(rawReply, 1);
+      if (!parsed.ok) {
+        throw new ApiError(`Could not parse error-practice JSON: ${parsed.error}`);
+      }
+
+      const title = parsed.data.title?.trim() || `Fix ${input.atomTitle} Errors`;
+      const remFolderName = formatRemediationFolder(nextOrder, title);
+      const remAbs = path.join(remRoot, remFolderName);
+      const remAtomId = `${slugId(input.atomTitle)}-rem-${String(nextOrder).padStart(2, "0")}`;
+
+      const md = buildAtomMarkdown({
+        atomId: remAtomId,
+        phaseId: input.phaseId || "remediation",
+        order: nextOrder,
+        title,
+        area: input.area,
+        language: lang,
+        prerequisites: [],
+        sourceErrorIds: input.errorIds ?? [],
+        concept: parsed.data.concept,
+        exampleCode: parsed.data.exampleCode,
+        exampleOutput: parsed.data.exampleOutput,
+        exampleExplanation: parsed.data.exampleExplanation,
+        pitfall: parsed.data.pitfall,
+      });
+      writeAtomicFile(path.join(remAbs, "atom.md"), md);
+
+      const modeCounters = new Map<string, number>();
+      for (const ex of parsed.data.exercises) {
+        const mode = sanitizeFolderSegment(ex.mode || "implement") || "implement";
+        const idx = (modeCounters.get(mode) ?? 0) + 1;
+        modeCounters.set(mode, idx);
+        const noteId = `ej_${mode}_${slugId(remAtomId)}_${idx}`;
+        const exAbs = path.join(remAbs, "Ejercicios", mode, `${noteId}.md`);
+        const exMd = buildAtomicExerciseMarkdown({
+          noteId,
+          title: ex.title,
+          mode,
+          discipline: lang,
+          difficulty: ex.difficulty,
+          atomId: remAtomId,
+          phaseId: input.phaseId || "remediation",
+          topicLabel: title,
+          statement: ex.statement,
+          hints: ex.hints,
+          solution: ex.solution,
+          rubric: ex.rubric,
+        });
+        writeAtomicFile(exAbs, exMd);
+      }
+
+      evictExerciseIndexPrefix(remAbs);
+      invalidateVaultCaches(app.root);
+      return {
+        folder: app.rel(remAbs).replace(/\\/g, "/"),
+        title,
+        order: nextOrder,
+      };
     },
   };
 }

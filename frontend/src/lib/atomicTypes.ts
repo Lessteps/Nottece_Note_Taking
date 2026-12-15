@@ -65,6 +65,16 @@ export interface RawAtomicUnit {
   passedAttempts?: number;
   failedAttempts?: number;
   recentAttempts?: AtomicAttemptEntry[];
+  /** True when this unit is an error-remediation sub-branch (e.g. 1.1, 1.2) inside a parent atom. */
+  isRemediation?: boolean;
+  /** Error IDs from StudyErrorManager targeted by this remediation sub-branch. */
+  sourceErrorIds?: string[];
+  /** Vault-relative folder of the parent atom (only set on remediation sub-branches). */
+  parentAtomFolder?: string;
+  /** Generated error-remediation sub-branches (N.1, N.2, ...) attached to this node. */
+  remediations?: AtomicUnit[];
+  /** Unresolved errors specifically belonging to exercises in this node. */
+  nodeErrors?: AtomicErrorSummary[];
 }
 
 export interface AtomicUnit extends Omit<RawAtomicUnit, "exercises"> {

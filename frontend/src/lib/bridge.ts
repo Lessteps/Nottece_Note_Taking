@@ -1133,6 +1133,17 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<import("./atomicTypes").AtomicAutoJob>("atomic_auto_status", jobId),
   atomicAutoCancel: (jobId: string) =>
     call<{ ok: boolean }>("atomic_auto_cancel", jobId),
+  atomicRemediationCreate: (payload: {
+    atomFolder: string;
+    atomTitle: string;
+    area: string;
+    phaseId: string;
+    language?: string;
+    errorIds: string[];
+    errors?: Array<{ id: string; category: string; description: string; repeatCount: number; anchor?: string }>;
+    via: "api" | "paste";
+    jsonText?: string;
+  }) => call<{ folder: string; title: string; order: number }>("atomic_remediation_create", payload),
 };
 
 /**

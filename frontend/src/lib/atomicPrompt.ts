@@ -232,6 +232,19 @@ export function buildAtomicAutoFixMessage(error: string): string {
   ].join("\n\n");
 }
 
+function cleanWebPastedJson(text: string): string {
+  return text
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\\\r?\n/g, "\n");
+}
+
 function extractJsonObject(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed.startsWith("{") && trimmed.endsWith("}")) return trimmed;
@@ -243,19 +256,135 @@ function extractJsonObject(raw: string): string {
   return candidate;
 }
 
+export interface ErrorRemediationTarget {
+  atomTitle: string;
+  atomFolder: string;
+  area: string;
+  language: string;
+  branchOrder: number;
+  errors: Array<{
+    id: string;
+    category: string;
+    description: string;
+    repeatCount: number;
+    anchor?: string;
+  }>;
+}
+
+/**
+ * Builds system + user chat messages to generate a targeted error-remediation sub-branch
+ * (e.g. 1.1, 1.2) that cures the learner's recorded mistakes using NEW exercises
+ * instead of repeating the original failed exercise.
+ */
+export function buildErrorRemediationMessages(
+  target: ErrorRemediationTarget,
+): Array<{ role: "system" | "user"; content: string }> {
+  const lang = target.language || "python";
+  const errLines = target.errors
+    .map(
+      (e, idx) =>
+        `${idx + 1}. [${e.category}${e.repeatCount > 1 ? ` · repeated x${e.repeatCount}` : ""}${e.anchor ? ` · anchor: ${e.anchor}` : ""}] ${e.description}`,
+    )
+    .join("\n");
+
+  const system = [
+    "You are NoteVault's Atomic Error Remediation Coach.",
+    "Write 100% in English. Your job is to create a focused remediation sub-branch (e.g., 1.1) that permanently cures the learner's recorded mistake(s).",
+    "Rules:",
+    "1. NEVER repeat the original failed exercise wording or values. Design 2 brand-new, concrete micro-exercises (D1 diagnostic + D2 applied automation task) that force the learner to actively apply the exact rule they missed.",
+    "2. Zero scope leakage: ONLY use syntax and concepts already taught in this Atom or earlier.",
+    "3. NO HIDDEN RUBRIC REQUIREMENTS: every exercise statement MUST explicitly state what the answer must produce or explain (without spoiling the answer).",
+    "4. Prefer deterministic fixed-output code/trace exercises (with exact expected ```text output blocks) when possible so NoteVault can grade them locally in <200ms.",
+    "5. Reply with ONLY ONE valid JSON object (no markdown fences, no commentary before or after).",
+  ].join("\n\n");
+
+  const user = [
+    `Generate a targeted error-remediation sub-branch (R${String(target.branchOrder).padStart(2, "0")}) for:`,
+    `- Area: ${target.area}`,
+    `- Parent Atom: ${target.atomTitle}`,
+    `- Language: ${lang}`,
+    "",
+    "Recorded errors to cure (design NEW exercises specifically targeting these mistakes):",
+    errLines || "1. [conceptual] General mastery reinforcement for this concept.",
+    "",
+    "Return ONLY one valid JSON object with this exact shape:",
+    "{",
+    '  "title": "Short targeted drill title (3-6 words, e.g. Fix print() Separator Spacing)",',
+    '  "concept": "Short <=100-word clarification laser-focused on the exact rule that caused the error.",',
+    `  "exampleCode": "Short runnable ${lang} contrast example showing the right way vs the trap.",`,
+    '  "exampleOutput": "Exact terminal output produced by exampleCode.",',
+    '  "exampleExplanation": "1-2 sentences explaining why the output looks like this.",',
+    '  "pitfall": "The exact mistake being cured and a 1-line mental check to avoid repeating it.",',
+    '  "exercises": [',
+    "    {",
+    '      "title": "New targeted drill title",',
+    '      "mode": "implement | trace | debug | cloze | pg_true_false",',
+    '      "difficulty": 1,',
+    '      "statement": "Clear self-contained task statement in English with exact expected output or requirements.",',
+    '      "hints": ["Hint 1", "Hint 2"],',
+    '      "solution": "Model solution (fenced code block or exact expected output).",',
+    '      "rubric": ["Binary verifiable check 1", "Binary verifiable check 2"]',
+    "    }",
+    "  ]",
+    "}",
+  ].join("\n");
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+/**
+ * Single copy-pasteable prompt for Web AI (ChatGPT, Claude, Gemini) or local Agent Handoff
+ * to generate an error-remediation sub-branch (1.1, 1.2).
+ */
+export function buildErrorRemediationPrompt(
+  target: ErrorRemediationTarget,
+  mode: "web" | "agent",
+): string {
+  const [sys, usr] = buildErrorRemediationMessages(target);
+  const subFolder = `${target.atomFolder}/_remediation/R${String(target.branchOrder).padStart(2, "0")} - <Short-Slug>`;
+  const footer =
+    mode === "agent"
+      ? [
+          "---",
+          "AGENT HANDOFF INSTRUCTIONS:",
+          `Create the remediation sub-branch inside "${subFolder}" with:`,
+          "1. `atom.md` (with `source_error_ids` in frontmatter listing: " +
+            JSON.stringify(target.errors.map((e) => e.id)) +
+            ")",
+          "2. `Ejercicios/<mode>/ej_<mode>_rem_<id>_<n>.md` for each exercise.",
+          "OR return ONLY the JSON object above so the learner can paste it directly into Nottece.",
+        ].join("\n")
+      : [
+          "---",
+          "WEB AI INSTRUCTIONS:",
+          "Return ONLY the single JSON object above (no prose before or after) so I can paste it directly into Nottece to create my error-practice sub-path.",
+        ].join("\n");
+
+  return `${sys!.content}\n\n${usr!.content}\n\n${footer}`;
+}
+
 export function parseAtomicAutoReply(
   raw: string,
-): { ok: true; data: AtomicAutoGeneratedPayload } | { ok: false; error: string } {
+  minExercises = 2,
+): { ok: true; data: AtomicAutoGeneratedPayload & { title?: string } } | { ok: false; error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(extractJsonObject(raw));
-  } catch (e) {
-    return { ok: false, error: `Invalid JSON: ${(e as Error).message}` };
+  } catch {
+    try {
+      parsed = JSON.parse(extractJsonObject(cleanWebPastedJson(raw)));
+    } catch (e) {
+      return { ok: false, error: `Invalid JSON: ${(e as Error).message}` };
+    }
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { ok: false, error: "Root value must be a JSON object." };
   }
   const obj = parsed as Record<string, unknown>;
+  const customTitle = String(obj["title"] ?? "").trim();
   const concept = String(obj["concept"] ?? "").trim();
   const exampleCode = String(obj["exampleCode"] ?? "").trim();
   const exampleOutput = String(obj["exampleOutput"] ?? "").trim() || "(no output)";
@@ -267,8 +396,8 @@ export function parseAtomicAutoReply(
   if (!exampleExplanation) return { ok: false, error: "Missing non-empty 'exampleExplanation'." };
 
   const rawExercises = obj["exercises"];
-  if (!Array.isArray(rawExercises) || rawExercises.length < 2) {
-    return { ok: false, error: "Expected an 'exercises' array with at least 2 exercises." };
+  if (!Array.isArray(rawExercises) || rawExercises.length < minExercises) {
+    return { ok: false, error: `Expected an 'exercises' array with at least ${minExercises} exercise(s).` };
   }
 
   const exercises: AtomicAutoGeneratedExercise[] = [];
@@ -303,6 +432,7 @@ export function parseAtomicAutoReply(
   return {
     ok: true,
     data: {
+      ...(customTitle ? { title: customTitle } : {}),
       concept,
       exampleCode,
       exampleOutput,

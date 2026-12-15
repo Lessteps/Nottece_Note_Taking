@@ -31,6 +31,11 @@ export function formatAtomFolder(order: number, title: string): string {
   return `A${num} - ${sanitizeFolderSegment(title)}`;
 }
 
+export function formatRemediationFolder(order: number, title: string): string {
+  const num = String(Math.max(1, Math.trunc(order))).padStart(2, "0");
+  return `R${num} - ${sanitizeFolderSegment(title)}`;
+}
+
 export interface AtomScaffoldInput {
   atomId: string;
   phaseId: string;
@@ -44,12 +49,16 @@ export interface AtomScaffoldInput {
   exampleOutput: string;
   exampleExplanation: string;
   pitfall?: string;
+  sourceErrorIds?: string[];
 }
 
 export function buildAtomMarkdown(input: AtomScaffoldInput): string {
   const prereqs = input.prerequisites?.length
     ? `\n${input.prerequisites.map((p) => `  - ${JSON.stringify(p)}`).join("\n")}`
     : " []";
+  const srcErrs = input.sourceErrorIds?.length
+    ? [`source_error_ids:\n${input.sourceErrorIds.map((id) => `  - ${JSON.stringify(id)}`).join("\n")}`]
+    : [];
   const lang = input.language || "python";
 
   return [
@@ -63,6 +72,7 @@ export function buildAtomMarkdown(input: AtomScaffoldInput): string {
     "subject: programming",
     `language: ${lang}`,
     `prerequisites:${prereqs}`,
+    ...srcErrs,
     "mastery_score: 100",
     "---",
     "",

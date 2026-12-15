@@ -18,6 +18,7 @@ export interface ParsedAtomFile {
   exampleOutput: string;
   exampleExplanation: string;
   pitfall: string;
+  sourceErrorIds?: string[];
 }
 
 function extractSections(body: string): Map<string, string> {
@@ -52,12 +53,12 @@ function firstFencedBlock(text: string): { lang: string; code: string; rest: str
 }
 
 export function parseOrderPrefix(name: string, fallback = 999): number {
-  const m = /^(?:Phase|A|Atom)?\s*0*(\d+)/i.exec(name.trim());
+  const m = /^(?:Phase|A|Atom|R)?\s*0*(\d+)/i.exec(name.trim());
   return m && m[1] ? Number.parseInt(m[1], 10) : fallback;
 }
 
 export function stripOrderPrefix(name: string): string {
-  return name.replace(/^(?:Phase|A|Atom)\s*\d+\s*[-—–:]\s*/i, "").trim() || name.trim();
+  return name.replace(/^(?:Phase|A|Atom|R)\s*\d+\s*[-—–:]\s*/i, "").trim() || name.trim();
 }
 
 export function parseAtomMarkdown(raw: string, fallbackTitle: string, fallbackOrder = 1): ParsedAtomFile {
@@ -72,6 +73,9 @@ export function parseAtomMarkdown(raw: string, fallbackTitle: string, fallbackOr
 
   const prereqRaw = fm["prerequisites"];
   const prerequisites = Array.isArray(prereqRaw) ? prereqRaw.map((x) => String(x)) : [];
+
+  const errIdsRaw = fm["source_error_ids"];
+  const sourceErrorIds = Array.isArray(errIdsRaw) ? errIdsRaw.map((x) => String(x)).filter(Boolean) : [];
 
   const title = String(fm["title"] ?? fallbackTitle).trim() || fallbackTitle;
   const orderVal = Number(fm["order"]);
@@ -92,5 +96,6 @@ export function parseAtomMarkdown(raw: string, fallbackTitle: string, fallbackOr
     exampleOutput: outBlock.code || outputRaw,
     exampleExplanation: exBlock.rest,
     pitfall: secs.get("common pitfall") ?? secs.get("pitfall") ?? "",
+    ...(sourceErrorIds.length ? { sourceErrorIds } : {}),
   };
 }
