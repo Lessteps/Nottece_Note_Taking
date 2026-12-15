@@ -905,6 +905,23 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   enRecordingSave: (name: string, data: string, ext = "webm") => call<{ ok: boolean; id: string; size: number }>("en_recording_save", name, data, ext),
   codeRuntimes: () => call<{ items: import("./types").CodeRuntime[] }>("code_runtimes"),
   codeRun: (language: string, code: string, stdin = "") => call<import("./types").CodeRun>("code_run", language, code, stdin),
+  codeTermStart: (language: string, code: string) =>
+    call<{ sessionId: string; runtime: string }>("code_term_start", language, code),
+  codeTermRead: (sessionId: string) =>
+    call<{
+      alive: boolean;
+      exit_code: number | null;
+      ms: number;
+      timed_out: boolean;
+      runtime: string;
+      chunks: Array<{ kind: "stdout" | "stderr" | "input"; text: string }>;
+      stdout: string;
+      stderr: string;
+    }>("code_term_read", sessionId),
+  codeTermWrite: (sessionId: string, line: string) =>
+    call<{ ok: boolean; alive: boolean }>("code_term_write", sessionId, line),
+  codeTermStop: (sessionId: string) =>
+    call<{ ok: boolean }>("code_term_stop", sessionId),
   practicePickCodeFile: () => call<{ok:boolean;name?:string;text?:string}>("practice_pick_code_file"),
   codeTrace: (language: string, code: string, stdin = "") => call<import("./types").CodeTrace>("code_trace", language, code, stdin),
   // programming_practice: the weekly project pipeline (build → construct → defend → postmortem)

@@ -10,11 +10,12 @@ import {
   FileCode,
   Loader2,
   Play,
+  Square,
   Terminal,
   Trash2,
   Upload,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
 import type { CodeRun } from "../../lib/types";
@@ -55,9 +56,15 @@ export function PracticeCodeEditor({
   const [showStdin, setShowStdin] = useState(false);
   const [activeLine, setActiveLine] = useState(0);
   const [caretCol, setCaretCol] = useState(0);
+  const [termSessionId, setTermSessionId] = useState<string | null>(null);
+  const [termChunks, setTermChunks] = useState<Array<{ kind: "stdout" | "stderr" | "input"; text: string }>>([]);
+  const [termInput, setTermInput] = useState("");
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
+  const termInputRef = useRef<HTMLInputElement>(null);
+  const consoleScrollRef = useRef<HTMLDivElement>(null);
+  const termSessionRef = useRef<string | null>(null);
 
   const normLang = useMemo(() => normalizeLanguage(language), [language]);
   const displayLangName = useMemo(() => {
@@ -157,6 +164,87 @@ export function PracticeCodeEditor({
     setRunOutcome(null);
   };
 
+  // Stop any active interactive terminal session on unmount
+  useEffect(() => {
+    return () => {
+      if (termSessionRef.current && typeof api.codeTermStop === "function") {
+        void api.codeTermStop(termSessionRef.current).catch(() => {});
+        termSessionRef.current = null;
+      }
+    };
+  }, []);
+
+  // Poll live output while an interactive terminal session is running
+  useEffect(() => {
+    if (!termSessionId) return;
+    let alive = true;
+    const poll = async () => {
+      try {
+        const snap = await api.codeTermRead(termSessionId);
+        if (!alive) return;
+        setTermChunks(snap.chunks);
+        requestAnimationFrame(() => {
+          if (consoleScrollRef.current) {
+            consoleScrollRef.current.scrollTop = consoleScrollRef.current.scrollHeight;
+          }
+        });
+        if (!snap.alive) {
+          termSessionRef.current = null;
+          setTermSessionId(null);
+          setIsRunning(false);
+          setRunOutcome({
+            ok: (snap.exit_code ?? 0) === 0 && !snap.timed_out,
+            stdout: snap.stdout,
+            stderr: snap.stderr,
+            exit_code: snap.exit_code,
+            ms: snap.ms,
+            timed_out: snap.timed_out,
+            truncated: false,
+            runtime: snap.runtime,
+          });
+        }
+      } catch {
+        if (!alive) return;
+        termSessionRef.current = null;
+        setTermSessionId(null);
+        setIsRunning(false);
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 80);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [termSessionId]);
+
+  const stopTerminal = useCallback(async () => {
+    const sid = termSessionRef.current;
+    if (!sid) return;
+    termSessionRef.current = null;
+    setTermSessionId(null);
+    setIsRunning(false);
+    try {
+      await api.codeTermStop(sid);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const sendTerminalLine = useCallback(async () => {
+    const sid = termSessionRef.current;
+    if (!sid) return;
+    const line = termInput;
+    setTermInput("");
+    setTermChunks((prev) => [...prev, { kind: "input", text: `${line}\n` }]);
+    try {
+      await api.codeTermWrite(sid, line);
+    } catch {
+      // ignore
+    }
+    requestAnimationFrame(() => termInputRef.current?.focus());
+  }, [termInput]);
+
   const runCode = useCallback(async () => {
     if (isRunning) return;
     const codeToRun = value.trim();
@@ -164,7 +252,7 @@ export function PracticeCodeEditor({
       setRunOutcome({
         ok: false,
         stdout: "",
-        stderr: "El editor está vacío. Escribe o carga código antes de ejecutar.",
+        stderr: "The editor is empty. Write code before running.",
         exit_code: 1,
         ms: 0,
         timed_out: false,
@@ -177,20 +265,43 @@ export function PracticeCodeEditor({
 
     setIsRunning(true);
     setShowConsole(true);
+    setRunOutcome(null);
+    setTermChunks([]);
+    setTermInput("");
+
+    // Use real interactive terminal for Python / JavaScript / TypeScript whenever stdin drawer isn't explicitly pre-filled
+    const canInteractive =
+      normLang !== "sql" &&
+      !stdin.trim() &&
+      typeof api.codeTermStart === "function" &&
+      typeof api.codeTermRead === "function";
+
+    if (canInteractive) {
+      try {
+        const started = await api.codeTermStart(normLang, codeToRun);
+        termSessionRef.current = started.sessionId;
+        setTermSessionId(started.sessionId);
+        requestAnimationFrame(() => termInputRef.current?.focus());
+        return;
+      } catch (e: any) {
+        setIsRunning(false);
+        setRunOutcome({
+          ok: false,
+          stdout: "",
+          stderr: e?.message || String(e),
+          exit_code: 1,
+          ms: 0,
+          timed_out: false,
+          truncated: false,
+          runtime: normLang,
+        });
+        return;
+      }
+    }
+
     try {
       const res = await api.codeRun(normLang, codeToRun, stdin);
-      // If the script failed with EOFError (called input() with empty stdin), auto-open the stdin panel and guide the learner
-      if (!res.ok && /EOFError/i.test(res.stderr || "") && !stdin.trim()) {
-        setShowStdin(true);
-        setRunOutcome({
-          ...res,
-          stderr:
-            (res.stderr || "").trimEnd() +
-            '\n\nTip: Your script calls input(). Enter one sample value per line in the "stdin" box above, then press Run again.',
-        });
-      } else {
-        setRunOutcome(res);
-      }
+      setRunOutcome(res);
     } catch (e: any) {
       setRunOutcome({
         ok: false,
@@ -205,7 +316,7 @@ export function PracticeCodeEditor({
     } finally {
       setIsRunning(false);
     }
-  }, [isRunning, value, normLang, stdin]);
+  }, [isRunning, value, normLang, stdin, language]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Ctrl+Enter or Cmd+Enter: Execute code
@@ -668,10 +779,23 @@ export function PracticeCodeEditor({
             </div>
 
             <div className="flex items-center gap-2">
-              {runOutcome && (
+              {termSessionId && (
                 <button
                   type="button"
-                  onClick={() => setRunOutcome(null)}
+                  data-testid="practice-term-stop"
+                  onClick={() => void stopTerminal()}
+                  className="inline-flex items-center gap-1 rounded border border-danger/50 bg-danger/10 px-2 py-0.5 text-[10.5px] font-semibold text-danger hover:bg-danger/20"
+                >
+                  <Square size={9} className="fill-current" /> Stop
+                </button>
+              )}
+              {(runOutcome || termChunks.length > 0) && !termSessionId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRunOutcome(null);
+                    setTermChunks([]);
+                  }}
                   title="Clear console output"
                   className="text-[10.5px] text-faint hover:text-text"
                 >
@@ -689,12 +813,81 @@ export function PracticeCodeEditor({
             </div>
           </div>
 
-          <div className="max-h-[180px] overflow-y-auto p-3.5 font-mono text-[12px] leading-relaxed">
-            {isRunning ? (
+          <div
+            ref={consoleScrollRef}
+            onClick={() => {
+              if (termSessionId) termInputRef.current?.focus();
+            }}
+            className="max-h-[220px] overflow-y-auto p-3.5 font-mono text-[12px] leading-relaxed"
+          >
+            {termSessionId ? (
+              <div className="flex flex-col gap-1">
+                {termChunks.length > 0 && (
+                  <pre className="m-0 whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed">
+                    {termChunks.map((ch, idx) => (
+                      <span
+                        key={idx}
+                        className={
+                          ch.kind === "stderr"
+                            ? "text-danger"
+                            : ch.kind === "input"
+                              ? "font-semibold text-accent-text"
+                              : "text-text"
+                        }
+                      >
+                        {ch.text}
+                      </span>
+                    ))}
+                  </pre>
+                )}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void sendTerminalLine();
+                  }}
+                  className="flex items-center gap-1.5 pt-0.5"
+                >
+                  <span className="select-none font-bold text-accent-text">›</span>
+                  <input
+                    ref={termInputRef}
+                    type="text"
+                    data-testid="practice-term-input"
+                    value={termInput}
+                    onChange={(e) => setTermInput(e.target.value)}
+                    placeholder="Type input and press Enter…"
+                    autoFocus
+                    className="flex-1 bg-transparent font-mono text-[12px] text-accent-text outline-none placeholder:text-faint/70"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded border border-accent/40 bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent-text hover:bg-accent hover:text-white"
+                  >
+                    Enter ↵
+                  </button>
+                </form>
+              </div>
+            ) : isRunning ? (
               <div className="flex items-center gap-2 text-accent-text">
                 <Loader2 size={13} className="animate-spin" />
-                <span>Running code in sandbox…</span>
+                <span>Starting interactive terminal…</span>
               </div>
+            ) : termChunks.length > 0 ? (
+              <pre className="m-0 whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed">
+                {termChunks.map((ch, idx) => (
+                  <span
+                    key={idx}
+                    className={
+                      ch.kind === "stderr"
+                        ? "text-danger"
+                        : ch.kind === "input"
+                          ? "font-semibold text-accent-text"
+                          : "text-text"
+                    }
+                  >
+                    {ch.text}
+                  </span>
+                ))}
+              </pre>
             ) : runOutcome ? (
               <div className="space-y-2">
                 {runOutcome.stdout ? (
@@ -717,7 +910,7 @@ export function PracticeCodeEditor({
               </div>
             ) : (
               <div className="flex items-center justify-between text-faint">
-                <span>Press Run or Ctrl+Enter to test your solution locally.</span>
+                <span>Press Run or Ctrl+Enter to run in the interactive terminal.</span>
                 <span className="text-[11px] opacity-60">Shortcut: Ctrl+Enter</span>
               </div>
             )}

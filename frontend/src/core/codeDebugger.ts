@@ -9,6 +9,7 @@
  *   their own machine, exactly as a terminal would: there is no sandbox.
  */
 
+import * as crypto from "node:crypto";
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -667,4 +668,220 @@ async function traceScript(file: string, dir: string, stdin: string, timeoutMs: 
   const cleanErr = stderr.split("\n").filter((l) => !/^Debugger (listening|attached)|^For help, see|^Waiting for the debugger/.test(l.trim())).join("\n").trim();
   const sp: Spawned = { stdout, stderr: cleanErr.split(file).join(path.basename(file)), code, timedOut, truncated, ms: Date.now() - started };
   return { ...result(sp, ts ? `${node.label} (TypeScript)` : node.label, timeoutMs), steps, steps_truncated: stepsTruncated };
+}
+
+/* ─────────────────────  interactive terminal runner  ───────────────────── */
+
+export interface InteractiveChunk {
+  kind: "stdout" | "stderr" | "input";
+  text: string;
+}
+
+export interface InteractiveReadResult {
+  alive: boolean;
+  exit_code: number | null;
+  ms: number;
+  timed_out: boolean;
+  runtime: string;
+  chunks: InteractiveChunk[];
+  stdout: string;
+  stderr: string;
+}
+
+interface InteractiveSession {
+  id: string;
+  child: ChildProcessWithoutNullStreams;
+  dir: string;
+  file: string;
+  runtime: string;
+  startedAt: number;
+  alive: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  chunks: InteractiveChunk[];
+  stdout: string;
+  stderr: string;
+  idleTimer: NodeJS.Timeout | null;
+}
+
+const INTERACTIVE_SESSIONS = new Map<string, InteractiveSession>();
+const INTERACTIVE_IDLE_MS = 120_000;
+
+function cleanupSession(s: InteractiveSession): void {
+  if (s.idleTimer) {
+    clearTimeout(s.idleTimer);
+    s.idleTimer = null;
+  }
+  try {
+    fs.rmSync(s.dir, { recursive: true, force: true });
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+function armIdleTimer(s: InteractiveSession): void {
+  if (s.idleTimer) clearTimeout(s.idleTimer);
+  s.idleTimer = setTimeout(() => {
+    if (!s.alive) return;
+    s.timedOut = true;
+    s.stderr += "\n[Session timed out after 120s of inactivity]";
+    s.chunks.push({ kind: "stderr", text: "\n[Session timed out after 120s of inactivity]\n" });
+    try {
+      s.child.kill();
+    } catch {
+      // ignore
+    }
+  }, INTERACTIVE_IDLE_MS);
+}
+
+/**
+ * Starts a live interactive child process (Python `-u`, Node JS/TS) whose stdin/stdout
+ * can be read and written line-by-line from the UI Output Console just like a real terminal.
+ */
+export function startInteractiveRun(
+  languageRaw: string,
+  code: string,
+): { sessionId: string; runtime: string } {
+  const lang = normalizeLanguage(languageRaw);
+  if (!lang || lang === "sql") {
+    throw new Error(`Interactive terminal is not supported for "${languageRaw}".`);
+  }
+
+  let rt: Runtime;
+  let ext: string;
+  let extraArgs: string[] = [];
+
+  if (lang === "python") {
+    const py = findPython();
+    if (!py) throw new Error("Python 3 is not installed on this machine.");
+    rt = {
+      ...py,
+      env: { ...py.env, PYTHONUNBUFFERED: "1" },
+    };
+    ext = ".py";
+    extraArgs = ["-u"];
+  } else {
+    rt = nodeRuntime();
+    ext = lang === "typescript" ? ".ts" : ".js";
+    if (lang === "typescript" && supportsTransformTypes()) {
+      extraArgs = ["--experimental-transform-types"];
+    }
+  }
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "notevault-term-"));
+  const file = path.join(dir, `main${ext}`);
+  fs.writeFileSync(file, code, "utf-8");
+
+  const child = spawn(rt.command, [...rt.prefix, ...extraArgs, file], {
+    cwd: dir,
+    env: { ...process.env, ...rt.env },
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+
+  const id = crypto.randomBytes(8).toString("hex");
+  const session: InteractiveSession = {
+    id,
+    child,
+    dir,
+    file,
+    runtime: lang === "typescript" ? `${rt.label} (TypeScript)` : rt.label,
+    startedAt: Date.now(),
+    alive: true,
+    exitCode: null,
+    timedOut: false,
+    chunks: [],
+    stdout: "",
+    stderr: "",
+    idleTimer: null,
+  };
+
+  const pushChunk = (kind: "stdout" | "stderr", buf: Buffer): void => {
+    const raw = buf.toString("utf-8").replace(/\r\n/g, "\n");
+    if (!raw) return;
+    const cleaned = kind === "stderr" ? raw.split(file).join(path.basename(file)) : raw;
+    if (kind === "stdout") {
+      if (session.stdout.length < MAX_OUTPUT) session.stdout += cleaned;
+    } else {
+      if (session.stderr.length < MAX_OUTPUT) session.stderr += cleaned;
+    }
+    session.chunks.push({ kind, text: cleaned });
+  };
+
+  child.stdout.on("data", (d: Buffer) => pushChunk("stdout", d));
+  child.stderr.on("data", (d: Buffer) => pushChunk("stderr", d));
+  child.on("error", (err) => {
+    pushChunk("stderr", Buffer.from(`${err.message}\n`, "utf-8"));
+    session.alive = false;
+    session.exitCode = 1;
+    cleanupSession(session);
+  });
+  child.on("close", (exitCode) => {
+    session.alive = false;
+    session.exitCode = exitCode ?? 0;
+    cleanupSession(session);
+    // Keep finished snapshot briefly so the final UI poll reads it cleanly, then prune
+    setTimeout(() => INTERACTIVE_SESSIONS.delete(id), 30_000);
+  });
+
+  armIdleTimer(session);
+  INTERACTIVE_SESSIONS.set(id, session);
+  return { sessionId: id, runtime: session.runtime };
+}
+
+export function readInteractiveRun(sessionId: string): InteractiveReadResult {
+  const s = INTERACTIVE_SESSIONS.get(String(sessionId));
+  if (!s) {
+    return {
+      alive: false,
+      exit_code: 0,
+      ms: 0,
+      timed_out: false,
+      runtime: "",
+      chunks: [],
+      stdout: "",
+      stderr: "",
+    };
+  }
+  return {
+    alive: s.alive,
+    exit_code: s.exitCode,
+    ms: Date.now() - s.startedAt,
+    timed_out: s.timedOut,
+    runtime: s.runtime,
+    chunks: [...s.chunks],
+    stdout: s.stdout,
+    stderr: s.stderr,
+  };
+}
+
+export function writeInteractiveRun(sessionId: string, line: string): { ok: boolean; alive: boolean } {
+  const s = INTERACTIVE_SESSIONS.get(String(sessionId));
+  if (!s || !s.alive) return { ok: false, alive: false };
+  const text = `${String(line ?? "")}\n`;
+  s.chunks.push({ kind: "input", text });
+  armIdleTimer(s);
+  try {
+    s.child.stdin.write(text, "utf-8");
+    return { ok: true, alive: s.alive };
+  } catch {
+    return { ok: false, alive: s.alive };
+  }
+}
+
+export function stopInteractiveRun(sessionId: string): { ok: boolean } {
+  const s = INTERACTIVE_SESSIONS.get(String(sessionId));
+  if (!s) return { ok: true };
+  if (s.alive) {
+    s.alive = false;
+    s.exitCode = 130;
+    s.chunks.push({ kind: "stderr", text: "\n^C (Stopped)\n" });
+    try {
+      s.child.kill();
+    } catch {
+      // ignore
+    }
+  }
+  cleanupSession(s);
+  return { ok: true };
 }
