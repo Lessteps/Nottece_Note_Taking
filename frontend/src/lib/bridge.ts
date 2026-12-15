@@ -1144,6 +1144,17 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     via: "api" | "paste";
     jsonText?: string;
   }) => call<{ folder: string; title: string; order: number }>("atomic_remediation_create", payload),
+  atomicMasteryCreate: (payload: {
+    atomFolder: string;
+    atomTitle: string;
+    area: string;
+    phaseId: string;
+    phaseTitle: string;
+    language?: string;
+    chapterTopics?: string[];
+    via: "api" | "paste";
+    jsonText?: string;
+  }) => call<{ folder: string; title: string }>("atomic_mastery_create", payload),
 };
 
 /**

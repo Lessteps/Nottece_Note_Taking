@@ -18,6 +18,7 @@ import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { StudyErrorManager } from "../../core/studyErrorManager.js";
 import { computeAtomicGates, type ExerciseAttemptStats } from "../../core/atomic/atomicGate.js";
+import { computeAtomicGamification, type GamificationAttemptSample } from "../../core/atomic/atomicGamification.js";
 import { parseAtomMarkdown, parseOrderPrefix, stripOrderPrefix } from "../../core/atomic/atomicParser.js";
 import {
   buildAtomMarkdown,
@@ -45,6 +46,7 @@ import {
   buildAtomicAutoFixMessage,
   buildAtomicAutoMessages,
   buildErrorRemediationMessages,
+  buildPurpleMasteryMessages,
   parseAtomicAutoReply,
   type AtomicTopicPromptTarget,
   type ErrorRemediationTarget,
@@ -387,6 +389,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
 
       const spaces = collectSpaces(app.root, opts.space);
       const areas: AtomicAreaTrack[] = [];
+      const allAttemptSamples: GamificationAttemptSample[] = [];
 
       for (const space of spaces) {
         const atomicBase = path.join(app.root, space, ATOMIC_ROOT_DIR);
@@ -429,6 +432,12 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                   const sc = Number(att.score);
                   const secs = Math.max(0, Number(att.seconds) || 0);
                   totalSeconds += secs;
+                  allAttemptSamples.push({
+                    at: String(att.at || ""),
+                    score: Number.isFinite(sc) ? sc : 0,
+                    hintsUsed: Number(att.hints_used) || 0,
+                    seconds: secs,
+                  });
                   if (Number.isFinite(sc)) {
                     bestScore = bestScore === null ? sc : Math.max(bestScore, sc);
                     if (sc >= 100) passedAttempts += 1;
@@ -533,6 +542,66 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 });
               }
 
+              // Scan optional Level-2 Purple Mastery contextual challenge under `<AtomFolder>/_mastery/`
+              let masteryUnit: AtomicUnit | null = null;
+              let purpleMastered = false;
+              const masteryAbs = path.join(atomAbs, "_mastery");
+              const masteryFileAbs = path.join(masteryAbs, "atom.md");
+              if (fs.existsSync(masteryFileAbs)) {
+                const mRaw = fs.readFileSync(masteryFileAbs, "utf-8");
+                const mParsed = parseAtomMarkdown(mRaw, `Purple Mastery: ${parsed.title}`, parsed.order);
+                const mExercises = collectExercises(app, masteryAbs);
+                const mExStatuses = mExercises.map((mex) => {
+                  const rec = attemptStore.load(mex.noteId);
+                  let bestScore: number | null = null;
+                  for (const att of rec.attempts) {
+                    const sc = Number(att.score);
+                    if (Number.isFinite(sc)) bestScore = bestScore === null ? sc : Math.max(bestScore, sc);
+                    allAttemptSamples.push({
+                      at: String(att.at || ""),
+                      score: Number.isFinite(sc) ? sc : 0,
+                      hintsUsed: Number(att.hints_used) || 0,
+                      seconds: Math.max(0, Number(att.seconds) || 0),
+                    });
+                  }
+                  const mastered = bestScore !== null && bestScore >= 100;
+                  return {
+                    ...mex,
+                    bestScore,
+                    mastered,
+                    attempts: rec.attempts.length,
+                    unresolvedErrors: errorsByNoteId.get(mex.noteId) ?? 0,
+                  };
+                });
+                const mMasteredCount = mExStatuses.filter((x) => x.mastered).length;
+                purpleMastered = mExStatuses.length > 0 && mMasteredCount === mExStatuses.length;
+                masteryUnit = {
+                  id: mParsed.id,
+                  order: mParsed.order,
+                  title: mParsed.title,
+                  folder: app.rel(masteryAbs).replace(/\\/g, "/"),
+                  atomFile: app.rel(masteryFileAbs).replace(/\\/g, "/"),
+                  phaseId: mParsed.phaseId || phaseId,
+                  area: mParsed.area || areaName,
+                  space,
+                  language: mParsed.language,
+                  concept: mParsed.concept,
+                  exampleCode: mParsed.exampleCode,
+                  exampleLang: mParsed.exampleLang,
+                  exampleOutput: mParsed.exampleOutput,
+                  exampleExplanation: mParsed.exampleExplanation,
+                  pitfall: mParsed.pitfall,
+                  prerequisites: mParsed.prerequisites,
+                  exercises: mExStatuses,
+                  gate: purpleMastered ? "mastered" : "unlocked",
+                  masteredCount: mMasteredCount,
+                  totalExercises: mExStatuses.length,
+                  unresolvedErrors: mExStatuses.reduce((a, x) => a + x.unresolvedErrors, 0),
+                  isMasteryChallenge: true,
+                  parentAtomFolder: atomRelFolder,
+                };
+              }
+
               rawAtoms.push({
                 id: parsed.id,
                 order: parsed.order,
@@ -558,6 +627,8 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 recentAttempts: atomAttempts.slice(0, 6),
                 remediations,
                 nodeErrors,
+                masteryUnit,
+                purpleMastered,
               });
             });
 
@@ -588,7 +659,8 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
         }
       }
 
-      return { areas, unresolvedErrors };
+      const gamification = computeAtomicGamification(areas, allAttemptSamples);
+      return { areas, unresolvedErrors, gamification };
     },
 
     atomic_create_phase(payload: CreatePhasePayload): { folder: string; title: string; order: number } {
@@ -885,6 +957,103 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
         folder: app.rel(remAbs).replace(/\\/g, "/"),
         title,
         order: nextOrder,
+      };
+    },
+
+    /**
+     * Create a Level-2 Purple Mastery contextual challenge (`<AtomFolder>/_mastery/`)
+     * via In-App API (`via: "api"`) or pasted Web AI JSON (`via: "paste"`).
+     */
+    async atomic_mastery_create(input: {
+      atomFolder: string;
+      atomTitle: string;
+      area: string;
+      phaseId: string;
+      phaseTitle: string;
+      language?: string;
+      chapterTopics?: string[];
+      via: "api" | "paste";
+      jsonText?: string;
+    }): Promise<{ folder: string; title: string }> {
+      const atomFolder = String(input?.atomFolder || "").trim();
+      if (!atomFolder) throw new ApiError("Parent atom folder is required.");
+      const atomAbs = path.join(app.root, ...atomFolder.split("/"));
+      if (!fs.existsSync(atomAbs)) throw new ApiError("Parent atom folder not found.");
+
+      const lang = String(input.language || "python").trim() || "python";
+      let rawReply = String(input.jsonText || "").trim();
+
+      if (input.via === "api") {
+        const cfg = aiCfg();
+        const status = atomicEngineStatus(cfg);
+        if (!status.ready) throw new ApiError(status.reason);
+        const messages = buildPurpleMasteryMessages({
+          atomTitle: input.atomTitle,
+          atomFolder,
+          area: input.area,
+          phaseTitle: input.phaseTitle || "Current Chapter",
+          language: lang,
+          chapterTopics: input.chapterTopics ?? [input.atomTitle],
+        });
+        rawReply = await ask(cfg, messages, (reply) => parseAtomicAutoReply(reply, 1).ok);
+      } else if (!rawReply) {
+        throw new ApiError("Paste the JSON response from your Web AI first.");
+      }
+
+      const parsed = parseAtomicAutoReply(rawReply, 1);
+      if (!parsed.ok) {
+        throw new ApiError(`Could not parse Purple Mastery JSON: ${parsed.error}`);
+      }
+
+      const masteryAbs = path.join(atomAbs, "_mastery");
+      const title = parsed.data.title?.trim() || `Purple Mastery: ${input.atomTitle}`;
+      const mAtomId = `${slugId(input.atomTitle)}-purple-mastery`;
+
+      const md = buildAtomMarkdown({
+        atomId: mAtomId,
+        phaseId: input.phaseId || "mastery",
+        order: 1,
+        title,
+        area: input.area,
+        language: lang,
+        prerequisites: [],
+        concept: parsed.data.concept,
+        exampleCode: parsed.data.exampleCode,
+        exampleOutput: parsed.data.exampleOutput,
+        exampleExplanation: parsed.data.exampleExplanation,
+        pitfall: parsed.data.pitfall,
+      });
+      writeAtomicFile(path.join(masteryAbs, "atom.md"), md);
+
+      const modeCounters = new Map<string, number>();
+      for (const ex of parsed.data.exercises) {
+        const mode = sanitizeFolderSegment(ex.mode || "implement") || "implement";
+        const idx = (modeCounters.get(mode) ?? 0) + 1;
+        modeCounters.set(mode, idx);
+        const noteId = `ej_${mode}_${slugId(mAtomId)}_${idx}`;
+        const exAbs = path.join(masteryAbs, "Ejercicios", mode, `${noteId}.md`);
+        const exMd = buildAtomicExerciseMarkdown({
+          noteId,
+          title: ex.title,
+          mode,
+          discipline: lang,
+          difficulty: ex.difficulty,
+          atomId: mAtomId,
+          phaseId: input.phaseId || "mastery",
+          topicLabel: title,
+          statement: ex.statement,
+          hints: ex.hints,
+          solution: ex.solution,
+          rubric: ex.rubric,
+        });
+        writeAtomicFile(exAbs, exMd);
+      }
+
+      evictExerciseIndexPrefix(masteryAbs);
+      invalidateVaultCaches(app.root);
+      return {
+        folder: app.rel(masteryAbs).replace(/\\/g, "/"),
+        title,
       };
     },
   };

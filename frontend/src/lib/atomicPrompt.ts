@@ -366,6 +366,97 @@ export function buildErrorRemediationPrompt(
   return `${sys!.content}\n\n${usr!.content}\n\n${footer}`;
 }
 
+export interface PurpleMasteryTarget {
+  atomTitle: string;
+  atomFolder: string;
+  area: string;
+  phaseTitle: string;
+  language: string;
+  chapterTopics: string[];
+}
+
+/**
+ * Builds messages to generate a Level-2 Purple Mastery challenge (`<AtomFolder>/_mastery/`):
+ * contextual group exercises applying THIS Atom's concept combined with earlier concepts from
+ * the same chapter/phase in a realistic scenario.
+ */
+export function buildPurpleMasteryMessages(
+  target: PurpleMasteryTarget,
+): Array<{ role: "system" | "user"; content: string }> {
+  const lang = target.language || "python";
+  const chapterList = target.chapterTopics.length
+    ? target.chapterTopics.map((t, i) => `${i + 1}. ${t}`).join("\n")
+    : `1. ${target.atomTitle}`;
+
+  const system = [
+    "You are NoteVault's Purple Mastery (Level 2) Challenge Author.",
+    "Write 100% in English. Produce a contextual, applied mastery challenge for ONE Atom that integrates it with the earlier concepts taught in the SAME chapter/phase.",
+    "Rules:",
+    "1. Keep the spotlight on the target Atom's concept, while applying it inside realistic multi-step automation scenarios alongside earlier concepts from this chapter.",
+    "2. Zero future scope leakage: ONLY use concepts listed in the chapter topics below.",
+    "3. Produce 2 to 3 challenging D2/D3 exercises (prefer fixed-output code/debug/trace with explicit ```text expected output blocks for instant local grading, plus 1 applied synthesis challenge).",
+    "4. NO HIDDEN RUBRIC REQUIREMENTS: every statement must explicitly list what the answer must produce or explain.",
+    "5. Reply with ONLY ONE valid JSON object (no markdown fences, no prose before or after).",
+  ].join("\n\n");
+
+  const user = [
+    `Generate the Level-2 Purple Mastery challenge for:`,
+    `- Area: ${target.area}`,
+    `- Chapter / Phase: ${target.phaseTitle}`,
+    `- Spotlight Concept (Atom): ${target.atomTitle}`,
+    `- Language: ${lang}`,
+    "",
+    "Chapter concepts available to combine in context:",
+    chapterList,
+    "",
+    "Return ONLY one valid JSON object with this exact shape:",
+    "{",
+    `  "title": "Purple Mastery: ${target.atomTitle}",`,
+    '  "concept": "Short <=100-word synthesis explaining how this concept combines with the rest of the chapter in real automation scripts.",',
+    `  "exampleCode": "Short runnable ${lang} contextual example combining this concept with chapter concepts.",`,
+    '  "exampleOutput": "Exact terminal output produced by exampleCode.",',
+    '  "exampleExplanation": "1-2 sentences explaining how the pieces work together.",',
+    '  "pitfall": "One realistic integration mistake when combining these concepts in context.",',
+    '  "exercises": [',
+    "    {",
+    '      "title": "Contextual applied challenge title",',
+    '      "mode": "implement | debug | trace | cloze",',
+    '      "difficulty": 2,',
+    '      "statement": "Clear realistic automation task with exact expected output or explicit requirements.",',
+    '      "hints": ["Hint 1", "Hint 2"],',
+    '      "solution": "Model solution.",',
+    '      "rubric": ["Binary check 1", "Binary check 2", "Binary check 3"]',
+    "    }",
+    "  ]",
+    "}",
+  ].join("\n");
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+export function buildPurpleMasteryPrompt(
+  target: PurpleMasteryTarget,
+  mode: "web" | "agent",
+): string {
+  const [sys, usr] = buildPurpleMasteryMessages(target);
+  const footer =
+    mode === "agent"
+      ? [
+          "---",
+          "AGENT HANDOFF INSTRUCTIONS:",
+          `Create the Level-2 Purple Mastery challenge inside "${target.atomFolder}/_mastery/" with \`atom.md\` and \`Ejercicios/<mode>/...\`, OR return ONLY the JSON object above so the learner can paste it into Nottece.`,
+        ].join("\n")
+      : [
+          "---",
+          "WEB AI INSTRUCTIONS:",
+          "Return ONLY the single JSON object above (no prose before or after) so I can paste it directly into Nottece to unlock Purple Mastery.",
+        ].join("\n");
+  return `${sys!.content}\n\n${usr!.content}\n\n${footer}`;
+}
+
 export function parseAtomicAutoReply(
   raw: string,
   minExercises = 2,

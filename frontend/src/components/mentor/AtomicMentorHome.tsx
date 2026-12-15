@@ -25,8 +25,10 @@ import {
 import {
   buildAtomicGenerationPrompt,
   buildErrorRemediationPrompt,
+  buildPurpleMasteryPrompt,
   type AtomicTopicPromptTarget,
   type ErrorRemediationTarget,
+  type PurpleMasteryTarget,
 } from "../../lib/atomicPrompt";
 import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
@@ -107,6 +109,11 @@ export function AtomicMentorHome({
   const [remPasteJson, setRemPasteJson] = useState("");
   const [remBusy, setRemBusy] = useState(false);
   const [remError, setRemError] = useState("");
+  const [gamificationOpen, setGamificationOpen] = useState(false);
+  const [masteryPopoverKey, setMasteryPopoverKey] = useState<string | null>(null);
+  const [masteryPasteJson, setMasteryPasteJson] = useState("");
+  const [masteryBusy, setMasteryBusy] = useState(false);
+  const [masteryError, setMasteryError] = useState("");
   const activeAtomStorageKey = `nv.atomic.activeAtom:${space}`;
   const mapScrollStorageKey = `nv.atomic.mapScroll:${space}`;
   const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(() => {
@@ -260,7 +267,13 @@ export function AtomicMentorHome({
   const flatGeneratedAtoms: AtomicUnit[] = useMemo(
     () =>
       (data?.areas ?? []).flatMap((a) =>
-        a.phases.flatMap((p) => p.atoms.flatMap((atom) => [atom, ...(atom.remediations ?? [])])),
+        a.phases.flatMap((p) =>
+          p.atoms.flatMap((atom) => [
+            atom,
+            ...(atom.remediations ?? []),
+            ...(atom.masteryUnit ? [atom.masteryUnit] : []),
+          ]),
+        ),
       ),
     [data],
   );
@@ -495,7 +508,29 @@ export function AtomicMentorHome({
                     : inspectedArea?.area || "Atomic Learning"}
               </h1>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Always-visible Duolingo-style streak, XP/Level, and daily goal indicators */}
+              {data?.gamification && (
+                <button
+                  type="button"
+                  data-testid="atomic-top-gamification-bar"
+                  onClick={() => setGamificationOpen((v) => !v)}
+                  title="Click to open Progress, Streaks & Achievements panel"
+                  className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-panel/90 px-2.5 py-1 font-mono text-[11.5px] font-bold transition-colors hover:border-accent hover:bg-hover"
+                >
+                  <span className={data.gamification.activeToday ? "text-warn" : "text-dim"}>
+                    🔥 {data.gamification.streakDays}d
+                  </span>
+                  <span className="text-line-strong">·</span>
+                  <span className="text-accent-text">
+                    ⚡ Lv {data.gamification.level} ({data.gamification.totalXp} XP)
+                  </span>
+                  <span className="text-line-strong">·</span>
+                  <span className={data.gamification.dailyGoalPct >= 100 ? "text-mint" : "text-dim"}>
+                    🎯 {data.gamification.dailyXp}/{data.gamification.dailyGoalXp}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void reload()}
@@ -873,28 +908,37 @@ export function AtomicMentorHome({
                                     data-testid="atomic-map-node"
                                     data-selected={isSelected ? "true" : "false"}
                                     data-capstone={t.isCapstone ? "true" : "false"}
-                                    title={`${t.title} — ${statusLabel(status)}`}
+                                    data-purple={t.generatedAtom?.purpleMastered ? "true" : "false"}
+                                    title={`${t.title} — ${t.generatedAtom?.purpleMastered ? "Purple Mastery ★" : statusLabel(status)}`}
                                     aria-label={t.title}
                                     aria-pressed={isSelected}
                                     onClick={() => setSelectedTopicKey(t.key)}
                                     className={cn(
                                       "relative -translate-y-[2.5px] flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold transition-all focus:outline-none active:translate-y-[1px]",
-                                      status === "mastered"
-                                        ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
-                                        : status === "in_progress"
-                                          ? t.isCapstone
-                                            ? "bg-warn text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)]"
-                                            : "bg-accent text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)]"
-                                          : status === "locked"
+                                      t.generatedAtom?.purpleMastered
+                                        ? "bg-purple-600 text-white shadow-[0_5px_0_0_#4c1d95] active:shadow-[0_2px_0_0_#4c1d95]"
+                                        : status === "mastered"
+                                          ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
+                                          : status === "in_progress"
                                             ? t.isCapstone
-                                              ? "bg-panel text-warn border-2 border-warn/50 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)]"
-                                              : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]"
-                                            : t.isCapstone
-                                              ? "bg-card text-warn border-2 border-dashed border-warn/70 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)] hover:border-warn active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)]"
-                                              : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]",
+                                              ? "bg-warn text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)]"
+                                              : "bg-accent text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)]"
+                                            : status === "locked"
+                                              ? t.isCapstone
+                                                ? "bg-panel text-warn border-2 border-warn/50 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)]"
+                                                : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]"
+                                              : t.isCapstone
+                                                ? "bg-card text-warn border-2 border-dashed border-warn/70 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)] hover:border-warn active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)]"
+                                                : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]",
                                     )}
                                   >
-                                    <span>{status === "mastered" ? "100" : numLabel}</span>
+                                    <span>
+                                      {t.generatedAtom?.purpleMastered
+                                        ? "★"
+                                        : status === "mastered"
+                                          ? "100"
+                                          : numLabel}
+                                    </span>
                                   </button>
 
                                   {/* Compact '+' button on the right of nodes with recorded errors or remediation sub-branches */}
@@ -1228,6 +1272,157 @@ export function AtomicMentorHome({
                                                   : "Start Lesson"}
                                             </button>
 
+                                            {/* Level-2 Purple Mastery (Contextual Chapter Challenge) unlocked after Level-1 mastery */}
+                                            {t.generatedAtom.gate === "mastered" && (() => {
+                                              const atomRef = t.generatedAtom!;
+                                              const hasMastery = Boolean(atomRef.masteryUnit);
+                                              const isPurpleDone = Boolean(atomRef.purpleMastered);
+                                              const chapterTopics = phase.topics
+                                                .filter((pt) => !pt.isCapstone && pt.sequenceNumber <= t.sequenceNumber)
+                                                .map((pt) => pt.title);
+                                              const masteryTarget: PurpleMasteryTarget = {
+                                                atomTitle: atomRef.title,
+                                                atomFolder: atomRef.folder,
+                                                area: atomRef.area,
+                                                phaseTitle: phase.title,
+                                                language: atomRef.language || "python",
+                                                chapterTopics,
+                                              };
+                                              const runCreateMastery = async (via: "api" | "paste") => {
+                                                setMasteryBusy(true);
+                                                setMasteryError("");
+                                                try {
+                                                  const res = await api.atomicMasteryCreate({
+                                                    atomFolder: atomRef.folder,
+                                                    atomTitle: atomRef.title,
+                                                    area: atomRef.area,
+                                                    phaseId: atomRef.phaseId,
+                                                    phaseTitle: phase.title,
+                                                    language: atomRef.language || "python",
+                                                    chapterTopics,
+                                                    via,
+                                                    jsonText: via === "paste" ? masteryPasteJson : undefined,
+                                                  });
+                                                  setMasteryPasteJson("");
+                                                  setMasteryPopoverKey(null);
+                                                  toast("info", `Purple Mastery unlocked: ${res.title}`);
+                                                  await reload();
+                                                  setActiveAtomFolder(res.folder);
+                                                } catch (err) {
+                                                  setMasteryError((err as Error).message || "Could not create Purple Mastery.");
+                                                } finally {
+                                                  setMasteryBusy(false);
+                                                }
+                                              };
+                                              return (
+                                                <>
+                                                  <button
+                                                    type="button"
+                                                    data-testid="atomic-purple-mastery-btn"
+                                                    onClick={() => {
+                                                      if (hasMastery && atomRef.masteryUnit) {
+                                                        setActiveAtomFolder(atomRef.masteryUnit.folder);
+                                                      } else {
+                                                        setMasteryPopoverKey((prev) => (prev === t.key ? null : t.key));
+                                                        setMasteryError("");
+                                                      }
+                                                    }}
+                                                    className={cn(
+                                                      "rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                                                      isPurpleDone
+                                                        ? "border-purple-500/50 bg-purple-600/20 text-purple-300 hover:bg-purple-600/30"
+                                                        : "border-purple-500 bg-purple-600 text-white hover:bg-purple-700",
+                                                    )}
+                                                  >
+                                                    {isPurpleDone
+                                                      ? "★ Purple Mastery"
+                                                      : hasMastery
+                                                        ? "Start Purple Mastery"
+                                                        : "Unlock Purple Mastery"}
+                                                  </button>
+                                                  {masteryPopoverKey === t.key && !hasMastery && (
+                                                    <div
+                                                      data-testid="atomic-purple-mastery-popover"
+                                                      className="absolute left-0 top-full z-30 mt-2 w-[360px] rounded-xl border border-purple-500/50 bg-card p-3.5 text-left shadow-xl"
+                                                    >
+                                                      <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
+                                                        <div>
+                                                          <p className="text-[12.5px] font-bold text-purple-400">
+                                                            ★ Level 2 · Purple Mastery
+                                                          </p>
+                                                          <p className="text-[11px] text-dim">
+                                                            Applies {atomRef.title} in context with earlier chapter concepts.
+                                                          </p>
+                                                        </div>
+                                                        <button
+                                                          type="button"
+                                                          onClick={() => setMasteryPopoverKey(null)}
+                                                          className="rounded px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text"
+                                                        >
+                                                          Close
+                                                        </button>
+                                                      </div>
+                                                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                                        <button
+                                                          type="button"
+                                                          disabled={masteryBusy || !engine.ready}
+                                                          onClick={() => void runCreateMastery("api")}
+                                                          className="rounded-lg bg-purple-600 px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-purple-700 disabled:opacity-45"
+                                                        >
+                                                          {masteryBusy ? "Generating..." : "API Key (Auto)"}
+                                                        </button>
+                                                        <button
+                                                          type="button"
+                                                          disabled={masteryBusy}
+                                                          onClick={() => {
+                                                            void copyText(buildPurpleMasteryPrompt(masteryTarget, "agent")).then((ok) =>
+                                                              toast(ok ? "info" : "error", ok ? "Purple Mastery agent prompt copied!" : "Copy failed."),
+                                                            );
+                                                          }}
+                                                          className="rounded-lg border border-line px-2.5 py-1.5 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text"
+                                                        >
+                                                          Agent Handoff
+                                                        </button>
+                                                        <button
+                                                          type="button"
+                                                          disabled={masteryBusy}
+                                                          onClick={() => {
+                                                            void copyText(buildPurpleMasteryPrompt(masteryTarget, "web")).then((ok) =>
+                                                              toast(ok ? "info" : "error", ok ? "Web AI prompt copied! Paste the JSON below." : "Copy failed."),
+                                                            );
+                                                          }}
+                                                          className="rounded-lg border border-purple-500/40 bg-purple-500/10 px-2.5 py-1.5 text-[11.5px] font-semibold text-purple-300 hover:bg-purple-500/20"
+                                                        >
+                                                          Copy Web AI Prompt
+                                                        </button>
+                                                      </div>
+                                                      <div className="mt-2.5 flex flex-col gap-1.5">
+                                                        <textarea
+                                                          rows={3}
+                                                          disabled={masteryBusy}
+                                                          value={masteryPasteJson}
+                                                          onChange={(e) => setMasteryPasteJson(e.target.value)}
+                                                          placeholder="Paste the Purple Mastery JSON from your Web AI here..."
+                                                          className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 font-mono text-[11px] text-text focus:border-purple-500 focus:outline-none"
+                                                        />
+                                                        {masteryError && <p className="text-[11px] text-danger">{masteryError}</p>}
+                                                        <div className="flex justify-end">
+                                                          <button
+                                                            type="button"
+                                                            disabled={masteryBusy || !masteryPasteJson.trim()}
+                                                            onClick={() => void runCreateMastery("paste")}
+                                                            className="rounded-lg bg-purple-600 px-3 py-1 text-[11.5px] font-bold text-white hover:bg-purple-700 disabled:opacity-45"
+                                                          >
+                                                            {masteryBusy ? "Creating..." : "Create Purple Mastery"}
+                                                          </button>
+                                                        </div>
+                                                      </div>
+                                                    </div>
+                                                  )}
+                                                </>
+                                              );
+                                            })()}
+
                                             {/* Compact Attempts & Total Time popover trigger */}
                                             <button
                                               type="button"
@@ -1404,6 +1599,23 @@ export function AtomicMentorHome({
           {showAllLabels ? "Hide Labels" : "Labels"}
         </button>
 
+        {/* Toggle Right-Side Progress, Streak & Achievements Panel */}
+        <button
+          type="button"
+          data-testid="atomic-gamification-toggle"
+          aria-pressed={gamificationOpen}
+          title="Open Streaks, XP, Levels & Achievements"
+          onClick={() => setGamificationOpen((v) => !v)}
+          className={cn(
+            "w-full rounded-xl border px-2 py-1.5 text-center text-[11px] font-semibold leading-tight transition-colors",
+            gamificationOpen
+              ? "border-warn bg-warn text-white shadow-sm"
+              : "border-line-strong bg-card/90 text-text hover:bg-hover",
+          )}
+        >
+          🔥 {data?.gamification?.streakDays ?? 0}d
+        </button>
+
         {/* TWO VERTICAL PROGRESS BARS side-by-side: 1) Overall Path/Area, 2) Active Phase */}
         <div className="flex items-end justify-center gap-4 pt-2">
           {/* Vertical Bar 1: Overall Area / Path */}
@@ -1468,6 +1680,130 @@ export function AtomicMentorHome({
           </div>
         </div>
       </aside>
+
+      {/* Right-Side Gamification Drawer: Streaks, XP, Level, Weekly Challenge & Achievements */}
+      {gamificationOpen && data?.gamification && (
+        <aside
+          data-testid="atomic-gamification-drawer"
+          className="flex w-[290px] flex-none flex-col gap-4 overflow-y-auto border-l border-line bg-card/95 p-4 shadow-lg"
+        >
+          <div className="flex items-center justify-between border-b border-line pb-2.5">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-faint">
+                Atomic Progress
+              </p>
+              <h3 className="text-[15px] font-bold text-text">
+                Level {data.gamification.level} · {data.gamification.totalXp} XP
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGamificationOpen(false)}
+              className="rounded-lg border border-line px-2 py-1 text-[11px] font-semibold text-dim hover:bg-hover hover:text-text"
+            >
+              Close
+            </button>
+          </div>
+
+          {/* Streak + Freezes */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-warn/40 bg-warn/10 p-3">
+              <p className="font-mono text-[10px] font-bold uppercase text-warn">Daily Streak</p>
+              <p className="mt-1 font-mono text-[20px] font-extrabold text-text">
+                🔥 {data.gamification.streakDays}d
+              </p>
+              <p className="text-[11px] text-dim">
+                {data.gamification.activeToday ? "Active today ✓" : "Practice today to keep it!"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-accent/40 bg-accent-soft/50 p-3">
+              <p className="font-mono text-[10px] font-bold uppercase text-accent-text">Streak Freezes</p>
+              <p className="mt-1 font-mono text-[20px] font-extrabold text-text">
+                ❄️ {data.gamification.streakFreezes}/2
+              </p>
+              <p className="text-[11px] text-dim">1 earned every 7d streak</p>
+            </div>
+          </div>
+
+          {/* Daily Goal & Level XP Bars */}
+          <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-panel p-3">
+            <div>
+              <div className="flex justify-between font-mono text-[11px]">
+                <span className="font-semibold text-text">Daily Goal</span>
+                <span className={data.gamification.dailyGoalPct >= 100 ? "font-bold text-mint" : "text-dim"}>
+                  {data.gamification.dailyXp}/{data.gamification.dailyGoalXp} XP
+                </span>
+              </div>
+              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-card">
+                <div
+                  className="h-full rounded-full bg-mint transition-all"
+                  style={{ width: `${data.gamification.dailyGoalPct}%` }}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between font-mono text-[11px]">
+                <span className="font-semibold text-text">Next Level (Lv {data.gamification.level + 1})</span>
+                <span className="text-accent-text">
+                  {data.gamification.xpIntoLevel}/{data.gamification.xpForNextLevel} XP
+                </span>
+              </div>
+              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-card">
+                <div
+                  className="h-full rounded-full bg-accent transition-all"
+                  style={{ width: `${data.gamification.levelPct}%` }}
+                />
+              </div>
+            </div>
+            <div className="flex justify-between border-t border-line pt-2 font-mono text-[11px] text-dim">
+              <span>Weekly: {data.gamification.weeklyActiveDays}/7 days</span>
+              <span>{data.gamification.weeklyXp}/{data.gamification.weeklyGoalXp} XP</span>
+            </div>
+          </div>
+
+          {/* Purple Mastery & Error Sub-Paths Summary */}
+          <div className="grid grid-cols-2 gap-2 text-center font-mono">
+            <div className="rounded-lg border border-purple-500/40 bg-purple-600/10 px-2 py-2">
+              <p className="text-[16px] font-extrabold text-purple-400">
+                ★ {data.gamification.purpleMasteredAtoms}
+              </p>
+              <p className="text-[10px] uppercase text-dim">Purple Mastery</p>
+            </div>
+            <div className="rounded-lg border border-mint/40 bg-mint/10 px-2 py-2">
+              <p className="text-[16px] font-extrabold text-mint">
+                ✓ {data.gamification.masteredRemediations}
+              </p>
+              <p className="text-[10px] uppercase text-dim">Errors Cured</p>
+            </div>
+          </div>
+
+          {/* Achievements */}
+          <div className="flex flex-col gap-1.5">
+            <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-faint">
+              Achievements
+            </p>
+            {data.gamification.achievements.map((ach) => (
+              <div
+                key={ach.id}
+                className={cn(
+                  "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-[12px]",
+                  ach.unlocked
+                    ? "border-mint/40 bg-mint/10 text-text"
+                    : "border-line bg-panel/60 text-dim opacity-75",
+                )}
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{ach.unlocked ? "🏆 " : "🔒 "}{ach.title}</p>
+                  <p className="truncate text-[10.5px] text-dim">{ach.description}</p>
+                </div>
+                <span className="shrink-0 font-mono text-[10.5px] font-bold text-accent-text">
+                  {ach.progress}
+                </span>
+              </div>
+            ))}
+          </div>
+        </aside>
+      )}
 
       {/* Atomic Generation Prompt Modal (Fallback when in-app AI is not configured or manual prompt requested) */}
       {promptModal.open && (

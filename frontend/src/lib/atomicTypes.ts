@@ -75,6 +75,12 @@ export interface RawAtomicUnit {
   remediations?: AtomicUnit[];
   /** Unresolved errors specifically belonging to exercises in this node. */
   nodeErrors?: AtomicErrorSummary[];
+  /** True when this unit is a Level-2 Purple Mastery contextual challenge inside a parent atom. */
+  isMasteryChallenge?: boolean;
+  /** Optional Level-2 Purple Mastery challenge unit (`<AtomFolder>/_mastery/`) attached to this node. */
+  masteryUnit?: AtomicUnit | null;
+  /** True when the Atom's Level-2 Purple Mastery challenge has been mastered at 100/100. */
+  purpleMastered?: boolean;
 }
 
 export interface AtomicUnit extends Omit<RawAtomicUnit, "exercises"> {
@@ -123,9 +129,39 @@ export interface AtomicErrorSummary {
   lastSeen: string;
 }
 
+export interface AtomicAchievement {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  progress: string;
+}
+
+export interface AtomicGamificationStats {
+  streakDays: number;
+  streakFreezes: number;
+  activeToday: boolean;
+  dailyXp: number;
+  dailyGoalXp: number;
+  dailyGoalPct: number;
+  weeklyActiveDays: number;
+  weeklyXp: number;
+  weeklyGoalXp: number;
+  totalXp: number;
+  level: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  levelPct: number;
+  masteredAtoms: number;
+  purpleMasteredAtoms: number;
+  masteredRemediations: number;
+  achievements: AtomicAchievement[];
+}
+
 export interface AtomicScanResult {
   areas: AtomicAreaTrack[];
   unresolvedErrors: AtomicErrorSummary[];
+  gamification?: AtomicGamificationStats;
 }
 
 export interface AtomicAutoEngineStatus {
