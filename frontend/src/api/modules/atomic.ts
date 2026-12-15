@@ -29,6 +29,7 @@ import {
 } from "../../core/atomic/atomicScaffold.js";
 import type {
   AtomicAreaTrack,
+  AtomicAttemptEntry,
   AtomicAutoEngineStatus,
   AtomicAutoJob,
   AtomicErrorSummary,
@@ -412,17 +413,37 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
               const parsed = parseAtomMarkdown(atomRaw, stripOrderPrefix(atomName), fallbackOrder);
               const exercises = collectExercises(app, atomAbs);
 
+              const atomAttempts: AtomicAttemptEntry[] = [];
+              let totalSeconds = 0;
+              let passedAttempts = 0;
+              let failedAttempts = 0;
+
               for (const ex of exercises) {
                 const record = attemptStore.load(ex.noteId);
                 let bestScore: number | null = null;
                 for (const att of record.attempts) {
                   const sc = Number(att.score);
+                  const secs = Math.max(0, Number(att.seconds) || 0);
+                  totalSeconds += secs;
                   if (Number.isFinite(sc)) {
                     bestScore = bestScore === null ? sc : Math.max(bestScore, sc);
+                    if (sc >= 100) passedAttempts += 1;
+                    else failedAttempts += 1;
                   }
+                  atomAttempts.push({
+                    exerciseTitle: ex.title,
+                    noteId: ex.noteId,
+                    at: String(att.at || ""),
+                    score: Number.isFinite(sc) ? sc : 0,
+                    verdict: String(att.verdict || ""),
+                    seconds: secs,
+                    errorsCount: Array.isArray(att.errors) ? att.errors.length : 0,
+                  });
                 }
                 statsByNoteId.set(ex.noteId, { bestScore, attempts: record.attempts.length });
               }
+
+              atomAttempts.sort((a, b) => b.at.localeCompare(a.at));
 
               rawAtoms.push({
                 id: parsed.id,
@@ -442,6 +463,11 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 pitfall: parsed.pitfall,
                 prerequisites: parsed.prerequisites,
                 exercises,
+                totalSeconds,
+                totalAttempts: atomAttempts.length,
+                passedAttempts,
+                failedAttempts,
+                recentAttempts: atomAttempts.slice(0, 6),
               });
             });
 

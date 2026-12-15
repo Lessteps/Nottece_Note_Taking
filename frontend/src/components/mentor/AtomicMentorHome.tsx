@@ -52,6 +52,24 @@ function statusLabel(status: Exclude<TopicFilter, "all">): string {
   }
 }
 
+function formatDuration(totalSeconds: number | undefined): string {
+  const secs = Math.max(0, Math.round(totalSeconds || 0));
+  if (secs === 0) return "0s";
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return s > 0 ? `${m}m ${s}s` : `${m}m`;
+  return `${s}s`;
+}
+
+function formatAttemptDate(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 /** Smooth Duolingo-style winding S-curve horizontal offset for open-canvas circular nodes. */
 function nodeOffsetPx(index: number, showAllLabels: boolean): number {
   if (showAllLabels) return 0;
@@ -78,6 +96,7 @@ export function AtomicMentorHome({
   const [localNavOverride, setLocalNavOverride] = useState<string | null>(null);
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [selectedTopicKey, setSelectedTopicKey] = useState<string | null>(null);
+  const [attemptsPopoverKey, setAttemptsPopoverKey] = useState<string | null>(null);
   const [activeAtomFolder, setActiveAtomFolder] = useState<string | null>(null);
   const [selectedMissing, setSelectedMissing] = useState<Record<string, AtomicTopicPromptTarget>>({});
   const [engine, setEngine] = useState<AtomicAutoEngineStatus>({ ready: false, reason: "", label: "" });
@@ -856,27 +875,129 @@ export function AtomicMentorHome({
                                         )}
                                       </div>
 
-                                      <div className="flex flex-wrap items-center gap-2">
+                                      <div className="relative flex flex-wrap items-center gap-2">
                                         {t.generatedAtom ? (
-                                          <button
-                                            type="button"
-                                            disabled={t.generatedAtom.gate === "locked"}
-                                            onClick={() => setActiveAtomFolder(t.generatedAtom!.folder)}
-                                            className={cn(
-                                              "rounded-lg px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
-                                              t.generatedAtom.gate === "locked"
-                                                ? "cursor-not-allowed border border-line bg-card text-faint opacity-60"
-                                                : t.generatedAtom.gate === "mastered"
-                                                  ? "border border-mint/40 bg-mint/15 text-mint hover:bg-mint/25"
-                                                  : "bg-accent text-white hover:bg-accent-strong",
+                                          <>
+                                            <button
+                                              type="button"
+                                              disabled={t.generatedAtom.gate === "locked"}
+                                              onClick={() => setActiveAtomFolder(t.generatedAtom!.folder)}
+                                              className={cn(
+                                                "rounded-lg px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                                                t.generatedAtom.gate === "locked"
+                                                  ? "cursor-not-allowed border border-line bg-card text-faint opacity-60"
+                                                  : t.generatedAtom.gate === "mastered"
+                                                    ? "border border-mint/40 bg-mint/15 text-mint hover:bg-mint/25"
+                                                    : "bg-accent text-white hover:bg-accent-strong",
+                                              )}
+                                            >
+                                              {t.generatedAtom.gate === "mastered"
+                                                ? "Review Lesson"
+                                                : t.generatedAtom.gate === "locked"
+                                                  ? "Locked"
+                                                  : "Start Lesson"}
+                                            </button>
+
+                                            {/* Compact Attempts & Total Time popover trigger */}
+                                            <button
+                                              type="button"
+                                              data-testid="atomic-attempts-btn"
+                                              aria-expanded={attemptsPopoverKey === t.key}
+                                              onClick={() =>
+                                                setAttemptsPopoverKey((prev) => (prev === t.key ? null : t.key))
+                                              }
+                                              className={cn(
+                                                "rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors",
+                                                attemptsPopoverKey === t.key
+                                                  ? "border-accent bg-accent-soft text-accent-text"
+                                                  : "border-line-strong bg-card text-dim hover:bg-hover hover:text-text",
+                                              )}
+                                            >
+                                              Attempts ({t.generatedAtom.totalAttempts ?? 0})
+                                              {(t.generatedAtom.totalSeconds ?? 0) > 0
+                                                ? ` · ${formatDuration(t.generatedAtom.totalSeconds)}`
+                                                : ""}
+                                            </button>
+
+                                            {/* Small compact dropdown popover showing total time + recent attempts */}
+                                            {attemptsPopoverKey === t.key && (
+                                              <div
+                                                data-testid="atomic-attempts-popover"
+                                                role="dialog"
+                                                aria-label={`Recent attempts for ${t.title}`}
+                                                className="absolute left-0 top-full z-30 mt-2 w-[320px] rounded-xl border border-line-strong bg-card p-3.5 shadow-lg"
+                                              >
+                                                <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
+                                                  <div>
+                                                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-faint">
+                                                      Lesson History
+                                                    </p>
+                                                    <p className="text-[12.5px] font-bold text-text">
+                                                      Total time: {formatDuration(t.generatedAtom.totalSeconds)}
+                                                    </p>
+                                                  </div>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setAttemptsPopoverKey(null)}
+                                                    aria-label="Close attempts popup"
+                                                    className="rounded-md px-1.5 py-0.5 text-[12px] font-bold text-dim hover:bg-hover hover:text-text"
+                                                  >
+                                                    ×
+                                                  </button>
+                                                </div>
+
+                                                <div className="mt-2 flex items-center gap-2 font-mono text-[10.5px]">
+                                                  <span className="rounded-md bg-panel px-2 py-0.5 text-dim">
+                                                    {t.generatedAtom.totalAttempts ?? 0} total
+                                                  </span>
+                                                  <span className="rounded-md bg-mint/15 px-2 py-0.5 font-semibold text-mint">
+                                                    {t.generatedAtom.passedAttempts ?? 0} passed
+                                                  </span>
+                                                  <span className="rounded-md bg-warn/15 px-2 py-0.5 font-semibold text-warn">
+                                                    {t.generatedAtom.failedAttempts ?? 0} failed
+                                                  </span>
+                                                </div>
+
+                                                {(t.generatedAtom.recentAttempts?.length ?? 0) > 0 ? (
+                                                  <ul className="mt-2.5 flex max-h-[190px] flex-col gap-1.5 overflow-y-auto">
+                                                    {t.generatedAtom.recentAttempts!.map((att, aIdx) => (
+                                                      <li
+                                                        key={`${att.noteId}-${att.at}-${aIdx}`}
+                                                        className="flex flex-col gap-0.5 rounded-lg border border-line bg-panel/70 px-2.5 py-1.5 text-[11.5px]"
+                                                      >
+                                                        <div className="flex items-center justify-between gap-2">
+                                                          <span className="truncate font-semibold text-text">
+                                                            {att.exerciseTitle}
+                                                          </span>
+                                                          <span
+                                                            className={cn(
+                                                              "shrink-0 font-mono text-[10.5px] font-bold",
+                                                              att.score >= 100 ? "text-mint" : "text-warn",
+                                                            )}
+                                                          >
+                                                            {att.score}/100
+                                                          </span>
+                                                        </div>
+                                                        <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-faint">
+                                                          <span>
+                                                            {formatDuration(att.seconds)}
+                                                            {att.errorsCount > 0
+                                                              ? ` · ${att.errorsCount} err`
+                                                              : ""}
+                                                          </span>
+                                                          <span>{formatAttemptDate(att.at)}</span>
+                                                        </div>
+                                                      </li>
+                                                    ))}
+                                                  </ul>
+                                                ) : (
+                                                  <p className="mt-2.5 text-[12px] text-dim">
+                                                    No attempts recorded yet for this lesson.
+                                                  </p>
+                                                )}
+                                              </div>
                                             )}
-                                          >
-                                            {t.generatedAtom.gate === "mastered"
-                                              ? "Review Lesson"
-                                              : t.generatedAtom.gate === "locked"
-                                                ? "Locked"
-                                                : "Start Lesson"}
-                                          </button>
+                                          </>
                                         ) : (
                                           <>
                                             <button

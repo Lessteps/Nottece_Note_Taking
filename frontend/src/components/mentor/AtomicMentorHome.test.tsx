@@ -47,6 +47,21 @@ const mockScanResult: AtomicScanResult = {
               masteredCount: 0,
               totalExercises: 1,
               unresolvedErrors: 1,
+              totalSeconds: 75,
+              totalAttempts: 1,
+              passedAttempts: 0,
+              failedAttempts: 1,
+              recentAttempts: [
+                {
+                  exerciseTitle: "Print startup log",
+                  noteId: "e1",
+                  at: "2026-12-14T19:00:00Z",
+                  score: 80,
+                  verdict: "partial",
+                  seconds: 75,
+                  errorsCount: 1,
+                },
+              ],
               exercises: [
                 {
                   rel: "Programación/_atomic/2.1 Python/Phase 01 - First Output/A01 - Single print() call/Ejercicios/implement/e1.md",
@@ -221,6 +236,23 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(inlineDetails.textContent).toContain("Use print() to output one line.");
     expect(inlineDetails.querySelector('[data-testid="atomic-inspector-learn"]')!.textContent).toContain("Print startup log");
     expect(inlineDetails.textContent).not.toContain("Generate");
+
+    // Clicking the Attempts button beside the node opens the compact dropdown popover with total time and recent attempts
+    const attemptsBtn = inlineDetails.querySelector('[data-testid="atomic-attempts-btn"]') as HTMLButtonElement;
+    expect(attemptsBtn.textContent).toContain("Attempts (1)");
+    expect(attemptsBtn.textContent).toContain("1m 15s");
+    await act(async () => {
+      attemptsBtn.click();
+    });
+    const popover = host.querySelector('[data-testid="atomic-attempts-popover"]')!;
+    expect(popover).not.toBeNull();
+    expect(popover.textContent).toContain("Total time: 1m 15s");
+    expect(popover.textContent).toContain("80/100");
+    expect(popover.textContent).toContain("1 failed");
+    await act(async () => {
+      attemptsBtn.click();
+    });
+    expect(host.querySelector('[data-testid="atomic-attempts-popover"]')).toBeNull();
 
     // Toggle "Show All Labels" in right nav bar -> reveals all titles & descriptions beside every circle on the map
     const toggleBtn = rightPanel.querySelector('[data-testid="atomic-toggle-labels"]') as HTMLButtonElement;

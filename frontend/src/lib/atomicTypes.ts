@@ -32,6 +32,16 @@ export interface RawAtomicExercise {
   difficulty: number;
 }
 
+export interface AtomicAttemptEntry {
+  exerciseTitle: string;
+  noteId: string;
+  at: string;
+  score: number;
+  verdict: string;
+  seconds: number;
+  errorsCount: number;
+}
+
 export interface RawAtomicUnit {
   id: string;
   order: number;
@@ -50,6 +60,11 @@ export interface RawAtomicUnit {
   pitfall: string;
   prerequisites: string[];
   exercises: RawAtomicExercise[];
+  totalSeconds?: number;
+  totalAttempts?: number;
+  passedAttempts?: number;
+  failedAttempts?: number;
+  recentAttempts?: AtomicAttemptEntry[];
 }
 
 export interface AtomicUnit extends Omit<RawAtomicUnit, "exercises"> {
