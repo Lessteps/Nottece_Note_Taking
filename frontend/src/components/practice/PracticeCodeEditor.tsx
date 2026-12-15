@@ -51,6 +51,7 @@ export function PracticeCodeEditor({
   const [runOutcome, setRunOutcome] = useState<CodeRun | null>(null);
   const [showConsole, setShowConsole] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [copiedConsole, setCopiedConsole] = useState(false);
   const [copiedStarter, setCopiedStarter] = useState(false);
   const [stdin, setStdin] = useState("");
   const [showStdin, setShowStdin] = useState(false);
@@ -142,6 +143,17 @@ export function PracticeCodeEditor({
     if (gutterRef.current) {
       gutterRef.current.scrollTop = e.currentTarget.scrollTop;
     }
+  };
+
+  const handleCopyConsole = async () => {
+    const text =
+      termChunks.length > 0
+        ? termChunks.map((c) => c.text).join("")
+        : [runOutcome?.stdout || "", runOutcome?.stderr || ""].filter(Boolean).join("\n");
+    if (!text) return;
+    await copyText(text);
+    setCopiedConsole(true);
+    setTimeout(() => setCopiedConsole(false), 1800);
   };
 
   const handleCopyCode = async () => {
@@ -787,6 +799,25 @@ export function PracticeCodeEditor({
                   className="inline-flex items-center gap-1 rounded border border-danger/50 bg-danger/10 px-2 py-0.5 text-[10.5px] font-semibold text-danger hover:bg-danger/20"
                 >
                   <Square size={9} className="fill-current" /> Stop
+                </button>
+              )}
+              {(runOutcome || termChunks.length > 0) && (
+                <button
+                  type="button"
+                  data-testid="practice-console-copy"
+                  onClick={() => void handleCopyConsole()}
+                  title="Copy console output"
+                  className="inline-flex items-center gap-1 rounded border border-line-strong bg-card px-2 py-0.5 text-[10.5px] font-medium text-dim hover:bg-hover hover:text-text"
+                >
+                  {copiedConsole ? (
+                    <>
+                      <Check size={10} className="text-mint" /> Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={10} /> Copy output
+                    </>
+                  )}
                 </button>
               )}
               {(runOutcome || termChunks.length > 0) && !termSessionId && (
