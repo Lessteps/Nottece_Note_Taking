@@ -102,9 +102,10 @@ export function ConceptQuizPanel({
   const [choices, setChoices] = useState<Record<number, UserChoice>>({});
 
   useEffect(() => {
-    // Parse existing answer into choices if any
+    // Parse existing answer into choices if any (supporting multi-line justifications)
     const lines = value.split("\n");
     const map: Record<number, UserChoice> = {};
+    let lastId: number | null = null;
     for (const l of lines) {
       const m = /^(\d+)[\.\)]\s*([A-Da-d]|Verdadero|Falso|True|False)\b(?:\s*[:—\-]\s*(.*))?/i.exec(l.trim());
       if (m) {
@@ -114,6 +115,9 @@ export function ConceptQuizPanel({
           verdict: rawV === "TRUE" || rawV === "VERDADERO" ? "True" : rawV === "FALSE" || rawV === "FALSO" ? "False" : rawV,
           reason: m[3] || "",
         };
+        lastId = id;
+      } else if (lastId !== null && l.trim()) {
+        map[lastId]!.reason = map[lastId]!.reason ? `${map[lastId]!.reason}\n${l}` : l;
       }
     }
     setChoices(map);
@@ -231,18 +235,18 @@ export function ConceptQuizPanel({
                 </div>
               )}
 
-              {/* Justification input */}
+              {/* Justification input (multi-line; Shift+Enter or Enter adds a new line) */}
               <div className="mt-1 flex flex-col gap-1">
                 <label className="text-[11.5px] text-faint flex items-center gap-1">
                   <PenLine size={11} /> Brief justification (the rule or mechanism that decides it):
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   disabled={disabled}
                   value={current.reason}
                   onChange={(e) => handleUpdate(q.id, current.verdict, e.target.value)}
-                  placeholder="Briefly explain why you chose this answer..."
-                  className="rounded-md border border-line bg-card px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
+                  placeholder="Briefly explain why you chose this answer... (Shift+Enter for new line)"
+                  className="resize-y rounded-md border border-line bg-card px-2.5 py-1.5 text-[12.5px] leading-relaxed text-text placeholder:text-faint focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
