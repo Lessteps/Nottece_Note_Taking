@@ -150,6 +150,23 @@ function createWindow() {
   hardenWindow(win, DEV_URL);
   watchWindowHealth(win);
   installZoom(win);
+  // Ctrl+R (or Cmd+R): full app relaunch in built Electron (reloads both main.js backend and dist/ UI)
+  // so the user never has to manually close and reopen Nottece after a rebuild.
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return;
+    const mod = input.control || input.meta;
+    if (!mod || input.alt) return;
+    if (input.key.toLowerCase() === "r") {
+      event.preventDefault();
+      if (DEV_URL && !input.shift) {
+        win?.webContents.reloadIgnoringCache();
+        return;
+      }
+      app.releaseSingleInstanceLock();
+      app.relaunch();
+      app.exit(0);
+    }
+  });
   restartFileWatcher();
   if (DEV_URL) void win.loadURL(DEV_URL);
   else void win.loadFile(path.join(__dirname, "../dist/index.html"));
