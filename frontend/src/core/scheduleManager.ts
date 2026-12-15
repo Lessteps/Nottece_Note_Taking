@@ -24,6 +24,7 @@ import {
   sanitizeRoutine,
   sanitizeSettings,
 } from "./scheduleFormat";
+import { writeText } from "./store";
 import { STATUS_DONE as TASK_DONE, STATUS_TODO as TASK_TODO, TaskManager } from "./taskManager";
 import { formatLayout, LAYOUT, WEEKDAY_KEYS } from "./vaultFormat";
 
@@ -205,7 +206,7 @@ export class ScheduleManager {
     fs.mkdirSync(this.agendaDir, { recursive: true });
     const sanitized = routinesList.map((r) => sanitizeRoutine(r));
     const text = dumpJson(sanitized);
-    fs.writeFileSync(this.agendaRoutines, text, "utf-8");
+    writeText(this.agendaRoutines, text);
     this._routinesCache = sanitized;
     try {
       this._routinesMtime = fs.statSync(this.agendaRoutines).mtimeMs;
@@ -291,7 +292,7 @@ export class ScheduleManager {
     Object.assign(cur, fields);
     const sanitized = sanitizeSettings(cur);
     fs.mkdirSync(this.agendaDir, { recursive: true });
-    fs.writeFileSync(this.agendaSettings, dumpJson(sanitized), "utf-8");
+    writeText(this.agendaSettings, dumpJson(sanitized));
     this._settingsCache = sanitized;
     try {
       this._settingsMtime = fs.statSync(this.agendaSettings).mtimeMs;
@@ -352,7 +353,7 @@ export class ScheduleManager {
     const dateStr = todayIso(d);
     const sanitized = sanitizeDayFile(data, dateStr);
     const text = dumpJson(sanitized);
-    fs.writeFileSync(p, text, "utf-8");
+    writeText(p, text);
     let mtime = 0;
     try {
       mtime = fs.statSync(p).mtimeMs;

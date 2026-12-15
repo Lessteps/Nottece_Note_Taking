@@ -225,3 +225,40 @@ describe("notesApi", () => {
     expect(old.content).not.toContain("cambiado");
   });
 });
+
+describe("note saves are crash-safe", () => {
+  const posix = process.platform !== "win32";
+  let vault: string;
+  let api: ReturnType<typeof notesApi>;
+
+  beforeEach(() => {
+    vault = fs.mkdtempSync(path.join(os.tmpdir(), "nv_notes_atomic_"));
+    fs.writeFileSync(path.join(vault, "Idea.md"), "---\nstatus: todo\n---\n# Idea\n", "utf-8");
+    api = notesApi(new AppState(vault));
+  });
+
+  afterEach(() => {
+    fs.rmSync(vault, { recursive: true, force: true });
+  });
+
+  it.runIf(posix)("autosave replaces the note through a temporary file and marks it as the app's own write", async () => {
+    const { isOwnWriteEcho } = await import("../../core/ownWrites.js");
+    const p = path.join(vault, "Idea.md");
+    const before = fs.statSync(p).ino;
+    const res = api.write_note("Idea.md", "# Idea\n\nmore\n");
+    expect(res.ok).toBe(true);
+    expect(fs.readFileSync(p, "utf-8")).toBe("# Idea\n\nmore\n");
+    expect(fs.statSync(p).ino).not.toBe(before);
+    expect(isOwnWriteEcho(p)).toBe(true);
+    expect(fs.readdirSync(vault).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it.runIf(posix)("saving properties replaces the note through a temporary file", () => {
+    const p = path.join(vault, "Idea.md");
+    const before = fs.statSync(p).ino;
+    expect(api.note_set_properties("Idea.md", { status: "mastered" }).ok).toBe(true);
+    expect(fs.readFileSync(p, "utf-8")).toContain("status: mastered");
+    expect(fs.statSync(p).ino).not.toBe(before);
+    expect(fs.readdirSync(vault).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+  });
+});

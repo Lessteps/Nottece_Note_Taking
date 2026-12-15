@@ -51,3 +51,44 @@ describe("AppConfig rendering settings", () => {
     expect(r.angle).toBe("default");
   });
 });
+
+describe("AppConfig settings file safety", () => {
+  let tmpDir: string;
+  let tmpFile: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_config_safe_"));
+    tmpFile = path.join(tmpDir, "settings.json");
+    _setSettingsFileForTest(tmpFile);
+  });
+
+  afterEach(() => {
+    _setSettingsFileForTest(null);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it.runIf(process.platform !== "win32")("saves through a temporary file and keeps the other settings", () => {
+    fs.writeFileSync(tmpFile, JSON.stringify({ active_vault: "/v", theme: "dark" }));
+    const before = fs.statSync(tmpFile).ino;
+    AppConfig.set_theme("light");
+    expect(fs.statSync(tmpFile).ino).not.toBe(before);
+    expect(JSON.parse(fs.readFileSync(tmpFile, "utf-8"))).toEqual({ active_vault: "/v", theme: "light" });
+    expect(fs.readdirSync(tmpDir)).toEqual(["settings.json"]);
+  });
+
+  it("moves an unreadable settings file aside instead of overwriting it", () => {
+    fs.writeFileSync(tmpFile, '{"active_vault": "/v", "ai": {"api_key": "k"');
+    AppConfig.set_theme("light");
+    const backups = fs.readdirSync(tmpDir).filter((f) => f.startsWith("settings.json.corrupt-"));
+    expect(backups).toHaveLength(1);
+    expect(fs.readFileSync(path.join(tmpDir, backups[0]!), "utf-8")).toBe('{"active_vault": "/v", "ai": {"api_key": "k"');
+    expect(JSON.parse(fs.readFileSync(tmpFile, "utf-8"))).toEqual({ theme: "light" });
+  });
+
+  it("only reading an unreadable settings file changes nothing on disk", () => {
+    fs.writeFileSync(tmpFile, "{broken");
+    expect(AppConfig.get_theme()).toBe("dark");
+    expect(fs.readdirSync(tmpDir)).toEqual(["settings.json"]);
+    expect(fs.readFileSync(tmpFile, "utf-8")).toBe("{broken");
+  });
+});

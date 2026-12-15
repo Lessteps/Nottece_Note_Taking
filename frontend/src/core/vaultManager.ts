@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { ATTACHMENTS_DIR, fsPath } from "./attachments";
 import { formatDate } from "./dates";
 import { insideVault, relPosix } from "./paths";
+import { writeText } from "./store";
 import { DATA_DIR, LEGACY_DIRS, RESERVED_DIRS as FMT_RESERVED_DIRS } from "./vaultFormat";
 
 export const RESERVED_DIRS = new Set<string>(FMT_RESERVED_DIRS);
@@ -270,7 +271,7 @@ export class Note {
   }
 
   save(content: string): void {
-    fs.writeFileSync(fsPath(this.path), content, "utf-8");
+    writeText(fsPath(this.path), content);
     this.reload();
   }
 }

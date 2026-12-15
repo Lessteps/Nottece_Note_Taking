@@ -313,13 +313,38 @@ export function dumpDoc(
 
 // ── Files ─────────────────────────────────────────────────────────────────
 
-/** Write through a temporary file so a crash never leaves half a file. */
+/**
+ * Write through a temporary file so a crash never leaves half a file. The temporary name is unique (two writes
+ * never share it) and starts with a dot (the vault watcher ignores it); it is removed if the write fails, the
+ * replaced file keeps its permissions, and a symlink stays a symlink.
+ */
 export function writeText(filePath: string, text: string): void {
-  const p = path.resolve(filePath);
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  const tmp = path.join(path.dirname(p), `${path.basename(p)}.tmp`);
-  fs.writeFileSync(tmp, text, "utf-8");
-  fs.renameSync(tmp, p);
+  let p = path.isAbsolute(filePath) ? filePath : path.resolve(filePath);
+  try {
+    // A symlinked file is written where it points, as an in-place write would; renaming onto the link would replace it.
+    if (fs.lstatSync(p).isSymbolicLink()) p = fs.realpathSync(p);
+  } catch {
+    /* new file */
+  }
+  const dir = path.dirname(p);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(p)}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`);
+  try {
+    fs.writeFileSync(tmp, text, "utf-8");
+    try {
+      fs.chmodSync(tmp, fs.statSync(p).mode & 0o7777);
+    } catch {
+      /* new file: default permissions */
+    }
+    fs.renameSync(tmp, p);
+  } catch (e) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* best effort */
+    }
+    throw e;
+  }
 }
 
 export function dumpJson(data: unknown): string {

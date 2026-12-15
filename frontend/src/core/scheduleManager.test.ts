@@ -22,6 +22,19 @@ describe("ScheduleManager", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it.runIf(process.platform !== "win32")("saves routines, settings and day files through a temporary file", () => {
+    sm.add_routine({ title: "A", days: ["lunes"], start: "07:30", duration_min: 30 });
+    const files = () => [sm.agendaRoutines, sm.agendaSettings, sm.get_day_file_path(D)];
+    sm.update_settings({});
+    sm.save_day_file(D, {});
+    const before = files().map((f) => fs.statSync(f).ino);
+    sm.add_routine({ title: "B", days: ["martes"], start: "08:00", duration_min: 30 });
+    sm.update_settings({});
+    sm.save_day_file(D, {});
+    expect(files().map((f) => fs.statSync(f).ino).every((ino, i) => ino !== before[i])).toBe(true);
+    for (const f of files()) expect(fs.readdirSync(path.dirname(f)).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+  });
+
   it("routines CRUD", () => {
     const rt = sm.add_routine({
       title: "Estudio backend",
