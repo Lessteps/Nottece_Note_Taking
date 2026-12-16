@@ -9,6 +9,8 @@ import {
 import type { ComponentType } from "react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney } from "../lib/money";
+import { habitsTodayBadge } from "../lib/habitBadge";
+import { todayIso } from "../lib/tasks";
 import { useVaultEmojis } from "../lib/vaultEmoji";
 import { useHabits } from "../store/habits";
 import { useExercise } from "../store/exercise";
@@ -449,7 +451,6 @@ export const IconRail = memo(function IconRail() {
   }, []);
 
   // Dynamic metrics from actual app stores
-  const habits = useHabits((s) => s.habits);
   const habitsLog = useHabits((s) => s.log);
   const exerciseList = useExercise((s) => s.list);
   const projectCards = useProjects((s) => s.cards);
@@ -460,9 +461,7 @@ export const IconRail = memo(function IconRail() {
     return tasks.filter((t) => t.status !== "done" && t.status !== "cancelada").length;
   }, [tasks]);
 
-  const doneHabitsCount = useMemo(() => {
-    return habitsLog ? Object.values(habitsLog.completed).filter(Boolean).length : 0;
-  }, [habitsLog]);
+  const habitsBadge = useMemo(() => habitsTodayBadge(habitsLog, todayIso()), [habitsLog]);
 
   const getBadge = (id: ModuleId, defaultBadge?: string) => {
     switch (id) {
@@ -471,7 +470,7 @@ export const IconRail = memo(function IconRail() {
       case "calendario":
         return "Hoy";
       case "habits":
-        return habits.length ? `${doneHabitsCount}/${habits.length}` : (defaultBadge ?? "0/13");
+        return habitsBadge ?? defaultBadge ?? "";
       case "ejercicio":
         return exerciseList.length ? `${exerciseList.length} Ex` : (defaultBadge ?? "3 Ex");
       case "alimentacion":

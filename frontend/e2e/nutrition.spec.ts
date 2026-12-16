@@ -234,7 +234,8 @@ test("NV-NUTRI-007 estimador inteligente de platos por IA en AddFoodDialog", asy
 });
 
 test("NV-NUTRI-008 exportación de reporte nutricional y timing por turnos", async () => {
-  // 1. Verificar timing por turnos en Ajustes
+  // 1. Verificar timing por turnos en Ajustes (se abren desde la pestaña Metas)
+  await win.getByTestId("tab-metas").click();
   await win.getByTestId("open-settings-btn").click();
   await expect(win.getByTestId("nutrition-settings-dialog")).toBeVisible();
   await expect(win.getByTestId("meal-distribution-container")).toBeVisible();
