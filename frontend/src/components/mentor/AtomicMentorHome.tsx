@@ -1184,229 +1184,6 @@ export function AtomicMentorHome({
                                 </div>
                               </div>
 
-                              {/* Inline Error-Practice Sub-Path (N.1 -> N.2) + Inline Generator (never covers nodes below) */}
-                              {atomRef && expandedBranchKey === t.key && (() => {
-                                const nodeErrs = atomRef.nodeErrors ?? [];
-                                const failedAttemptErrors =
-                                  nodeErrs.length > 0
-                                    ? nodeErrs.map((er) => ({
-                                        id: er.id,
-                                        category: er.category,
-                                        description: er.description,
-                                        repeatCount: er.repeatCount,
-                                        anchor: er.anchor,
-                                      }))
-                                    : (atomRef.recentAttempts ?? [])
-                                        .filter((att) => att.score < 100)
-                                        .slice(0, 3)
-                                        .map((att, fIdx) => ({
-                                          id: `attempt_${att.noteId}_${fIdx}`,
-                                          category: "implementation",
-                                          description: `Scored ${att.score}/100 on "${att.exerciseTitle}" (${att.errorsCount || 1} error(s)). Reinforce this exact skill with a new drill.`,
-                                          repeatCount: 1,
-                                        }));
-                                const popoverOpen = errorGenPopoverKey === t.key;
-                                const buildTarget = (): ErrorRemediationTarget => ({
-                                  atomTitle: atomRef.title,
-                                  atomFolder: atomRef.folder,
-                                  area: atomRef.area,
-                                  language: atomRef.language || "python",
-                                  branchOrder: rems.length + 1,
-                                  errors: failedAttemptErrors,
-                                });
-
-                                const runCreateRemediation = async (via: "api" | "paste") => {
-                                  setRemBusy(true);
-                                  setRemError("");
-                                  try {
-                                    const created = await api.atomicRemediationCreate({
-                                      atomFolder: atomRef.folder,
-                                      atomTitle: atomRef.title,
-                                      area: atomRef.area,
-                                      phaseId: atomRef.phaseId,
-                                      language: atomRef.language || "python",
-                                      errorIds: nodeErrs.map((er) => er.id),
-                                      errors: buildTarget().errors,
-                                      via,
-                                      jsonText: via === "paste" ? remPasteJson : undefined,
-                                    });
-                                    setRemPasteJson("");
-                                    setErrorGenPopoverKey(null);
-                                    toast("info", `Created error practice sub-path ${numLabel}.${created.order}: ${created.title}`);
-                                    await reload();
-                                  } catch (err) {
-                                    setRemError((err as Error).message || "Could not create error practice.");
-                                  } finally {
-                                    setRemBusy(false);
-                                  }
-                                };
-
-                                return (
-                                  <div
-                                    data-testid="atomic-error-subpath"
-                                    className="flex min-w-0 flex-1 max-w-[440px] flex-col gap-2.5 rounded-2xl border border-dashed border-warn/50 bg-card/95 p-3 shadow-sm"
-                                  >
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span aria-hidden="true" className="h-[2px] w-4 border-t-2 border-dashed border-warn/60" />
-                                      {rems.map((rem, rIdx) => {
-                                        const subLabel = `${numLabel}.${rIdx + 1}`;
-                                        const remMastered = rem.gate === "mastered";
-                                        const remLocked = rem.gate === "locked";
-                                        return (
-                                          <div key={rem.folder} className="flex items-center gap-1.5">
-                                            {rIdx > 0 && (
-                                              <span aria-hidden="true" className="h-[2px] w-3 border-t-2 border-dashed border-line-strong" />
-                                            )}
-                                            <button
-                                              type="button"
-                                              disabled={remLocked}
-                                              data-testid="atomic-remediation-node"
-                                              title={`${subLabel} · ${rem.title} (${remMastered ? "Resolved 100/100" : "Click to practice"})`}
-                                              onClick={() => setActiveAtomFolder(rem.folder)}
-                                              className={cn(
-                                                "flex h-[44px] min-w-[44px] items-center justify-center rounded-full px-2 font-mono text-[12px] font-extrabold transition-all",
-                                                remMastered
-                                                  ? "bg-sky-500 text-white shadow-[0_3px_0_0_#0369a1]"
-                                                  : remLocked
-                                                    ? "border border-line bg-panel text-faint opacity-50 cursor-not-allowed"
-                                                    : "bg-warn text-white shadow-[0_3px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] hover:opacity-95",
-                                              )}
-                                            >
-                                              {remMastered ? `${subLabel} ✓` : subLabel}
-                                            </button>
-                                          </div>
-                                        );
-                                      })}
-
-                                      <button
-                                        type="button"
-                                        data-testid="atomic-open-error-gen-btn"
-                                        onClick={() => {
-                                          setErrorGenPopoverKey((prev) => (prev === t.key ? null : t.key));
-                                          setRemError("");
-                                        }}
-                                        className="rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-warn hover:bg-warn/20"
-                                      >
-                                        + Generate Error Practice
-                                      </button>
-                                    </div>
-
-                                    {popoverOpen && (
-                                      <div
-                                        data-testid="atomic-error-practice-popover"
-                                        className="flex flex-col gap-2 rounded-xl border border-line-strong bg-panel/80 p-3 text-left"
-                                      >
-                                        <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
-                                          <div>
-                                            <p className="text-[12.5px] font-bold text-text">Generate Error Practice ({numLabel}.{rems.length + 1})</p>
-                                            <p className="text-[11px] text-dim">
-                                              {failedAttemptErrors.length > 0
-                                                ? `Targets ${failedAttemptErrors.length} mistake${failedAttemptErrors.length === 1 ? "" : "s"} with brand-new drills.`
-                                                : "Creates targeted reinforcement drills for this node."}
-                                            </p>
-                                          </div>
-                                          <button
-                                            type="button"
-                                            onClick={() => setErrorGenPopoverKey(null)}
-                                            className="rounded px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text"
-                                          >
-                                            Close
-                                          </button>
-                                        </div>
-
-                                        {failedAttemptErrors.length > 0 && (
-                                          <ul className="flex max-h-[84px] flex-col gap-1 overflow-y-auto rounded-lg bg-card px-2.5 py-2 text-[11px]">
-                                            {failedAttemptErrors.map((er) => (
-                                              <li key={er.id} className="text-dim">
-                                                <span className="font-mono font-bold uppercase text-danger">{er.category}</span>:{" "}
-                                                {er.description}
-                                              </li>
-                                            ))}
-                                          </ul>
-                                        )}
-
-                                        {/* 3 generation methods: API Key, Agent Handoff, Web AI Copy/Paste */}
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            data-testid="atomic-rem-api-btn"
-                                            disabled={remBusy || !engine.ready}
-                                            title={engine.ready ? `Generate automatically using ${engine.label}` : engine.reason}
-                                            onClick={() => void runCreateRemediation("api")}
-                                            className="rounded-lg bg-accent px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
-                                          >
-                                            {remBusy ? "Generating..." : "API Key (Auto)"}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            data-testid="atomic-rem-agent-btn"
-                                            disabled={remBusy}
-                                            onClick={() => {
-                                              const prompt = buildErrorRemediationPrompt(buildTarget(), "agent");
-                                              void copyText(prompt).then((ok) =>
-                                                toast(
-                                                  ok ? "info" : "error",
-                                                  ok
-                                                    ? "Agent prompt copied! Paste it into your AI agent, then reload or paste the JSON below."
-                                                    : "Could not copy prompt.",
-                                                ),
-                                              );
-                                            }}
-                                            className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text"
-                                          >
-                                            Agent Handoff
-                                          </button>
-                                          <button
-                                            type="button"
-                                            data-testid="atomic-rem-web-btn"
-                                            disabled={remBusy}
-                                            onClick={() => {
-                                              const prompt = buildErrorRemediationPrompt(buildTarget(), "web");
-                                              void copyText(prompt).then((ok) =>
-                                                toast(
-                                                  ok ? "info" : "error",
-                                                  ok
-                                                    ? "Web AI prompt copied! Paste it in ChatGPT/Claude/Gemini and paste the JSON below."
-                                                    : "Could not copy prompt.",
-                                                ),
-                                              );
-                                            }}
-                                            className="rounded-lg border border-accent/40 bg-accent-soft/40 px-2.5 py-1.5 text-[11.5px] font-semibold text-accent-text hover:bg-accent-soft"
-                                          >
-                                            Copy Web AI Prompt
-                                          </button>
-                                        </div>
-
-                                        {/* Paste target for Web AI JSON reply */}
-                                        <div className="flex flex-col gap-1.5">
-                                          <textarea
-                                            data-testid="atomic-rem-json-input"
-                                            rows={3}
-                                            disabled={remBusy}
-                                            value={remPasteJson}
-                                            onChange={(e) => setRemPasteJson(e.target.value)}
-                                            placeholder={`Paste the JSON from your Web AI here to create sub-path ${numLabel}.${rems.length + 1}...`}
-                                            className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 font-mono text-[11px] text-text focus:border-accent focus:outline-none"
-                                          />
-                                          {remError && <p className="text-[11px] text-danger">{remError}</p>}
-                                          <div className="flex justify-end">
-                                            <button
-                                              type="button"
-                                              data-testid="atomic-rem-paste-submit-btn"
-                                              disabled={remBusy || !remPasteJson.trim()}
-                                              onClick={() => void runCreateRemediation("paste")}
-                                              className="rounded-lg bg-warn px-3 py-1 text-[11.5px] font-bold text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
-                                            >
-                                              {remBusy ? "Creating..." : `Create Sub-Path ${numLabel}.${rems.length + 1}`}
-                                            </button>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-
                               {/* Inline text directly to the RIGHT of the circular node (shown when node is clicked OR Show All Labels is active) */}
                               {showDetailsBesideNode && (
                                 <div
@@ -1449,7 +1226,9 @@ export function AtomicMentorHome({
                                     </span>
                                   </div>
 
-                                  <p className="text-[13px] leading-relaxed text-dim">{t.description}</p>
+                                  <p className="text-[13px] leading-relaxed text-dim">
+                                    {t.description.replace(/\*\*/g, "").replace(/`/g, "")}
+                                  </p>
 
                                   {/* What you will learn + action button (full detail on the selected node) */}
                                   {isSelected && (
@@ -1774,6 +1553,232 @@ export function AtomicMentorHome({
                                   )}
                                 </div>
                               )}
+
+                              {/* Error-Practice Sub-Path (N.1 -> N.2) & Generator Panel positioned cleanly to the RIGHT of the description */}
+                              {atomRef && expandedBranchKey === t.key && (() => {
+                                const nodeErrs = atomRef.nodeErrors ?? [];
+                                const failedAttemptErrors =
+                                  nodeErrs.length > 0
+                                    ? nodeErrs.map((er) => ({
+                                        id: er.id,
+                                        category: er.category,
+                                        description: er.description,
+                                        repeatCount: er.repeatCount,
+                                        anchor: er.anchor,
+                                      }))
+                                    : (atomRef.recentAttempts ?? [])
+                                        .filter((att) => att.score < 100)
+                                        .slice(0, 3)
+                                        .map((att, fIdx) => ({
+                                          id: `attempt_${att.noteId}_${fIdx}`,
+                                          category: "implementation",
+                                          description: `Scored ${att.score}/100 on "${att.exerciseTitle}" (${att.errorsCount || 1} error(s)). Reinforce this exact skill with a new drill.`,
+                                          repeatCount: 1,
+                                        }));
+                                const popoverOpen = errorGenPopoverKey === t.key;
+                                const buildTarget = (): ErrorRemediationTarget => ({
+                                  atomTitle: atomRef.title,
+                                  atomFolder: atomRef.folder,
+                                  area: atomRef.area,
+                                  language: atomRef.language || "python",
+                                  branchOrder: rems.length + 1,
+                                  errors: failedAttemptErrors,
+                                });
+
+                                const runCreateRemediation = async (via: "api" | "paste") => {
+                                  setRemBusy(true);
+                                  setRemError("");
+                                  try {
+                                    const created = await api.atomicRemediationCreate({
+                                      atomFolder: atomRef.folder,
+                                      atomTitle: atomRef.title,
+                                      area: atomRef.area,
+                                      phaseId: atomRef.phaseId,
+                                      language: atomRef.language || "python",
+                                      errorIds: nodeErrs.map((er) => er.id),
+                                      errors: buildTarget().errors,
+                                      via,
+                                      jsonText: via === "paste" ? remPasteJson : undefined,
+                                    });
+                                    setRemPasteJson("");
+                                    setErrorGenPopoverKey(null);
+                                    toast("info", `Created error practice sub-path ${numLabel}.${created.order}: ${created.title}`);
+                                    await reload();
+                                  } catch (err) {
+                                    setRemError((err as Error).message || "Could not create error practice.");
+                                  } finally {
+                                    setRemBusy(false);
+                                  }
+                                };
+
+                                return (
+                                  <div
+                                    data-testid="atomic-error-subpath"
+                                    className="flex w-[360px] shrink-0 flex-col gap-3 rounded-2xl border border-dashed border-warn/50 bg-card/95 p-3.5 shadow-sm"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        {rems.map((rem, rIdx) => {
+                                          const subLabel = `${numLabel}.${rIdx + 1}`;
+                                          const remMastered = rem.gate === "mastered";
+                                          const remLocked = rem.gate === "locked";
+                                          return (
+                                            <div key={rem.folder} className="flex items-center gap-1.5">
+                                              {rIdx > 0 && (
+                                                <span aria-hidden="true" className="h-[2px] w-3 border-t-2 border-dashed border-line-strong" />
+                                              )}
+                                              <button
+                                                type="button"
+                                                disabled={remLocked}
+                                                data-testid="atomic-remediation-node"
+                                                title={`${subLabel} · ${rem.title} (${remMastered ? "Resolved 100/100" : "Click to practice"})`}
+                                                onClick={() => setActiveAtomFolder(rem.folder)}
+                                                className={cn(
+                                                  "flex h-[42px] min-w-[42px] items-center justify-center rounded-full px-2 font-mono text-[12px] font-extrabold transition-all",
+                                                  remMastered
+                                                    ? "bg-sky-500 text-white shadow-[0_3px_0_0_#0369a1]"
+                                                    : remLocked
+                                                      ? "border border-line bg-panel text-faint opacity-50 cursor-not-allowed"
+                                                      : "bg-warn text-white shadow-[0_3px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] hover:opacity-95",
+                                                )}
+                                              >
+                                                {remMastered ? `${subLabel} ✓` : subLabel}
+                                              </button>
+                                            </div>
+                                          );
+                                        })}
+                                        <button
+                                          type="button"
+                                          data-testid="atomic-open-error-gen-btn"
+                                          onClick={() => {
+                                            setErrorGenPopoverKey((prev) => (prev === t.key ? null : t.key));
+                                            setRemError("");
+                                          }}
+                                          className="rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-warn hover:bg-warn/20"
+                                        >
+                                          + Generate ({numLabel}.{rems.length + 1})
+                                        </button>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setExpandedBranchKey(null);
+                                          setErrorGenPopoverKey(null);
+                                        }}
+                                        className="rounded px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text"
+                                      >
+                                        Close
+                                      </button>
+                                    </div>
+
+                                    {popoverOpen && (
+                                      <div
+                                        data-testid="atomic-error-practice-popover"
+                                        className="flex flex-col gap-2.5 rounded-xl border border-line bg-panel/80 p-3 text-left"
+                                      >
+                                        <div>
+                                          <p className="text-[12.5px] font-bold text-text">
+                                            Generate Error Practice ({numLabel}.{rems.length + 1})
+                                          </p>
+                                          <p className="text-[11px] text-dim">
+                                            {failedAttemptErrors.length > 0
+                                              ? `Targets ${failedAttemptErrors.length} mistake${failedAttemptErrors.length === 1 ? "" : "s"} with brand-new drills.`
+                                              : "Creates targeted reinforcement drills for this node."}
+                                          </p>
+                                        </div>
+
+                                        {failedAttemptErrors.length > 0 && (
+                                          <ul className="flex max-h-[110px] flex-col gap-1.5 overflow-y-auto rounded-lg border border-line/70 bg-card px-3 py-2 text-[11.5px] leading-relaxed">
+                                            {failedAttemptErrors.map((er) => (
+                                              <li key={er.id} className="text-dim">
+                                                <span className="font-mono text-[10.5px] font-bold uppercase text-danger">
+                                                  {er.category}:
+                                                </span>{" "}
+                                                {er.description}
+                                              </li>
+                                            ))}
+                                          </ul>
+                                        )}
+
+                                        {/* 3 generation methods neatly aligned */}
+                                        <div className="grid grid-cols-3 gap-1.5">
+                                          <button
+                                            type="button"
+                                            data-testid="atomic-rem-api-btn"
+                                            disabled={remBusy || !engine.ready}
+                                            title={engine.ready ? `Generate automatically using ${engine.label}` : engine.reason}
+                                            onClick={() => void runCreateRemediation("api")}
+                                            className="rounded-lg bg-accent px-2 py-1.5 text-center text-[11px] font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+                                          >
+                                            {remBusy ? "..." : "API Auto"}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            data-testid="atomic-rem-agent-btn"
+                                            disabled={remBusy}
+                                            onClick={() => {
+                                              const prompt = buildErrorRemediationPrompt(buildTarget(), "agent");
+                                              void copyText(prompt).then((ok) =>
+                                                toast(
+                                                  ok ? "info" : "error",
+                                                  ok
+                                                    ? "Agent prompt copied! Paste it into your AI agent, then reload or paste the JSON below."
+                                                    : "Could not copy prompt.",
+                                                ),
+                                              );
+                                            }}
+                                            className="rounded-lg border border-line bg-card px-2 py-1.5 text-center text-[11px] font-semibold text-dim hover:bg-hover hover:text-text"
+                                          >
+                                            Agent
+                                          </button>
+                                          <button
+                                            type="button"
+                                            data-testid="atomic-rem-web-btn"
+                                            disabled={remBusy}
+                                            onClick={() => {
+                                              const prompt = buildErrorRemediationPrompt(buildTarget(), "web");
+                                              void copyText(prompt).then((ok) =>
+                                                toast(
+                                                  ok ? "info" : "error",
+                                                  ok
+                                                    ? "Web AI prompt copied! Paste it in ChatGPT/Claude/Gemini and paste the JSON below."
+                                                    : "Could not copy prompt.",
+                                                ),
+                                              );
+                                            }}
+                                            className="rounded-lg border border-accent/40 bg-accent-soft/40 px-2 py-1.5 text-center text-[11px] font-semibold text-accent-text hover:bg-accent-soft"
+                                          >
+                                            Web AI
+                                          </button>
+                                        </div>
+
+                                        {/* Paste target for Web AI JSON reply */}
+                                        <div className="flex flex-col gap-1.5">
+                                          <textarea
+                                            data-testid="atomic-rem-json-input"
+                                            rows={3}
+                                            disabled={remBusy}
+                                            value={remPasteJson}
+                                            onChange={(e) => setRemPasteJson(e.target.value)}
+                                            placeholder={`Paste the Web AI JSON here to create ${numLabel}.${rems.length + 1}...`}
+                                            className="w-full rounded-lg border border-line bg-card px-2.5 py-2 font-mono text-[11px] text-text focus:border-accent focus:outline-none"
+                                          />
+                                          {remError && <p className="text-[11px] text-danger">{remError}</p>}
+                                          <button
+                                            type="button"
+                                            data-testid="atomic-rem-paste-submit-btn"
+                                            disabled={remBusy || !remPasteJson.trim()}
+                                            onClick={() => void runCreateRemediation("paste")}
+                                            className="w-full rounded-lg bg-warn px-3 py-1.5 text-[11.5px] font-bold text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+                                          >
+                                            {remBusy ? "Creating..." : `Create Sub-Path ${numLabel}.${rems.length + 1}`}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
 
                               {/* Optional batch checkbox when labels are active & topic is missing & not selected */}
                               {showAllLabels && !isSelected && !t.generatedAtom && (
