@@ -12,6 +12,7 @@
  * - Zero-count filter pills (like Completed 0) are hidden automatically.
  */
 
+import { Check, CheckCircle2, Flame, Lock, Snowflake, Star } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
@@ -1908,129 +1909,215 @@ export function AtomicMentorHome({
         </div>
       </aside>
 
-      {/* Right-Side Gamification Drawer: Streaks, XP, Level, Weekly Challenge & Achievements */}
-      {gamificationOpen && data?.gamification && (
-        <aside
-          data-testid="atomic-gamification-drawer"
-          className="flex w-[290px] flex-none flex-col gap-4 overflow-y-auto border-l border-line bg-card/95 p-4 shadow-lg"
-        >
-          <div className="flex items-center justify-between border-b border-line pb-2.5">
-            <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-faint">
-                Atomic Progress
-              </p>
-              <h3 className="text-[15px] font-bold text-text">
-                Level {data.gamification.level} · {data.gamification.totalXp} XP
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setGamificationOpen(false)}
-              className="rounded-lg border border-line px-2 py-1 text-[11px] font-semibold text-dim hover:bg-hover hover:text-text"
-            >
-              Close
-            </button>
-          </div>
-
-          {/* Streak + Freezes */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-warn/40 bg-warn/10 p-3">
-              <p className="font-mono text-[10px] font-bold uppercase text-warn">Daily Streak</p>
-              <p className="mt-1 font-mono text-[20px] font-extrabold text-text">
-                🔥 {data.gamification.streakDays}d
-              </p>
-              <p className="text-[11px] text-dim">
-                {data.gamification.activeToday ? "Active today ✓" : "Practice today to keep it!"}
-              </p>
-            </div>
-            <div className="rounded-xl border border-accent/40 bg-accent-soft/50 p-3">
-              <p className="font-mono text-[10px] font-bold uppercase text-accent-text">Streak Freezes</p>
-              <p className="mt-1 font-mono text-[20px] font-extrabold text-text">
-                ❄️ {data.gamification.streakFreezes}/2
-              </p>
-              <p className="text-[11px] text-dim">1 earned every 7d streak</p>
-            </div>
-          </div>
-
-          {/* Daily Goal & Level XP Bars */}
-          <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-panel p-3">
-            <div>
-              <div className="flex justify-between font-mono text-[11px]">
-                <span className="font-semibold text-text">Daily Goal</span>
-                <span className={data.gamification.dailyGoalPct >= 100 ? "font-bold text-mint" : "text-dim"}>
-                  {data.gamification.dailyXp}/{data.gamification.dailyGoalXp} XP
-                </span>
+      {/* Right-Side Gamification Drawer — Notion Editorial Design (Light & Dark theme native) */}
+      {gamificationOpen && data?.gamification && (() => {
+        const g = data.gamification;
+        const unlockedCount = g.achievements.filter((a) => a.unlocked).length;
+        return (
+          <aside
+            data-testid="atomic-gamification-drawer"
+            className="flex w-[340px] flex-none flex-col overflow-y-auto border-l border-line bg-card text-text shadow-lg"
+          >
+            {/* Panel Header */}
+            <header className="flex items-start justify-between gap-3 border-b border-line px-5 pt-5 pb-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] font-semibold text-dim">Atomic Progress</span>
+                <h3 className="text-[20px] font-semibold tracking-tight text-text tabular-nums">
+                  Level {g.level} · {g.totalXp} XP
+                </h3>
               </div>
-              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-card">
-                <div
-                  className="h-full rounded-full bg-mint transition-all"
-                  style={{ width: `${data.gamification.dailyGoalPct}%` }}
-                />
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between font-mono text-[11px]">
-                <span className="font-semibold text-text">Next Level (Lv {data.gamification.level + 1})</span>
-                <span className="text-accent-text">
-                  {data.gamification.xpIntoLevel}/{data.gamification.xpForNextLevel} XP
-                </span>
-              </div>
-              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-card">
-                <div
-                  className="h-full rounded-full bg-accent transition-all"
-                  style={{ width: `${data.gamification.levelPct}%` }}
-                />
-              </div>
-            </div>
-            <div className="flex justify-between border-t border-line pt-2 font-mono text-[11px] text-dim">
-              <span>Weekly: {data.gamification.weeklyActiveDays}/7 days</span>
-              <span>{data.gamification.weeklyXp}/{data.gamification.weeklyGoalXp} XP</span>
-            </div>
-          </div>
-
-          {/* Purple Mastery & Error Sub-Paths Summary */}
-          <div className="grid grid-cols-2 gap-2 text-center font-mono">
-            <div className="rounded-lg border border-purple-500/40 bg-purple-600/10 px-2 py-2">
-              <p className="text-[16px] font-extrabold text-purple-400">
-                ★ {data.gamification.purpleMasteredAtoms}
-              </p>
-              <p className="text-[10px] uppercase text-dim">Purple Mastery</p>
-            </div>
-            <div className="rounded-lg border border-mint/40 bg-mint/10 px-2 py-2">
-              <p className="text-[16px] font-extrabold text-mint">
-                ✓ {data.gamification.masteredRemediations}
-              </p>
-              <p className="text-[10px] uppercase text-dim">Errors Cured</p>
-            </div>
-          </div>
-
-          {/* Achievements */}
-          <div className="flex flex-col gap-1.5">
-            <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-faint">
-              Achievements
-            </p>
-            {data.gamification.achievements.map((ach) => (
-              <div
-                key={ach.id}
-                className={cn(
-                  "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-[12px]",
-                  ach.unlocked
-                    ? "border-mint/40 bg-mint/10 text-text"
-                    : "border-line bg-panel/60 text-dim opacity-75",
-                )}
+              <button
+                type="button"
+                onClick={() => setGamificationOpen(false)}
+                className="inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-panel px-3 py-1 text-[12px] font-semibold text-dim transition-colors hover:bg-hover hover:text-text"
               >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{ach.unlocked ? "🏆 " : "🔒 "}{ach.title}</p>
-                  <p className="truncate text-[10.5px] text-dim">{ach.description}</p>
+                Close
+              </button>
+            </header>
+
+            {/* Main Content */}
+            <div className="flex flex-1 flex-col gap-5 px-5 py-5">
+              {/* Streak & Freezes Row */}
+              <section aria-label="Streak summary" className="grid grid-cols-2 items-stretch gap-3">
+                {/* Daily Streak */}
+                <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-line bg-panel p-3">
+                  <div className="flex items-center gap-1.5">
+                    <Flame size={15} className="shrink-0 text-warn" aria-hidden />
+                    <span className="text-[12px] font-semibold text-dim">Daily streak</span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-1.5">
+                    <span className="text-[22px] font-semibold leading-none text-text tabular-nums">
+                      {g.streakDays}d
+                    </span>
+                    <span
+                      role="status"
+                      className={cn(
+                        "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold",
+                        g.activeToday
+                          ? "bg-warn/15 text-warn"
+                          : "bg-card text-dim",
+                      )}
+                    >
+                      {g.activeToday ? "Active" : "Pending"}
+                    </span>
+                  </div>
+                </article>
+
+                {/* Streak Freezes */}
+                <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-line bg-panel p-3">
+                  <div className="flex items-center gap-1.5">
+                    <Snowflake size={15} className="shrink-0 text-sky-500" aria-hidden />
+                    <span className="text-[12px] font-semibold text-dim">Freezes</span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[22px] font-semibold leading-none text-text tabular-nums">
+                      {g.streakFreezes}/2
+                    </span>
+                    <span className="text-[11px] font-medium text-dim">1 per 7d streak</span>
+                  </div>
+                </article>
+              </section>
+
+              {/* Goals & XP Progress */}
+              <section aria-label="XP progress">
+                <article className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
+                  {/* Daily Goal */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-semibold text-text">Daily goal</span>
+                      <span className="font-mono text-[12.5px] font-medium text-mint tabular-nums">
+                        {g.dailyXp} / {g.dailyGoalXp} XP
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
+                      role="progressbar"
+                      aria-valuenow={g.dailyGoalPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Daily goal progress"
+                    >
+                      <div
+                        className="h-full rounded-full bg-mint transition-all duration-300"
+                        style={{ width: `${g.dailyGoalPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Next Level */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-semibold text-text">
+                        Next level (Lv {g.level + 1})
+                      </span>
+                      <span className="font-mono text-[12.5px] font-medium text-accent-text tabular-nums">
+                        {g.xpIntoLevel} / {g.xpForNextLevel} XP
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
+                      role="progressbar"
+                      aria-valuenow={g.levelPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Next level progress"
+                    >
+                      <div
+                        className="h-full rounded-full bg-accent transition-all duration-300"
+                        style={{ width: `${g.levelPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Weekly Footer */}
+                  <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+                    <span className="text-[12.5px] text-dim tabular-nums">
+                      Weekly: {g.weeklyActiveDays}/7 days
+                    </span>
+                    <span className="font-mono text-[12.5px] font-medium text-text tabular-nums">
+                      {g.weeklyXp} / {g.weeklyGoalXp} XP
+                    </span>
+                  </div>
+                </article>
+              </section>
+
+              {/* Mastery & Errors Cured */}
+              <section aria-label="Mastery metrics" className="grid grid-cols-2 items-stretch gap-3">
+                <article className="flex h-full items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-semibold text-dim">Purple mastery</span>
+                    <span className="text-[18px] font-semibold text-text tabular-nums">
+                      {g.purpleMasteredAtoms}
+                    </span>
+                  </div>
+                  <span
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-purple-500/15 text-purple-500"
+                    aria-hidden
+                  >
+                    <Star size={15} className="fill-current" />
+                  </span>
+                </article>
+
+                <article className="flex h-full items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-semibold text-dim">Errors cured</span>
+                    <span className="text-[18px] font-semibold text-text tabular-nums">
+                      {g.masteredRemediations}
+                    </span>
+                  </div>
+                  <span
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-mint/15 text-mint"
+                    aria-hidden
+                  >
+                    <Check size={15} />
+                  </span>
+                </article>
+              </section>
+
+              {/* Achievements List (Notion Database Style) */}
+              <section aria-label="Achievements" className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[13.5px] font-semibold text-text">Achievements</h4>
+                  <span className="font-mono text-[12px] font-medium text-dim tabular-nums">
+                    {unlockedCount} / {g.achievements.length}
+                  </span>
                 </div>
-                <span className="shrink-0 font-mono text-[10.5px] font-bold text-accent-text">
-                  {ach.progress}
-                </span>
-              </div>
-            ))}
-          </div>
-        </aside>
-      )}
+
+                <ul className="divide-y divide-line border-y border-line">
+                  {g.achievements.map((ach) => (
+                    <li
+                      key={ach.id}
+                      className="flex items-start justify-between gap-3 px-1 py-2.5 transition-colors hover:bg-panel/70"
+                    >
+                      <div className="flex min-w-0 items-start gap-2">
+                        {ach.unlocked ? (
+                          <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-mint" aria-hidden />
+                        ) : (
+                          <Lock size={15} className="mt-0.5 shrink-0 text-faint" aria-hidden />
+                        )}
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="text-[13px] font-semibold text-text">{ach.title}</span>
+                          <span className="text-[12px] leading-snug text-dim">{ach.description}</span>
+                        </div>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded px-2 py-0.5 font-mono text-[11.5px] font-medium tabular-nums",
+                          ach.unlocked
+                            ? "bg-mint/15 text-mint"
+                            : "bg-panel text-dim",
+                        )}
+                      >
+                        {ach.progress}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </aside>
+        );
+      })()}
 
       {/* Atomic Generation Prompt Modal (Fallback when in-app AI is not configured or manual prompt requested) */}
       {promptModal.open && (
