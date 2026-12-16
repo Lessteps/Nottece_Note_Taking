@@ -19,6 +19,7 @@ export interface ParsedAtomFile {
   exampleExplanation: string;
   pitfall: string;
   sourceErrorIds?: string[];
+  purpleMasteredFlag?: boolean;
 }
 
 function extractSections(body: string): Map<string, string> {
@@ -76,6 +77,7 @@ export function parseAtomMarkdown(raw: string, fallbackTitle: string, fallbackOr
 
   const errIdsRaw = fm["source_error_ids"];
   const sourceErrorIds = Array.isArray(errIdsRaw) ? errIdsRaw.map((x) => String(x)).filter(Boolean) : [];
+  const purpleMasteredFlag = fm["purple_mastered"] === true || String(fm["purple_mastered"]).toLowerCase() === "true";
 
   const title = String(fm["title"] ?? fallbackTitle).trim() || fallbackTitle;
   const orderVal = Number(fm["order"]);
@@ -97,5 +99,6 @@ export function parseAtomMarkdown(raw: string, fallbackTitle: string, fallbackOr
     exampleExplanation: exBlock.rest,
     pitfall: secs.get("common pitfall") ?? secs.get("pitfall") ?? "",
     ...(sourceErrorIds.length ? { sourceErrorIds } : {}),
+    ...(purpleMasteredFlag ? { purpleMasteredFlag: true } : {}),
   };
 }

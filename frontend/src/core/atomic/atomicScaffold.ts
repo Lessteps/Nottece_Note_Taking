@@ -54,10 +54,10 @@ export interface AtomScaffoldInput {
 
 export function buildAtomMarkdown(input: AtomScaffoldInput): string {
   const prereqs = input.prerequisites?.length
-    ? `\n${input.prerequisites.map((p) => `  - ${JSON.stringify(p)}`).join("\n")}`
-    : " []";
+    ? `[${input.prerequisites.map((p) => JSON.stringify(p)).join(", ")}]`
+    : "[]";
   const srcErrs = input.sourceErrorIds?.length
-    ? [`source_error_ids:\n${input.sourceErrorIds.map((id) => `  - ${JSON.stringify(id)}`).join("\n")}`]
+    ? [`source_error_ids: [${input.sourceErrorIds.map((id) => JSON.stringify(id)).join(", ")}]`]
     : [];
   const lang = input.language || "python";
 
@@ -71,7 +71,7 @@ export function buildAtomMarkdown(input: AtomScaffoldInput): string {
     `area: ${JSON.stringify(input.area)}`,
     "subject: programming",
     `language: ${lang}`,
-    `prerequisites:${prereqs}`,
+    `prerequisites: ${prereqs}`,
     ...srcErrs,
     "mastery_score: 100",
     "---",

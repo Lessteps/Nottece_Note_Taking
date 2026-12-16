@@ -500,7 +500,6 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
 
               const atomRelFolder = app.rel(atomAbs).replace(/\\/g, "/");
               const exNoteIds = new Set(exercises.map((e) => e.noteId));
-              const nodeErrors = unresolvedErrors.filter((er) => exNoteIds.has(er.exerciseNoteId));
 
               // Scan error-remediation sub-branches under `<AtomFolder>/_remediation/R*`
               const remediations: AtomicUnit[] = [];
@@ -543,12 +542,24 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                   prevRemMastered = remAllMastered;
 
                   // Auto-resolve targeted StudyErrorManager errors once this remediation sub-branch hits 100/100
+                  // AND immediately reflect the resolution in this same scan so the node turns Blue without a second reload!
                   if (remAllMastered && remParsed.sourceErrorIds?.length) {
-                    for (const errId of remParsed.sourceErrorIds) {
+                    const resolvedSet = new Set(remParsed.sourceErrorIds);
+                    for (const errId of resolvedSet) {
                       try {
                         errManager.markResolved(errId, true);
                       } catch {
                         // ignore already resolved / missing
+                      }
+                    }
+                    // Prune newly resolved errors from in-memory maps for this scan pass
+                    for (let i = unresolvedErrors.length - 1; i >= 0; i -= 1) {
+                      const er = unresolvedErrors[i]!;
+                      if (resolvedSet.has(er.id)) {
+                        const prevCnt = errorsByNoteId.get(er.exerciseNoteId) ?? 0;
+                        if (prevCnt > 1) errorsByNoteId.set(er.exerciseNoteId, prevCnt - 1);
+                        else errorsByNoteId.delete(er.exerciseNoteId);
+                        unresolvedErrors.splice(i, 1);
                       }
                     }
                   }
@@ -582,6 +593,8 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 });
               }
 
+              const finalNodeErrors = unresolvedErrors.filter((er) => exNoteIds.has(er.exerciseNoteId));
+
               // Scan optional Level-2 Purple Mastery contextual challenge under `<AtomFolder>/_mastery/`
               let masteryUnit: AtomicUnit | null = null;
               let purpleMastered = false;
@@ -614,7 +627,17 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                   };
                 });
                 const mMasteredCount = mExStatuses.filter((x) => x.mastered).length;
-                purpleMastered = mExStatuses.length > 0 && mMasteredCount === mExStatuses.length;
+                const justCompletedPurple = mExStatuses.length > 0 && mMasteredCount === mExStatuses.length;
+                // Permanent Purple Mastery: once achieved, stays true even if new extensive exercises are added later
+                purpleMastered = Boolean(mParsed.purpleMasteredFlag || justCompletedPurple);
+                if (justCompletedPurple && !mParsed.purpleMasteredFlag) {
+                  try {
+                    const updated = mRaw.replace(/^---\r?\n/, "---\npurple_mastered: true\n");
+                    if (updated !== mRaw) writeAtomicFile(masteryFileAbs, updated);
+                  } catch {
+                    // ignore frontmatter persistence failure
+                  }
+                }
                 masteryUnit = {
                   id: mParsed.id,
                   order: mParsed.order,
@@ -666,7 +689,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 failedAttempts,
                 recentAttempts: atomAttempts.slice(0, 6),
                 remediations,
-                nodeErrors,
+                nodeErrors: finalNodeErrors,
                 masteryUnit,
                 purpleMastered,
                 review: reviewInfo,

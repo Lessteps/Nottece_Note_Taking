@@ -338,10 +338,11 @@ export function AtomicMentorHome({
   );
 
   const nextUnlockedAtom = useMemo(() => {
-    if (!activeAtom) return null;
-    const idx = flatGeneratedAtoms.findIndex((a) => a.folder === activeAtom.folder);
-    if (idx < 0 || idx >= flatGeneratedAtoms.length - 1) return null;
-    const candidate = flatGeneratedAtoms[idx + 1]!;
+    if (!activeAtom || activeAtom.isRemediation || activeAtom.isMasteryChallenge) return null;
+    const mainAtoms = flatGeneratedAtoms.filter((a) => !a.isRemediation && !a.isMasteryChallenge);
+    const idx = mainAtoms.findIndex((a) => a.folder === activeAtom.folder);
+    if (idx < 0 || idx >= mainAtoms.length - 1) return null;
+    const candidate = mainAtoms[idx + 1]!;
     return candidate.gate !== "locked" ? candidate : null;
   }, [activeAtom, flatGeneratedAtoms]);
 
@@ -1425,14 +1426,26 @@ export function AtomicMentorHome({
                                     <span
                                       className={cn(
                                         "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",
-                                        status === "mastered"
-                                          ? "border-mint/40 bg-mint/15 text-mint"
-                                          : status === "in_progress"
-                                            ? "border-accent/40 bg-accent-soft text-accent-text"
-                                            : "border-line bg-card/80 text-faint",
+                                        atomRef?.purpleMastered
+                                          ? "border-purple-500/50 bg-purple-600/20 text-purple-300"
+                                          : isCleanBlue
+                                            ? "border-sky-500/50 bg-sky-500/15 text-sky-400"
+                                            : isGreenWithErrors
+                                              ? "border-mint/40 bg-mint/15 text-mint"
+                                              : status === "ungenerated"
+                                                ? "border-danger/50 bg-danger/10 text-danger"
+                                                : status === "in_progress"
+                                                  ? "border-accent/40 bg-accent-soft text-accent-text"
+                                                  : "border-line bg-card/80 text-faint",
                                       )}
                                     >
-                                      {statusLabel(status)}
+                                      {atomRef?.purpleMastered
+                                        ? "★ Extensive Mastery"
+                                        : isCleanBlue
+                                          ? "Mastered Clean · 100/100"
+                                          : isGreenWithErrors
+                                            ? "Completed · Errors to Fix"
+                                            : statusLabel(status)}
                                     </span>
                                   </div>
 
