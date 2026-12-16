@@ -1022,11 +1022,25 @@ export function AtomicMentorHome({
                         const numLabel = String(t.sequenceNumber);
                         const offsetX = nodeOffsetPx(idx, showAllLabels);
 
+                        const atomRef = t.generatedAtom;
+                        const rems = atomRef?.remediations ?? [];
+                        const hadErrors = Boolean(
+                          atomRef && ((atomRef.unresolvedErrors ?? 0) > 0 || (atomRef.failedAttempts ?? 0) > 0),
+                        );
+                        const allRemMastered = rems.length > 0 && rems.every((r) => r.gate === "mastered");
+                        const hasUncuredErrors = Boolean(
+                          atomRef &&
+                            ((atomRef.unresolvedErrors ?? 0) > 0 ||
+                              ((atomRef.failedAttempts ?? 0) > 0 && !allRemMastered)),
+                        );
+                        const isCleanBlue = status === "mastered" && !hasUncuredErrors && !atomRef?.purpleMastered;
+                        const isGreenWithErrors = status === "mastered" && hasUncuredErrors && !atomRef?.purpleMastered;
                         const hasOpenPopover =
                           errorGenPopoverKey === t.key ||
                           attemptsPopoverKey === t.key ||
                           masteryPopoverKey === t.key ||
                           expandedBranchKey === t.key;
+                        const effectiveOffsetX = hasOpenPopover ? 0 : offsetX;
 
                         return (
                           <li
@@ -1036,14 +1050,14 @@ export function AtomicMentorHome({
                             className={cn(
                               "relative flex",
                               hasOpenPopover ? "z-40" : "z-0",
-                              showAllLabels ? "w-full items-center" : "w-full justify-center",
+                              showAllLabels || hasOpenPopover ? "w-full items-start" : "w-full justify-center",
                             )}
                           >
                             <div
-                              style={offsetX ? { transform: `translateX(${offsetX}px)` } : undefined}
+                              style={effectiveOffsetX ? { transform: `translateX(${effectiveOffsetX}px)` } : undefined}
                               className={cn(
-                                "relative flex items-center gap-4 transition-transform duration-200",
-                                showAllLabels ? "w-full px-1 py-1" : "justify-center",
+                                "relative flex gap-4 transition-transform duration-200",
+                                hasOpenPopover ? "w-full items-start px-1 py-1" : showAllLabels ? "w-full items-center px-1 py-1" : "items-center justify-center",
                               )}
                             >
                               {/* Left: Optional START badge + 3D tactile circular button */}
@@ -1061,13 +1075,17 @@ export function AtomicMentorHome({
                                 <div
                                   className={cn(
                                     "relative flex h-[82px] w-[82px] items-center justify-center rounded-full transition-all",
-                                    t.generatedAtom?.review?.status === "overdue"
-                                      ? "ring-4 ring-warn/65"
-                                      : status === "in_progress"
-                                        ? "ring-4 ring-accent/35"
-                                        : isSelected
-                                          ? "ring-4 ring-accent/45"
-                                          : "ring-0",
+                                    status === "ungenerated"
+                                      ? "border-2 border-dashed border-danger/85"
+                                      : atomRef?.review?.status === "overdue"
+                                        ? "ring-4 ring-warn/65"
+                                        : atomRef?.purpleMastered
+                                          ? "ring-4 ring-purple-500/45"
+                                          : status === "in_progress"
+                                            ? "ring-4 ring-accent/35"
+                                            : isSelected
+                                              ? "ring-4 ring-accent/45"
+                                              : "ring-0",
                                   )}
                                 >
                                   <button
@@ -1075,32 +1093,47 @@ export function AtomicMentorHome({
                                     data-testid="atomic-map-node"
                                     data-selected={isSelected ? "true" : "false"}
                                     data-capstone={t.isCapstone ? "true" : "false"}
-                                    data-purple={t.generatedAtom?.purpleMastered ? "true" : "false"}
-                                    title={`${t.title} — ${t.generatedAtom?.purpleMastered ? "Purple Mastery ★" : statusLabel(status)}`}
+                                    data-purple={atomRef?.purpleMastered ? "true" : "false"}
+                                    data-node-color={
+                                      atomRef?.purpleMastered
+                                        ? "purple"
+                                        : isCleanBlue
+                                          ? "blue"
+                                          : isGreenWithErrors
+                                            ? "green"
+                                            : status === "ungenerated"
+                                              ? "red-dashed"
+                                              : "neutral"
+                                    }
+                                    title={`${t.title} — ${
+                                      atomRef?.purpleMastered
+                                        ? "Extensive Review & Practice (Purple)"
+                                        : isCleanBlue
+                                          ? "Mastered Clean (100/100)"
+                                          : isGreenWithErrors
+                                            ? "Completed with errors — click + to practice fixes"
+                                            : statusLabel(status)
+                                    }`}
                                     aria-label={t.title}
                                     aria-pressed={isSelected}
                                     onClick={() => setSelectedTopicKey(t.key)}
                                     className={cn(
                                       "relative -translate-y-[2.5px] flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold transition-all focus:outline-none active:translate-y-[1px]",
-                                      t.generatedAtom?.purpleMastered
+                                      atomRef?.purpleMastered
                                         ? "bg-purple-600 text-white shadow-[0_5px_0_0_#4c1d95] active:shadow-[0_2px_0_0_#4c1d95]"
-                                        : status === "mastered"
-                                          ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
-                                          : status === "in_progress"
-                                            ? t.isCapstone
-                                              ? "bg-warn text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)]"
-                                              : "bg-accent text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-accent)_68%,black)]"
-                                            : status === "locked"
-                                              ? t.isCapstone
-                                                ? "bg-panel text-warn border-2 border-warn/50 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_50%,black)]"
-                                                : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]"
-                                              : t.isCapstone
-                                                ? "bg-card text-warn border-2 border-dashed border-warn/70 shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)] hover:border-warn active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-warn)_55%,black)]"
-                                                : "bg-card text-dim border-2 border-dashed border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:border-accent hover:text-accent-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]",
+                                        : isCleanBlue
+                                          ? "bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] active:shadow-[0_2px_0_0_#0369a1]"
+                                          : isGreenWithErrors
+                                            ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
+                                            : status === "ungenerated"
+                                              ? "bg-card text-dim border border-line shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:text-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]"
+                                              : status === "in_progress"
+                                                ? "bg-panel text-text border-2 border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_85%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_85%,black)]"
+                                                : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]",
                                     )}
                                   >
                                     <span>
-                                      {t.generatedAtom?.purpleMastered
+                                      {atomRef?.purpleMastered
                                         ? "★"
                                         : status === "mastered"
                                           ? "100"
@@ -1108,57 +1141,69 @@ export function AtomicMentorHome({
                                     </span>
                                   </button>
 
-                                  {/* Compact '+' button on the right of nodes with recorded errors or remediation sub-branches */}
-                                  {t.generatedAtom &&
-                                    ((t.generatedAtom.unresolvedErrors ?? 0) > 0 ||
-                                      (t.generatedAtom.remediations?.length ?? 0) > 0) && (() => {
-                                      const atomRef = t.generatedAtom!;
-                                      const rems = atomRef.remediations ?? [];
-                                      const branchOpen = expandedBranchKey === t.key;
-                                      const hasUnresolved = (atomRef.unresolvedErrors ?? 0) > 0;
-                                      return (
-                                        <button
-                                          type="button"
-                                          data-testid="atomic-error-branch-btn"
-                                          aria-expanded={branchOpen}
-                                          title={
-                                            rems.length > 0
-                                              ? `${branchOpen ? "Hide" : "Show"} error-practice sub-path (${numLabel}.1…)`
-                                              : "Generate Error Practice sub-path"
+                                  {/* Compact '+' button on ANY generated node where you had failed attempts, unresolved errors, or remediation sub-branches */}
+                                  {atomRef && (hadErrors || rems.length > 0) && (() => {
+                                    const branchOpen = expandedBranchKey === t.key;
+                                    return (
+                                      <button
+                                        type="button"
+                                        data-testid="atomic-error-branch-btn"
+                                        aria-expanded={branchOpen}
+                                        title={
+                                          rems.length > 0
+                                            ? `${branchOpen ? "Hide" : "Show"} error-practice sub-path (${numLabel}.1…)`
+                                            : "Generate Error Practice sub-path"
+                                        }
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const opening = !branchOpen;
+                                          setSelectedTopicKey(t.key);
+                                          setExpandedBranchKey(opening ? t.key : null);
+                                          setRemError("");
+                                          if (opening && rems.length === 0) {
+                                            setErrorGenPopoverKey(t.key);
+                                            setRemPasteJson("");
+                                          } else if (!opening && errorGenPopoverKey === t.key) {
+                                            setErrorGenPopoverKey(null);
                                           }
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            const opening = !branchOpen;
-                                            setExpandedBranchKey(opening ? t.key : null);
-                                            setRemError("");
-                                            if (opening && rems.length === 0) {
-                                              setErrorGenPopoverKey(t.key);
-                                              setRemPasteJson("");
-                                            } else if (!opening && errorGenPopoverKey === t.key) {
-                                              setErrorGenPopoverKey(null);
-                                            }
-                                          }}
-                                          className={cn(
-                                            "absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 font-mono text-[14px] font-extrabold shadow-sm transition-all",
-                                            branchOpen
-                                              ? "border-accent bg-accent text-white"
-                                              : hasUnresolved
-                                                ? "border-warn bg-card text-warn hover:bg-warn hover:text-white"
-                                                : "border-mint bg-card text-mint hover:bg-mint hover:text-white",
-                                          )}
-                                        >
-                                          {branchOpen ? "×" : "+"}
-                                        </button>
-                                      );
-                                    })()}
+                                        }}
+                                        className={cn(
+                                          "absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 font-mono text-[14px] font-extrabold shadow-sm transition-all",
+                                          branchOpen
+                                            ? "border-accent bg-accent text-white"
+                                            : hasUncuredErrors
+                                              ? "border-warn bg-card text-warn hover:bg-warn hover:text-white"
+                                              : "border-sky-500 bg-card text-sky-400 hover:bg-sky-500 hover:text-white",
+                                        )}
+                                      >
+                                        {branchOpen ? "×" : "+"}
+                                      </button>
+                                    );
+                                  })()}
                                 </div>
                               </div>
 
-                              {/* Expandable Error-Practice Sub-Path (N.1 -> N.2) + Floating "Generate Error Practice" Popover */}
-                              {t.generatedAtom && expandedBranchKey === t.key && (() => {
-                                const atomRef = t.generatedAtom!;
-                                const rems = atomRef.remediations ?? [];
+                              {/* Inline Error-Practice Sub-Path (N.1 -> N.2) + Inline Generator (never covers nodes below) */}
+                              {atomRef && expandedBranchKey === t.key && (() => {
                                 const nodeErrs = atomRef.nodeErrors ?? [];
+                                const failedAttemptErrors =
+                                  nodeErrs.length > 0
+                                    ? nodeErrs.map((er) => ({
+                                        id: er.id,
+                                        category: er.category,
+                                        description: er.description,
+                                        repeatCount: er.repeatCount,
+                                        anchor: er.anchor,
+                                      }))
+                                    : (atomRef.recentAttempts ?? [])
+                                        .filter((att) => att.score < 100)
+                                        .slice(0, 3)
+                                        .map((att, fIdx) => ({
+                                          id: `attempt_${att.noteId}_${fIdx}`,
+                                          category: "implementation",
+                                          description: `Scored ${att.score}/100 on "${att.exerciseTitle}" (${att.errorsCount || 1} error(s)). Reinforce this exact skill with a new drill.`,
+                                          repeatCount: 1,
+                                        }));
                                 const popoverOpen = errorGenPopoverKey === t.key;
                                 const buildTarget = (): ErrorRemediationTarget => ({
                                   atomTitle: atomRef.title,
@@ -1166,13 +1211,7 @@ export function AtomicMentorHome({
                                   area: atomRef.area,
                                   language: atomRef.language || "python",
                                   branchOrder: rems.length + 1,
-                                  errors: nodeErrs.map((er) => ({
-                                    id: er.id,
-                                    category: er.category,
-                                    description: er.description,
-                                    repeatCount: er.repeatCount,
-                                    anchor: er.anchor,
-                                  })),
+                                  errors: failedAttemptErrors,
                                 });
 
                                 const runCreateRemediation = async (via: "api" | "paste") => {
@@ -1204,62 +1243,64 @@ export function AtomicMentorHome({
                                 return (
                                   <div
                                     data-testid="atomic-error-subpath"
-                                    className="relative flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-warn/50 bg-card/95 px-3 py-2 shadow-sm"
+                                    className="flex min-w-0 flex-1 max-w-[440px] flex-col gap-2.5 rounded-2xl border border-dashed border-warn/50 bg-card/95 p-3 shadow-sm"
                                   >
-                                    <span aria-hidden="true" className="h-[2px] w-4 border-t-2 border-dashed border-warn/60" />
-                                    {rems.map((rem, rIdx) => {
-                                      const subLabel = `${numLabel}.${rIdx + 1}`;
-                                      const remMastered = rem.gate === "mastered";
-                                      const remLocked = rem.gate === "locked";
-                                      return (
-                                        <div key={rem.folder} className="flex items-center gap-1.5">
-                                          {rIdx > 0 && (
-                                            <span aria-hidden="true" className="h-[2px] w-3 border-t-2 border-dashed border-line-strong" />
-                                          )}
-                                          <button
-                                            type="button"
-                                            disabled={remLocked}
-                                            data-testid="atomic-remediation-node"
-                                            title={`${subLabel} · ${rem.title} (${remMastered ? "Resolved 100/100" : "Click to practice"})`}
-                                            onClick={() => setActiveAtomFolder(rem.folder)}
-                                            className={cn(
-                                              "flex h-[44px] min-w-[44px] items-center justify-center rounded-full px-2 font-mono text-[12px] font-extrabold transition-all",
-                                              remMastered
-                                                ? "bg-mint text-white shadow-[0_3px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
-                                                : remLocked
-                                                  ? "border border-line bg-panel text-faint opacity-50 cursor-not-allowed"
-                                                  : "bg-warn text-white shadow-[0_3px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] hover:opacity-95",
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span aria-hidden="true" className="h-[2px] w-4 border-t-2 border-dashed border-warn/60" />
+                                      {rems.map((rem, rIdx) => {
+                                        const subLabel = `${numLabel}.${rIdx + 1}`;
+                                        const remMastered = rem.gate === "mastered";
+                                        const remLocked = rem.gate === "locked";
+                                        return (
+                                          <div key={rem.folder} className="flex items-center gap-1.5">
+                                            {rIdx > 0 && (
+                                              <span aria-hidden="true" className="h-[2px] w-3 border-t-2 border-dashed border-line-strong" />
                                             )}
-                                          >
-                                            {remMastered ? `${subLabel} ✓` : subLabel}
-                                          </button>
-                                        </div>
-                                      );
-                                    })}
+                                            <button
+                                              type="button"
+                                              disabled={remLocked}
+                                              data-testid="atomic-remediation-node"
+                                              title={`${subLabel} · ${rem.title} (${remMastered ? "Resolved 100/100" : "Click to practice"})`}
+                                              onClick={() => setActiveAtomFolder(rem.folder)}
+                                              className={cn(
+                                                "flex h-[44px] min-w-[44px] items-center justify-center rounded-full px-2 font-mono text-[12px] font-extrabold transition-all",
+                                                remMastered
+                                                  ? "bg-sky-500 text-white shadow-[0_3px_0_0_#0369a1]"
+                                                  : remLocked
+                                                    ? "border border-line bg-panel text-faint opacity-50 cursor-not-allowed"
+                                                    : "bg-warn text-white shadow-[0_3px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] hover:opacity-95",
+                                              )}
+                                            >
+                                              {remMastered ? `${subLabel} ✓` : subLabel}
+                                            </button>
+                                          </div>
+                                        );
+                                      })}
 
-                                    <button
-                                      type="button"
-                                      data-testid="atomic-open-error-gen-btn"
-                                      onClick={() => {
-                                        setErrorGenPopoverKey((prev) => (prev === t.key ? null : t.key));
-                                        setRemError("");
-                                      }}
-                                      className="rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-warn hover:bg-warn/20"
-                                    >
-                                      + Generate Error Practice
-                                    </button>
+                                      <button
+                                        type="button"
+                                        data-testid="atomic-open-error-gen-btn"
+                                        onClick={() => {
+                                          setErrorGenPopoverKey((prev) => (prev === t.key ? null : t.key));
+                                          setRemError("");
+                                        }}
+                                        className="rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-warn hover:bg-warn/20"
+                                      >
+                                        + Generate Error Practice
+                                      </button>
+                                    </div>
 
                                     {popoverOpen && (
                                       <div
                                         data-testid="atomic-error-practice-popover"
-                                        className="absolute left-0 top-full z-30 mt-2 w-[360px] rounded-xl border border-line-strong bg-card p-3.5 text-left shadow-xl"
+                                        className="flex flex-col gap-2 rounded-xl border border-line-strong bg-panel/80 p-3 text-left"
                                       >
                                         <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
                                           <div>
                                             <p className="text-[12.5px] font-bold text-text">Generate Error Practice ({numLabel}.{rems.length + 1})</p>
                                             <p className="text-[11px] text-dim">
-                                              {nodeErrs.length > 0
-                                                ? `Targets ${nodeErrs.length} recorded error${nodeErrs.length === 1 ? "" : "s"} with brand-new drills.`
+                                              {failedAttemptErrors.length > 0
+                                                ? `Targets ${failedAttemptErrors.length} mistake${failedAttemptErrors.length === 1 ? "" : "s"} with brand-new drills.`
                                                 : "Creates targeted reinforcement drills for this node."}
                                             </p>
                                           </div>
@@ -1272,9 +1313,9 @@ export function AtomicMentorHome({
                                           </button>
                                         </div>
 
-                                        {nodeErrs.length > 0 && (
-                                          <ul className="mt-2 flex max-h-[84px] flex-col gap-1 overflow-y-auto rounded-lg bg-panel px-2.5 py-2 text-[11px]">
-                                            {nodeErrs.map((er) => (
+                                        {failedAttemptErrors.length > 0 && (
+                                          <ul className="flex max-h-[84px] flex-col gap-1 overflow-y-auto rounded-lg bg-card px-2.5 py-2 text-[11px]">
+                                            {failedAttemptErrors.map((er) => (
                                               <li key={er.id} className="text-dim">
                                                 <span className="font-mono font-bold uppercase text-danger">{er.category}</span>:{" "}
                                                 {er.description}
@@ -1284,7 +1325,7 @@ export function AtomicMentorHome({
                                         )}
 
                                         {/* 3 generation methods: API Key, Agent Handoff, Web AI Copy/Paste */}
-                                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
                                           <button
                                             type="button"
                                             data-testid="atomic-rem-api-btn"
@@ -1310,7 +1351,7 @@ export function AtomicMentorHome({
                                                 ),
                                               );
                                             }}
-                                            className="rounded-lg border border-line px-2.5 py-1.5 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text"
+                                            className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text"
                                           >
                                             Agent Handoff
                                           </button>
@@ -1336,15 +1377,15 @@ export function AtomicMentorHome({
                                         </div>
 
                                         {/* Paste target for Web AI JSON reply */}
-                                        <div className="mt-2.5 flex flex-col gap-1.5">
+                                        <div className="flex flex-col gap-1.5">
                                           <textarea
                                             data-testid="atomic-rem-json-input"
                                             rows={3}
                                             disabled={remBusy}
                                             value={remPasteJson}
                                             onChange={(e) => setRemPasteJson(e.target.value)}
-                                            placeholder='Paste the JSON from your Web AI here to create sub-path 1.1...'
-                                            className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 font-mono text-[11px] text-text focus:border-accent focus:outline-none"
+                                            placeholder={`Paste the JSON from your Web AI here to create sub-path ${numLabel}.${rems.length + 1}...`}
+                                            className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 font-mono text-[11px] text-text focus:border-accent focus:outline-none"
                                           />
                                           {remError && <p className="text-[11px] text-danger">{remError}</p>}
                                           <div className="flex justify-end">
@@ -1439,20 +1480,21 @@ export function AtomicMentorHome({
                                                   : "Start Lesson"}
                                             </button>
 
-                                            {/* Level-2 Purple Mastery (Contextual Chapter Challenge) unlocked after Level-1 mastery */}
-                                            {t.generatedAtom.gate === "mastered" && (() => {
-                                              const atomRef = t.generatedAtom!;
-                                              const hasMastery = Boolean(atomRef.masteryUnit);
-                                              const isPurpleDone = Boolean(atomRef.purpleMastered);
+                                            {/* Level-2 Extensive Review & Practice (Purple) — unlocks ONLY once the full Phase is mastered */}
+                                            {t.generatedAtom.gate === "mastered" && phase.gate === "mastered" && (() => {
+                                              const mAtomRef = t.generatedAtom!;
+                                              const hasMastery = Boolean(mAtomRef.masteryUnit);
+                                              const isPurpleDone = Boolean(mAtomRef.purpleMastered);
+                                              // Combine components from ALL nodes in this finished Phase while spotlighting this node
                                               const chapterTopics = phase.topics
-                                                .filter((pt) => !pt.isCapstone && pt.sequenceNumber <= t.sequenceNumber)
+                                                .filter((pt) => !pt.isCapstone)
                                                 .map((pt) => pt.title);
                                               const masteryTarget: PurpleMasteryTarget = {
-                                                atomTitle: atomRef.title,
-                                                atomFolder: atomRef.folder,
-                                                area: atomRef.area,
+                                                atomTitle: mAtomRef.title,
+                                                atomFolder: mAtomRef.folder,
+                                                area: mAtomRef.area,
                                                 phaseTitle: phase.title,
-                                                language: atomRef.language || "python",
+                                                language: mAtomRef.language || "python",
                                                 chapterTopics,
                                               };
                                               const runCreateMastery = async (via: "api" | "paste") => {
@@ -1460,23 +1502,23 @@ export function AtomicMentorHome({
                                                 setMasteryError("");
                                                 try {
                                                   const res = await api.atomicMasteryCreate({
-                                                    atomFolder: atomRef.folder,
-                                                    atomTitle: atomRef.title,
-                                                    area: atomRef.area,
-                                                    phaseId: atomRef.phaseId,
+                                                    atomFolder: mAtomRef.folder,
+                                                    atomTitle: mAtomRef.title,
+                                                    area: mAtomRef.area,
+                                                    phaseId: mAtomRef.phaseId,
                                                     phaseTitle: phase.title,
-                                                    language: atomRef.language || "python",
+                                                    language: mAtomRef.language || "python",
                                                     chapterTopics,
                                                     via,
                                                     jsonText: via === "paste" ? masteryPasteJson : undefined,
                                                   });
                                                   setMasteryPasteJson("");
                                                   setMasteryPopoverKey(null);
-                                                  toast("info", `Purple Mastery unlocked: ${res.title}`);
+                                                  toast("info", `Extensive Review & Practice unlocked: ${res.title}`);
                                                   await reload();
                                                   setActiveAtomFolder(res.folder);
                                                 } catch (err) {
-                                                  setMasteryError((err as Error).message || "Could not create Purple Mastery.");
+                                                  setMasteryError((err as Error).message || "Could not create Extensive Practice.");
                                                 } finally {
                                                   setMasteryBusy(false);
                                                 }
@@ -1487,8 +1529,8 @@ export function AtomicMentorHome({
                                                     type="button"
                                                     data-testid="atomic-purple-mastery-btn"
                                                     onClick={() => {
-                                                      if (hasMastery && atomRef.masteryUnit) {
-                                                        setActiveAtomFolder(atomRef.masteryUnit.folder);
+                                                      if (hasMastery && mAtomRef.masteryUnit) {
+                                                        setActiveAtomFolder(mAtomRef.masteryUnit.folder);
                                                       } else {
                                                         setMasteryPopoverKey((prev) => (prev === t.key ? null : t.key));
                                                         setMasteryError("");
@@ -1502,23 +1544,23 @@ export function AtomicMentorHome({
                                                     )}
                                                   >
                                                     {isPurpleDone
-                                                      ? "★ Purple Mastery"
+                                                      ? "★ Extensive Review"
                                                       : hasMastery
-                                                        ? "Start Purple Mastery"
-                                                        : "Unlock Purple Mastery"}
+                                                        ? "Start Extensive Review"
+                                                        : "Extensive Review & Practice"}
                                                   </button>
                                                   {masteryPopoverKey === t.key && !hasMastery && (
                                                     <div
                                                       data-testid="atomic-purple-mastery-popover"
-                                                      className="absolute left-0 top-full z-30 mt-2 w-[360px] rounded-xl border border-purple-500/50 bg-card p-3.5 text-left shadow-xl"
+                                                      className="mt-2 w-full rounded-xl border border-purple-500/50 bg-card p-3.5 text-left shadow-sm"
                                                     >
                                                       <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
                                                         <div>
                                                           <p className="text-[12.5px] font-bold text-purple-400">
-                                                            ★ Level 2 · Purple Mastery
+                                                            ★ Extensive Review &amp; Practice
                                                           </p>
                                                           <p className="text-[11px] text-dim">
-                                                            Applies {atomRef.title} in context with earlier chapter concepts.
+                                                            Generates new exercises focused on {mAtomRef.title} using concepts from the entire Phase.
                                                           </p>
                                                         </div>
                                                         <button
