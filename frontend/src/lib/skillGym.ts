@@ -321,30 +321,42 @@ export interface AdaptiveSeed {
 export function pickNextAdaptiveSeed(
   trackId: GymTrackId,
   state: GymState,
-  opts: { interleaving?: boolean; difficultyOverride?: GymDifficulty } = {},
+  opts: {
+    interleaving?: boolean;
+    difficultyOverride?: GymDifficulty;
+    patternOverride?: string;
+    excludeKeys?: ReadonlySet<string>;
+    offsetBump?: number;
+  } = {},
 ): AdaptiveSeed {
-  const seen = new Set(state.fingerprints.map((f) => f.key));
+  const seen = new Set<string>(state.fingerprints.map((f) => f.key));
+  if (opts.excludeKeys) {
+    for (const k of opts.excludeKeys) seen.add(k);
+  }
 
-  // In Interleaving mode, pick a different track from the most recent one to force discriminative judgment
+  // In Interleaving mode (when no specific skill is locked), pick across tracks to force discriminative judgment
   let targetTrack = getGymTrack(trackId);
   let interleaved = false;
-  if (opts.interleaving) {
+  if (opts.interleaving && !opts.patternOverride) {
     const lastTrack = state.fingerprints[state.fingerprints.length - 1]?.trackId;
     const pool = GYM_TRACKS.filter((t) => t.id !== lastTrack);
-    targetTrack = pool[state.fingerprints.length % pool.length] ?? targetTrack;
+    const bump = opts.offsetBump ?? 0;
+    targetTrack = pool[(state.fingerprints.length + bump) % pool.length] ?? targetTrack;
     interleaved = true;
   }
 
   const difficulty = opts.difficultyOverride ?? computeAdaptiveDifficulty(targetTrack.id, state);
   const weakPattern = state.weakPatternByTrack[targetTrack.id];
-  const patternOrder = weakPattern
-    ? [weakPattern, ...targetTrack.patterns.filter((p) => p !== weakPattern)]
-    : [...targetTrack.patterns];
+  const patternOrder = opts.patternOverride
+    ? [opts.patternOverride]
+    : weakPattern
+      ? [weakPattern, ...targetTrack.patterns.filter((p) => p !== weakPattern)]
+      : [...targetTrack.patterns];
 
-  // Rotate starting offsets deterministically by history length so variety stays fresh
-  const offset = state.fingerprints.length;
+  // Rotate starting offsets deterministically by history length + batch bump so variety stays fresh
+  const offset = state.fingerprints.length + (opts.offsetBump ?? 0);
   for (let pi = 0; pi < patternOrder.length; pi++) {
-    const pattern = patternOrder[pi]!;
+    const pattern = patternOrder[(pi + (opts.offsetBump ?? 0)) % patternOrder.length]!;
     for (let di = 0; di < targetTrack.domains.length; di++) {
       const domain = targetTrack.domains[(di + offset) % targetTrack.domains.length]!;
       for (let ci = 0; ci < targetTrack.constraints.length; ci++) {
@@ -359,18 +371,20 @@ export function pickNextAdaptiveSeed(
             difficulty,
             fingerprintKey: key,
             interleaved,
-            variationReason: weakPattern && pattern === weakPattern
-              ? `Variación isomórfica (Variation Theory) sobre tu punto débil «${weakPattern}» en un dominio nuevo.`
-              : interleaved
-                ? "Práctica intercalada (Interleaving): mezcla disciplinas para entrenar elección de patrón."
-                : `Nivel adaptativo D${difficulty} con combinación inédita (0 repeticiones).`,
+            variationReason: opts.patternOverride
+              ? `Práctica focalizada en «${opts.patternOverride}» (0 repeticiones).`
+              : weakPattern && pattern === weakPattern
+                ? `Variación isomórfica (Variation Theory) sobre tu punto débil «${weakPattern}» en un dominio nuevo.`
+                : interleaved
+                  ? "Práctica intercalada (Interleaving): mezcla disciplinas para entrenar elección de patrón."
+                  : `Nivel adaptativo D${difficulty} con combinación inédita (0 repeticiones).`,
           };
         }
       }
     }
   }
 
-  // Fallback with unique timestamp nonce if all cartesian combinations were exhausted
+  // Fallback with unique nonce if all cartesian combinations were exhausted
   const pattern = patternOrder[0]!;
   const domain = `${targetTrack.domains[offset % targetTrack.domains.length]} #${offset + 1}`;
   const constraint = targetTrack.constraints[offset % targetTrack.constraints.length]!;
@@ -384,6 +398,40 @@ export function pickNextAdaptiveSeed(
     interleaved,
     variationReason: `Variación extendida #${offset + 1} (0 repeticiones).`,
   };
+}
+
+/**
+ * Generates a curated batch of distinct, guaranteed-unseen adaptive drills for the Gym Lobby catalog.
+ */
+export function buildAdaptiveDrillBatch(
+  trackId: GymTrackId,
+  state: GymState,
+  opts: {
+    count?: number;
+    interleaving?: boolean;
+    difficultyOverride?: GymDifficulty;
+    patternOverride?: string;
+    batchSeed?: number;
+  } = {},
+): GymDrill[] {
+  const count = Math.max(1, Math.min(12, opts.count ?? 6));
+  const excludeKeys = new Set<string>();
+  const batch: GymDrill[] = [];
+  const baseBump = (opts.batchSeed ?? 0) * count;
+
+  for (let i = 0; i < count; i++) {
+    const seed = pickNextAdaptiveSeed(trackId, state, {
+      interleaving: opts.interleaving,
+      difficultyOverride: opts.difficultyOverride,
+      patternOverride: opts.patternOverride,
+      excludeKeys,
+      offsetBump: baseBump + i,
+    });
+    excludeKeys.add(seed.fingerprintKey);
+    const drill = buildInstantAdaptiveDrill(seed);
+    batch.push({ ...drill, id: `${drill.id}_${i}` });
+  }
+  return batch;
 }
 
 /**
