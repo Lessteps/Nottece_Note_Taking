@@ -1,3 +1,4 @@
+import { rememberPracticeSession } from "../../lib/practiceNavigation";
 import { AlertTriangle, CheckCircle2, ChevronRight, Sparkles, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
@@ -143,6 +144,7 @@ export function TopicConfiguratorDialog({
         assistance,
       );
       if (res.first_exercise) {
+        rememberPracticeSession(useApp.getState().vault, res.exercises);
         await openNote(res.first_exercise);
         setMode("read");
         onStarted?.(res.first_exercise);
@@ -150,7 +152,7 @@ export function TopicConfiguratorDialog({
         if (res.ai_error) toast("error", `La IA no pudo generar ejercicios nuevos (${res.ai_error}). Se usaron los que ya había.`);
         else toast("info", `Sesión iniciada: ${res.exercises.length} ejercicios listos.`);
       } else {
-        toast("error", "No se encontraron ejercicios en la vault para esta competencia. Usa «Generar lo que falta» o el asistente para crearlos.");
+        toast("error", res.ai_error || "No se encontraron ejercicios en la vault para esta competencia. Usa «Generar lo que falta» o el asistente para crearlos.");
       }
     } catch (e) {
       toast("error", (e as Error).message);

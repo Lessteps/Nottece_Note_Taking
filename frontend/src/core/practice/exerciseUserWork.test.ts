@@ -1,0 +1,24 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, expect, it } from "vitest";
+import { PracticeAttemptStore } from "./attempts.js";
+import { exerciseHasUserWork } from "./exerciseUserWork.js";
+import { writeRequest } from "./handoff.js";
+let root = "";
+afterEach(() => { if (root) fs.rmSync(root, { recursive: true, force: true }); });
+it("protects drafts, completed attempts, pending grades and unreadable histories", () => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "nv-exercise-work-"));
+  const file = path.join(root, "ex.md"); fs.writeFileSync(file, "---\nid: exercise-a\ntype: exercise\n---\n# Example");
+  const store = new PracticeAttemptStore(root);
+  expect(exerciseHasUserWork(root, file)).toBe(false);
+  store.saveDraft("exercise-a", "ex.md", "draft"); expect(exerciseHasUserWork(root, file)).toBe(true);
+  store.saveDraft("exercise-a", "ex.md", "");
+  const history = store._path("exercise-a");
+  fs.writeFileSync(history, JSON.stringify({ note_id:"exercise-a", attempts:[{score:0}], draft:"" }));
+  expect(exerciseHasUserWork(root, file)).toBe(true);
+  fs.writeFileSync(history, "broken"); expect(exerciseHasUserWork(root, file)).toBe(true);
+  fs.writeFileSync(history, JSON.stringify({ note_id:"exercise-a", attempts:[], draft:"" }));
+  writeRequest(root, "grade", [], {note_id:"exercise-a"});
+  expect(exerciseHasUserWork(root, file)).toBe(true);
+});

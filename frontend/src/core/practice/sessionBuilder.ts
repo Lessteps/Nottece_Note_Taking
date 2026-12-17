@@ -417,7 +417,12 @@ export async function buildTopicSession(
   const needed = Math.max(0, targetCount - planned.length);
 
   let aiError: string | undefined;
-  if (needed > 0 && aiClient) {
+  const hasProgrammingTheory = theoryNotes.some((note) => note.content.replace(/^---[\s\S]*?---\s*/, "").replace(/^#+.*$/gm, "").trim().length > 0);
+  const missingProgrammingTheory = domainOfSubject(manifest.subject) === "programming" && !hasProgrammingTheory;
+  if (needed > 0 && aiClient && missingProgrammingTheory) {
+    aiError = "No se generaron ejercicios nuevos porque falta el contenido de teoría del tema. Añade o revisa la teoría antes de generar práctica.";
+  }
+  if (needed > 0 && aiClient && !missingProgrammingTheory) {
     const messages = buildExerciseGenerationPrompt(
       manifest,
       theoryNotes,

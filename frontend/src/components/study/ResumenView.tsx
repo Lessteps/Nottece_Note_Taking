@@ -1,3 +1,4 @@
+import { rememberPracticeSession } from "../../lib/practiceNavigation";
 // The `type: resumen` view file: the completion dashboard of a subject or an area.
 //
 // It is deliberately *not* a competency matrix (that belongs to the topic view):
@@ -130,6 +131,7 @@ export function ResumenView({ note }: { note: OpenNote }) {
     try {
       const res = await api.studyAreaSessionBuild(scope, "solve", 2, "6-10", "no_help");
       if (res.ok && res.first_exercise) {
+        rememberPracticeSession(useApp.getState().vault, res.exercises);
         await openNote(res.first_exercise);
         toast("info", `Sesión de ${res.exercises.length} ejercicio(s).`);
       } else {

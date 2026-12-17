@@ -113,7 +113,7 @@ export function fitSkillsToArchetype(skills: readonly string[], arch: PracticeAr
 /** The prompt block that tells the AI what kind of practice this topic needs and what the learner already knows. */
 export function archetypePromptBlock(arch: PracticeArchetype, taughtBefore: readonly string[] = []): string {
   const seen = taughtBefore.length
-    ? `The learner has studied ONLY these earlier topics of the route (in order): ${taughtBefore.slice(-15).join("; ")}. Anything not in that list and not in this topic has NOT been taught yet.`
+    ? `Earlier topic titles in the route (in order): ${taughtBefore.slice(-15).join("; ")}. Titles alone do not show what was explained or whether the learner studied it. Do not infer prior mastery from their order.`
     : "This is one of the FIRST topics of its area: assume nothing of this area has been taught before it.";
   const rules: Record<PracticeArchetype, string> = {
     concept:

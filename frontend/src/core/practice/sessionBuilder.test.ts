@@ -20,10 +20,24 @@ describe("Session Builder", () => {
     folder: "Matematicas/01 Induccion",
   };
 
+  it("no genera ejercicios de programación sin contenido de teoría", async () => {
+    const manifest = { ...sampleManifest, subject: "programming", title: "Imports", folder: "Programación/Python/Imports" };
+    const generateExercises = vi.fn().mockResolvedValue([]);
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises });
+    expect(generateExercises).not.toHaveBeenCalled();
+    expect(session.exercises).toEqual([]);
+    expect(session.aiError).toContain("falta el contenido de teoría");
+    const existing = { path: `${manifest.folder}/Ejercicios/uno.md`, rel: `${manifest.folder}/Ejercicios/uno.md`, note_id: "uno", title: "Anterior", mode: "implement", skill: "", difficulty: 1 } as ExerciseRef;
+    const resumed = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [existing], [], { generateExercises });
+    expect(resumed.exercises.map((item) => item.id)).toEqual(["uno"]);
+    expect(resumed.aiError).toContain("falta el contenido de teoría");
+    expect(generateExercises).not.toHaveBeenCalled();
+  });
+
   it("no inventa un ejercicio de programación si la IA no produce una solución", async () => {
     const manifest = { ...sampleManifest, subject: "programming", title: "Imports", folder: "Programación/Python/Imports" };
     const bad = { title: "Imports", statement: "Utiliza un módulo.", hints: ["Piensa en import"], solution: "", rubric: ["Usa import"] };
-    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises: vi.fn().mockResolvedValue([bad]) });
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [{ rel: "teoria.md", title: "Teoría", content: "## Explanation\nSe explica el tema." }], { generateExercises: vi.fn().mockResolvedValue([bad]) });
     expect(session.exercises).toEqual([]);
     expect(session.generatedCount).toBe(0);
   });
@@ -31,14 +45,14 @@ describe("Session Builder", () => {
   it("omite ejercicios de programación repetidos o sin criterios de evaluación", async () => {
     const manifest = { ...sampleManifest, subject: "programming", title: "Imports", folder: "Programación/Python/Imports" };
     const good = { title: "Importar", statement: "Importa math y calcula una raíz.", hints: ["Busca sqrt"], solution: "import math\nprint(math.sqrt(9))", rubric: ["Usa math.sqrt"] };
-    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises: vi.fn().mockResolvedValue([good, { ...good, title: "Duplicado" }, { ...good, statement: "Otro", rubric: [] }]) });
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "implement", difficulty: 1, quantity: "3-5", assistance: "helper" }, [], [{ rel: "teoria.md", title: "Teoría", content: "## Explanation\nSe explica el tema." }], { generateExercises: vi.fn().mockResolvedValue([good, { ...good, title: "Duplicado" }, { ...good, statement: "Otro", rubric: [] }]) });
     expect(session.generatedCount).toBe(1);
   });
 
   it("no guarda como ejercicio nuevo la plantilla genérica de HTML/CSS detectada en la vault", async () => {
     const manifest = { ...sampleManifest, subject: "programming", title: "display", folder: "Programación/5 Frontend/CSS/display" };
     const generic = { title: "Debug display", statement: "Analyze the usage of display in a standards-compliant stylesheet and determine the correct syntax and cascade behavior.", hints: ["Check selector specificity"], solution: "Apply display following W3C CSS specification guidelines with appropriate selectors and valid values.", rubric: ["Use correct syntax"] };
-    const session = await buildTopicSession(manifest, manifest.folder, { skill: "debug", difficulty: 2, quantity: "3-5", assistance: "helper" }, [], [], { generateExercises: vi.fn().mockResolvedValue([generic]) });
+    const session = await buildTopicSession(manifest, manifest.folder, { skill: "debug", difficulty: 2, quantity: "3-5", assistance: "helper" }, [], [{ rel: "teoria.md", title: "Teoría", content: "## Explanation\nSe explica el tema." }], { generateExercises: vi.fn().mockResolvedValue([generic]) });
     expect(session.exercises).toEqual([]);
   });
 

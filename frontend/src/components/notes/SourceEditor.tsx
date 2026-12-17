@@ -29,6 +29,17 @@ const mdKeymap = keymap.of([
   { key: "Mod-Shift-t", run: (v) => insertTable(v) },
 ]);
 
+/**
+ * A note with mixed endings (CRLF lines plus LF lines appended by a tool) would merge
+ * lines in CodeMirror, which splits the document on the file's own separator: the
+ * editor counted 18 lines where the file had 30, and a table past that point threw
+ * "Invalid line number". Normalise before creating the state; the first edit then
+ * saves the whole note with one ending.
+ */
+function normaliseEndings(text: string, eol: "\n" | "\r\n"): string {
+  return text.split(/\r\n|\r|\n/).join(eol);
+}
+
 const theme = EditorView.theme({
   // Editing reads like the reading view: same 15px / 1.7 metrics and the same
   // 820px column as `.nv-prose`, so switching Lectura ↔ Editar does not reflow.
@@ -190,7 +201,7 @@ export function SourceEditor({
 
   useEffect(() => {
     const state = EditorState.create({
-      doc: value,
+      doc: normaliseEndings(value, eol),
       extensions: [
         // Keep the file's own line endings on the way out.
         EditorState.lineSeparator.of(eol),
@@ -253,12 +264,15 @@ export function SourceEditor({
     const v = view.current;
     if (!v) return;
     if (value === lastSent.current) return;
+    // A tool can rewrite the note on disk with mixed endings: normalise it here too,
+    // so the editor never merges lines under an open note.
+    const next = normaliseEndings(value, eol);
     const cur = v.state.sliceDoc();
-    if (cur === value) return;
+    if (cur === next) { lastSent.current = value; return; }
     lastSent.current = value;
-    const anchor = Math.min(v.state.selection.main.head, value.length);
+    const anchor = Math.min(v.state.selection.main.head, next.length);
     v.dispatch({
-      changes: { from: 0, to: v.state.doc.length, insert: value },
+      changes: { from: 0, to: v.state.doc.length, insert: next },
       selection: { anchor },
     });
   }, [value]);

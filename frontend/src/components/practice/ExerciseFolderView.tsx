@@ -136,7 +136,7 @@ export function ExerciseFolderView({ note }: { note: OpenNote }) {
           ))}
         </nav>
         <div className="min-h-0 min-w-0 flex-1">
-          {stub ? <PracticeView key={stub.path} note={stub} /> : null}
+          {stub ? <PracticeView key={stub.path} note={stub} onNextExercise={current < total - 1 ? () => go(1) : undefined} inExerciseFolder onPracticeMenu={() => { const target = document.querySelector<HTMLElement>('nav[aria-label="Ejercicios"] button'); target?.focus(); }} /> : null}
         </div>
       </div>
     </div>

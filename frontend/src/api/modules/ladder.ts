@@ -15,8 +15,10 @@ import { ApiError } from "../../core/errors.js";
 import { PracticeAttemptStore } from "../../core/practice/attempts.js";
 import { applyResult, recentErrors } from "../../core/practice/errorLog.js";
 import {
+  GRADE_RETRY_INSTRUCTION,
   GradeParseError,
   type GradeResult,
+  isRetryableGradeError,
   parseGradeReply,
 } from "../../core/practice/grading.js";
 import {
@@ -77,6 +79,7 @@ function resultDict(r: GradeResult): Record<string, unknown> {
     feedback: r.feedback,
     next_step: r.next_step,
     example: r.example,
+    ...(r.autoScored ? { autoScored: true } : {}),
   };
 }
 
@@ -479,10 +482,24 @@ export function ladderApi(app: AppState) {
       try {
         result = parseGradeReply(reply, rubric.length);
       } catch (e: any) {
-        if (e instanceof GradeParseError) {
-          throw new ApiError(e.message);
+        if (!isRetryableGradeError(e)) {
+          throw new ApiError(String(e?.message || e));
         }
-        throw new ApiError(String(e?.message || e));
+        // The judge repeated the prompt's schema or produced unusable JSON: reformulate once.
+        try {
+          reply = await sendChat(cfg, [
+            ...messages,
+            { role: "assistant", content: reply },
+            { role: "user", content: GRADE_RETRY_INSTRUCTION },
+          ]);
+        } catch (retryError: any) {
+          throw new ApiError(`No se pudo corregir: ${retryError?.message || retryError}`);
+        }
+        try {
+          result = parseGradeReply(reply, rubric.length);
+        } catch (retryError: any) {
+          throw new ApiError(retryError instanceof GradeParseError ? retryError.message : String(retryError));
+        }
       }
       return ladderFinish(app, p, proof, lv, d, result, "http", answer, secs, seen);
     },

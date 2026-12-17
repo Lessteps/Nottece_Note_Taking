@@ -126,6 +126,7 @@ export class PracticeAttemptStore {
             fix: e.fix,
           }))
         : [],
+      ...(res && res.autoScored ? { auto_scored: true } : {}),
       feedback: res ? res.feedback : "",
       next_step: res ? res.next_step : "",
       example: res ? res.example : "",

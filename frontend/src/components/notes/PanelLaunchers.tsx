@@ -1,3 +1,4 @@
+import { usePracticeHistory } from "../../store/practiceHistory";
 // La tira de lanzadores del borde derecho de Notas: aparece cuando el panel no
 // esta mostrando nada y sus botones son las caras que puede tener.
 //
@@ -7,7 +8,7 @@
 // Los botones se pueden reordenar arrastrándolos con el ratón; el orden se recuerda
 // (ver lib/launcherOrder).
 
-import { Bug, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, ScrollText, Sparkles } from "lucide-react";
+import { History, Bug, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, ScrollText, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toggleFace } from "../../lib/panelFaces";
 import { startScreenCapture } from "../../lib/screenCapture";
@@ -26,6 +27,8 @@ import { cn } from "../ui";
 
 export function PanelLaunchers({ module, planning = false }: { module: string; planning?: boolean }) {
   const active = useApp((s) => s.active);
+  const historyOpen = usePracticeHistory((s) => s.open);
+  const historyContext = usePracticeHistory((s) => s.context);
   const inspectorOpen = useApp((s) => s.inspectorOpen);
   const muscleOpen = useApp((s) => s.muscleOpen);
   const assistantOpen = useAssistant((s) => s.open);
@@ -172,6 +175,10 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
           <Bug size={16} />
         </button>
       ),
+    },
+    {
+      id: "practice-history", show: module === "notas" && !!historyContext && historyContext.owner === active,
+      node: <button type="button" title="Ver todos los intentos de este ejercicio" aria-label="Historial de intentos" aria-pressed={historyOpen} onClick={() => toggleFace("practiceHistory")} className={cell(historyOpen)}><History size={16} /></button>,
     },
     {
       // Repaso (spaced repetition): only inside Notas, where the study areas live.

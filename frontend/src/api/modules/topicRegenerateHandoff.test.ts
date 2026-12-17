@@ -15,6 +15,7 @@ vi.mock("../appConfig.js", () => ({
   },
 }));
 
+import { PracticeAttemptStore } from "../../core/practice/attempts.js";
 import { PRACTICA, THEORY } from "../../core/mentor/designFixtures.js";
 import { AppState } from "../appState.js";
 import { regenEngines } from "./regenEngines.js";
@@ -318,6 +319,23 @@ describe("validar lo que escribió el agente", () => {
     const st = await api.study_topic_regenerate_validate(h.id);
     expect(st.status).toBe("validated");
     expect(read(`${A}/4.1 Uno.practica.md`)).toContain("implement=2/0/0");
+  });
+
+  it("conserva un ejercicio que recibe un intento mientras espera al agente", async () => {
+    put(`${A}/4.1 Uno.practica.md`, PRACTICA(["implement"], "mixed", 'plan: "implement=4/0/0"\n'));
+    const api = make();
+    const h = await api.study_topic_regenerate_handoff(A, "exercises", true);
+    const oldRel = `${A}/Ejercicios/implement/ej_implement_d1_1_0.md`;
+    const store = new PracticeAttemptStore(dir);
+    const file = store._path("ej_implement_d1_1_0"); fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({note_id:"ej_implement_d1_1_0",note_path:oldRel,draft:"mi borrador",attempts:[{score:40}]}));
+    put(`${h.resultDir}/01 4.1 Uno/ejercicios_implement_d1.json`, JSON.stringify([ex(1),ex(2),ex(3),ex(4)]));
+    const done = await api.study_topic_regenerate_validate(h.id);
+    expect(done.status).toBe("validated");
+    expect(read(oldRel)).toBe(OLD_EX);
+    expect(store.attempts("ej_implement_d1_1_0")).toHaveLength(1);
+    expect(store.draft("ej_implement_d1_1_0")).toBe("mi borrador");
+    expect(done.topics[0]!.created).toHaveLength(4);
   });
 
   it("completa solamente los ejercicios faltantes y conserva los anteriores", async () => {

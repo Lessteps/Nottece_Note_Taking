@@ -28,6 +28,8 @@ import {
   GradeError,
   GradeParseError,
   GradeResult,
+  JSON_CONTRACT,
+  isRetryableGradeError,
   parseGradeReply,
   qualityFrom,
 } from "./grading.js";
@@ -443,6 +445,60 @@ describe("TestGrading", () => {
     for (const text of ["", "no json here", "[1, 2, 3]", "{broken"]) {
       expect(() => parseGradeReply(text, 5)).toThrow(GradeParseError);
     }
+  });
+
+  it("rejects_the_prompt_template", () => {
+    const ex = _sample("P-PY-06-E01");
+    const prompt = buildGradingMessages(ex, "my answer", {
+      hints_used: 0,
+      seconds: 0,
+      solution_seen: false,
+      recent_errors: [],
+    })
+      .map((m) => m.content)
+      .join("\n\n---\n\n");
+
+    let echo: unknown = null;
+    try {
+      parseGradeReply(JSON_CONTRACT, 4);
+    } catch (e) {
+      echo = e;
+    }
+    expect(echo).toBeInstanceOf(GradeParseError);
+    expect(isRetryableGradeError(echo)).toBe(true);
+    expect(() => parseGradeReply(prompt, ex.rubric.length)).toThrow(GradeParseError);
+
+    // A reply that quotes the prompt and then writes the real grade uses the real grade.
+    const mixed = prompt + "\n\nCorrección:\n```json\n" + JSON.stringify(REPLY) + "\n```";
+    const result = parseGradeReply(mixed, 5);
+    expect(result.score).toBe(80);
+    expect(result.verdict).toBe("partial");
+    expect(result.feedback).toBe("Casi.");
+  });
+
+  it("auto_scores_incoherent_or_missing_scores", () => {
+    // The reported bug: 3 of 4 rubric items passed but the judge returned 0.
+    const zero = parseGradeReply(
+      JSON.stringify({ score: 0, verdict: "incorrect", rubric: [true, false, true, true], feedback: "Casi." }),
+      4,
+    );
+    expect(zero.score).toBe(75);
+    expect(zero.verdict).toBe("partial");
+    expect(zero.autoScored).toBe(true);
+
+    const missing = parseGradeReply(
+      JSON.stringify({ verdict: "correct", rubric: [true, true, true, true], feedback: "Bien.", next_step: "", example: "" }),
+      4,
+    );
+    expect(missing.score).toBe(100);
+    expect(missing.autoScored).toBe(true);
+
+    const coherent = parseGradeReply(JSON.stringify(REPLY), 5);
+    expect(coherent.score).toBe(80);
+    expect(coherent.autoScored).toBe(false);
+
+    expect(parseGradeReply('{"score": 55, "verdict": "partial"}', 0).score).toBe(55);
+    expect(() => parseGradeReply('{"score": 55, "verdict": "partial"}', 4)).toThrow(GradeParseError);
   });
 
   it("quality_table", () => {

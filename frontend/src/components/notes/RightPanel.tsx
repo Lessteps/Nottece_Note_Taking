@@ -1,3 +1,5 @@
+import { usePracticeHistory } from "../../store/practiceHistory";
+import { PracticeHistoryPanel } from "../practice/PracticeHistoryPanel";
 // El panel derecho, uno solo para toda la app.
 //
 // La tira de lanzadores está SIEMPRE en el borde derecho; junto a ella (a su izquierda)
@@ -42,6 +44,8 @@ function useIsMentorPlanning(isMentor: boolean): boolean {
 }
 
 export const RightPanel = memo(function RightPanel({ module }: { module: string }) {
+  const practiceHistoryOpen = usePracticeHistory((s) => s.open);
+  const practiceContext = usePracticeHistory((s) => s.context);
   const assistantOpen = useAssistant((s) => s.open);
   const pagesOpen = useWebPages((s) => s.open);
   const reviewOpen = useReviewPanel((s) => s.open);
@@ -59,7 +63,10 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
   // cambiar entre pestañas ya no destruye y remonta el panel derecho.
   let faceKey = "";
   let face: React.ReactNode = null;
-  if (tasksOpen && planning) {
+  if (practiceHistoryOpen && module === "notas" && practiceContext && practiceContext.owner === active) {
+    faceKey = "practice-history";
+    face = <PracticeHistoryPanel path={practiceContext.path} />;
+  } else if (tasksOpen && planning) {
     faceKey = "tasks";
     face = <aside className="flex h-full w-[min(460px,80vw)] flex-none flex-col border-l border-line bg-panel" aria-label="Tareas de regeneración" data-testid="regen-tasks-panel"><header className="flex items-center justify-between border-b border-line p-3"><h2 className="font-semibold">Tareas de regeneración</h2><button type="button" aria-label="Cerrar tareas de regeneración" onClick={() => useRegenTasksPanel.getState().setOpen(false)}><X size={16} /></button></header><div className="min-h-0 flex-1 overflow-y-auto p-3"><ExternalTasks panel /></div></aside>;
   } else if (skillsOpen) {

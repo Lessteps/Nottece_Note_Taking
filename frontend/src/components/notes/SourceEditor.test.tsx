@@ -24,3 +24,14 @@ it("inserta en la nota una imagen pegada desde el portapapeles", async () => {
   expect(onChange.mock.lastCall?.[0]).toContain("![[attachments/foto.png]]");
   act(() => root.unmount()); vi.unstubAllGlobals();
 });
+
+it("normaliza los finales de línea mezclados al abrir la nota", async () => {
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  const value = "---\r\nf: 1\r\n---\r\n\r\n| a | b |\r\n| - | - |\n| 1 | 2 |\nfin";
+  await act(async () => root.render(<SourceEditor notePath="nota.md" value={value} eol={"\r\n"} code={false} onChange={vi.fn()} />));
+  // The table sits after the lone LFs: before normalising, CodeMirror merged those
+  // lines and the block scanner asked for a line past the end of the document.
+  expect(host.querySelector(".cm-nv-table table")).not.toBeNull();
+  expect(host.textContent).toContain("fin");
+  act(() => root.unmount());
+});

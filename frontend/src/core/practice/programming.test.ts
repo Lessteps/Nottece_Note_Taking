@@ -164,5 +164,7 @@ describe("la práctica se ata a lo que la nota enseñó", () => {
     const { buildProgrammingExercisePrompt } = await import("./programmingExercises");
     const msgs = buildProgrammingExercisePrompt({ title: "T", subject: "programming", folder: "Programación/2.1 Python/2.1.4 Functions" } as never, [{ title: "n", content: "## Explanation\nx" }], "pg_true_false", 1, "helper", 2);
     expect(msgs[0]!.content).toContain("TAUGHT-ONLY");
+    expect(msgs[0]!.content).toContain("PREREQUISITE CHECK");
+    expect(msgs[0]!.content).toContain("titles do not prove the learner studied");
   });
 });

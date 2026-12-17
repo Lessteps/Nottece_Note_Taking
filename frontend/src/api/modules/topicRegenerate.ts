@@ -1,3 +1,4 @@
+import { exerciseHasUserWork } from "../../core/practice/exerciseUserWork.js";
 // «Regenerar» un tema desde el Mentor (Plan > Temas por área): rehace la TEORÍA (y su canvas), la PRÁCTICA (la matriz .practica) o los EJERCICIOS.
 //
 //  - study_topic_regenerate(folder, what, confirm, engine?) -> { jobId }: trabajo largo en segundo plano. Exige `confirm: true` (la persona lo confirmó en el
@@ -305,6 +306,10 @@ export function topicRegenerateApi(app: AppState, hooks: RegenHooks = {}) {
         for (const f of fs.readdirSync(path.join(exRoot, skill.name), { withFileTypes: true })) {
           if (!f.isFile() || !/^ej_.*\.md$/i.test(f.name)) continue;
           const from = path.join(exRoot, skill.name, f.name);
+          if (exerciseHasUserWork(app.root, from)) {
+            say(`Se conservó ${rel(from)} porque tiene intentos, borrador o una solicitud pendiente (o no se pudo verificar).`);
+            continue;
+          }
           const to = moveInto(from, path.join(backupAbs, "Ejercicios", skill.name));
           moved.push({ from, to });
           job.archived.push(rel(to));

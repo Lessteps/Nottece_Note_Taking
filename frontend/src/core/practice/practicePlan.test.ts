@@ -60,6 +60,15 @@ describe("practice plan", () => {
     expect(readPlanFromPractica(once)).toEqual(plan);
   });
 
+  it("keeps the file's CRLF endings when it rewrites the plan section", () => {
+    const plan = parsePracticePlan(REPLY, catalog)!;
+    const out = applyPlanToPractica(PRACTICA.replace(/\n/g, "\r\n"), plan);
+    // A section joined with "\n" into a CRLF note left mixed endings; CodeMirror then
+    // counted fewer lines than the file had.
+    expect(out.match(/(?<!\r)\n/g) ?? []).toHaveLength(0);
+    expect(out).toContain("\r\n## Plan de práctica (IA)\r\n");
+  });
+
   it("answers per skill and difficulty", () => {
     const plan = parsePracticePlan(REPLY, catalog)!;
     expect(planCount(plan, "solve", 2)).toBe(4);

@@ -123,6 +123,21 @@ describe("PracticeCodeEditor", () => {
     expect(container.textContent).toContain("15ms");
   });
 
+  it("passes multiple input lines to the program", async () => {
+    act(() => root.render(<PracticeCodeEditor value={'input("First: ")\ninput("Second: ")'} onChange={vi.fn()} language="python" />));
+    await flush();
+    act(() => button(/^stdin/).click());
+    const field = container.querySelector<HTMLTextAreaElement>("#practice-code-stdin")!;
+    expect(field).toBeTruthy();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "staging\nbatch-042");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => button(/^Run/).click());
+    await flush();
+    expect(invoke).toHaveBeenCalledWith("code_run", "python", 'input("First: ")\ninput("Second: ")', "staging\nbatch-042");
+  });
+
   it("displays stderr when code execution fails", async () => {
     termResult = {
       ok: false,

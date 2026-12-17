@@ -15,6 +15,7 @@ vi.mock("../appConfig.js", () => ({
   },
 }));
 
+import { PracticeAttemptStore } from "../../core/practice/attempts.js";
 import { PRACTICA, THEORY } from "../../core/mentor/designFixtures.js";
 import { AppState } from "../appState.js";
 import { topicRegenerateApi, type RegenHooks, type RegenJob } from "./topicRegenerate.js";
@@ -185,6 +186,25 @@ describe("regenerar los ejercicios", () => {
     expect(st.created.length).toBe(built.length);
     expect(st.archived).toHaveLength(2);
     for (const rel of built) expect(exists(rel)).toBe(true);
+  });
+
+  it("conserva el ejercicio con intentos y borrador al generar un juego nuevo", async () => {
+    const oldRel = `${FOLDER}/Ejercicios/implement/ej_implement_d1_1_0.md`;
+    const saved = new PracticeAttemptStore(dir);
+    const savedPath = saved._path("ej_implement_d1_1_0");
+    fs.mkdirSync(path.dirname(savedPath), { recursive: true });
+    fs.writeFileSync(savedPath, JSON.stringify({ note_id: "ej_implement_d1_1_0", note_path: oldRel, draft: "trabajo", attempts: [{ score: 55 }] }), "utf8");
+    const api = make({ buildExercises: async (folder, skill, difficulty) => {
+      const rel = `${folder}/Ejercicios/${skill}/ej_${skill}_d${difficulty}_new.md`;
+      put(rel, `---\ntype: exercise\nmode: ${skill}\ndifficulty: ${difficulty}\n---\n# nuevo`);
+      return [rel];
+    } });
+    const st = await finish(api, api.study_topic_regenerate(FOLDER, "exercises", true).jobId);
+    expect(st.error).toBe("");
+    expect(read(oldRel)).toBe(OLD_EX);
+    expect(saved.attempts("ej_implement_d1_1_0")).toHaveLength(1);
+    expect(saved.draft("ej_implement_d1_1_0")).toBe("trabajo");
+    expect(st.log.join(" ")).toContain("Se conservó");
   });
 
   it("si no se genera ninguno, DEVUELVE los ejercicios anteriores", async () => {

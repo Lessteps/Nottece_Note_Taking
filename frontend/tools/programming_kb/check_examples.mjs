@@ -18,17 +18,21 @@ fs.mkdirSync(base, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(base, "chk-"));
 
 const node = (file, flags = []) => spawnSync(process.execPath, [...flags, file], { encoding: "utf8", timeout: 15000, cwd: tmp });
+const pyLauncher = spawnSync("py", ["-3", "--version"], { encoding: "utf8", timeout: 5000 });
 const runners = {
-  python: (f) => spawnSync("py", ["-3", "-X", "utf8", f], { encoding: "utf8", timeout: 15000, cwd: tmp }),
+  python: (f) => pyLauncher.status === 0
+    ? spawnSync("py", ["-3", "-X", "utf8", f], { encoding: "utf8", timeout: 15000, cwd: tmp })
+    : spawnSync("python", ["-X", "utf8", f], { encoding: "utf8", timeout: 15000, cwd: tmp }),
   javascript: (f) => node(f),
   typescript: (f) => node(f, ["--experimental-transform-types", "--disable-warning=ExperimentalWarning"]),
 };
 const alias = { py: "python", python: "python", js: "javascript", mjs: "javascript", cjs: "javascript", javascript: "javascript", ts: "typescript", tsx: "typescript", typescript: "typescript" };
 
 let count = 0;
+let failures = 0;
 for (const t of listTopics()) {
   if (!re.test(t.topic) || !fs.existsSync(t.note)) continue;
-  const examples = fs.readFileSync(t.note, "utf8").split(/^### Example /m).slice(1);
+  const examples = fs.readFileSync(t.note, "utf8").replace(/\r\n/g, "\n").split(/^### Example /m).slice(1);
   for (const ex of examples) {
     const title = ex.split("\n")[0];
     const body = ex.split(/^## /m)[0];
@@ -42,6 +46,7 @@ for (const t of listTopics()) {
       const file = path.join(tmp, `c${count}${ext}`);
       fs.writeFileSync(file, code, "utf8");
       const r = runners[kind](file);
+      if (r.error || r.status !== 0) failures++;
       let typeInfo = "";
       if (process.env.TSC && kind === "typescript") {
         const tsc = path.join(frontend, "node_modules/typescript/bin/tsc");
@@ -54,5 +59,6 @@ for (const t of listTopics()) {
     }
   }
 }
-console.log(`\n${count} code blocks run`);
+console.log(`\n${count} code blocks run · ${failures} failed`);
 fs.rmSync(tmp, { recursive: true, force: true });
+if (failures) process.exitCode = 1;

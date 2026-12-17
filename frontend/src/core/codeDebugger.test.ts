@@ -19,6 +19,12 @@ describe("code runner", () => {
     expect(out.stdout.trim()).toBe("HOLA");
   });
 
+  py("runs Python with two separate input lines", async () => {
+    const out = await runCode("python", 'first = input("First: ")\nsecond = input("Second: ")\nprint(first, second)', { stdin: "alpha\nbeta" });
+    expect(out.ok).toBe(true);
+    expect(out.stdout).toContain("alpha beta");
+  });
+
   it("runs TypeScript with types and reports errors", async () => {
     const ok = await runCode("typescript", "const n: number = 41 + 1;\nconsole.log(n);");
     expect(ok.stdout.trim()).toBe("42");

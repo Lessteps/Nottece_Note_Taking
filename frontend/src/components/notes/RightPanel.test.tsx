@@ -13,6 +13,8 @@ import { createRoot, type Root } from "react-dom/client";
 (window as unknown as { nv: unknown }).nv = { invoke: vi.fn(async () => []) };
 
 import { RightPanel } from "./RightPanel";
+import { usePracticeHistory } from "../../store/practiceHistory";
+import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { useWebPages } from "../../store/webPages";
@@ -31,6 +33,7 @@ const labels = () =>
 
 beforeEach(() => {
   useApp.setState({ inspectorOpen: true, active: null, muscleOpen: false });
+  usePracticeHistory.setState({ open: false, context: null });
   useAssistant.setState({ open: false });
   useWebPages.setState({ pages: [], activeId: null, open: true });
   container = document.createElement("div");
@@ -79,6 +82,22 @@ describe("RightPanel", () => {
     useApp.setState({ active: "Matemáticas/nota.md" });
     mount("finanzas");
     expect(labels()).toContain("Panel lateral");
+  });
+
+  it("abre el historial del ejercicio en el panel derecho", async () => {
+    useWebPages.setState({ open: false });
+    useApp.setState({ active: "ejercicio.md", inspectorOpen: false });
+    usePracticeHistory.setState({ context: { path: "ejercicio.md", owner: "ejercicio.md" } });
+    const subject = vi.spyOn(api, "studySpaceSubject").mockResolvedValue("programming");
+    const load = vi.spyOn(api, "practiceHistory").mockResolvedValue({ title: "Ejercicio", rubric: [], attempts: [] });
+    mount("notas");
+    const launcher = container.querySelector<HTMLButtonElement>('button[aria-label="Historial de intentos"]')!;
+    expect(launcher).toBeTruthy();
+    await act(async () => { launcher.click(); });
+    expect(labels()).toContain("Historial de intentos");
+    expect(load).toHaveBeenCalledWith("ejercicio.md");
+    load.mockRestore();
+    subject.mockRestore();
   });
 
   it("sin nota no hay esquema: queda la tira", () => {

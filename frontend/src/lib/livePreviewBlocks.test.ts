@@ -41,6 +41,25 @@ describe("block live preview", () => {
     expect(v.dom.querySelector(".cm-line .cm-nv-math .katex")).not.toBeNull();
   });
 
+  it("no pide una línea inexistente en una nota con finales mezclados", () => {
+    // The reported crash: a CRLF note with LF lines appended. CodeMirror counts only
+    // CRLF, so it has 4 lines; splitting by "\n" finds 26 and a table block lands on
+    // line 23, beyond the document.
+    const doc = "---\r\nf: 1\r\n---\r\n" + "texto\n".repeat(19) + "| a | b |\n| - | - |\n| 1 | 2 |";
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    expect(() => {
+      view = new EditorView({
+        state: EditorState.create({
+          doc,
+          extensions: [EditorState.lineSeparator.of("\r\n"), livePreview, ...livePreviewBlocks],
+        }),
+        parent,
+      });
+    }).not.toThrow();
+    expect(view!.dom.querySelector(".cm-nv-fm")).not.toBeNull();
+  });
+
   it("shows the raw math only while the cursor is inside it", () => {
     const at = DOC.indexOf("y = 1") + 1;
     const v = mount(DOC, at);

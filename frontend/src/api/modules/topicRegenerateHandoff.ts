@@ -1,3 +1,4 @@
+import { exerciseHasUserWork } from "../../core/practice/exerciseUserWork.js";
 // «Regenerar» un tema CON UN AGENTE EXTERNO (Antigravity / Claude Code): la app no llama a ninguna IA. Escribe una TAREA autocontenida en la vault, la
 // persona se la pasa al agente y, al terminar, la app VALIDA lo que escribió con los mismos verificadores que usa con su propia IA.
 //
@@ -941,7 +942,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       const abs = path.join(app.root, ...f.split("/"));
       const copy = path.join(app.root, ...t.backup.split("/"), "Ejercicios", path.basename(path.dirname(abs)), path.basename(abs));
       try {
-        if (fs.existsSync(winPath(abs)) && fs.existsSync(winPath(copy)) && sameFile(abs, copy)) fs.unlinkSync(winPath(abs));
+        if (fs.existsSync(winPath(abs)) && fs.existsSync(winPath(copy)) && sameFile(abs, copy) && !exerciseHasUserWork(app.root, winPath(abs))) fs.unlinkSync(winPath(abs));
       } catch {
         /* se queda donde estaba */
       }

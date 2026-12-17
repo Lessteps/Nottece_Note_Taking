@@ -291,7 +291,15 @@ const blockCache = new WeakMap<EditorState["doc"], ReturnType<typeof scanBlocks>
 function buildBlocks(state: EditorState): DecorationSet {
   const doc = state.doc;
   let blocks = blockCache.get(doc);
-  if (!blocks) { blocks = scanBlocks(doc.toString().split("\n")); blockCache.set(doc, blocks); }
+  if (!blocks) {
+    // Split by the document's own lines, not by "\n": a note with mixed line endings
+    // (CRLF and LF) has more "\n" than lines for CodeMirror, and a block index past
+    // the last line made `doc.line()` throw "Invalid line number".
+    const lines: string[] = [];
+    for (let i = 1; i <= doc.lines; i += 1) lines.push(doc.line(i).text);
+    blocks = scanBlocks(lines);
+    blockCache.set(doc, blocks);
+  }
   const out: Array<Range<Decoration>> = [];
   for (const b of blocks) {
     const from = doc.line(b.from + 1).from;

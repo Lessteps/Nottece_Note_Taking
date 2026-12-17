@@ -463,9 +463,13 @@ def quality_from(result: GradeResult, hints_used: int, solution_seen: bool) -> i
   (marked "for the judge only"), mastery signal, the learner's answer, hints used, time spent,
   whether the solution was seen, and up to 15 recent unresolved errors of the same subject
   (to flag repeats).
-- `parse_grade_reply`: accept raw JSON, a ```json fenced block, or the first `{…}` span; clamp
-  score to 0-100; normalise verdict; pad/truncate `rubric` to `rubric_len`; unknown categories →
-  `conceptual`. Raise `GradeParseError` with a Spanish message when no JSON object is found.
+- `parse_grade_reply`: accept raw JSON, a ```json fenced block, or the first `{…}` span; use the
+  last object that looks like a grade so a reply that quotes the prompt is not mistaken for the
+  answer; reject the prompt's `JSON_CONTRACT` example (placeholders, `verdict` with `|`, category
+  `one of: …`) with a Spanish `GradeParseError`; clamp score to 0-100; normalise verdict;
+  pad/truncate `rubric` to `rubric_len`; unknown categories → `conceptual`. When the score is
+  missing or differs by more than 30 points from the rubric (for example 0 with 3 of 4 items
+  passed), recalculate it as `100 × passed / total` and mark the result `autoScored`.
 - `quality_from`: score ≥ 90 → 5, ≥ 75 → 4, ≥ 60 → 3, ≥ 40 → 2, ≥ 20 → 1, else 0; −1 if
   `hints_used ≥ 2`; capped at 2 if `solution_seen`; never below 0.
 

@@ -1,3 +1,4 @@
+import { rememberPracticeSession } from "../../lib/practiceNavigation";
 // The Repaso calendar: WHEN every reviewed topic comes back. A big month grid shows each topic on
 // its review day (and, fainter, the days after it if every review is done on time, following the
 // spaced-repetition ladder 3 · 7 · 14 · 30 · 60 · 120), a list gives each topic its exact date,
@@ -147,6 +148,7 @@ export function ReviewCalendar() {
       try {
         const res = await api.studyVocabSession("vc_recall", "3-5");
         if (res.first_exercise) {
+        rememberPracticeSession(useApp.getState().vault, res.exercises);
           close(false);
           await openNote(res.first_exercise);
           useApp.getState().setMode("read");
