@@ -45,11 +45,11 @@ import {
   getRankSpec,
   GYM_CATEGORIES,
   GYM_ENGINES,
-  GYM_RANKS,
   GYM_SKILLS,
   GYM_SUBCATEGORIES,
   isSkillUnlocked,
   projectGymEvents,
+  RANK_ORDER,
   type ApprovedGymExercise,
   type GymCategoryId,
   type GymEngineId,
@@ -108,12 +108,11 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [screen, setScreen] = useState<GymScreenMode>("lobby");
 
-  // Strict 4-level cascade state
+  // Strict 3-level cascade state (Rank is NEVER manually chosen — strictly driven by continuous progression!)
   const [categoryId, setCategoryId] = useState<GymCategoryId>("databases");
   const [subcategoryId, setSubcategoryId] = useState<string>("");
   const [skillId, setSkillId] = useState<string>("");
   const [engineId, setEngineId] = useState<GymEngineId>("pglite");
-  const [rankFilter, setRankFilter] = useState<GymRankId | "all">("all");
 
   // Active exercise state
   const [activeExercise, setActiveExercise] = useState<ApprovedGymExercise | null>(null);
@@ -222,7 +221,8 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     }
   };
 
-  // Strictly filtered approved bank exercises (100% deterministic match!)
+  // Strictly filtered approved bank exercises following MANDATORY continuous progression:
+  // Only shows exercises at the user's current unlocked Rank & Sublevel (never allows skipping ahead!)
   const filteredExercises = useMemo(() => {
     if (categoryId !== "databases") return [];
     return SQL_VERTICAL_SLICE_BANK.filter((ex) => {
@@ -230,10 +230,14 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
       if (subcategoryId && ex.subcategoryId !== subcategoryId) return false;
       if (skillId && !ex.skillIds.includes(skillId)) return false;
       if (ex.engine !== engineId) return false;
-      if (rankFilter !== "all" && ex.rank !== rankFilter) return false;
+      const primarySkill = ex.skillIds[0]!;
+      const m = projected.masteryBySkill[primarySkill] ?? defaultSkillMastery(primarySkill);
+      const maxAllowedOrder = Math.max(RANK_ORDER[categoryProg.currentRank], RANK_ORDER[m.rank]);
+      if (RANK_ORDER[ex.rank] > maxAllowedOrder) return false;
+      if (ex.rank === m.rank && ex.sublevel > m.sublevel) return false;
       return true;
     });
-  }, [categoryId, subcategoryId, skillId, engineId, rankFilter]);
+  }, [categoryId, subcategoryId, skillId, engineId, projected.masteryBySkill, categoryProg.currentRank]);
 
   const openExercise = (ex: ApprovedGymExercise) => {
     const primarySkill = ex.skillIds[0]!;
@@ -861,7 +865,11 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                 onChange={(e) => handleSkillChange(e.target.value)}
                 className="rounded-lg border border-line bg-card px-2.5 py-2 text-[12.5px] font-normal normal-case text-text focus:border-accent focus:outline-none"
               >
-                <option value="">Todas las skills ({skillOptions.length})</option>
+                <option value="">
+                  {subcategoryId
+                    ? `Todas en ${subcatOptions.find((s) => s.id === subcategoryId)?.label ?? "subcategoría"} (${skillOptions.length})`
+                    : `Todas las skills (${skillOptions.length})`}
+                </option>
                 {skillOptions.map((sk) => {
                   const lock = isSkillUnlocked(sk.id, projected.masteryBySkill, todayIso);
                   const m = projected.masteryBySkill[sk.id];
@@ -894,22 +902,16 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
               </select>
             </label>
 
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
-              4. Rango (Dificultad)
-              <select
-                data-testid="gym-select-rank"
-                value={rankFilter}
-                onChange={(e) => setRankFilter(e.target.value as GymRankId | "all")}
-                className="rounded-lg border border-line bg-card px-2.5 py-2 text-[12.5px] font-normal normal-case text-text focus:border-accent focus:outline-none"
+            <div className="flex flex-col justify-between gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              <span>4. Avance obligatorio</span>
+              <div
+                data-testid="gym-mandatory-rank-badge"
+                className="flex items-center justify-between rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-2 text-[12px] font-semibold normal-case text-accent-text"
               >
-                <option value="all">Todos los rangos (R0–R2)</option>
-                {GYM_RANKS.filter((r) => r.order <= 2).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.id} · {r.name} ({r.minScore}–{r.maxScore} pts)
-                  </option>
-                ))}
-              </select>
-            </label>
+                <span>{categoryProg.currentRank} · {getRankSpec(categoryProg.currentRank).name}</span>
+                <span className="font-mono text-[10.5px] text-dim">{getRankSpec(categoryProg.currentRank).baseXp} XP/reto</span>
+              </div>
+            </div>
           </section>
 
           {/* Selected Skill Sublevel & Decay Bar */}

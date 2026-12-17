@@ -14,17 +14,17 @@ import { SQL_VERTICAL_SLICE_BANK } from "./sqlGymBank";
 import { runSqlContentGate } from "./sqlGymRunner";
 
 describe("SQL Vertical Slice Bank (99 exercises) & PGlite Content Gate", () => {
-  it("contains exactly 99 unique R0-R2 exercises (36 R0, 27 R1, 36 R2) with >=2 datasets each", () => {
-    expect(SQL_VERTICAL_SLICE_BANK).toHaveLength(99);
+  it("contains exactly 159 unique R0-R2 exercises (60 R0, 45 R1, 54 R2) with >=2 datasets each", () => {
+    expect(SQL_VERTICAL_SLICE_BANK).toHaveLength(159);
     const r0 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R0");
     const r1 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R1");
     const r2 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R2");
-    expect(r0).toHaveLength(36);
-    expect(r1).toHaveLength(27);
-    expect(r2).toHaveLength(36);
+    expect(r0).toHaveLength(60);
+    expect(r1).toHaveLength(45);
+    expect(r2).toHaveLength(54);
 
     const fps = new Set(SQL_VERTICAL_SLICE_BANK.map((e) => e.fingerprintKey));
-    expect(fps.size).toBe(99);
+    expect(fps.size).toBe(159);
 
     for (const ex of SQL_VERTICAL_SLICE_BANK) {
       expect(ex.datasets.length).toBeGreaterThanOrEqual(2);
@@ -34,7 +34,7 @@ describe("SQL Vertical Slice Bank (99 exercises) & PGlite Content Gate", () => {
   });
 
   it("passes the real PGlite Content Gate across all 10 SQL skills (reference PASS, buggy FAIL, anti-hardcoding)", async () => {
-    const dbSkills = GYM_SKILLS.filter((s) => s.categoryId === "databases");
+    const dbSkills = GYM_SKILLS.filter((s) => s.categoryId === "databases" && s.minRank !== "R3" && s.minRank !== "R4");
     expect(dbSkills).toHaveLength(10);
 
     for (const skill of dbSkills) {
@@ -53,9 +53,9 @@ describe("SQL Vertical Slice Bank (99 exercises) & PGlite Content Gate", () => {
     expect(isEngineCompatibleWithSkill("db.sql.select_where", "git-cli")).toBe(false);
     expect(isEngineCompatibleWithSkill("tool.git.safe_branch", "pglite")).toBe(false);
 
-    // Deterministic XP & Anti-farming
-    expect(computeDeterministicXp({ exerciseRank: "R1", userSkillRank: "R1", hintsUsed: 0, weeklyRepeatsOfPattern: 0 })).toBe(35);
-    expect(computeDeterministicXp({ exerciseRank: "R0", userSkillRank: "R2", hintsUsed: 0, weeklyRepeatsOfPattern: 0 })).toBe(3); // 20 * 0.15
+    // Deterministic XP & Anti-farming (raised R0=50, R1=80, R2=120)
+    expect(computeDeterministicXp({ exerciseRank: "R1", userSkillRank: "R1", hintsUsed: 0, weeklyRepeatsOfPattern: 0 })).toBe(80);
+    expect(computeDeterministicXp({ exerciseRank: "R0", userSkillRank: "R2", hintsUsed: 0, weeklyRepeatsOfPattern: 0 })).toBe(8); // round(50 * 0.15)
     expect(computeDeterministicXp({ exerciseRank: "R1", userSkillRank: "R1", hintsUsed: 0, weeklyRepeatsOfPattern: 3 })).toBe(0); // repeated 3+ times
 
     // Conservative placement inference

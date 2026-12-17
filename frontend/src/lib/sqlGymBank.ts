@@ -202,21 +202,21 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
   const out: ApprovedGymExercise[] = [];
 
   // =========================================================================
-  // R0 (4 skills × 3 sublevels × 3 exercises = 36 exercises)
+  // R0 (4 skills × 3 sublevels × 5 exercises = 60 exercises — NO giveaway 1-word blanks!)
   // =========================================================================
   const r0Diff = (sub: GymSublevel): DifficultyRubricScore => ({
     conceptsCombined: 1,
     solutionSize: 1,
-    edgeCases: sub === 3 ? 2 : 1,
-    scaffolding: sub === 1 ? 1 : 2,
+    edgeCases: sub >= 2 ? 2 : 1,
+    scaffolding: sub === 3 ? 3 : 2,
     ambiguity: 1,
   });
 
-  // 1) db.sql.select_where (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 1) db.sql.select_where (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
-    const minVal = pack.threshold + (i % 3) * 10;
+    const minVal = pack.threshold + (i % 4) * 5;
     const expected = (rows: DomainPack["vRows"]) =>
       rows
         .filter(([, , num, st]) => st === pack.statusVal && num !== null && num >= minVal)
@@ -225,32 +225,30 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     out.push(
       makeEx({
         id: `sql_r0_select_where_${i + 1}`,
-        subcategoryId: "db.fundamentals",
+        subcategoryId: "db.filtering",
         skillId: "db.sql.select_where",
         sublevel: sub,
         difficulty: r0Diff(sub),
-        scaffoldingKind: sub === 1 ? "parsons" : "fill_blanks",
-        title: `Filtro WHERE en ${pack.label} #${i + 1}`,
-        statement: `Devuelve id, ${pack.itemCol} y ${pack.numCol} de la tabla ${pack.table} donde ${pack.statusCol} = '${pack.statusVal}' y ${pack.numCol} >= ${minVal}.`,
-        starterCode: sub === 1
-          ? `-- Completa las cláusulas:\nSELECT id, ${pack.itemCol}, ${pack.numCol}\nFROM ${pack.table}\nWHERE ___ = '${pack.statusVal}' AND ${pack.numCol} >= ${minVal};`
-          : `SELECT id, ${pack.itemCol}, ${pack.numCol}\nFROM ${pack.table}\nWHERE ...;`,
+        scaffoldingKind: "from_scratch",
+        title: `Filtro WHERE compuesto en ${pack.label} #${i + 1}`,
+        statement: `Escribe desde cero una consulta que devuelva id, ${pack.itemCol} y ${pack.numCol} de la tabla ${pack.table} donde ${pack.statusCol} = '${pack.statusVal}' y ${pack.numCol} >= ${minVal} (excluyendo NULL).`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n-- Escribe tu consulta SELECT completa aquí:\n`,
         referenceSolution: `SELECT id, ${pack.itemCol}, ${pack.numCol} FROM ${pack.table} WHERE ${pack.statusCol} = '${pack.statusVal}' AND ${pack.numCol} >= ${minVal};`,
         buggyVariant: `SELECT id, ${pack.itemCol}, ${pack.numCol} FROM ${pack.table} WHERE ${pack.statusCol} = '${pack.statusVal}' OR ${pack.numCol} >= ${minVal};`,
         datasets: [
           { id: "v", visibility: "visible", label: "Dataset visible", seedSql: seedTable(pack, pack.vRows), expectedRows: expected(pack.vRows) },
           { id: "h", visibility: "hidden", label: "Dataset oculto", seedSql: seedTable(pack, pack.hRows), expectedRows: expected(pack.hRows) },
         ],
-        hints: [`Usa AND para combinar ambas condiciones en WHERE.`, `Filtra ${pack.statusCol} = '${pack.statusVal}' y ${pack.numCol} >= ${minVal}.`],
+        hints: [`Usa SELECT id, ${pack.itemCol}, ${pack.numCol} FROM ${pack.table} WHERE ...`, `Combina ambas condiciones con AND.`],
       }),
     );
   }
 
-  // 2) db.sql.order_limit (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 2) db.sql.order_limit (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
-    const lim = (i % 2) + 1;
+    const lim = (i % 3) + 1;
     const expected = (rows: DomainPack["vRows"]) =>
       rows
         .filter(([, , num]) => num !== null)
@@ -261,30 +259,30 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     out.push(
       makeEx({
         id: `sql_r0_order_limit_${i + 1}`,
-        subcategoryId: "db.fundamentals",
+        subcategoryId: "db.ordering_agg",
         skillId: "db.sql.order_limit",
         sublevel: sub,
         difficulty: r0Diff(sub),
-        scaffoldingKind: sub === 1 ? "parsons" : "fill_blanks",
+        scaffoldingKind: "from_scratch",
         title: `Top ${lim} determinista en ${pack.label} #${i + 1}`,
         statement: `Obtén los ${lim} registros con mayor ${pack.numCol} (excluyendo NULL) de ${pack.table}, desempatando por id ASC.`,
-        starterCode: `SELECT id, ${pack.itemCol}, ${pack.numCol}\nFROM ${pack.table}\nWHERE ${pack.numCol} IS NOT NULL\nORDER BY ___\nLIMIT ${lim};`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n-- Escribe tu consulta con WHERE, ORDER BY y LIMIT:\n`,
         referenceSolution: `SELECT id, ${pack.itemCol}, ${pack.numCol} FROM ${pack.table} WHERE ${pack.numCol} IS NOT NULL ORDER BY ${pack.numCol} DESC, id ASC LIMIT ${lim};`,
         buggyVariant: `SELECT id, ${pack.itemCol}, ${pack.numCol} FROM ${pack.table} WHERE ${pack.numCol} IS NOT NULL ORDER BY ${pack.numCol} ASC LIMIT ${lim};`,
         datasets: [
           { id: "v", visibility: "visible", label: "Dataset visible", seedSql: seedTable(pack, pack.vRows), expectedRows: expected(pack.vRows), orderSensitive: true },
           { id: "h", visibility: "hidden", label: "Dataset oculto", seedSql: seedTable(pack, pack.hRows), expectedRows: expected(pack.hRows), orderSensitive: true },
         ],
-        hints: [`Ordena por ${pack.numCol} DESC, id ASC.`, `Usa LIMIT ${lim}.`],
+        hints: [`Filtra ${pack.numCol} IS NOT NULL.`, `Ordena por ${pack.numCol} DESC, id ASC y usa LIMIT ${lim}.`],
       }),
     );
   }
 
-  // 3) db.sql.null_coalesce (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 3) db.sql.null_coalesce (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
-    const fallback = (i % 3) * 5;
+    const fallback = (i % 4) * 5;
     const expected = (rows: DomainPack["vRows"]) =>
       rows
         .filter(([, , , st]) => st === pack.statusVal)
@@ -294,14 +292,14 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     out.push(
       makeEx({
         id: `sql_r0_null_coalesce_${i + 1}`,
-        subcategoryId: "db.fundamentals",
+        subcategoryId: "db.filtering",
         skillId: "db.sql.null_coalesce",
         sublevel: sub,
         difficulty: r0Diff(sub),
-        scaffoldingKind: sub === 1 ? "fill_blanks" : "from_scratch",
+        scaffoldingKind: "from_scratch",
         title: `COALESCE sobre NULL en ${pack.label} #${i + 1}`,
         statement: `Lista id y ${pack.numCol} (alias safe_val) de ${pack.table} con ${pack.statusCol} = '${pack.statusVal}', reemplazando NULL por ${fallback}. Ordena por id ASC.`,
-        starterCode: `SELECT id, COALESCE(${pack.numCol}, ___) AS safe_val\nFROM ${pack.table}\nWHERE ${pack.statusCol} = '${pack.statusVal}'\nORDER BY id ASC;`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n-- Usa COALESCE y ordena por id ASC:\n`,
         referenceSolution: `SELECT id, COALESCE(${pack.numCol}, ${fallback}) AS safe_val FROM ${pack.table} WHERE ${pack.statusCol} = '${pack.statusVal}' ORDER BY id ASC;`,
         buggyVariant: `SELECT id, ${pack.numCol} AS safe_val FROM ${pack.table} WHERE ${pack.statusCol} = '${pack.statusVal}' ORDER BY id ASC;`,
         datasets: [
@@ -313,9 +311,9 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     );
   }
 
-  // 4) db.sql.aggregates_basic (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 4) db.sql.aggregates_basic (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
     const expected = (rows: DomainPack["vRows"]) => {
       const filtered = rows.filter(([, , , st]) => st === pack.statusVal);
@@ -326,14 +324,14 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     out.push(
       makeEx({
         id: `sql_r0_aggregates_${i + 1}`,
-        subcategoryId: "db.fundamentals",
+        subcategoryId: "db.ordering_agg",
         skillId: "db.sql.aggregates_basic",
         sublevel: sub,
         difficulty: r0Diff(sub),
-        scaffoldingKind: sub === 1 ? "fill_blanks" : "from_scratch",
+        scaffoldingKind: "from_scratch",
         title: `COUNT y SUM en ${pack.label} #${i + 1}`,
         statement: `Calcula total_rows (COUNT(*)) y total_sum (COALESCE(SUM(${pack.numCol}), 0)) en ${pack.table} para ${pack.statusCol} = '${pack.statusVal}'.`,
-        starterCode: `SELECT COUNT(*) AS total_rows, COALESCE(SUM(___), 0) AS total_sum\nFROM ${pack.table}\nWHERE ${pack.statusCol} = '${pack.statusVal}';`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n-- Escribe tu consulta de agregación aquí:\n`,
         referenceSolution: `SELECT COUNT(*) AS total_rows, COALESCE(SUM(${pack.numCol}), 0) AS total_sum FROM ${pack.table} WHERE ${pack.statusCol} = '${pack.statusVal}';`,
         buggyVariant: `SELECT COUNT(${pack.numCol}) AS total_rows, SUM(${pack.numCol}) AS total_sum FROM ${pack.table} WHERE ${pack.statusCol} = '${pack.statusVal}';`,
         datasets: [
@@ -346,31 +344,31 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
   }
 
   // =========================================================================
-  // R1 (3 skills × 3 sublevels × 3 exercises = 27 exercises)
+  // R1 (3 skills × 3 sublevels × 5 exercises = 45 exercises)
   // =========================================================================
   const r1Diff = (sub: GymSublevel): DifficultyRubricScore => ({
     conceptsCombined: 2,
     solutionSize: 2,
     edgeCases: 2,
-    scaffolding: sub === 1 ? 2 : 3,
+    scaffolding: sub === 1 ? 3 : 4,
     ambiguity: sub === 3 ? 2 : 1,
   });
 
-  // 5) db.sql.inner_join (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 5) db.sql.inner_join (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
     out.push(
       makeEx({
         id: `sql_r1_inner_join_${i + 1}`,
-        subcategoryId: "db.joins_groups",
+        subcategoryId: "db.joins",
         skillId: "db.sql.inner_join",
         sublevel: sub,
         difficulty: r1Diff(sub),
-        scaffoldingKind: sub === 3 ? "from_scratch" : "fill_blanks",
+        scaffoldingKind: "from_scratch",
         title: `INNER JOIN ${pack.parentTable} × ${pack.table} #${i + 1}`,
         statement: `Devuelve name (de ${pack.parentTable}) y ${pack.numCol} (de ${pack.table}) solo para registros con ${pack.statusCol} = '${pack.statusVal}'. Ordena por name ASC, ${pack.numCol} DESC.`,
-        starterCode: `SELECT p.name, c.${pack.numCol}\nFROM ${pack.parentTable} p\nINNER JOIN ${pack.table} c ON ___\nWHERE c.${pack.statusCol} = '${pack.statusVal}'\nORDER BY p.name ASC, c.${pack.numCol} DESC;`,
+        starterCode: `-- Tablas: ${pack.parentTable}(id, name) y ${pack.table}(id, parent_id, ${pack.numCol}, ${pack.statusCol})\n`,
         referenceSolution: `SELECT p.name, c.${pack.numCol} FROM ${pack.parentTable} p INNER JOIN ${pack.table} c ON c.parent_id = p.id WHERE c.${pack.statusCol} = '${pack.statusVal}' ORDER BY p.name ASC, c.${pack.numCol} DESC;`,
         buggyVariant: `SELECT p.name, c.${pack.numCol} FROM ${pack.parentTable} p INNER JOIN ${pack.table} c ON c.parent_id = p.id ORDER BY p.name ASC, c.${pack.numCol} DESC;`,
         datasets: [
@@ -403,21 +401,21 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     );
   }
 
-  // 6) db.sql.left_join_null (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 6) db.sql.left_join_null (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
     out.push(
       makeEx({
         id: `sql_r1_left_join_null_${i + 1}`,
-        subcategoryId: "db.joins_groups",
+        subcategoryId: "db.joins",
         skillId: "db.sql.left_join_null",
         sublevel: sub,
         difficulty: r1Diff(sub),
         scaffoldingKind: sub === 2 ? "bug_hunt" : "from_scratch",
         title: `LEFT JOIN + COALESCE en ${pack.parentTable} #${i + 1}`,
         statement: `Lista TODOS los ${pack.parentTable} (name) y el total de ${pack.numCol} con ${pack.statusCol} = '${pack.statusVal}' (alias total, 0 si no tiene). Ordena por name ASC.`,
-        starterCode: `-- Cuidado: filtrar la tabla derecha en WHERE rompe el LEFT JOIN\nSELECT p.name, COALESCE(SUM(c.${pack.numCol}), 0) AS total\nFROM ${pack.parentTable} p\nLEFT JOIN ${pack.table} c ON ...\nGROUP BY p.id, p.name\nORDER BY p.name ASC;`,
+        starterCode: `-- Tablas: ${pack.parentTable}(id, name) y ${pack.table}(id, parent_id, ${pack.numCol}, ${pack.statusCol})\n`,
         referenceSolution: `SELECT p.name, COALESCE(SUM(c.${pack.numCol}), 0) AS total FROM ${pack.parentTable} p LEFT JOIN ${pack.table} c ON c.parent_id = p.id AND c.${pack.statusCol} = '${pack.statusVal}' GROUP BY p.id, p.name ORDER BY p.name ASC;`,
         buggyVariant: `SELECT p.name, COALESCE(SUM(c.${pack.numCol}), 0) AS total FROM ${pack.parentTable} p LEFT JOIN ${pack.table} c ON c.parent_id = p.id WHERE c.${pack.statusCol} = '${pack.statusVal}' GROUP BY p.id, p.name ORDER BY p.name ASC;`,
         datasets: [
@@ -452,22 +450,22 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     );
   }
 
-  // 7) db.sql.group_by_having (9 exercises)
-  for (let i = 0; i < 9; i++) {
-    const sub = ((Math.floor(i / 3) + 1) as GymSublevel);
+  // 7) db.sql.group_by_having (15 exercises)
+  for (let i = 0; i < 15; i++) {
+    const sub = ((Math.floor(i / 5) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
     const minSum = pack.threshold * 2;
     out.push(
       makeEx({
         id: `sql_r1_group_having_${i + 1}`,
-        subcategoryId: "db.joins_groups",
+        subcategoryId: "db.ordering_agg",
         skillId: "db.sql.group_by_having",
         sublevel: sub,
         difficulty: r1Diff(sub),
         scaffoldingKind: "from_scratch",
         title: `GROUP BY + HAVING (>= ${minSum}) en ${pack.label} #${i + 1}`,
         statement: `Agrupa ${pack.table} por ${pack.statusCol} y devuelve ${pack.statusCol} y SUM(${pack.numCol}) AS total solo para grupos con total >= ${minSum}. Ordena por total DESC.`,
-        starterCode: `SELECT ${pack.statusCol}, SUM(${pack.numCol}) AS total\nFROM ${pack.table}\nGROUP BY ___\nHAVING ___\nORDER BY total DESC;`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n`,
         referenceSolution: `SELECT ${pack.statusCol}, SUM(${pack.numCol}) AS total FROM ${pack.table} GROUP BY ${pack.statusCol} HAVING SUM(${pack.numCol}) >= ${minSum} ORDER BY total DESC;`,
         buggyVariant: `SELECT ${pack.statusCol}, SUM(${pack.numCol}) AS total FROM ${pack.table} WHERE ${pack.numCol} >= ${minSum} GROUP BY ${pack.statusCol} ORDER BY total DESC;`,
         datasets: [
@@ -508,19 +506,19 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
   }
 
   // =========================================================================
-  // R2 (3 skills × 3 sublevels × 4 exercises = 36 exercises)
+  // R2 (3 skills × 3 sublevels × 6 exercises = 54 exercises)
   // =========================================================================
   const r2Diff = (sub: GymSublevel): DifficultyRubricScore => ({
     conceptsCombined: 3,
     solutionSize: 3,
     edgeCases: 3,
-    scaffolding: sub === 1 ? 3 : 4,
+    scaffolding: 4,
     ambiguity: sub === 3 ? 3 : 2,
   });
 
-  // 8) db.sql.multi_join_dedup (12 exercises)
-  for (let i = 0; i < 12; i++) {
-    const sub = ((Math.floor(i / 4) + 1) as GymSublevel);
+  // 8) db.sql.multi_join_dedup (18 exercises)
+  for (let i = 0; i < 18; i++) {
+    const sub = ((Math.floor(i / 6) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
     const mult = (i % 3) + 1;
     const makeMultiSeed = (hidden: boolean) => [
@@ -535,14 +533,14 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     out.push(
       makeEx({
         id: `sql_r2_multi_join_dedup_${i + 1}`,
-        subcategoryId: "db.integrity_cte",
+        subcategoryId: "db.joins",
         skillId: "db.sql.multi_join_dedup",
         sublevel: sub,
         difficulty: r2Diff(sub),
         scaffoldingKind: sub === 2 ? "bug_hunt" : "from_scratch",
         title: `Multi-JOIN sin multiplicar totales (${pack.label}) #${i + 1}`,
         statement: `Devuelve name, total_${pack.numCol} (suma real de ${pack.table}) y note_count (cantidad de notas en notes) por usuario sin multiplicar totales por el producto cartesiano. Ordena por name ASC.`,
-        starterCode: `-- Evita hacer JOIN directo de dos tablas 1:N al mismo tiempo sin pre-agregar\nWITH agg AS (...)\nSELECT ...\nORDER BY u.name ASC;`,
+        starterCode: `-- Tablas: users(id, name), ${pack.table}(id, user_id, ${pack.numCol}), notes(id, user_id, body)\n`,
         referenceSolution: `WITH t_agg AS (SELECT user_id, COALESCE(SUM(${pack.numCol}), 0) AS total_${pack.numCol} FROM ${pack.table} GROUP BY user_id), n_agg AS (SELECT user_id, COUNT(*) AS note_count FROM notes GROUP BY user_id) SELECT u.name, COALESCE(t.total_${pack.numCol}, 0) AS total_${pack.numCol}, COALESCE(n.note_count, 0) AS note_count FROM users u LEFT JOIN t_agg t ON t.user_id = u.id LEFT JOIN n_agg n ON n.user_id = u.id ORDER BY u.name ASC;`,
         buggyVariant: `SELECT u.name, COALESCE(SUM(t.${pack.numCol}), 0) AS total_${pack.numCol}, COUNT(n.id) AS note_count FROM users u LEFT JOIN ${pack.table} t ON t.user_id = u.id LEFT JOIN notes n ON n.user_id = u.id GROUP BY u.id, u.name ORDER BY u.name ASC;`,
         datasets: [
@@ -575,9 +573,9 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     );
   }
 
-  // 9) db.sql.subqueries_cte (12 exercises)
-  for (let i = 0; i < 12; i++) {
-    const sub = ((Math.floor(i / 4) + 1) as GymSublevel);
+  // 9) db.sql.subqueries_cte (18 exercises)
+  for (let i = 0; i < 18; i++) {
+    const sub = ((Math.floor(i / 6) + 1) as GymSublevel);
     const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
     const expectedAboveAvg = (rows: DomainPack["vRows"]) => {
       const nums = rows.filter((r) => r[2] !== null).map((r) => r[2]!);
@@ -591,14 +589,14 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     out.push(
       makeEx({
         id: `sql_r2_cte_${i + 1}`,
-        subcategoryId: "db.integrity_cte",
+        subcategoryId: "db.cte_windows",
         skillId: "db.sql.subqueries_cte",
         sublevel: sub,
         difficulty: r2Diff(sub),
         scaffoldingKind: "from_scratch",
         title: `CTE sobre promedio en ${pack.label} #${i + 1}`,
         statement: `Usando un CTE (WITH), devuelve id, ${pack.itemCol} y ${pack.numCol} de ${pack.table} cuyo ${pack.numCol} sea estrictamente mayor al promedio general (ignorando NULL). Ordena por id ASC.`,
-        starterCode: `WITH stats AS (\n  SELECT AVG(${pack.numCol}) AS avg_val FROM ${pack.table}\n)\nSELECT ...\nORDER BY id ASC;`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n`,
         referenceSolution: `WITH stats AS (SELECT AVG(${pack.numCol}) AS avg_val FROM ${pack.table}) SELECT t.id, t.${pack.itemCol}, t.${pack.numCol} FROM ${pack.table} t CROSS JOIN stats s WHERE t.${pack.numCol} > s.avg_val ORDER BY t.id ASC;`,
         buggyVariant: `WITH stats AS (SELECT AVG(${pack.numCol}) AS avg_val FROM ${pack.table}) SELECT t.id, t.${pack.itemCol}, t.${pack.numCol} FROM ${pack.table} t CROSS JOIN stats s WHERE t.${pack.numCol} >= s.avg_val OR t.${pack.numCol} IS NULL ORDER BY t.id ASC;`,
         datasets: [
@@ -610,22 +608,22 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     );
   }
 
-  // 10) db.sql.ddl_constraints (12 exercises)
-  for (let i = 0; i < 12; i++) {
-    const sub = ((Math.floor(i / 4) + 1) as GymSublevel);
+  // 10) db.sql.ddl_constraints (18 exercises)
+  for (let i = 0; i < 18; i++) {
+    const sub = ((Math.floor(i / 6) + 1) as GymSublevel);
     const tbl = `items_c_${i + 1}`;
     const minPrice = (i % 4) + 1;
     out.push(
       makeEx({
         id: `sql_r2_ddl_constraints_${i + 1}`,
-        subcategoryId: "db.integrity_cte",
+        subcategoryId: "db.ddl_integrity",
         skillId: "db.sql.ddl_constraints",
         sublevel: sub,
         difficulty: r2Diff(sub),
         scaffoldingKind: "from_scratch",
         title: `Constraints UNIQUE + CHECK (>= ${minPrice}) #${i + 1}`,
         statement: `Crea la tabla ${tbl} con id INT PRIMARY KEY, sku TEXT NOT NULL UNIQUE, y price INT NOT NULL CHECK (price >= ${minPrice}). Debe rechazar SKUs duplicados y precios menores a ${minPrice}.`,
-        starterCode: `CREATE TABLE ${tbl} (\n  id INT PRIMARY KEY,\n  sku TEXT ...,\n  price INT ...\n);`,
+        starterCode: `-- Escribe el DDL CREATE TABLE ${tbl} completo aquí:\n`,
         referenceSolution: `CREATE TABLE ${tbl} (id INT PRIMARY KEY, sku TEXT NOT NULL UNIQUE, price INT NOT NULL CHECK (price >= ${minPrice}));`,
         buggyVariant: `CREATE TABLE ${tbl} (id INT PRIMARY KEY, sku TEXT, price INT);`,
         datasets: [

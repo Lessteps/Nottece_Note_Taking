@@ -34,12 +34,27 @@ it("enforces strict cascading dropdowns, Skill×Engine compatibility, locked ski
     root.render(<SkillGymView />);
   });
 
-  // 1. Starts on Databases/SQL vertical slice with unified streak & cascade dropdowns
+  // 1. Starts on Databases/SQL vertical slice with unified streak, cascade dropdowns, and NO manual rank selector
   expect(host.querySelector('[data-testid="gym-unified-streak"]')).toBeTruthy();
+  expect(host.querySelector('[data-testid="gym-select-rank"]')).toBeNull();
+  expect(host.querySelector('[data-testid="gym-mandatory-rank-badge"]')).toBeTruthy();
+  const subSelect = host.querySelector('[data-testid="gym-select-subcategory"]') as HTMLSelectElement;
   const skillSelect = host.querySelector('[data-testid="gym-select-skill"]') as HTMLSelectElement;
   const engineSelect = host.querySelector('[data-testid="gym-select-engine"]') as HTMLSelectElement;
+  expect(subSelect.options.length).toBeGreaterThanOrEqual(7); // Todas + 6 subcategories
   expect(skillSelect).toBeTruthy();
   expect(engineSelect).toBeTruthy();
+
+  // Changing subcategory strictly narrows the Skill dropdown options!
+  await act(async () => {
+    subSelect.value = "db.filtering";
+    subSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(skillSelect.options.length).toBe(3); // Todas + 2 filtering skills
+  await act(async () => {
+    subSelect.value = "";
+    subSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  });
 
   // Incompatible engine (git-cli) is disabled for Databases/SQL
   const gitOpt = [...engineSelect.options].find((o) => o.value === "git-cli");
