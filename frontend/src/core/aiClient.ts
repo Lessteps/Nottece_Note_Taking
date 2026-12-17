@@ -117,7 +117,7 @@ export const PROVIDERS: ProviderInfo[] = [
   provider(
     GEMINI,
     "Google Gemini (API key)",
-    "API oficial de Google Gemini (Google AI Studio). Requiere una clave que empieza por AIzaSy...",
+    "API oficial de Google Gemini. Requiere una API key creada en Google AI Studio.",
     {
       needs_key: true,
       needs_url: true,

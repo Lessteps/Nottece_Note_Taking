@@ -248,6 +248,32 @@ describe("MealSection component", () => {
     }));
   });
 
+  it("muestra un solo control «Metas» y abre el diálogo desde su pestaña", async () => {
+    const { NutritionModule } = await import("./NutritionModule");
+    const setSettingsOpen = vi.fn();
+    useNutrition.setState({
+      activeTab: "metas",
+      setSettingsOpen,
+      loadDay: vi.fn(),
+      loadFoods: vi.fn(),
+      loadSettings: vi.fn(),
+    });
+
+    await act(async () => {
+      root!.render(<NutritionModule />);
+    });
+
+    const metas = [...host!.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Metas");
+    expect(metas).toHaveLength(1);
+
+    const open = host!.querySelector('[data-testid="open-settings-btn"]') as HTMLButtonElement;
+    expect(open.textContent).toContain("Modificar metas");
+    await act(async () => {
+      open.click();
+    });
+    expect(setSettingsOpen).toHaveBeenCalledWith(true);
+  });
+
   it("permite escribir y guardar notas del día", async () => {
     const { NutritionModule } = await import("./NutritionModule");
     const setNotesSpy = vi.fn();

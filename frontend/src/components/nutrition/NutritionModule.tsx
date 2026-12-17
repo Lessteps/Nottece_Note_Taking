@@ -210,16 +210,6 @@ export function NutritionModule() {
               <Sliders size={13} /> Metas
             </button>
           </div>
-
-          <GhostButton
-            onClick={() => setSettingsOpen(true)}
-            className="flex items-center gap-1.5 text-[12px] text-faint hover:text-main"
-            title="Ajustar metas diarias de macros y agua"
-            data-testid="open-settings-btn"
-          >
-            <Sliders size={13} />
-            <span className="hidden sm:inline">Metas</span>
-          </GhostButton>
         </div>
       </div>
 
@@ -267,6 +257,8 @@ export function NutritionModule() {
                 <GhostButton
                   onClick={() => setSettingsOpen(true)}
                   className="flex items-center gap-1.5 text-accent"
+                  title="Ajustar metas diarias de macros y agua"
+                  data-testid="open-settings-btn"
                 >
                   <Sliders size={13} /> Modificar metas
                 </GhostButton>

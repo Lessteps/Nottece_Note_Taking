@@ -142,7 +142,7 @@ export function TaskTable() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
-        <div className="min-w-[980px] overflow-hidden rounded-xl border border-line bg-card">
+        <div className="min-w-[1160px] overflow-hidden rounded-xl border border-line bg-card">
           <div className="grid grid-cols-[40px_minmax(220px,1fr)_150px_140px_90px_120px_150px_170px_64px] items-center border-b border-line bg-panel px-2 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
             <span className="py-2.5 text-center">✓</span>
             <span className="py-2.5">Nombre</span>
