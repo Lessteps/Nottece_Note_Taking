@@ -127,7 +127,7 @@ export function PlanWorkspace({ planId }: { planId: string }) {
       list.push({ id: "atomic:bases", label: "Bases", icon: <Layers />, hint: `${basesCount} topics` });
     }
     list.push(
-      { id: "atomic:daily-practice", label: "Daily Practice", icon: <Dumbbell />, sectionLabel: "PRACTICE & LOGS" },
+      { id: "atomic:daily-practice", label: "Mapa de Proyectos", icon: <Dumbbell />, sectionLabel: "PRACTICE & LOGS" },
       { id: "atomic:projects", label: "Projects", icon: <FolderKanban /> },
       { id: "atomic:registers", label: "Registers", icon: <NotebookText /> },
     );

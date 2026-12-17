@@ -17,6 +17,7 @@ import type { Loaded } from "./planShared";
 import type { AreaPracticeState } from "./PracticeCard";
 import { AreaPracticeBlock } from "./AreaPracticeBlock";
 import { DailyPracticeMap } from "./DailyPracticeMap";
+import { ProjectBlueprintMap } from "./ProjectBlueprintMap";
 import { ProgressBar } from "./parts";
 import { usePersistedNav } from "../../store/navState";
 import { openRunView, runAreaTab } from "./mentorNav";
@@ -24,7 +25,8 @@ import { RepositoryPreparation } from "./RepositoryPreparation";
 
 export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { plan: MentorPlan; data: Loaded; m: AgendaModel; practice: AreaPracticeState; onProjects: () => void }) {
   const [selected, setSelected] = useState("");
-  const [view, setView] = usePersistedNav<string>(`mentor.dailyPracticeView.${plan.id}`, "informativa");
+  const defaultView = (plan.subplans?.length ?? 0) > 0 ? "blueprint" : "informativa";
+  const [view, setView] = usePersistedNav<string>(`mentor.dailyPracticeView.${plan.id}`, defaultView);
   const [showKatas, setShowKatas] = useState(false);
   const [kataPage, setKataPage] = useState(0);
   const toast = useApp((state) => state.toast);
@@ -204,6 +206,18 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
     </section>;
   }
 
+  if (view === "blueprint" && (plan.subplans?.length ?? 0) > 0) {
+    return (
+      <ProjectBlueprintMap
+        plan={plan}
+        areas={areas}
+        onOpenKata={(id, date) => void openKata(date, id)}
+        onProjects={onProjects}
+        onClassicList={() => setView("informativa")}
+      />
+    );
+  }
+
   if (view === "interactiva" && areas.length > 0) {
     return (
       <DailyPracticeMap
@@ -243,7 +257,7 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
     {practice.loading && <p role="status">Cargando prácticas…</p>}
     {practice.error && <p role="alert" className="text-danger">{practice.error} <button type="button" onClick={practice.reload} className="underline">Reintentar</button></p>}
     {!practice.loading && !practice.error && !areas.length && <p>No hay prácticas por área disponibles para este plan.</p>}
-    {!!areas.length && <><div className="flex flex-wrap gap-2" role="group" aria-label="Vista de prácticas diarias"><button type="button" aria-pressed={view !== "interactiva"} onClick={() => setView("informativa")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista informativa</button><button type="button" aria-pressed={view === "interactiva"} onClick={() => setView("interactiva")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista interactiva</button></div>
+    {!!areas.length && <><div className="flex flex-wrap gap-2" role="group" aria-label="Vista de prácticas diarias">{(plan.subplans?.length ?? 0) > 0 && <button type="button" aria-pressed={view === "blueprint"} onClick={() => setView("blueprint")} className="rounded-lg border border-accent/50 bg-accent/15 px-3 py-2 text-sm font-medium text-accent-text hover:bg-accent/25">Mapa de Proyectos (Blueprint 2D)</button>}<button type="button" aria-pressed={view !== "interactiva" && view !== "blueprint"} onClick={() => setView("informativa")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista informativa</button><button type="button" aria-pressed={view === "interactiva"} onClick={() => setView("interactiva")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista interactiva</button></div>
       <nav className="flex flex-wrap gap-2" aria-label="Áreas de práctica">{areas.map((a) => <button key={a.areaId} type="button" aria-pressed={area?.areaId === a.areaId} onClick={() => { setSelected(a.areaId); setKataPage(0); }} className="rounded-xl border border-line px-4 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">{a.label}</button>)}</nav>
       {area && <><AreaPracticeBlock planId={plan.id} area={area} mark={practice.mark} showDates={false} />
       <section className="rounded-2xl border border-line bg-card p-4" aria-label={`Proyectos de ${area.label}`} data-testid="daily-informative-projects">
