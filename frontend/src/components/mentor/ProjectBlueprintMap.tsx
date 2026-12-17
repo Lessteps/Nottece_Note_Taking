@@ -56,7 +56,6 @@ import {
   buildProjectNodeVerifyPrompt,
   computeFocusedNodeIds,
   computeIsolatedChainIds,
-  type ProjectEdgeKind,
   type ProjectGraphEdge,
   type ProjectGraphNode,
   type ProjectNodeKind,
@@ -100,14 +99,23 @@ const CARD_W = 282;
 const CARD_H = 108;
 const CARD_GAP = 24;
 const BUS_GAP = 42;
-const BRANCH_GAP = 44;
-const STAGE_GAP = 172;
+const BRANCH_GAP = 64;
+const STAGE_GAP = 220;
 const TOP_BRIDGE_Y = 34;
 const STACK_TOP_Y = 86;
 const PAD_X = 56;
-const PAD_BOTTOM = 190;
+const PAD_BOTTOM = 220;
 const MIN_ZOOM = 0.18;
 const MAX_ZOOM = 2.0;
+
+const ACTIVE_WIRE_PALETTE = [
+  "#38bdf8", // sky
+  "#a78bfa", // violet
+  "#34d399", // emerald
+  "#fbbf24", // amber
+  "#f472b6", // pink
+  "#22d3ee", // cyan
+] as const;
 
 function kindLabel(kind: ProjectNodeKind): string {
   switch (kind) {
@@ -123,22 +131,6 @@ function kindLabel(kind: ProjectNodeKind): string {
       return "Hito Final";
     default:
       return "Entregable";
-  }
-}
-
-function crossEdgeColor(kind: ProjectEdgeKind, active: boolean): string {
-  if (!active) return "rgba(148,163,184,0.14)";
-  switch (kind) {
-    case "contract":
-      return "#38bdf8";
-    case "integration":
-      return "#22d3ee";
-    case "decision_yes":
-      return "#34d399";
-    case "decision_no":
-      return "#f59e0b";
-    default:
-      return "#818cf8";
   }
 }
 
@@ -519,31 +511,6 @@ export function ProjectBlueprintMap({
     return () => el.removeEventListener("wheel", onWheel);
   }, [applyZoom, commitCamera]);
 
-  // Keyboard shortcuts (Esc to close modal, + / - / 0 for zoom) when not typing inside form fields
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && detailOpen) {
-        e.preventDefault();
-        setDetailOpen(false);
-        return;
-      }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.key === "+" || e.key === "=") {
-        e.preventDefault();
-        applyZoom(cameraRef.current.zoom * 1.14);
-      } else if (e.key === "-") {
-        e.preventDefault();
-        applyZoom(cameraRef.current.zoom / 1.14);
-      } else if (e.key === "0") {
-        e.preventDefault();
-        applyZoom(0.84);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [applyZoom, detailOpen]);
-
   const isolated = useMemo(
     () => (selectedNode ? computeIsolatedChainIds(graph, selectedNode.id) : { nodeIds: new Set<string>(), edgeIds: new Set<string>() }),
     [graph, selectedNode],
@@ -622,6 +589,34 @@ export function ProjectBlueprintMap({
     },
     [layout.width, layout.height, commitCamera],
   );
+
+  // Keyboard shortcuts (Esc to close modal, Space to center map, + / - / 0 for zoom)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && detailOpen) {
+        e.preventDefault();
+        setDetailOpen(false);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.code === "Space" || e.key === " ") && !detailOpen) {
+        e.preventDefault();
+        handleFitAll(true);
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        applyZoom(cameraRef.current.zoom * 1.14);
+      } else if (e.key === "-") {
+        e.preventDefault();
+        applyZoom(cameraRef.current.zoom / 1.14);
+      } else if (e.key === "0") {
+        e.preventDefault();
+        handleFitAll(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [applyZoom, detailOpen, handleFitAll]);
 
   const handleSelectArea = (areaId: string) => {
     setIsolateChain(false);
@@ -781,9 +776,117 @@ export function ProjectBlueprintMap({
     : 0;
   const totalDeliverables = selectedNode?.deliverables.length ?? 0;
 
+  // Compute strictly separated, non-overlapping orthogonal tracks for all visible relation edges
+  const routedVisibleEdges = useMemo(() => {
+    const visible = crossEdges
+      .map((edge) => {
+        const src = layout.cardBoxes.get(edge.from);
+        const dst = layout.cardBoxes.get(edge.to);
+        if (!src || !dst) return null;
+
+        const inSelectedChain = isolated.edgeIds.has(edge.id);
+        const directlyTouchesSelected =
+          selectedNode?.id === edge.from || selectedNode?.id === edge.to;
+        const endpointsFocused = focusedIds.has(edge.from) && focusedIds.has(edge.to);
+
+        if (!showAllCrossLinks && !directlyTouchesSelected && !(isolateChain && inSelectedChain)) {
+          return null;
+        }
+
+        const isActive = isolateChain ? inSelectedChain : directlyTouchesSelected;
+        const isSoftVisible =
+          (showAllCrossLinks && endpointsFocused && !isolateChain) ||
+          (inSelectedChain && !isolateChain && showAllCrossLinks);
+
+        if (!isActive && !isSoftVisible) return null;
+        return { edge, src, dst, isActive, directlyTouchesSelected };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    // Unique track counters so NO two wires ever share the same vertical or horizontal track!
+    const sameStageCounters = new Map<number, number>();
+    const outStageCounters = new Map<number, number>();
+    const inStageCounters = new Map<number, number>();
+    let highwayLane = 0;
+    let activeColorIdx = 0;
+
+    return visible.map((item) => {
+      const { edge, src, dst, isActive, directlyTouchesSelected } = item;
+      const outYOff = edgePortOffsets.outOffset.get(edge.id) ?? 0;
+      const inYOff = edgePortOffsets.inOffset.get(edge.id) ?? 0;
+
+      const sx = src.box.x + src.box.w;
+      const sy = src.box.y + src.box.h / 2 + outYOff;
+      const tx = dst.box.x;
+      const ty = dst.box.y + dst.box.h / 2 + inYOff;
+
+      let d: string;
+      let labelX: number | null = null;
+      let labelY: number | null = null;
+      let labelAlign: "middle" | "start" = "middle";
+
+      if (dst.stageIdx === src.stageIdx) {
+        // Same-stage relation: private right-gutter bracket track
+        const sameIdx = sameStageCounters.get(src.stageIdx) ?? 0;
+        sameStageCounters.set(src.stageIdx, sameIdx + 1);
+        const rx = sx + 22 + sameIdx * 20;
+        d = `M ${sx} ${sy} L ${rx} ${sy} L ${rx} ${ty} L ${dst.box.x + dst.box.w + 5} ${ty}`;
+        labelX = rx + 8;
+        labelY = (sy + ty) / 2;
+        labelAlign = "start";
+      } else {
+        // Cross-stage relation: private vertical drop track + private horizontal highway lane + private entry track
+        const outIdx = outStageCounters.get(src.stageIdx) ?? 0;
+        outStageCounters.set(src.stageIdx, outIdx + 1);
+
+        const inIdx = inStageCounters.get(dst.stageIdx) ?? 0;
+        inStageCounters.set(dst.stageIdx, inIdx + 1);
+
+        const lane = highwayLane++;
+        const busY = layout.maxStackBottom + 40 + lane * 28;
+        // Start cross-stage drops after any same-stage brackets so they never overlap
+        const outX = sx + 32 + outIdx * 16;
+        // Keep incoming tracks cleanly inside the 64px branch gutter, separated from the grey stage bus
+        const inX = tx - 14 - Math.min(inIdx, 4) * 10;
+
+        d = `M ${sx} ${sy} L ${outX} ${sy} L ${outX} ${busY} L ${inX} ${busY} L ${inX} ${ty} L ${tx - 5} ${ty}`;
+        const segWidth = Math.abs(inX - outX);
+        const rawCenter = (outX + inX) / 2;
+        const stagger = ((lane % 3) - 1) * Math.min(110, segWidth * 0.24);
+        labelX = Math.max(Math.min(outX, inX) + 78, Math.min(Math.max(outX, inX) - 78, rawCenter + stagger));
+        labelY = busY;
+        labelAlign = "middle";
+      }
+
+      const stroke = !isActive
+        ? "rgba(148,163,184,0.16)"
+        : edge.kind === "decision_yes"
+          ? "#34d399"
+          : edge.kind === "decision_no"
+            ? "#f59e0b"
+            : ACTIVE_WIRE_PALETTE[activeColorIdx++ % ACTIVE_WIRE_PALETTE.length]!;
+
+      return {
+        edge,
+        d,
+        stroke,
+        isActive,
+        directlyTouchesSelected,
+        labelX,
+        labelY,
+        labelAlign,
+      };
+    });
+  }, [crossEdges, layout.cardBoxes, layout.maxStackBottom, isolated.edgeIds, selectedNode, focusedIds, showAllCrossLinks, isolateChain, edgePortOffsets]);
+
+  const dynamicSvgHeight = Math.max(
+    layout.height,
+    layout.maxStackBottom + 80 + routedVisibleEdges.length * 28,
+  );
+
   return (
     <section
-      className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-bg"
+      className="relative flex h-[calc(100vh-116px)] min-h-[560px] w-full flex-1 flex-col overflow-hidden bg-bg"
       data-testid="project-blueprint-map"
     >
       {/* Collapsible & Organized Top Navbar */}
@@ -1106,7 +1209,7 @@ export function ProjectBlueprintMap({
       )}
 
       {/* Full-Width Infinite Pan/Zoom Diagram Viewport (ZERO scrollbars!) */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-[480px] flex-1 overflow-hidden">
         <div
           ref={viewportRef}
           data-testid="project-blueprint-canvas"
@@ -1141,14 +1244,29 @@ export function ProjectBlueprintMap({
             setPanning(false);
           }}
           className={cn(
-            "relative min-h-0 flex-1 overflow-hidden bg-[#0b0d12] select-none",
+            "relative min-h-[480px] flex-1 overflow-hidden bg-[#0b0d12] select-none",
             panning ? "cursor-grabbing" : "cursor-grab",
           )}
         >
+          {/* Floating Center / Spacebar Shortcut Pill */}
+          <button
+            type="button"
+            data-testid="project-map-center-btn"
+            onClick={() => handleFitAll(true)}
+            title="Centrar y encuadrar todo el mapa (Atajo: Espacio)"
+            className="absolute bottom-4 right-4 z-20 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 py-1.5 text-[11.5px] font-medium text-text shadow-lg backdrop-blur hover:border-accent hover:bg-panel"
+          >
+            <Maximize2 size={12} className="text-accent-text" />
+            <span>Centrar</span>
+            <kbd className="rounded border border-line-strong bg-card px-1.5 py-0.5 font-mono text-[10px] text-dim">
+              Espacio
+            </kbd>
+          </button>
+
           <div
             style={{
               width: layout.width,
-              height: layout.height,
+              height: dynamicSvgHeight,
               transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
               transformOrigin: "0 0",
               position: "absolute",
@@ -1158,10 +1276,10 @@ export function ProjectBlueprintMap({
             }}
             className={animateCamera ? "transition-transform duration-200 ease-out" : undefined}
           >
-              {/* Layer 1: Structural Stage Buses + Collision-Free Cross-Stage Contract Wires */}
+              {/* Layer 1: Structural Stage Buses + Strictly Separated Non-Overlapping Relation Wires */}
               <svg
                 width={layout.width}
-                height={layout.height}
+                height={dynamicSvgHeight}
                 className="pointer-events-none absolute inset-0 overflow-visible"
               >
                 <defs>
@@ -1251,70 +1369,8 @@ export function ProjectBlueprintMap({
                   );
                 })}
 
-                {/* B) Collision-Free Cross-Stage Contract & API Wires */}
-                {crossEdges.map((edge, eIdx) => {
-                  const src = layout.cardBoxes.get(edge.from);
-                  const dst = layout.cardBoxes.get(edge.to);
-                  if (!src || !dst) return null;
-
-                  const inSelectedChain = isolated.edgeIds.has(edge.id);
-                  const directlyTouchesSelected =
-                    selectedNode?.id === edge.from || selectedNode?.id === edge.to;
-                  const endpointsFocused = focusedIds.has(edge.from) && focusedIds.has(edge.to);
-
-                  if (!showAllCrossLinks && !directlyTouchesSelected && !(isolateChain && inSelectedChain)) {
-                    return null;
-                  }
-
-                  const isActive = isolateChain
-                    ? inSelectedChain
-                    : directlyTouchesSelected;
-                  const isSoftVisible =
-                    (showAllCrossLinks && endpointsFocused && !isolateChain) ||
-                    (inSelectedChain && !isolateChain && showAllCrossLinks);
-
-                  if (!isActive && !isSoftVisible) return null;
-
-                  const outYOff = edgePortOffsets.outOffset.get(edge.id) ?? 0;
-                  const inYOff = edgePortOffsets.inOffset.get(edge.id) ?? 0;
-
-                  const sx = src.box.x + src.box.w;
-                  const sy = src.box.y + src.box.h / 2 + outYOff;
-                  const tx = dst.box.x;
-                  const ty = dst.box.y + dst.box.h / 2 + inYOff;
-
-                  let d: string;
-                  let labelX: number | null = null;
-                  let labelY: number | null = null;
-                  let labelAlign: "middle" | "start" = "middle";
-
-                  if (dst.stageIdx === src.stageIdx) {
-                    // Same-stage vertical link: clean right-side C-bracket inside the wide 172px stage gutter
-                    const rx = sx + 26 + (eIdx % 4) * 14;
-                    d = `M ${sx} ${sy} L ${rx} ${sy} L ${rx} ${ty} L ${dst.box.x + dst.box.w + 5} ${ty}`;
-                    labelX = rx + 8;
-                    labelY = (sy + ty) / 2;
-                    labelAlign = "start";
-                  } else {
-                    // Cross-stage link: drop cleanly into the dedicated bottom Architecture Bus Highway
-                    // so wires & contract pills NEVER cross or overlap any card or hub!
-                    const laneIdx = eIdx % 6;
-                    const busY = layout.maxStackBottom + 32 + laneIdx * 24;
-                    const outX = sx + 20 + (eIdx % 5) * 14;
-                    const inX = tx - 16 - (eIdx % 3) * 8;
-                    d = `M ${sx} ${sy} L ${outX} ${sy} L ${outX} ${busY} L ${inX} ${busY} L ${inX} ${ty} L ${tx - 5} ${ty}`;
-                    const segWidth = Math.abs(inX - outX);
-                    const rawCenter = (outX + inX) / 2;
-                    // Stagger pills slightly horizontally so adjacent lanes never stack labels vertically
-                    const stagger = ((eIdx % 3) - 1) * Math.min(90, segWidth * 0.22);
-                    labelX = Math.max(Math.min(outX, inX) + 74, Math.min(Math.max(outX, inX) - 74, rawCenter + stagger));
-                    labelY = busY;
-                    labelAlign = "middle";
-                  }
-
-                  const stroke = isActive
-                    ? crossEdgeColor(edge.kind, true)
-                    : "rgba(56,189,248,0.16)";
+                {/* B) Strictly Separated Non-Overlapping Relation Wires (with bridge halos) */}
+                {routedVisibleEdges.map(({ edge, d, stroke, isActive, directlyTouchesSelected, labelX, labelY, labelAlign }) => {
                   const markerId = !isActive
                     ? "url(#sdd-arrow-dim)"
                     : edge.kind === "decision_yes"
@@ -1328,6 +1384,16 @@ export function ProjectBlueprintMap({
 
                   return (
                     <g key={edge.id} data-testid={`cross-edge-${edge.id}`}>
+                      {/* Dark halo under active wire creates clean visual separation at crossings */}
+                      {isActive && (
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke="#0b0d12"
+                          strokeWidth={5.5}
+                          strokeLinejoin="round"
+                        />
+                      )}
                       <path
                         d={d}
                         fill="none"
@@ -1347,13 +1413,13 @@ export function ProjectBlueprintMap({
                             rx={10}
                             fill="#090d16"
                             stroke={stroke}
-                            strokeWidth={1.1}
+                            strokeWidth={1.2}
                           />
                           <text
                             x={labelAlign === "start" ? pillW / 2 : 0}
                             textAnchor="middle"
                             dominantBaseline="central"
-                            fill="#e0f2fe"
+                            fill="#f1f5f9"
                             fontSize={10}
                             fontFamily="monospace"
                           >
