@@ -82,14 +82,20 @@ function computeInitialStepIndex(atom: AtomicUnit, reviewMode = false): number {
 export function AtomicLessonView({
   atom,
   reviewMode = false,
+  penalty = null,
   onBack,
   onProgressChanged,
+  onAbandonFailed,
+  onMasteredPass,
   onNextAtom,
 }: {
   atom: AtomicUnit;
   reviewMode?: boolean;
+  penalty?: { failedCount: number; requiredPasses: number; passesCompleted: number } | null;
   onBack: () => void;
   onProgressChanged: () => void;
+  onAbandonFailed?: (atomFolder: string) => void;
+  onMasteredPass?: (atomFolder: string) => void;
   onNextAtom?: () => void;
 }) {
   const toast = useApp((s) => s.toast);
@@ -121,6 +127,8 @@ export function AtomicLessonView({
     for (const ex of atom.exercises) map[ex.noteId] = ex.mastered;
     return map;
   });
+  const sessionFailedRef = useRef(false);
+  const passReportedRef = useRef(false);
   const startedAt = useRef<number>(Date.now());
   const editorAnchorRef = useRef<HTMLDivElement>(null);
   const lessonScrollRef = useRef<HTMLDivElement>(null);
@@ -299,6 +307,8 @@ export function AtomicLessonView({
             setLocalMastered((prev) => ({ ...prev, [activeExNoteId]: true }));
             // Defer heavy vault scan until idle so scrolling the grade card stays 60fps smooth
             window.setTimeout(() => onProgressChanged(), 450);
+          } else {
+            sessionFailedRef.current = true;
           }
         })
         .catch(() => {
@@ -342,6 +352,8 @@ export function AtomicLessonView({
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
           window.setTimeout(() => onProgressChanged(), 450);
+        } else {
+          sessionFailedRef.current = true;
         }
       } else {
         setWaiting(res);
@@ -383,6 +395,8 @@ export function AtomicLessonView({
         if (res.result.score >= ATOMIC_MASTERY_SCORE) {
           setLocalMastered((prev) => ({ ...prev, [activeExMeta.noteId]: true }));
           window.setTimeout(() => onProgressChanged(), 450);
+        } else {
+          sessionFailedRef.current = true;
         }
       }
     } catch (e) {
@@ -426,6 +440,26 @@ export function AtomicLessonView({
   const currentExerciseMastered = activeExMeta ? Boolean(localMastered[activeExMeta.noteId]) : true;
   const allExercisesMastered =
     atom.exercises.length > 0 && atom.exercises.every((ex) => Boolean(localMastered[ex.noteId]));
+
+  useEffect(() => {
+    if (allExercisesMastered && !passReportedRef.current) {
+      passReportedRef.current = true;
+      onMasteredPass?.(atom.folder);
+    }
+  }, [allExercisesMastered, atom.folder, onMasteredPass]);
+
+  const handleBackClick = () => {
+    const isRegularAtom = !atom.isRemediation && !atom.isMasteryChallenge && !reviewMode;
+    if (
+      isRegularAtom &&
+      atom.gate !== "mastered" &&
+      !allExercisesMastered &&
+      (sessionFailedRef.current || stepIdx >= 2)
+    ) {
+      onAbandonFailed?.(atom.folder);
+    }
+    onBack();
+  };
   const isLastStep = stepIdx === steps.length - 1;
   const progressPct = Math.round(((stepIdx + 1) / Math.max(1, steps.length)) * 100);
 
@@ -460,7 +494,7 @@ export function AtomicLessonView({
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBackClick}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-dim hover:bg-hover hover:text-text"
           >
             <ArrowLeft size={14} aria-hidden /> Atomic Path
@@ -564,6 +598,20 @@ export function AtomicLessonView({
         className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6"
       >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+          {penalty && (
+            <div
+              data-testid="atomic-lesson-penalty-banner"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/50 bg-danger/10 px-4 py-2.5 text-[12.5px] text-danger"
+            >
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <AlertTriangle size={15} aria-hidden />
+                Red Penalty Active · Streak at risk ({penalty.passesCompleted}/{penalty.requiredPasses} recovery passes)
+              </span>
+              <span className="font-mono text-[11px] opacity-90">
+                Master all exercises ({penalty.requiredPasses}×) or finish Error Practice N.1 to clear
+              </span>
+            </div>
+          )}
           {/* STEP 1: MICRO-CONCEPT */}
           {currentStep.kind === "concept" && (
             <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6 shadow-sm" data-testid="atomic-step-concept">

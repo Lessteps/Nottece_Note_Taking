@@ -1,10 +1,19 @@
 /**
  * Pure deterministic Gamification Engine for Atomic Learning (System A).
- * Derives Daily Streak, Streak Freezes, XP, Levels, Weekly Challenge, and Achievements
- * directly from recorded attempts and scanned Atomic units — zero extra database needed.
+ * - Daily Streak + Mon–Sun weekly calendar strip
+ * - 1 Streak Freeze earned every 5 days of streak (max 2, or 3 at Level 3+)
+ * - Progressive XP level curve (scales in difficulty each level)
+ * - Level Perks (concrete benefits unlocked at Levels 2, 3, 5, 7, 10)
+ * - Deterministic Achievements
  */
 
-import type { AtomicAreaTrack, AtomicGamificationStats, AtomicAchievement } from "./atomicTypes";
+import type {
+  AtomicAchievement,
+  AtomicAreaTrack,
+  AtomicGamificationStats,
+  AtomicLevelPerk,
+  AtomicWeekDayStatus,
+} from "./atomicTypes";
 
 export interface GamificationAttemptSample {
   at: string; // ISO datetime
@@ -15,7 +24,37 @@ export interface GamificationAttemptSample {
 
 const DAILY_GOAL_XP = 50;
 const WEEKLY_GOAL_XP = 300;
-const XP_PER_LEVEL = 150;
+const FREEZE_STREAK_STEP = 5;
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+/** Progressive XP required to advance from `level` to `level + 1` (Lv1: 100, Lv2: 175, Lv3: 300, Lv4: 475...). */
+export function xpRequiredForLevel(level: number): number {
+  const n = Math.max(1, Math.trunc(level)) - 1;
+  return 100 + n * 50 + n * n * 25;
+}
+
+export function computeLevelFromXp(totalXp: number): {
+  level: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  levelPct: number;
+} {
+  let level = 1;
+  let remaining = Math.max(0, Math.floor(totalXp));
+  while (true) {
+    const req = xpRequiredForLevel(level);
+    if (remaining < req) {
+      return {
+        level,
+        xpIntoLevel: remaining,
+        xpForNextLevel: req,
+        levelPct: Math.min(100, Math.round((remaining / req) * 100)),
+      };
+    }
+    remaining -= req;
+    level += 1;
+  }
+}
 
 function toLocalDayKey(iso: string): string | null {
   if (!iso || typeof iso !== "string") return null;
@@ -31,6 +70,25 @@ function addDaysUtc(dayKey: string, delta: number): string {
 
 export function todayLocalDayKey(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/** Build the Monday -> Sunday calendar week containing `todayKey`. */
+function buildCurrentWeekDays(todayKey: string, activeDays: ReadonlySet<string>): AtomicWeekDayStatus[] {
+  const [y, m, d] = todayKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, (m ?? 1) - 1, d ?? 1));
+  // JS getUTCDay(): Sun=0, Mon=1..Sat=6 -> convert to Mon=0..Sun=6
+  const monOffset = (dt.getUTCDay() + 6) % 7;
+  const mondayKey = addDaysUtc(todayKey, -monOffset);
+  return WEEKDAY_LABELS.map((label, idx) => {
+    const dayKey = addDaysUtc(mondayKey, idx);
+    return {
+      dayKey,
+      label,
+      active: activeDays.has(dayKey),
+      isToday: dayKey === todayKey,
+      isPast: dayKey < todayKey,
+    };
+  });
 }
 
 export function computeAtomicGamification(
@@ -58,11 +116,8 @@ export function computeAtomicGamification(
     if (day >= weekStartKey && day <= todayKey) weeklyXp += earned;
   }
 
-  // Count weekly active days (last 7 days including today)
-  let weeklyActiveDays = 0;
-  for (let offset = 0; offset < 7; offset += 1) {
-    if (activeDays.has(addDaysUtc(todayKey, -offset))) weeklyActiveDays += 1;
-  }
+  const weekDays = buildCurrentWeekDays(todayKey, activeDays);
+  const weeklyActiveDays = weekDays.filter((d) => d.active).length;
 
   // Compute daily streak (if not active today yet, streak still alive if active yesterday)
   const activeToday = activeDays.has(todayKey);
@@ -72,7 +127,6 @@ export function computeAtomicGamification(
     streakDays += 1;
     cursor = addDaysUtc(cursor, -1);
   }
-  const streakFreezes = Math.min(2, Math.floor(streakDays / 7));
 
   // Aggregate structural XP from mastered exercises, atoms, purple mastery, remediations, capstones
   let masteredExercises = 0;
@@ -95,7 +149,7 @@ export function computeAtomicGamification(
     }
   }
 
-  const totalXp =
+  const baseTotalXp =
     masteredExercises * 25 +
     noHintPerfectCount * 10 +
     masteredAtoms * 50 +
@@ -103,11 +157,48 @@ export function computeAtomicGamification(
     masteredRemediations * 40 +
     masteredPhases * 150;
 
-  const level = Math.floor(totalXp / XP_PER_LEVEL) + 1;
-  const xpIntoLevel = totalXp % XP_PER_LEVEL;
-  const xpForNextLevel = XP_PER_LEVEL;
-  const levelPct = Math.round((xpIntoLevel / xpForNextLevel) * 100);
+  // Compute level on progressive curve; Level 5+ unlocks a 1.15x XP multiplier
+  const prelim = computeLevelFromXp(baseTotalXp);
+  const totalXp = prelim.level >= 5 ? Math.round(baseTotalXp * 1.15) : baseTotalXp;
+  const { level, xpIntoLevel, xpForNextLevel, levelPct } = computeLevelFromXp(totalXp);
+
+  // Freezes: 1 earned every 5 days of streak; max 2 (increases to 3 at Level 3+)
+  const maxFreezes = level >= 3 ? 3 : 2;
+  const streakFreezes = Math.min(maxFreezes, Math.floor(streakDays / FREEZE_STREAK_STEP));
   const dailyGoalPct = Math.min(100, Math.round((dailyXp / DAILY_GOAL_XP) * 100));
+
+  const perks: AtomicLevelPerk[] = [
+    {
+      level: 2,
+      title: "Quick Hint Shield",
+      description: "Your first hint on any exercise carries zero XP penalty.",
+      unlocked: level >= 2,
+    },
+    {
+      level: 3,
+      title: "Extra Freeze Slot",
+      description: "Increases max Streak Freezes from 2 to 3.",
+      unlocked: level >= 3,
+    },
+    {
+      level: 5,
+      title: "1.15× XP Multiplier",
+      description: "Earn +15% bonus XP across all mastered exercises & Purple Mastery.",
+      unlocked: level >= 5,
+    },
+    {
+      level: 7,
+      title: "Penalty Recovery Boost",
+      description: "Reduces failed-lesson penalty recovery from 2× to 1 extra drill.",
+      unlocked: level >= 7,
+    },
+    {
+      level: 10,
+      title: "Master Architect Emblem",
+      description: "Displays a verified Master emblem on your GitHub Portfolio.",
+      unlocked: level >= 10,
+    },
+  ];
 
   const achievements: AtomicAchievement[] = [
     {
@@ -125,11 +216,11 @@ export function computeAtomicGamification(
       progress: `${Math.min(3, streakDays)}/3d`,
     },
     {
-      id: "streak-7",
-      title: "7-Day Unstoppable",
-      description: "Keep a 7-day streak (earns 1 Streak Freeze).",
-      unlocked: streakDays >= 7,
-      progress: `${Math.min(7, streakDays)}/7d`,
+      id: "streak-5",
+      title: "5-Day Freeze Earner",
+      description: "Keep a 5-day streak (earns 1 Streak Freeze).",
+      unlocked: streakDays >= 5,
+      progress: `${Math.min(5, streakDays)}/5d`,
     },
     {
       id: "error-hunter",
@@ -141,7 +232,7 @@ export function computeAtomicGamification(
     {
       id: "purple-legend",
       title: "Purple Mastery",
-      description: "Complete 1 Atom at Purple Mastery level.",
+      description: "Complete 1 Atom at Extensive Review (Purple) level.",
       unlocked: purpleMasteredAtoms >= 1,
       progress: `${Math.min(1, purpleMasteredAtoms)}/1`,
     },
@@ -164,6 +255,7 @@ export function computeAtomicGamification(
   return {
     streakDays,
     streakFreezes,
+    maxFreezes,
     activeToday,
     dailyXp,
     dailyGoalXp: DAILY_GOAL_XP,
@@ -171,6 +263,7 @@ export function computeAtomicGamification(
     weeklyActiveDays,
     weeklyXp,
     weeklyGoalXp: WEEKLY_GOAL_XP,
+    weekDays,
     totalXp,
     level,
     xpIntoLevel,
@@ -179,6 +272,7 @@ export function computeAtomicGamification(
     masteredAtoms,
     purpleMasteredAtoms,
     masteredRemediations,
+    perks,
     achievements,
   };
 }

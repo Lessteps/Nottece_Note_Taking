@@ -12,7 +12,7 @@
  * - Zero-count filter pills (like Completed 0) are hidden automatically.
  */
 
-import { Check, CheckCircle2, Flame, Lock, Snowflake, Star } from "lucide-react";
+import { AlertTriangle, Award, Check, CheckCircle2, Flame, Lock, Snowflake, Sparkles, Star } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
@@ -39,6 +39,34 @@ import { AtomicLessonView } from "../practice/AtomicLessonView";
 import { AddAtomicTopicDialog, type AddAtomicTab } from "./AddAtomicTopicDialog";
 
 type TopicFilter = "all" | "mastered" | "in_progress" | "ungenerated" | "locked";
+
+interface AtomicPenaltyRecord {
+  failedCount: number;
+  requiredPasses: number;
+  passesCompleted: number;
+  at: string;
+}
+
+const PENALTIES_STORAGE_KEY = "nv.atomic.penalties";
+
+function loadPenalties(): Record<string, AtomicPenaltyRecord> {
+  try {
+    const raw = localStorage.getItem(PENALTIES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, AtomicPenaltyRecord>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePenalties(next: Record<string, AtomicPenaltyRecord>): void {
+  try {
+    localStorage.setItem(PENALTIES_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function topicStatus(t: PhaseTopicItem): Exclude<TopicFilter, "all"> {
   if (!t.generatedAtom) return "ungenerated";
@@ -111,6 +139,102 @@ export function AtomicMentorHome({
   const [remBusy, setRemBusy] = useState(false);
   const [remError, setRemError] = useState("");
   const [gamificationOpen, setGamificationOpen] = useState(false);
+  const [streakHoverOpen, setStreakHoverOpen] = useState(false);
+  const streakHoverTimerRef = useRef<number | null>(null);
+  const [penalties, setPenalties] = useState<Record<string, AtomicPenaltyRecord>>(() => loadPenalties());
+
+  const openStreakHover = () => {
+    if (streakHoverTimerRef.current) {
+      window.clearTimeout(streakHoverTimerRef.current);
+      streakHoverTimerRef.current = null;
+    }
+    setStreakHoverOpen(true);
+  };
+
+  const scheduleCloseStreakHover = () => {
+    if (streakHoverTimerRef.current) window.clearTimeout(streakHoverTimerRef.current);
+    streakHoverTimerRef.current = window.setTimeout(() => {
+      setStreakHoverOpen(false);
+      streakHoverTimerRef.current = null;
+    }, 180);
+  };
+
+  const applyRedPenalty = useCallback(
+    (atomFolder: string) => {
+      setPenalties((prev) => {
+        const cur = prev[atomFolder];
+        const lv = data?.gamification?.level ?? 1;
+        // Lv 7+ perk (Penalty Recovery Boost) reduces recovery from 2 passes to 1 pass
+        const requiredPasses = lv >= 7 ? 1 : 2;
+        const next: Record<string, AtomicPenaltyRecord> = {
+          ...prev,
+          [atomFolder]: {
+            failedCount: (cur?.failedCount ?? 0) + 1,
+            requiredPasses,
+            passesCompleted: 0,
+            at: new Date().toISOString(),
+          },
+        };
+        savePenalties(next);
+        return next;
+      });
+      toast(
+        "error",
+        "Lesson left unfinished — Red Penalty active! Your streak is at risk until you complete 2× mastery or Error Practice N.1.",
+      );
+    },
+    [data?.gamification?.level, toast],
+  );
+
+  const recordMasteryPassForPenalty = useCallback(
+    (atomFolder: string) => {
+      setPenalties((prev) => {
+        const cur = prev[atomFolder];
+        if (!cur) return prev;
+        const nextPasses = cur.passesCompleted + 1;
+        const next = { ...prev };
+        if (nextPasses >= cur.requiredPasses) {
+          delete next[atomFolder];
+          toast("info", "Red Penalty cleared! Your streak is safe again.");
+        } else {
+          next[atomFolder] = { ...cur, passesCompleted: nextPasses };
+          toast(
+            "info",
+            `Recovery pass ${nextPasses}/${cur.requiredPasses} complete — finish ${cur.requiredPasses - nextPasses} more pass or Error Practice N.1 to clear Red Penalty.`,
+          );
+        }
+        savePenalties(next);
+        return next;
+      });
+    },
+    [toast],
+  );
+
+  // Auto-clear any Red Penalty whose N.1 remediation sub-path has been mastered
+  useEffect(() => {
+    if (!data?.areas?.length) return;
+    setPenalties((prev) => {
+      const keys = Object.keys(prev);
+      if (keys.length === 0) return prev;
+      let changed = false;
+      const next = { ...prev };
+      for (const area of data.areas) {
+        for (const phase of area.phases) {
+          for (const atom of phase.atoms) {
+            if (!next[atom.folder]) continue;
+            const rems = atom.remediations ?? [];
+            const allRemMastered = rems.length > 0 && rems.every((r) => r.gate === "mastered");
+            if (allRemMastered || atom.purpleMastered) {
+              delete next[atom.folder];
+              changed = true;
+            }
+          }
+        }
+      }
+      if (changed) savePenalties(next);
+      return changed ? next : prev;
+    });
+  }, [data]);
   const [masteryPopoverKey, setMasteryPopoverKey] = useState<string | null>(null);
   const [masteryPasteJson, setMasteryPasteJson] = useState("");
   const [masteryBusy, setMasteryBusy] = useState(false);
@@ -506,11 +630,14 @@ export function AtomicMentorHome({
       <AtomicLessonView
         atom={activeAtom}
         reviewMode={activeReviewMode}
+        penalty={penalties[activeAtom.folder] ?? null}
         onBack={() => {
           setActiveAtomFolder(null);
           setActiveReviewMode(false);
           void reload();
         }}
+        onAbandonFailed={applyRedPenalty}
+        onMasteredPass={recordMasteryPassForPenalty}
         onProgressChanged={() => {
           void reload();
           if (autoSyncGithub) {
@@ -579,28 +706,274 @@ export function AtomicMentorHome({
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {/* Always-visible Duolingo-style streak, XP/Level, and daily goal indicators */}
-              {data?.gamification && (
-                <button
-                  type="button"
-                  data-testid="atomic-top-gamification-bar"
-                  onClick={() => setGamificationOpen((v) => !v)}
-                  title="Click to open Progress, Streaks & Achievements panel"
-                  className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-line-strong bg-panel/90 px-2.5 py-1 font-mono text-[11.5px] font-bold transition-colors hover:border-accent hover:bg-hover"
-                >
-                  <span className={data.gamification.activeToday ? "text-warn" : "text-dim"}>
-                    🔥 {data.gamification.streakDays}d
-                  </span>
-                  <span className="text-line-strong">·</span>
-                  <span className="text-accent-text">
-                    ⚡ Lv {data.gamification.level} ({data.gamification.totalXp} XP)
-                  </span>
-                  <span className="text-line-strong">·</span>
-                  <span className={data.gamification.dailyGoalPct >= 100 ? "text-mint" : "text-dim"}>
-                    🎯 {data.gamification.dailyXp}/{data.gamification.dailyGoalXp}
-                  </span>
-                </button>
-              )}
+              {/* Top Hover Streak & Progress Trigger -> Floating Notion Editorial Popover */}
+              {data?.gamification && (() => {
+                const g = data.gamification;
+                const activePenaltiesCount = Object.keys(penalties).length;
+                return (
+                  <div
+                    className="relative"
+                    onMouseEnter={openStreakHover}
+                    onMouseLeave={scheduleCloseStreakHover}
+                  >
+                    <button
+                      type="button"
+                      data-testid="atomic-top-gamification-bar"
+                      aria-expanded={streakHoverOpen}
+                      onClick={() => setStreakHoverOpen((v) => !v)}
+                      title="Hover to inspect weekly streak, freezes, XP & mastery"
+                      className={cn(
+                        "group relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-[11.5px] font-bold transition-all",
+                        activePenaltiesCount > 0
+                          ? "border-danger/60 bg-danger/10 text-danger"
+                          : streakHoverOpen
+                            ? "border-warn/60 bg-warn/10 text-warn shadow-sm"
+                            : "border-transparent bg-transparent text-dim opacity-75 hover:border-line-strong hover:bg-panel/90 hover:text-text hover:opacity-100",
+                      )}
+                    >
+                      <Flame
+                        size={15}
+                        className={cn(
+                          "transition-transform duration-150 group-hover:scale-110",
+                          activePenaltiesCount > 0
+                            ? "text-danger"
+                            : g.activeToday
+                              ? "text-warn"
+                              : "text-dim",
+                        )}
+                        aria-hidden
+                      />
+                      <span className="tabular-nums">{g.streakDays}d</span>
+                      <span className="text-line-strong opacity-60">·</span>
+                      <span className="text-accent-text tabular-nums">Lv {g.level}</span>
+                      {activePenaltiesCount > 0 && (
+                        <span
+                          className="ml-0.5 inline-block h-2 w-2 rounded-full bg-danger"
+                          title={`${activePenaltiesCount} lesson(s) in Red Penalty`}
+                        />
+                      )}
+                    </button>
+
+                    {streakHoverOpen && (
+                      <div
+                        data-testid="atomic-streak-hover-popover"
+                        className="absolute right-0 top-full z-50 mt-2 flex w-[364px] flex-col gap-3.5 rounded-xl border border-line-strong bg-card p-4 text-left text-text shadow-2xl"
+                      >
+                        {/* Popover Header */}
+                        <div className="flex items-start justify-between gap-2 border-b border-line pb-3">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[11px] font-semibold text-dim">Atomic Progress</span>
+                            <span className="text-[17px] font-semibold tracking-tight text-text tabular-nums">
+                              Level {g.level} · {g.totalXp} XP
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStreakHoverOpen(false);
+                              setGamificationOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-panel px-2.5 py-1 text-[11px] font-semibold text-dim transition-colors hover:bg-hover hover:text-text"
+                          >
+                            <Award size={12} aria-hidden />
+                            Perks & Badges
+                          </button>
+                        </div>
+
+                        {/* Active Red Penalty Banner */}
+                        {activePenaltiesCount > 0 && (
+                          <div
+                            data-testid="atomic-streak-penalty-alert"
+                            className="flex items-start gap-2 rounded-lg border border-danger/50 bg-danger/10 px-3 py-2 text-[11.5px] text-danger"
+                          >
+                            <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
+                            <div className="min-w-0">
+                              <p className="font-semibold">
+                                Streak at risk · {activePenaltiesCount} Red Penalty lesson{activePenaltiesCount === 1 ? "" : "s"}
+                              </p>
+                              <p className="text-[11px] opacity-90">
+                                Complete 2× mastery or finish Error Practice (N.1) to clear the penalty.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Mon -> Sun Weekly Streak Calendar Strip */}
+                        <div
+                          data-testid="atomic-weekly-strip"
+                          className="grid grid-cols-7 gap-1.5 rounded-lg border border-line bg-panel p-2.5"
+                        >
+                          {g.weekDays.map((d) => (
+                            <div key={d.dayKey} className="flex flex-col items-center gap-1">
+                              <span
+                                className={cn(
+                                  "text-[10.5px] font-semibold",
+                                  d.isToday ? "text-accent-text" : "text-dim",
+                                )}
+                              >
+                                {d.label}
+                              </span>
+                              <span
+                                title={`${d.label} (${d.dayKey}): ${d.active ? "Practiced" : d.isToday ? "Today — pending" : d.isPast ? "Missed" : "Upcoming"}`}
+                                className={cn(
+                                  "flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-bold transition-colors",
+                                  d.active
+                                    ? "border-warn/60 bg-warn/20 text-warn"
+                                    : d.isToday
+                                      ? "border-accent bg-accent-soft text-accent-text"
+                                      : d.isPast
+                                        ? "border-line bg-card/60 text-faint"
+                                        : "border-dashed border-line bg-transparent text-faint",
+                                )}
+                              >
+                                {d.active ? (
+                                  <Flame size={13} className="text-warn" aria-hidden />
+                                ) : d.isToday ? (
+                                  "•"
+                                ) : (
+                                  ""
+                                )}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Streak & Freezes Row */}
+                        <div className="grid grid-cols-2 items-stretch gap-2.5">
+                          <article className="flex flex-col justify-between gap-2 rounded-lg border border-line bg-panel p-3">
+                            <div className="flex items-center gap-1.5">
+                              <Flame size={14} className="shrink-0 text-warn" aria-hidden />
+                              <span className="text-[11.5px] font-semibold text-dim">Daily streak</span>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-1.5">
+                              <span className="text-[20px] font-semibold leading-none text-text tabular-nums">
+                                {g.streakDays}d
+                              </span>
+                              <span
+                                role="status"
+                                className={cn(
+                                  "inline-flex items-center rounded px-1.5 py-0.5 text-[10.5px] font-semibold",
+                                  activePenaltiesCount > 0
+                                    ? "bg-danger/15 text-danger"
+                                    : g.activeToday
+                                      ? "bg-warn/15 text-warn"
+                                      : "bg-card text-dim",
+                                )}
+                              >
+                                {activePenaltiesCount > 0 ? "At Risk" : g.activeToday ? "Active" : "Pending"}
+                              </span>
+                            </div>
+                          </article>
+
+                          <article className="flex flex-col justify-between gap-2 rounded-lg border border-line bg-panel p-3">
+                            <div className="flex items-center gap-1.5">
+                              <Snowflake size={14} className="shrink-0 text-sky-500" aria-hidden />
+                              <span className="text-[11.5px] font-semibold text-dim">Freezes</span>
+                            </div>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-[20px] font-semibold leading-none text-text tabular-nums">
+                                {g.streakFreezes}/{g.maxFreezes}
+                              </span>
+                              <span className="text-[10.5px] font-medium text-dim">1 per 5d streak</span>
+                            </div>
+                          </article>
+                        </div>
+
+                        {/* Daily Goal, Next Level & Weekly Card */}
+                        <article className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3.5">
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12.5px] font-semibold text-text">Daily goal</span>
+                              <span className="font-mono text-[12px] font-medium text-mint tabular-nums">
+                                {g.dailyXp} / {g.dailyGoalXp} XP
+                              </span>
+                            </div>
+                            <div
+                              className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
+                              role="progressbar"
+                              aria-valuenow={g.dailyGoalPct}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-label="Daily goal progress"
+                            >
+                              <div
+                                className="h-full rounded-full bg-mint transition-all duration-300"
+                                style={{ width: `${g.dailyGoalPct}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12.5px] font-semibold text-text">
+                                Next level (Lv {g.level + 1})
+                              </span>
+                              <span className="font-mono text-[12px] font-medium text-accent-text tabular-nums">
+                                {g.xpIntoLevel} / {g.xpForNextLevel} XP
+                              </span>
+                            </div>
+                            <div
+                              className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
+                              role="progressbar"
+                              aria-valuenow={g.levelPct}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-label="Next level progress"
+                            >
+                              <div
+                                className="h-full rounded-full bg-accent transition-all duration-300"
+                                style={{ width: `${g.levelPct}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                            <span className="text-[12px] text-dim tabular-nums">
+                              Weekly: {g.weeklyActiveDays}/7 days
+                            </span>
+                            <span className="font-mono text-[12px] font-medium text-text tabular-nums">
+                              {g.weeklyXp} / {g.weeklyGoalXp} XP
+                            </span>
+                          </div>
+                        </article>
+
+                        {/* Purple Mastery & Errors Cured */}
+                        <div className="grid grid-cols-2 items-stretch gap-2.5">
+                          <article className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel p-2.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-[11.5px] font-semibold text-dim">Purple mastery</span>
+                              <span className="text-[17px] font-semibold text-text tabular-nums">
+                                {g.purpleMasteredAtoms}
+                              </span>
+                            </div>
+                            <span
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-purple-500/15 text-purple-500"
+                              aria-hidden
+                            >
+                              <Star size={14} className="fill-current" />
+                            </span>
+                          </article>
+
+                          <article className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel p-2.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-[11.5px] font-semibold text-dim">Errors cured</span>
+                              <span className="text-[17px] font-semibold text-text tabular-nums">
+                                {g.masteredRemediations}
+                              </span>
+                            </div>
+                            <span
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-mint/15 text-mint"
+                              aria-hidden
+                            >
+                              <Check size={14} />
+                            </span>
+                          </article>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               {/* GitHub Portfolio Sync & AI Public Repo Setup Menu */}
               <div className="relative">
                 <button
@@ -1037,6 +1410,8 @@ export function AtomicMentorHome({
                         );
                         const isCleanBlue = status === "mastered" && !hasUncuredErrors && !atomRef?.purpleMastered;
                         const isGreenWithErrors = status === "mastered" && hasUncuredErrors && !atomRef?.purpleMastered;
+                        const penaltyRec = atomRef ? penalties[atomRef.folder] : undefined;
+                        const isRedPenalty = Boolean(penaltyRec && !atomRef?.purpleMastered && !allRemMastered);
                         const hasOpenPopover =
                           errorGenPopoverKey === t.key ||
                           attemptsPopoverKey === t.key ||
@@ -1079,15 +1454,17 @@ export function AtomicMentorHome({
                                     "relative flex h-[82px] w-[82px] items-center justify-center rounded-full transition-all",
                                     status === "ungenerated"
                                       ? "border-2 border-dashed border-danger/85"
-                                      : atomRef?.review?.status === "overdue"
-                                        ? "ring-4 ring-warn/65"
-                                        : atomRef?.purpleMastered
-                                          ? "ring-4 ring-purple-500/45"
-                                          : status === "in_progress"
-                                            ? "ring-4 ring-accent/35"
-                                            : isSelected
-                                              ? "ring-4 ring-accent/45"
-                                              : "ring-0",
+                                      : isRedPenalty
+                                        ? "ring-4 ring-danger/55"
+                                        : atomRef?.review?.status === "overdue"
+                                          ? "ring-4 ring-warn/65"
+                                          : atomRef?.purpleMastered
+                                            ? "ring-4 ring-purple-500/45"
+                                            : status === "in_progress"
+                                              ? "ring-4 ring-accent/35"
+                                              : isSelected
+                                                ? "ring-4 ring-accent/45"
+                                                : "ring-0",
                                   )}
                                 >
                                   <button
@@ -1099,22 +1476,26 @@ export function AtomicMentorHome({
                                     data-node-color={
                                       atomRef?.purpleMastered
                                         ? "purple"
-                                        : isCleanBlue
-                                          ? "blue"
-                                          : isGreenWithErrors
-                                            ? "green"
-                                            : status === "ungenerated"
-                                              ? "red-dashed"
-                                              : "neutral"
+                                        : isRedPenalty
+                                          ? "red-penalty"
+                                          : isCleanBlue
+                                            ? "blue"
+                                            : isGreenWithErrors
+                                              ? "green"
+                                              : status === "ungenerated"
+                                                ? "red-dashed"
+                                                : "neutral"
                                     }
                                     title={`${t.title} — ${
                                       atomRef?.purpleMastered
                                         ? "Extensive Review & Practice (Purple)"
-                                        : isCleanBlue
-                                          ? "Mastered Clean (100/100)"
-                                          : isGreenWithErrors
-                                            ? "Completed with errors — click + to practice fixes"
-                                            : statusLabel(status)
+                                        : isRedPenalty
+                                          ? `Red Penalty (${penaltyRec!.passesCompleted}/${penaltyRec!.requiredPasses} recovery passes) — Complete 2× mastery or Error Practice N.1`
+                                          : isCleanBlue
+                                            ? "Mastered Clean (100/100)"
+                                            : isGreenWithErrors
+                                              ? "Completed with errors — click + to practice fixes"
+                                              : statusLabel(status)
                                     }`}
                                     aria-label={t.title}
                                     aria-pressed={isSelected}
@@ -1123,28 +1504,32 @@ export function AtomicMentorHome({
                                       "relative -translate-y-[2.5px] flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full font-mono text-[15px] font-extrabold transition-all focus:outline-none active:translate-y-[1px]",
                                       atomRef?.purpleMastered
                                         ? "bg-purple-600 text-white shadow-[0_5px_0_0_#4c1d95] active:shadow-[0_2px_0_0_#4c1d95]"
-                                        : isCleanBlue
-                                          ? "bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] active:shadow-[0_2px_0_0_#0369a1]"
-                                          : isGreenWithErrors
-                                            ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
-                                            : status === "ungenerated"
-                                              ? "bg-card text-dim border border-line shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:text-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]"
-                                              : status === "in_progress"
-                                                ? "bg-panel text-text border-2 border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_85%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_85%,black)]"
-                                                : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]",
+                                        : isRedPenalty
+                                          ? "bg-danger text-white shadow-[0_5px_0_0_#991b1b] active:shadow-[0_2px_0_0_#991b1b]"
+                                          : isCleanBlue
+                                            ? "bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] active:shadow-[0_2px_0_0_#0369a1]"
+                                            : isGreenWithErrors
+                                              ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
+                                              : status === "ungenerated"
+                                                ? "bg-card text-dim border border-line shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)] hover:text-text active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_78%,black)]"
+                                                : status === "in_progress"
+                                                  ? "bg-panel text-text border-2 border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_85%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_85%,black)]"
+                                                  : "bg-panel text-faint border border-line-strong shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-line-strong)_82%,black)]",
                                     )}
                                   >
                                     <span>
                                       {atomRef?.purpleMastered
                                         ? "★"
-                                        : status === "mastered"
-                                          ? "100"
-                                          : numLabel}
+                                        : isRedPenalty
+                                          ? "!"
+                                          : status === "mastered"
+                                            ? "100"
+                                            : numLabel}
                                     </span>
                                   </button>
 
-                                  {/* Compact '+' button on ANY generated node where you had failed attempts, unresolved errors, or remediation sub-branches */}
-                                  {atomRef && (hadErrors || rems.length > 0) && (() => {
+                                  {/* Compact '+' button on ANY generated node where you had failed attempts, unresolved errors, Red Penalty, or remediation sub-branches */}
+                                  {atomRef && (hadErrors || isRedPenalty || rems.length > 0) && (() => {
                                     const branchOpen = expandedBranchKey === t.key;
                                     return (
                                       <button
@@ -1206,24 +1591,28 @@ export function AtomicMentorHome({
                                         "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",
                                         atomRef?.purpleMastered
                                           ? "border-purple-500/50 bg-purple-600/20 text-purple-300"
-                                          : isCleanBlue
-                                            ? "border-sky-500/50 bg-sky-500/15 text-sky-400"
-                                            : isGreenWithErrors
-                                              ? "border-mint/40 bg-mint/15 text-mint"
-                                              : status === "ungenerated"
-                                                ? "border-danger/50 bg-danger/10 text-danger"
-                                                : status === "in_progress"
-                                                  ? "border-accent/40 bg-accent-soft text-accent-text"
-                                                  : "border-line bg-card/80 text-faint",
+                                          : isRedPenalty
+                                            ? "border-danger/60 bg-danger/15 text-danger"
+                                            : isCleanBlue
+                                              ? "border-sky-500/50 bg-sky-500/15 text-sky-400"
+                                              : isGreenWithErrors
+                                                ? "border-mint/40 bg-mint/15 text-mint"
+                                                : status === "ungenerated"
+                                                  ? "border-danger/50 bg-danger/10 text-danger"
+                                                  : status === "in_progress"
+                                                    ? "border-accent/40 bg-accent-soft text-accent-text"
+                                                    : "border-line bg-card/80 text-faint",
                                       )}
                                     >
                                       {atomRef?.purpleMastered
                                         ? "★ Extensive Mastery"
-                                        : isCleanBlue
-                                          ? "Mastered Clean · 100/100"
-                                          : isGreenWithErrors
-                                            ? "Completed · Errors to Fix"
-                                            : statusLabel(status)}
+                                        : isRedPenalty
+                                          ? `Red Penalty · ${penaltyRec!.passesCompleted}/${penaltyRec!.requiredPasses}×`
+                                          : isCleanBlue
+                                            ? "Mastered Clean · 100/100"
+                                            : isGreenWithErrors
+                                              ? "Completed · Errors to Fix"
+                                              : statusLabel(status)}
                                     </span>
                                   </div>
 
@@ -1827,21 +2216,21 @@ export function AtomicMentorHome({
           {showAllLabels ? "Hide Labels" : "Labels"}
         </button>
 
-        {/* Toggle Right-Side Progress, Streak & Achievements Panel */}
+        {/* Toggle Right-Side Level Perks & Achievements Panel */}
         <button
           type="button"
           data-testid="atomic-gamification-toggle"
           aria-pressed={gamificationOpen}
-          title="Open Streaks, XP, Levels & Achievements"
+          title="Open Level Perks & Achievements"
           onClick={() => setGamificationOpen((v) => !v)}
           className={cn(
             "w-full rounded-xl border px-2 py-1.5 text-center text-[11px] font-semibold leading-tight transition-colors",
             gamificationOpen
-              ? "border-warn bg-warn text-white shadow-sm"
+              ? "border-accent bg-accent text-white shadow-sm"
               : "border-line-strong bg-card/90 text-text hover:bg-hover",
           )}
         >
-          🔥 {data?.gamification?.streakDays ?? 0}d
+          Perks
         </button>
 
         {/* TWO VERTICAL PROGRESS BARS side-by-side: 1) Overall Path/Area, 2) Active Phase */}
@@ -1909,10 +2298,11 @@ export function AtomicMentorHome({
         </div>
       </aside>
 
-      {/* Right-Side Gamification Drawer — Notion Editorial Design (Light & Dark theme native) */}
+      {/* Right-Side Drawer — Level Perks & Achievements ONLY (Streak/XP cards live in the top floating hover popover) */}
       {gamificationOpen && data?.gamification && (() => {
         const g = data.gamification;
         const unlockedCount = g.achievements.filter((a) => a.unlocked).length;
+        const unlockedPerksCount = g.perks.filter((p) => p.unlocked).length;
         return (
           <aside
             data-testid="atomic-gamification-drawer"
@@ -1921,7 +2311,7 @@ export function AtomicMentorHome({
             {/* Panel Header */}
             <header className="flex items-start justify-between gap-3 border-b border-line px-5 pt-5 pb-4">
               <div className="flex flex-col gap-0.5">
-                <span className="text-[12px] font-semibold text-dim">Atomic Progress</span>
+                <span className="text-[12px] font-semibold text-dim">Perks & Achievements</span>
                 <h3 className="text-[20px] font-semibold tracking-tight text-text tabular-nums">
                   Level {g.level} · {g.totalXp} XP
                 </h3>
@@ -1936,142 +2326,49 @@ export function AtomicMentorHome({
             </header>
 
             {/* Main Content */}
-            <div className="flex flex-1 flex-col gap-5 px-5 py-5">
-              {/* Streak & Freezes Row */}
-              <section aria-label="Streak summary" className="grid grid-cols-2 items-stretch gap-3">
-                {/* Daily Streak */}
-                <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-line bg-panel p-3">
-                  <div className="flex items-center gap-1.5">
-                    <Flame size={15} className="shrink-0 text-warn" aria-hidden />
-                    <span className="text-[12px] font-semibold text-dim">Daily streak</span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-1.5">
-                    <span className="text-[22px] font-semibold leading-none text-text tabular-nums">
-                      {g.streakDays}d
-                    </span>
-                    <span
-                      role="status"
-                      className={cn(
-                        "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold",
-                        g.activeToday
-                          ? "bg-warn/15 text-warn"
-                          : "bg-card text-dim",
-                      )}
-                    >
-                      {g.activeToday ? "Active" : "Pending"}
-                    </span>
-                  </div>
-                </article>
-
-                {/* Streak Freezes */}
-                <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-line bg-panel p-3">
-                  <div className="flex items-center gap-1.5">
-                    <Snowflake size={15} className="shrink-0 text-sky-500" aria-hidden />
-                    <span className="text-[12px] font-semibold text-dim">Freezes</span>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-[22px] font-semibold leading-none text-text tabular-nums">
-                      {g.streakFreezes}/2
-                    </span>
-                    <span className="text-[11px] font-medium text-dim">1 per 7d streak</span>
-                  </div>
-                </article>
-              </section>
-
-              {/* Goals & XP Progress */}
-              <section aria-label="XP progress">
-                <article className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
-                  {/* Daily Goal */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13.5px] font-semibold text-text">Daily goal</span>
-                      <span className="font-mono text-[12.5px] font-medium text-mint tabular-nums">
-                        {g.dailyXp} / {g.dailyGoalXp} XP
-                      </span>
-                    </div>
-                    <div
-                      className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
-                      role="progressbar"
-                      aria-valuenow={g.dailyGoalPct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label="Daily goal progress"
-                    >
-                      <div
-                        className="h-full rounded-full bg-mint transition-all duration-300"
-                        style={{ width: `${g.dailyGoalPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Next Level */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13.5px] font-semibold text-text">
-                        Next level (Lv {g.level + 1})
-                      </span>
-                      <span className="font-mono text-[12.5px] font-medium text-accent-text tabular-nums">
-                        {g.xpIntoLevel} / {g.xpForNextLevel} XP
-                      </span>
-                    </div>
-                    <div
-                      className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
-                      role="progressbar"
-                      aria-valuenow={g.levelPct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label="Next level progress"
-                    >
-                      <div
-                        className="h-full rounded-full bg-accent transition-all duration-300"
-                        style={{ width: `${g.levelPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Weekly Footer */}
-                  <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
-                    <span className="text-[12.5px] text-dim tabular-nums">
-                      Weekly: {g.weeklyActiveDays}/7 days
-                    </span>
-                    <span className="font-mono text-[12.5px] font-medium text-text tabular-nums">
-                      {g.weeklyXp} / {g.weeklyGoalXp} XP
-                    </span>
-                  </div>
-                </article>
-              </section>
-
-              {/* Mastery & Errors Cured */}
-              <section aria-label="Mastery metrics" className="grid grid-cols-2 items-stretch gap-3">
-                <article className="flex h-full items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-[12px] font-semibold text-dim">Purple mastery</span>
-                    <span className="text-[18px] font-semibold text-text tabular-nums">
-                      {g.purpleMasteredAtoms}
-                    </span>
-                  </div>
-                  <span
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-purple-500/15 text-purple-500"
-                    aria-hidden
-                  >
-                    <Star size={15} className="fill-current" />
+            <div className="flex flex-1 flex-col gap-6 px-5 py-5">
+              {/* Level Perks (Progressive Benefits) */}
+              <section aria-label="Level perks" data-testid="atomic-level-perks" className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-text">
+                    <Sparkles size={14} className="text-accent-text" aria-hidden />
+                    Level Perks
+                  </h4>
+                  <span className="font-mono text-[12px] font-medium text-dim tabular-nums">
+                    {unlockedPerksCount} / {g.perks.length}
                   </span>
-                </article>
+                </div>
 
-                <article className="flex h-full items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-[12px] font-semibold text-dim">Errors cured</span>
-                    <span className="text-[18px] font-semibold text-text tabular-nums">
-                      {g.masteredRemediations}
-                    </span>
-                  </div>
-                  <span
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-mint/15 text-mint"
-                    aria-hidden
-                  >
-                    <Check size={15} />
-                  </span>
-                </article>
+                <ul className="divide-y divide-line border-y border-line">
+                  {g.perks.map((perk) => (
+                    <li
+                      key={perk.level}
+                      className="flex items-start justify-between gap-3 px-1 py-2.5 transition-colors hover:bg-panel/70"
+                    >
+                      <div className="flex min-w-0 items-start gap-2">
+                        {perk.unlocked ? (
+                          <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-mint" aria-hidden />
+                        ) : (
+                          <Lock size={15} className="mt-0.5 shrink-0 text-faint" aria-hidden />
+                        )}
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="text-[13px] font-semibold text-text">{perk.title}</span>
+                          <span className="text-[12px] leading-snug text-dim">{perk.description}</span>
+                        </div>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
+                          perk.unlocked
+                            ? "bg-mint/15 text-mint"
+                            : "bg-panel text-dim",
+                        )}
+                      >
+                        Lv {perk.level}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </section>
 
               {/* Achievements List (Notion Database Style) */}

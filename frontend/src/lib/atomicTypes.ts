@@ -146,9 +146,25 @@ export interface AtomicAchievement {
   progress: string;
 }
 
+export interface AtomicWeekDayStatus {
+  dayKey: string; // YYYY-MM-DD
+  label: string;  // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+  active: boolean;
+  isToday: boolean;
+  isPast: boolean;
+}
+
+export interface AtomicLevelPerk {
+  level: number;
+  title: string;
+  description: string;
+  unlocked: boolean;
+}
+
 export interface AtomicGamificationStats {
   streakDays: number;
   streakFreezes: number;
+  maxFreezes: number;
   activeToday: boolean;
   dailyXp: number;
   dailyGoalXp: number;
@@ -156,6 +172,7 @@ export interface AtomicGamificationStats {
   weeklyActiveDays: number;
   weeklyXp: number;
   weeklyGoalXp: number;
+  weekDays: AtomicWeekDayStatus[];
   totalXp: number;
   level: number;
   xpIntoLevel: number;
@@ -164,6 +181,7 @@ export interface AtomicGamificationStats {
   masteredAtoms: number;
   purpleMasteredAtoms: number;
   masteredRemediations: number;
+  perks: AtomicLevelPerk[];
   achievements: AtomicAchievement[];
 }
 
