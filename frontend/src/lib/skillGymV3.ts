@@ -186,22 +186,22 @@ export const GYM_CATEGORIES: readonly GymCategorySpec[] = [
     id: "frontend",
     label: "Frontend · HTML/CSS",
     shortLabel: "Frontend",
-    description: "Piezas atómicas de interfaz semántica y accesible (próxima expansión).",
-    verticalSliceReady: false,
+    description: "Piezas atómicas de interfaz semántica y accesible con verificación determinista.",
+    verticalSliceReady: true,
   },
   {
     id: "backend",
     label: "Backend & HTTP",
     shortLabel: "Backend",
-    description: "Contratos HTTP, status codes, validación y auth (próxima expansión).",
-    verticalSliceReady: false,
+    description: "Contratos HTTP, status codes, validación y auth (401/403) con verificación determinista.",
+    verticalSliceReady: true,
   },
   {
     id: "tooling",
     label: "Tooling & Git",
     shortLabel: "Tooling",
-    description: "Flujos seguros de Git, diagnóstico y CI (próxima expansión).",
-    verticalSliceReady: false,
+    description: "Flujos seguros de Git, ramas, commits atómicos y recuperación sin comandos destructivos.",
+    verticalSliceReady: true,
   },
 ];
 

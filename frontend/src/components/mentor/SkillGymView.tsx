@@ -63,6 +63,8 @@ import {
   getPlacementExercisesForSql,
   SQL_VERTICAL_SLICE_BANK,
 } from "../../lib/sqlGymBank";
+import { ALL_AREAS_STARTER_BANK } from "../../lib/allAreasGymBank";
+import { runPatternExerciseDeterministic } from "../../lib/allAreasGymRunner";
 import { LOGIC_R0_BANK } from "../../lib/logicGymBank";
 import { runLogicExerciseDeterministic } from "../../lib/logicGymRunner";
 import {
@@ -246,14 +248,13 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
   };
 
   const allBankExercises = useMemo(
-    () => [...SQL_VERTICAL_SLICE_BANK, ...LOGIC_R0_BANK, ...customExercises],
+    () => [...SQL_VERTICAL_SLICE_BANK, ...LOGIC_R0_BANK, ...ALL_AREAS_STARTER_BANK, ...customExercises],
     [customExercises],
   );
 
   // Strictly filtered approved bank exercises following MANDATORY continuous progression:
   // Only shows exercises at the user's current unlocked Rank & Sublevel (never allows skipping ahead!)
   const filteredExercises = useMemo(() => {
-    if (categoryId !== "databases" && categoryId !== "logic") return [];
     return allBankExercises.filter((ex) => {
       if (ex.categoryId !== categoryId) return false;
       if (subcategoryId && ex.subcategoryId !== subcategoryId) return false;
@@ -427,9 +428,11 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     setRunning(true);
     try {
       const res =
-        activeExercise.categoryId === "logic"
-          ? await runLogicExerciseDeterministic(activeExercise, code)
-          : await runSqlExerciseDeterministic(activeExercise, code);
+        activeExercise.categoryId === "databases"
+          ? await runSqlExerciseDeterministic(activeExercise, code)
+          : activeExercise.categoryId === "logic"
+            ? await runLogicExerciseDeterministic(activeExercise, code)
+            : await runPatternExerciseDeterministic(activeExercise, code);
       setRunResult(res);
       const seconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       const primarySkill = activeExercise.skillIds[0]!;
@@ -744,7 +747,11 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
             <div className="overflow-hidden rounded-xl border border-line bg-panel">
               <div className="flex items-center justify-between border-b border-line bg-card px-4 py-2">
                 <span className="font-mono text-[11.5px] font-semibold text-accent-text">
-                  {activeExercise.categoryId === "logic" ? "JavaScript / TypeScript (Runner determinista)" : "PostgreSQL (PGlite real)"}
+                  {activeExercise.categoryId === "databases"
+                    ? "PostgreSQL (PGlite real)"
+                    : activeExercise.categoryId === "logic"
+                      ? "JavaScript / TypeScript (Runner determinista)"
+                      : `${activeExercise.engine} (Verificador determinista)`}
                 </span>
                 <span className="text-[11px] text-dim">Verificación determinista obligatoria</span>
               </div>
@@ -968,6 +975,14 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
               </button>
             </div>
           )}
+          <button
+            type="button"
+            data-testid="gym-header-generate-btn"
+            onClick={() => setGenOpen((o) => !o)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/15 px-3 py-1.5 text-[11.5px] font-semibold text-accent-text hover:bg-accent/25"
+          >
+            <Sparkles size={13} /> Generar reto (Chat Web / Agente / API)
+          </button>
         </header>
 
         <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-6 py-5">
@@ -1091,9 +1106,8 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
             </section>
           )}
 
-          {/* Collapsible 3-Channel AI Exercise Generator -> Automatic PGlite Content Gate */}
-          {categoryId === "databases" && (
-            <section className="rounded-xl border border-line bg-panel">
+          {/* Collapsible 3-Channel AI Exercise Generator -> Automatic Content Gate (All Categories) */}
+          <section className="rounded-xl border border-line bg-panel">
               <button
                 type="button"
                 data-testid="gym-toggle-generator-btn"
@@ -1161,7 +1175,6 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                 </div>
               )}
             </section>
-          )}
 
           {/* Selected Skill Sublevel & Decay Bar */}
           {selectedSkillMastery && selectedSkillDecay && (
