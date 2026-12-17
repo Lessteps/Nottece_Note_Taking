@@ -106,8 +106,8 @@ const TOP_BRIDGE_Y = 34;
 const STACK_TOP_Y = 86;
 const PAD_X = 56;
 const PAD_BOTTOM = 190;
-const MIN_ZOOM = 0.25;
-const MAX_ZOOM = 1.6;
+const MIN_ZOOM = 0.18;
+const MAX_ZOOM = 2.0;
 
 function kindLabel(kind: ProjectNodeKind): string {
   switch (kind) {
@@ -402,9 +402,11 @@ export function ProjectBlueprintMap({
   const [selectedId, setSelectedId] = useState<string>(
     () => layout.stages[0]?.cards[0]?.node.id ?? graph.nodes[0]?.id ?? "",
   );
-  const [zoom, setZoom] = useState<number>(0.84);
-  const zoomRef = useRef<number>(0.84);
+  const [camera, setCamera] = useState<{ x: number; y: number; zoom: number }>({ x: 40, y: 24, zoom: 0.78 });
+  const cameraRef = useRef<{ x: number; y: number; zoom: number }>({ x: 40, y: 24, zoom: 0.78 });
+  const [animateCamera, setAnimateCamera] = useState(false);
   const [panning, setPanning] = useState(false);
+  const zoom = camera.zoom;
 
   // Collapsible navbar & on-demand node detail modal state
   const [navHidden, setNavHidden] = useState<boolean>(false);
@@ -421,11 +423,14 @@ export function ProjectBlueprintMap({
   }, []);
 
   const viewportRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; camX: number; camY: number } | null>(null);
+  const initializedRef = useRef<string>("");
 
-  useEffect(() => {
-    zoomRef.current = zoom;
-  }, [zoom]);
+  const commitCamera = useCallback((next: { x: number; y: number; zoom: number }, smooth = false) => {
+    cameraRef.current = next;
+    setAnimateCamera(smooth);
+    setCamera(next);
+  }, []);
 
   const selectedNode = useMemo(() => {
     const direct = nodeMap.get(selectedId);
@@ -463,52 +468,56 @@ export function ProjectBlueprintMap({
     [selectedNode],
   );
 
-  // Cursor-anchored smooth zoom helper
-  const applyZoom = useCallback((rawNext: number, anchorClientX?: number, anchorClientY?: number) => {
-    const el = viewportRef.current;
-    const prevZoom = zoomRef.current;
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(rawNext.toFixed(2))));
-    if (Math.abs(nextZoom - prevZoom) < 0.001) return;
+  // Cursor-anchored infinite-plane zoom (zero scrollbars, always centered on cursor or viewport center)
+  const applyZoom = useCallback(
+    (rawNext: number, anchorClientX?: number, anchorClientY?: number) => {
+      const el = viewportRef.current;
+      const prev = cameraRef.current;
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(rawNext.toFixed(3))));
+      if (Math.abs(nextZoom - prev.zoom) < 0.001) return;
 
-    if (!el) {
-      zoomRef.current = nextZoom;
-      setZoom(nextZoom);
-      return;
-    }
+      if (!el) {
+        commitCamera({ ...prev, zoom: nextZoom }, false);
+        return;
+      }
 
-    const rect = el.getBoundingClientRect();
-    const offsetX = anchorClientX != null ? anchorClientX - rect.left : el.clientWidth / 2;
-    const offsetY = anchorClientY != null ? anchorClientY - rect.top : el.clientHeight / 2;
-    const worldX = (el.scrollLeft + offsetX) / prevZoom;
-    const worldY = (el.scrollTop + offsetY) / prevZoom;
+      const rect = el.getBoundingClientRect();
+      const offsetX = anchorClientX != null ? anchorClientX - rect.left : el.clientWidth / 2;
+      const offsetY = anchorClientY != null ? anchorClientY - rect.top : el.clientHeight / 2;
+      const worldX = (offsetX - prev.x) / prev.zoom;
+      const worldY = (offsetY - prev.y) / prev.zoom;
 
-    zoomRef.current = nextZoom;
-    setZoom(nextZoom);
+      commitCamera(
+        {
+          x: offsetX - worldX * nextZoom,
+          y: offsetY - worldY * nextZoom,
+          zoom: nextZoom,
+        },
+        false,
+      );
+    },
+    [commitCamera],
+  );
 
-    requestAnimationFrame(() => {
-      el.scrollLeft = Math.max(0, worldX * nextZoom - offsetX);
-      el.scrollTop = Math.max(0, worldY * nextZoom - offsetY);
-    });
-  }, []);
-
-  // Non-passive mouse wheel zoom on the diagram viewport
+  // Non-passive mouse wheel zoom & Shift+wheel pan on the infinite diagram viewport
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
 
     const onWheel = (e: WheelEvent) => {
-      // Shift + wheel pans horizontally; plain wheel or Ctrl/Meta + wheel zooms smoothly around cursor
+      e.preventDefault();
       if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        const prev = cameraRef.current;
+        commitCamera({ ...prev, x: prev.x - e.deltaY, y: prev.y - e.deltaX }, false);
         return;
       }
-      e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      applyZoom(zoomRef.current * factor, e.clientX, e.clientY);
+      applyZoom(cameraRef.current.zoom * factor, e.clientX, e.clientY);
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [applyZoom]);
+  }, [applyZoom, commitCamera]);
 
   // Keyboard shortcuts (Esc to close modal, + / - / 0 for zoom) when not typing inside form fields
   useEffect(() => {
@@ -522,10 +531,10 @@ export function ProjectBlueprintMap({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "+" || e.key === "=") {
         e.preventDefault();
-        applyZoom(zoomRef.current + 0.12);
+        applyZoom(cameraRef.current.zoom * 1.14);
       } else if (e.key === "-") {
         e.preventDefault();
-        applyZoom(zoomRef.current - 0.12);
+        applyZoom(cameraRef.current.zoom / 1.14);
       } else if (e.key === "0") {
         e.preventDefault();
         applyZoom(0.84);
@@ -578,16 +587,40 @@ export function ProjectBlueprintMap({
     (box: { x: number; y: number; w: number; h: number }, targetZoom?: number) => {
       const el = viewportRef.current;
       if (!el) return;
-      const z = targetZoom ?? zoomRef.current;
-      const cx = (box.x + box.w / 2) * z;
-      const cy = (box.y + box.h / 2) * z;
-      el.scrollTo({
-        left: Math.max(0, cx - el.clientWidth / 2),
-        top: Math.max(0, cy - el.clientHeight / 2),
-        behavior: "smooth",
-      });
+      const z = targetZoom ?? cameraRef.current.zoom;
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      commitCamera(
+        {
+          x: el.clientWidth / 2 - cx * z,
+          y: el.clientHeight / 2 - cy * z,
+          zoom: z,
+        },
+        true,
+      );
     },
-    [],
+    [commitCamera],
+  );
+
+  const handleFitAll = useCallback(
+    (smooth = true) => {
+      const el = viewportRef.current;
+      if (!el) return;
+      const cw = el.clientWidth || 1000;
+      const ch = el.clientHeight || 640;
+      const zx = (cw - 72) / Math.max(1, layout.width);
+      const zy = (ch - 72) / Math.max(1, layout.height);
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(1.0, Number(Math.min(zx, zy).toFixed(3))));
+      commitCamera(
+        {
+          x: (cw - layout.width * nextZoom) / 2,
+          y: (ch - layout.height * nextZoom) / 2,
+          zoom: nextZoom,
+        },
+        smooth,
+      );
+    },
+    [layout.width, layout.height, commitCamera],
   );
 
   const handleSelectArea = (areaId: string) => {
@@ -595,14 +628,20 @@ export function ProjectBlueprintMap({
     setFocusArea(areaId);
     setFocusSubarea("");
     if (areaId === "all") {
-      requestAnimationFrame(() => scrollToBox({ x: 0, y: 0, w: layout.stages[0]?.hub.w ?? 300, h: 300 }));
+      handleFitAll(true);
       return;
     }
     const targetStage = layout.stages.find((s) => s.stage.areaId === areaId);
     if (targetStage) {
       const firstCard = targetStage.cards[0];
       if (firstCard) setSelectedId(firstCard.node.id);
-      requestAnimationFrame(() => scrollToBox(targetStage.hub));
+      const stageBox = {
+        x: targetStage.hub.x,
+        y: STACK_TOP_Y,
+        w: HUB_W + BUS_GAP + BRANCH_GAP + CARD_W,
+        h: Math.max(HUB_H, targetStage.stackMaxY - targetStage.stackMinY + CARD_H),
+      };
+      scrollToBox(stageBox, Math.max(0.72, Math.min(0.92, cameraRef.current.zoom)));
     }
   };
 
@@ -614,29 +653,37 @@ export function ProjectBlueprintMap({
       const hit = s.cards.find((c) => c.node.areaId === focusArea && c.node.subareaId === nextSub);
       if (hit) {
         setSelectedId(hit.node.id);
-        requestAnimationFrame(() => scrollToBox(hit.box));
+        scrollToBox(hit.box, Math.max(0.85, cameraRef.current.zoom));
         break;
       }
     }
   };
 
-  const handleFitAll = () => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const zx = (el.clientWidth - 48) / Math.max(1, layout.width);
-    const zy = (el.clientHeight - 48) / Math.max(1, layout.height);
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(1.0, Math.min(zx, zy)));
-    zoomRef.current = Number(nextZoom.toFixed(2));
-    setZoom(zoomRef.current);
-    requestAnimationFrame(() => el.scrollTo({ left: 0, top: 0, behavior: "smooth" }));
-  };
-
+  // Auto-center the diagram cleanly on initial load / plan change
   useEffect(() => {
     const firstCurrent = layout.stages
       .flatMap((s) => s.cards)
       .find((c) => c.node.status === "current");
     if (firstCurrent) setSelectedId(firstCurrent.node.id);
-  }, [plan.id, layout.stages]);
+
+    if (initializedRef.current === plan.id) return;
+    initializedRef.current = plan.id;
+    requestAnimationFrame(() => {
+      const firstStage = layout.stages[0];
+      const el = viewportRef.current;
+      if (el && firstStage) {
+        const stageBox = {
+          x: firstStage.hub.x,
+          y: STACK_TOP_Y,
+          w: HUB_W + BUS_GAP + BRANCH_GAP + CARD_W + 180,
+          h: Math.max(360, firstStage.stackMaxY - firstStage.stackMinY + CARD_H),
+        };
+        scrollToBox(stageBox, 0.82);
+      } else {
+        handleFitAll(false);
+      }
+    });
+  }, [plan.id, layout.stages, scrollToBox, handleFitAll]);
 
   const copyPrompt = async (kind: "generate" | "verify", targetChannel: "agent" | "web") => {
     if (!selectedNode) return;
@@ -759,16 +806,23 @@ export function ProjectBlueprintMap({
             <button
               type="button"
               aria-label="Alejar diagrama"
-              onClick={() => applyZoom(zoomRef.current - 0.12)}
+              onClick={() => applyZoom(cameraRef.current.zoom / 1.14)}
               className="px-2 py-1.5 text-dim hover:text-text"
             >
               <ZoomOut size={12} />
             </button>
-            <span className="px-1 font-mono text-[10.5px] text-dim">{Math.round(zoom * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => handleFitAll(true)}
+              title="Centrar y encuadrar mapa"
+              className="px-1 font-mono text-[10.5px] text-dim hover:text-text"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
             <button
               type="button"
               aria-label="Acercar diagrama"
-              onClick={() => applyZoom(zoomRef.current + 0.12)}
+              onClick={() => applyZoom(cameraRef.current.zoom * 1.14)}
               className="px-2 py-1.5 text-dim hover:text-text"
             >
               <ZoomIn size={12} />
@@ -878,8 +932,8 @@ export function ProjectBlueprintMap({
                 <span className="h-4 w-px bg-line" />
                 <button
                   type="button"
-                  onClick={handleFitAll}
-                  title="Encuadrar todo el mapa"
+                  onClick={() => handleFitAll(true)}
+                  title="Encuadrar y centrar todo el mapa"
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-text hover:bg-hover"
                 >
                   <Maximize2 size={12} />
@@ -889,15 +943,15 @@ export function ProjectBlueprintMap({
                   type="button"
                   data-testid="project-map-zoom-out"
                   aria-label="Alejar diagrama"
-                  onClick={() => applyZoom(zoomRef.current - 0.12)}
+                  onClick={() => applyZoom(cameraRef.current.zoom / 1.14)}
                   className="px-2 py-1 text-dim hover:bg-hover hover:text-text"
                 >
                   <ZoomOut size={12} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => applyZoom(0.84)}
-                  title="Restablecer zoom (84%)"
+                  onClick={() => handleFitAll(true)}
+                  title="Centrar y encuadrar el mapa"
                   className="px-1.5 font-mono text-[10.5px] text-dim hover:text-text"
                 >
                   {Math.round(zoom * 100)}%
@@ -906,7 +960,7 @@ export function ProjectBlueprintMap({
                   type="button"
                   data-testid="project-map-zoom-in"
                   aria-label="Acercar diagrama"
-                  onClick={() => applyZoom(zoomRef.current + 0.12)}
+                  onClick={() => applyZoom(cameraRef.current.zoom * 1.14)}
                   className="px-2 py-1 text-dim hover:bg-hover hover:text-text"
                 >
                   <ZoomIn size={12} />
@@ -1051,24 +1105,32 @@ export function ProjectBlueprintMap({
         </header>
       )}
 
-      {/* Full-Width SDD Orthogonal Diagram (100% canvas, no permanent sidebar!) */}
+      {/* Full-Width Infinite Pan/Zoom Diagram Viewport (ZERO scrollbars!) */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={viewportRef}
           data-testid="project-blueprint-canvas"
           onMouseDown={(e) => {
             if ((e.target as HTMLElement).closest("button")) return;
-            const el = viewportRef.current;
-            if (!el) return;
-            dragRef.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+            dragRef.current = {
+              x: e.clientX,
+              y: e.clientY,
+              camX: cameraRef.current.x,
+              camY: cameraRef.current.y,
+            };
+            setAnimateCamera(false);
             setPanning(true);
           }}
           onMouseMove={(e) => {
             const d = dragRef.current;
-            const el = viewportRef.current;
-            if (!d || !el) return;
-            el.scrollLeft = d.left - (e.clientX - d.x);
-            el.scrollTop = d.top - (e.clientY - d.y);
+            if (!d) return;
+            const next = {
+              x: d.camX + (e.clientX - d.x),
+              y: d.camY + (e.clientY - d.y),
+              zoom: cameraRef.current.zoom,
+            };
+            cameraRef.current = next;
+            setCamera(next);
           }}
           onMouseUp={() => {
             dragRef.current = null;
@@ -1079,26 +1141,23 @@ export function ProjectBlueprintMap({
             setPanning(false);
           }}
           className={cn(
-            "relative min-h-0 flex-1 overflow-auto bg-[#0b0d12] select-none",
+            "relative min-h-0 flex-1 overflow-hidden bg-[#0b0d12] select-none",
             panning ? "cursor-grabbing" : "cursor-grab",
           )}
         >
           <div
             style={{
-              width: Math.round(layout.width * zoom),
-              height: Math.round(layout.height * zoom),
-              position: "relative",
+              width: layout.width,
+              height: layout.height,
+              transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
+              transformOrigin: "0 0",
+              position: "absolute",
+              left: 0,
+              top: 0,
+              willChange: "transform",
             }}
+            className={animateCamera ? "transition-transform duration-200 ease-out" : undefined}
           >
-            <div
-              style={{
-                width: layout.width,
-                height: layout.height,
-                transform: `scale(${zoom})`,
-                transformOrigin: "top left",
-                position: "relative",
-              }}
-            >
               {/* Layer 1: Structural Stage Buses + Collision-Free Cross-Stage Contract Wires */}
               <svg
                 width={layout.width}
@@ -1442,7 +1501,6 @@ export function ProjectBlueprintMap({
                   </div>
                 );
               })}
-            </div>
           </div>
         </div>
 
