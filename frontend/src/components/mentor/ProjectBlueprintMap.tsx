@@ -93,18 +93,19 @@ interface NodeTaskSession {
 
 type ExecutionChannel = "api" | "web" | "agent";
 
-const HUB_W = 244;
-const HUB_H = 104;
-const CARD_W = 282;
+const HUB_W = 264;
+const HUB_H = 98;
+const CARD_W = 268;
 const CARD_H = 108;
 const CARD_GAP = 24;
-const BUS_GAP = 42;
-const BRANCH_GAP = 64;
-const STAGE_GAP = 220;
-const TOP_BRIDGE_Y = 34;
-const STACK_TOP_Y = 86;
-const PAD_X = 56;
-const PAD_BOTTOM = 220;
+const BUS_GAP = 32;
+const BRANCH_GAP = 56;
+const STAGE_GAP = 148;
+const LEFT_SPINE_X = 44;
+const ROW_LEFT_X = 104;
+const PAD_TOP = 56;
+const PAD_RIGHT = 260;
+const PAD_BOTTOM = 110;
 const MIN_ZOOM = 0.18;
 const MAX_ZOOM = 2.0;
 
@@ -277,34 +278,35 @@ export function ProjectBlueprintMap({
     const stageBoxes: Array<{
       stage: OrthogonalStage;
       hub: Box;
-      busX: number;
+      busY: number;
       cards: Array<{ node: ProjectGraphNode; box: Box; code: string }>;
-      stackMinY: number;
-      stackMaxY: number;
+      rowMinX: number;
+      rowMaxX: number;
+      rowRight: number;
+      bandBottom: number;
     }> = [];
 
-    let curX = PAD_X;
-    let maxStackBottom = 380;
+    let curY = PAD_TOP;
+    let maxRowRight = ROW_LEFT_X + CARD_W * 3 + CARD_GAP * 2;
 
     stages.forEach((stage, stageIdx) => {
       const n = Math.max(1, stage.deliverables.length);
-      const stackHeight = n * CARD_H + (n - 1) * CARD_GAP;
-      const stackTop = STACK_TOP_Y;
-      const stackCenterY = stackTop + stackHeight / 2;
+      const rowWidth = n * CARD_W + (n - 1) * CARD_GAP;
+      const rowCenterX = ROW_LEFT_X + rowWidth / 2;
 
       const hub: Box = {
-        x: curX,
-        y: Math.round(stackCenterY - HUB_H / 2),
+        x: Math.max(ROW_LEFT_X, Math.round(rowCenterX - HUB_W / 2)),
+        y: curY,
         w: HUB_W,
         h: HUB_H,
       };
-      const busX = hub.x + hub.w + BUS_GAP;
-      const cardX = busX + BRANCH_GAP;
+      const busY = hub.y + hub.h + BUS_GAP;
+      const cardY = busY + BRANCH_GAP;
 
       const cards = stage.deliverables.map((node, i) => {
         const box: Box = {
-          x: cardX,
-          y: stackTop + i * (CARD_H + CARD_GAP),
+          x: ROW_LEFT_X + i * (CARD_W + CARD_GAP),
+          y: cardY,
           w: CARD_W,
           h: CARD_H,
         };
@@ -316,20 +318,22 @@ export function ProjectBlueprintMap({
         };
       });
 
-      const stackMinY = cards[0] ? cards[0].box.y + CARD_H / 2 : stackCenterY;
-      const stackMaxY = cards[cards.length - 1] ? cards[cards.length - 1]!.box.y + CARD_H / 2 : stackCenterY;
+      const rowMinX = cards[0] ? cards[0].box.x + CARD_W / 2 : rowCenterX;
+      const rowMaxX = cards[cards.length - 1] ? cards[cards.length - 1]!.box.x + CARD_W / 2 : rowCenterX;
+      const rowRight = ROW_LEFT_X + rowWidth;
+      const bandBottom = cardY + CARD_H;
 
-      stageBoxes.push({ stage, hub, busX, cards, stackMinY, stackMaxY });
-      curX = cardX + CARD_W + STAGE_GAP;
-      maxStackBottom = Math.max(maxStackBottom, stackTop + stackHeight);
+      stageBoxes.push({ stage, hub, busY, cards, rowMinX, rowMaxX, rowRight, bandBottom });
+      maxRowRight = Math.max(maxRowRight, rowRight);
+      curY = bandBottom + STAGE_GAP;
     });
 
     return {
       stages: stageBoxes,
       cardBoxes,
-      maxStackBottom,
-      width: Math.max(960, curX),
-      height: maxStackBottom + PAD_BOTTOM,
+      maxRowRight,
+      width: Math.max(980, maxRowRight + PAD_RIGHT),
+      height: Math.max(640, curY + PAD_BOTTOM - STAGE_GAP),
     };
   }, [stages]);
 
@@ -366,11 +370,11 @@ export function ProjectBlueprintMap({
     };
 
     for (const [, list] of outGroups) {
-      list.sort((a, b) => (layout.cardBoxes.get(a.to)?.box.y ?? 0) - (layout.cardBoxes.get(b.to)?.box.y ?? 0));
+      list.sort((a, b) => (layout.cardBoxes.get(a.to)?.box.x ?? 0) - (layout.cardBoxes.get(b.to)?.box.x ?? 0));
       list.forEach((e, idx) => outOffset.set(e.id, spread(list.length, idx)));
     }
     for (const [, list] of inGroups) {
-      list.sort((a, b) => (layout.cardBoxes.get(a.from)?.box.y ?? 0) - (layout.cardBoxes.get(b.from)?.box.y ?? 0));
+      list.sort((a, b) => (layout.cardBoxes.get(a.from)?.box.x ?? 0) - (layout.cardBoxes.get(b.from)?.box.x ?? 0));
       list.forEach((e, idx) => inOffset.set(e.id, spread(list.length, idx)));
     }
     return { outOffset, inOffset };
@@ -631,12 +635,12 @@ export function ProjectBlueprintMap({
       const firstCard = targetStage.cards[0];
       if (firstCard) setSelectedId(firstCard.node.id);
       const stageBox = {
-        x: targetStage.hub.x,
-        y: STACK_TOP_Y,
-        w: HUB_W + BUS_GAP + BRANCH_GAP + CARD_W,
-        h: Math.max(HUB_H, targetStage.stackMaxY - targetStage.stackMinY + CARD_H),
+        x: ROW_LEFT_X,
+        y: targetStage.hub.y,
+        w: targetStage.rowRight - ROW_LEFT_X,
+        h: targetStage.bandBottom - targetStage.hub.y,
       };
-      scrollToBox(stageBox, Math.max(0.72, Math.min(0.92, cameraRef.current.zoom)));
+      scrollToBox(stageBox, Math.max(0.7, Math.min(0.9, cameraRef.current.zoom)));
     }
   };
 
@@ -668,10 +672,10 @@ export function ProjectBlueprintMap({
       const el = viewportRef.current;
       if (el && firstStage) {
         const stageBox = {
-          x: firstStage.hub.x,
-          y: STACK_TOP_Y,
-          w: HUB_W + BUS_GAP + BRANCH_GAP + CARD_W + 180,
-          h: Math.max(360, firstStage.stackMaxY - firstStage.stackMinY + CARD_H),
+          x: ROW_LEFT_X,
+          y: firstStage.hub.y,
+          w: firstStage.rowRight - ROW_LEFT_X,
+          h: firstStage.bandBottom - firstStage.hub.y + 120,
         };
         scrollToBox(stageBox, 0.82);
       } else {
@@ -812,13 +816,13 @@ export function ProjectBlueprintMap({
 
     return visible.map((item) => {
       const { edge, src, dst, isActive, directlyTouchesSelected } = item;
-      const outYOff = edgePortOffsets.outOffset.get(edge.id) ?? 0;
-      const inYOff = edgePortOffsets.inOffset.get(edge.id) ?? 0;
+      const outXOff = edgePortOffsets.outOffset.get(edge.id) ?? 0;
+      const inXOff = edgePortOffsets.inOffset.get(edge.id) ?? 0;
 
-      const sx = src.box.x + src.box.w;
-      const sy = src.box.y + src.box.h / 2 + outYOff;
-      const tx = dst.box.x;
-      const ty = dst.box.y + dst.box.h / 2 + inYOff;
+      const sx = src.box.x + src.box.w / 2 + outXOff;
+      const sy = src.box.y + src.box.h;
+      const tx = dst.box.x + dst.box.w / 2 + inXOff;
+      const ty = dst.box.y;
 
       let d: string;
       let labelX: number | null = null;
@@ -826,16 +830,16 @@ export function ProjectBlueprintMap({
       let labelAlign: "middle" | "start" = "middle";
 
       if (dst.stageIdx === src.stageIdx) {
-        // Same-stage relation: private right-gutter bracket track
+        // Same-stage relation: clean bottom U-bracket in the inter-stage gap
         const sameIdx = sameStageCounters.get(src.stageIdx) ?? 0;
         sameStageCounters.set(src.stageIdx, sameIdx + 1);
-        const rx = sx + 22 + sameIdx * 20;
-        d = `M ${sx} ${sy} L ${rx} ${sy} L ${rx} ${ty} L ${dst.box.x + dst.box.w + 5} ${ty}`;
-        labelX = rx + 8;
-        labelY = (sy + ty) / 2;
-        labelAlign = "start";
+        const by = sy + 20 + sameIdx * 20;
+        d = `M ${sx} ${sy} L ${sx} ${by} L ${tx} ${by} L ${tx} ${dst.box.y + dst.box.h + 5}`;
+        labelX = (sx + tx) / 2;
+        labelY = by;
+        labelAlign = "middle";
       } else {
-        // Cross-stage relation: private vertical drop track + private horizontal highway lane + private entry track
+        // Cross-stage vertical flow: private exit gutter -> private right-side vertical highway -> private entry gutter
         const outIdx = outStageCounters.get(src.stageIdx) ?? 0;
         outStageCounters.set(src.stageIdx, outIdx + 1);
 
@@ -843,19 +847,14 @@ export function ProjectBlueprintMap({
         inStageCounters.set(dst.stageIdx, inIdx + 1);
 
         const lane = highwayLane++;
-        const busY = layout.maxStackBottom + 40 + lane * 28;
-        // Start cross-stage drops after any same-stage brackets so they never overlap
-        const outX = sx + 32 + outIdx * 16;
-        // Keep incoming tracks cleanly inside the 64px branch gutter, separated from the grey stage bus
-        const inX = tx - 14 - Math.min(inIdx, 4) * 10;
+        const busX = layout.maxRowRight + 56 + lane * 30;
+        const outY = sy + 24 + outIdx * 16;
+        const inY = ty - 14 - Math.min(inIdx, 4) * 10;
 
-        d = `M ${sx} ${sy} L ${outX} ${sy} L ${outX} ${busY} L ${inX} ${busY} L ${inX} ${ty} L ${tx - 5} ${ty}`;
-        const segWidth = Math.abs(inX - outX);
-        const rawCenter = (outX + inX) / 2;
-        const stagger = ((lane % 3) - 1) * Math.min(110, segWidth * 0.24);
-        labelX = Math.max(Math.min(outX, inX) + 78, Math.min(Math.max(outX, inX) - 78, rawCenter + stagger));
-        labelY = busY;
-        labelAlign = "middle";
+        d = `M ${sx} ${sy} L ${sx} ${outY} L ${busX} ${outY} L ${busX} ${inY} L ${tx} ${inY} L ${tx} ${ty - 5}`;
+        labelX = busX + 8;
+        labelY = (outY + inY) / 2;
+        labelAlign = "start";
       }
 
       const stroke = !isActive
@@ -877,12 +876,13 @@ export function ProjectBlueprintMap({
         labelAlign,
       };
     });
-  }, [crossEdges, layout.cardBoxes, layout.maxStackBottom, isolated.edgeIds, selectedNode, focusedIds, showAllCrossLinks, isolateChain, edgePortOffsets]);
+  }, [crossEdges, layout.cardBoxes, layout.maxRowRight, isolated.edgeIds, selectedNode, focusedIds, showAllCrossLinks, isolateChain, edgePortOffsets]);
 
-  const dynamicSvgHeight = Math.max(
-    layout.height,
-    layout.maxStackBottom + 80 + routedVisibleEdges.length * 28,
+  const dynamicSvgWidth = Math.max(
+    layout.width,
+    layout.maxRowRight + 160 + routedVisibleEdges.length * 30,
   );
+  const dynamicSvgHeight = layout.height;
 
   return (
     <section
@@ -1265,7 +1265,7 @@ export function ProjectBlueprintMap({
 
           <div
             style={{
-              width: layout.width,
+              width: dynamicSvgWidth,
               height: dynamicSvgHeight,
               transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom})`,
               transformOrigin: "0 0",
@@ -1276,9 +1276,9 @@ export function ProjectBlueprintMap({
             }}
             className={animateCamera ? "transition-transform duration-200 ease-out" : undefined}
           >
-              {/* Layer 1: Structural Stage Buses + Strictly Separated Non-Overlapping Relation Wires */}
+              {/* Layer 1: Vertical Top-to-Bottom Stage Buses + Strictly Separated Non-Overlapping Relation Wires */}
               <svg
-                width={layout.width}
+                width={dynamicSvgWidth}
                 height={dynamicSvgHeight}
                 className="pointer-events-none absolute inset-0 overflow-visible"
               >
@@ -1300,15 +1300,16 @@ export function ProjectBlueprintMap({
                   </marker>
                 </defs>
 
-                {/* A) SDD Structural Stage Buses */}
+                {/* A) SDD Structural Stage Buses (Vertical Top-to-Bottom Flow) */}
                 {layout.stages.map((st, idx) => {
                   const stageHasFocusedCard = st.cards.some((c) => focusedIds.has(c.node.id));
                   const stageFocused = !isolateChain
                     ? focusArea === "all" || st.stage.areaId === focusArea || st.stage.areaIds.includes(focusArea)
                     : stageHasFocusedCard;
-                  const stroke = stageFocused ? "rgba(124,133,152,0.48)" : "rgba(148,163,184,0.1)";
+                  const stroke = stageFocused ? "rgba(124,133,152,0.5)" : "rgba(148,163,184,0.1)";
                   const marker = stageFocused ? "url(#sdd-arrow)" : "url(#sdd-arrow-dim)";
-                  const hubRightX = st.hub.x + st.hub.w;
+                  const hubCenterX = st.hub.x + st.hub.w / 2;
+                  const hubBottomY = st.hub.y + st.hub.h;
                   const hubCenterY = st.hub.y + st.hub.h / 2;
                   const nextStage = layout.stages[idx + 1];
 
@@ -1316,52 +1317,55 @@ export function ProjectBlueprintMap({
                     <g key={`wires-${st.stage.id}`}>
                       {idx === 0 && (
                         <line
-                          x1={Math.max(8, st.hub.x - 34)}
-                          y1={hubCenterY}
-                          x2={st.hub.x - 4}
-                          y2={hubCenterY}
+                          x1={hubCenterX}
+                          y1={Math.max(8, st.hub.y - 34)}
+                          x2={hubCenterX}
+                          y2={st.hub.y - 4}
                           stroke={stroke}
                           strokeWidth={1.3}
                           markerEnd={marker}
                         />
                       )}
-                      <line x1={hubRightX} y1={hubCenterY} x2={st.busX} y2={hubCenterY} stroke={stroke} strokeWidth={1.3} />
+                      {/* Vertical stem from Hub bottom to horizontal stage bus */}
+                      <line x1={hubCenterX} y1={hubBottomY} x2={hubCenterX} y2={st.busY} stroke={stroke} strokeWidth={1.3} />
+                      {/* Horizontal stage bus bar */}
                       <line
-                        x1={st.busX}
-                        y1={Math.min(st.stackMinY, hubCenterY)}
-                        x2={st.busX}
-                        y2={Math.max(st.stackMaxY, hubCenterY)}
+                        x1={Math.min(st.rowMinX, hubCenterX)}
+                        y1={st.busY}
+                        x2={Math.max(st.rowMaxX, hubCenterX)}
+                        y2={st.busY}
                         stroke={stroke}
                         strokeWidth={1.3}
                       />
+                      {/* Vertical branches down into each deliverable card */}
                       {st.cards.map((c) => {
-                        const cy = c.box.y + c.box.h / 2;
+                        const cx = c.box.x + c.box.w / 2;
                         const cardFocused = focusedIds.has(c.node.id);
                         return (
                           <line
                             key={`branch-${c.node.id}`}
-                            x1={st.busX}
-                            y1={cy}
-                            x2={c.box.x - 4}
-                            y2={cy}
+                            x1={cx}
+                            y1={st.busY}
+                            x2={cx}
+                            y2={c.box.y - 4}
                             stroke={cardFocused ? "rgba(139,149,169,0.62)" : "rgba(148,163,184,0.1)"}
                             strokeWidth={cardFocused ? 1.4 : 1}
                             markerEnd={cardFocused ? "url(#sdd-arrow)" : "url(#sdd-arrow-dim)"}
                           />
                         );
                       })}
+                      {/* Left-side vertical spine connecting Stage i -> Stage i+1 downward */}
                       {nextStage && (
                         <path
                           d={[
-                            `M ${st.hub.x + st.hub.w / 2} ${st.hub.y}`,
-                            `L ${st.hub.x + st.hub.w / 2} ${TOP_BRIDGE_Y}`,
-                            `L ${nextStage.hub.x - 24} ${TOP_BRIDGE_Y}`,
-                            `L ${nextStage.hub.x - 24} ${nextStage.hub.y + nextStage.hub.h / 2}`,
+                            `M ${st.hub.x} ${hubCenterY}`,
+                            `L ${LEFT_SPINE_X} ${hubCenterY}`,
+                            `L ${LEFT_SPINE_X} ${nextStage.hub.y + nextStage.hub.h / 2}`,
                             `L ${nextStage.hub.x - 4} ${nextStage.hub.y + nextStage.hub.h / 2}`,
                           ].join(" ")}
                           fill="none"
                           stroke={stroke}
-                          strokeWidth={1.2}
+                          strokeWidth={1.25}
                           markerEnd={marker}
                         />
                       )}
