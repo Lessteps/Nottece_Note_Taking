@@ -1212,6 +1212,10 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   }) => call<{ ok: boolean; skipped?: boolean }>("skill_gym_record_error", payload),
   skillGymResolveError: (errorId: string) =>
     call<{ ok: boolean; skipped?: boolean }>("skill_gym_resolve_error", errorId),
+  skillGymEventsRead: () =>
+    call<{ events: import("./skillGymV3").GymEvent[] }>("skill_gym_events_read"),
+  skillGymEventAppend: (event: import("./skillGymV3").GymEvent) =>
+    call<{ ok: boolean; skipped?: boolean; event?: import("./skillGymV3").GymEvent }>("skill_gym_event_append", event),
 };
 
 /**

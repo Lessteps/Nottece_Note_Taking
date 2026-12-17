@@ -37,6 +37,7 @@ import { Modal, PrimaryButton, GhostButton } from "../common/forms";
 import { cn } from "../ui";
 import { AtomicLessonView } from "../practice/AtomicLessonView";
 import { AddAtomicTopicDialog, type AddAtomicTab } from "./AddAtomicTopicDialog";
+import { AtomicPhaseExamModal, type AtomicPhaseExamTarget } from "./AtomicPhaseExamModal";
 
 type TopicFilter = "all" | "mastered" | "in_progress" | "ungenerated" | "locked";
 
@@ -329,6 +330,28 @@ export function AtomicMentorHome({
     }
   });
   const mapScrollRef = useRef<HTMLDivElement>(null);
+  const [certifiedPhases, setCertifiedPhases] = useState<Record<string, string>>({});
+  const [phaseExamTarget, setPhaseExamTarget] = useState<AtomicPhaseExamTarget | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void api
+      .skillGymEventsRead?.()
+      ?.then((res) => {
+        if (!alive || !Array.isArray(res?.events)) return;
+        const map: Record<string, string> = {};
+        for (const ev of res.events) {
+          if (ev.type === "certification_issued" && typeof ev.payload?.rankOrPhase === "string") {
+            map[ev.payload.rankOrPhase] = String(ev.payload.label ?? "Certificada");
+          }
+        }
+        setCertifiedPhases(map);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -1422,6 +1445,39 @@ export function AtomicMentorHome({
                         </span>
                         <span className="text-faint">·</span>
                         <h3 className="text-[14.5px] font-bold text-text">{phase.title}</h3>
+                        {certifiedPhases[phase.key] ? (
+                          <span
+                            data-testid="atomic-phase-certified-badge"
+                            className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300"
+                          >
+                            ✓ Fase Certificada
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid="atomic-phase-exam-btn"
+                            onClick={() =>
+                              setPhaseExamTarget({
+                                phaseKey: phase.key,
+                                area: areaBlock.area,
+                                order: phase.order,
+                                title: phase.title,
+                                topicTitles: phase.topics.map((t) => t.title),
+                                isTestOut: phase.masteredCount < phase.totalCount,
+                              })
+                            }
+                            className={cn(
+                              "rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition",
+                              phase.masteredCount >= phase.totalCount && phase.totalCount > 0
+                                ? "border-accent bg-accent text-white hover:bg-accent-strong"
+                                : "border-accent/40 bg-accent/10 text-accent-text hover:bg-accent/20",
+                            )}
+                          >
+                            {phase.masteredCount >= phase.totalCount && phase.totalCount > 0
+                              ? "Examen de Fase (Obligatorio)"
+                              : "Test-out de Fase"}
+                          </button>
+                        )}
                         {missingInPhase.length > 0 && (
                           <button
                             type="button"
@@ -2522,6 +2578,16 @@ export function AtomicMentorHome({
             </div>
           </div>
         </Modal>
+      )}
+
+      {phaseExamTarget && (
+        <AtomicPhaseExamModal
+          target={phaseExamTarget}
+          onClose={() => setPhaseExamTarget(null)}
+          onCertified={(phaseKey, label) => {
+            setCertifiedPhases((prev) => ({ ...prev, [phaseKey]: label }));
+          }}
+        />
       )}
 
       <AddAtomicTopicDialog

@@ -14,23 +14,10 @@ vi.mock("../../store/mentorTesting", () => ({
 }));
 vi.mock("../../lib/bridge", () => ({
   api: {
-    skillGymErrors: vi.fn().mockResolvedValue({
-      errors: [
-        {
-          id: "err_1",
-          category: "logical",
-          topic: "Off-by-one loop",
-          discipline: "logic",
-          skill: "Two Pointers & Sliding Window",
-          explanation: "Límite superior mal calculado en ventana deslizante.",
-          fix_en: "Use right < len(items)",
-          repeat_count: 2,
-          last_seen: "2026-12-17",
-        },
-      ],
-    }),
-    skillGymRecordError: vi.fn().mockResolvedValue({ ok: true }),
-    skillGymResolveError: vi.fn().mockResolvedValue({ ok: true }),
+    skillGymEventsRead: vi.fn().mockResolvedValue({ events: [] }),
+    skillGymEventAppend: vi.fn().mockResolvedValue({ ok: true, skipped: true }),
+    skillGymRecordError: vi.fn().mockResolvedValue({ ok: true, skipped: true }),
+    skillGymResolveError: vi.fn().mockResolvedValue({ ok: true, skipped: true }),
   },
 }));
 
@@ -38,7 +25,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-it("supports 3-axis selection (category, subcategory/skill, language/engine), error-driven drills, and dedicated exercise window", async () => {
+it("enforces strict cascading dropdowns, Skill×Engine compatibility, locked skills, exercise window, and placement exam", async () => {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -47,36 +34,43 @@ it("supports 3-axis selection (category, subcategory/skill, language/engine), er
     root.render(<SkillGymView />);
   });
 
-  // 1. Starts in Lobby Catalog with 5 categories, 6 unique cards, and first card remediating the active error
-  expect(host.querySelector('[data-testid="gym-sidebar"]')).toBeTruthy();
-  expect(host.querySelector('[data-testid="skill-gym-exercise-window"]')).toBeNull();
-  const initialCards = host.querySelectorAll('[data-testid^="gym-drill-card-"]');
-  expect(initialCards.length).toBe(6);
-  expect(initialCards[0]?.getAttribute("data-error-remediation")).toBe("true");
+  // 1. Starts on Databases/SQL vertical slice with unified streak & cascade dropdowns
+  expect(host.querySelector('[data-testid="gym-unified-streak"]')).toBeTruthy();
+  const skillSelect = host.querySelector('[data-testid="gym-select-skill"]') as HTMLSelectElement;
+  const engineSelect = host.querySelector('[data-testid="gym-select-engine"]') as HTMLSelectElement;
+  expect(skillSelect).toBeTruthy();
+  expect(engineSelect).toBeTruthy();
 
-  // 2. Switch language in Lógica from Python -> TypeScript independently!
-  const tsBtn = host.querySelector('[data-testid="gym-medium-typescript"]') as HTMLButtonElement;
-  expect(tsBtn).toBeTruthy();
-  await act(async () => tsBtn.click());
-  expect(host.querySelector('[data-testid="gym-catalog-grid"]')?.textContent).toContain("TypeScript");
+  // Incompatible engine (git-cli) is disabled for Databases/SQL
+  const gitOpt = [...engineSelect.options].find((o) => o.value === "git-cli");
+  expect(gitOpt?.disabled).toBe(true);
 
-  // 3. Switch to Databases -> choose NoSQL Mongo engine!
-  const dbTrack = host.querySelector('[data-testid="gym-track-databases"]') as HTMLButtonElement;
-  await act(async () => dbTrack.click());
-  const mongoBtn = host.querySelector('[data-testid="gym-medium-nosql-mongo"]') as HTMLButtonElement;
-  expect(mongoBtn).toBeTruthy();
-  await act(async () => mongoBtn.click());
-  expect(host.querySelector('[data-testid="gym-catalog-grid"]')?.textContent).toContain("NoSQL");
+  // Locked prerequisite skill (db.sql.inner_join) is visible with 🔒 and disabled
+  const lockedOpt = [...skillSelect.options].find((o) => o.value === "db.sql.inner_join");
+  expect(lockedOpt?.disabled).toBe(true);
+  expect(lockedOpt?.textContent).toContain("🔒");
 
-  // 4. Open dedicated Exercise Window and return to catalog
+  // 2. Selecting db.sql.select_where strictly filters 100% of catalog cards to that skill
+  await act(async () => {
+    skillSelect.value = "db.sql.select_where";
+    skillSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const cards = [...host.querySelectorAll('[data-testid^="gym-drill-card-"]')];
+  expect(cards.length).toBeGreaterThan(0);
+  expect(cards.every((c) => c.getAttribute("data-skill-id") === "db.sql.select_where")).toBe(true);
+
+  // 3. Opening an unlocked R0 exercise opens the dedicated deterministic Exercise Window
   const openBtn = host.querySelector('[data-testid="gym-open-drill-btn"]') as HTMLButtonElement;
   await act(async () => openBtn.click());
   expect(host.querySelector('[data-testid="skill-gym-exercise-window"]')).toBeTruthy();
-  expect(host.querySelector('[data-testid="gym-answer-textarea"]')).toBeTruthy();
+  expect(host.querySelector('[data-testid="gym-run-deterministic-btn"]')).toBeTruthy();
 
+  // Return to lobby and open Placement Exam
   const backBtn = host.querySelector('[data-testid="gym-back-to-catalog-btn"]') as HTMLButtonElement;
   await act(async () => backBtn.click());
-  expect(host.querySelector('[data-testid="skill-gym-exercise-window"]')).toBeNull();
+  const placeBtn = host.querySelector('[data-testid="gym-placement-exam-btn"]') as HTMLButtonElement;
+  await act(async () => placeBtn.click());
+  expect(host.querySelector('[data-testid="gym-placement-view"]')).toBeTruthy();
 
   act(() => root.unmount());
 });

@@ -1,16 +1,20 @@
 /**
- * Skill Gym API endpoints:
- * - `skill_gym_generate` / `skill_gym_grade`: Channel 3 (Direct API Key) using Nottece's configured AI provider.
- * - `skill_gym_errors`: Reads real unresolved `StudyError` records from `StudyErrorManager` so the Gym
- *   automatically builds isomorphic remediation drills targeting the user's real mistakes.
- * - `skill_gym_record_error` / `skill_gym_resolve_error`: Closed-loop error persistence (strictly disabled in Testing Mode).
+ * Skill Gym API endpoints (v3.1):
+ * - `skill_gym_generate` / `skill_gym_grade`: Optional qualitative AI feedback & template expansion.
+ * - `skill_gym_errors`: Returns ONLY unresolved programming errors (excludes math/english/general!).
+ * - `skill_gym_record_error` / `skill_gym_resolve_error`: Deterministic error tracking (no-op in Testing Mode).
+ * - `skill_gym_events_read` / `skill_gym_event_append`: Append-only JSONL persistence in `.notevault/estudio/skill_gym_events.jsonl` (no-op in Testing Mode).
  */
 
 import { AIConfig, sendChat } from "../../core/aiClient.js";
 import { ApiError } from "../../core/errors.js";
+import { SkillGymEventStore, type RawGymEvent } from "../../core/skillGymStore.js";
 import { StudyErrorManager, type StudyError } from "../../core/studyErrorManager.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
+
+const PROGRAMMING_SUBJECTS = new Set(["programacion", "programación", "programming", "code", "databases", "sql", "frontend", "backend"]);
+const NON_PROGRAMMING_RE = /^(math|matem|english|ingl|general|physics|history)/i;
 
 async function runAiPrompt(_app: AppState, system: string, prompt: string): Promise<{ raw: string }> {
   const cfg = AIConfig.fromDict(AppConfig.get_ai_config());
@@ -34,6 +38,17 @@ export interface GymErrorPayload {
   fix_en: string;
   repeat_count: number;
   last_seen: string;
+  blocksPromotion: boolean;
+}
+
+function isProgrammingError(e: StudyError): boolean {
+  const subj = (e.subject || "").toLowerCase().trim();
+  const disc = (e.discipline || "").toLowerCase().trim();
+  const topic = (e.topic || "").toLowerCase().trim();
+  if (NON_PROGRAMMING_RE.test(subj) || NON_PROGRAMMING_RE.test(disc) || NON_PROGRAMMING_RE.test(topic)) {
+    return false;
+  }
+  return PROGRAMMING_SUBJECTS.has(subj) || e.mode === "skill_gym" || disc.startsWith("db.") || disc === "databases" || disc === "logic" || disc === "frontend" || disc === "backend" || disc === "tooling";
 }
 
 function toGymError(e: StudyError): GymErrorPayload {
@@ -47,6 +62,7 @@ function toGymError(e: StudyError): GymErrorPayload {
     fix_en: e.fix_en || "",
     repeat_count: Math.max(1, Number(e.repeat_count) || 1),
     last_seen: e.last_seen || e.occurred_at || "",
+    blocksPromotion: e.mode === "skill_gym" || e.mode === "deterministic",
   };
 }
 
@@ -63,7 +79,7 @@ export function skillGymApi(app: AppState) {
     async skill_gym_grade(prompt: string): Promise<{ raw: string }> {
       return await runAiPrompt(
         app,
-        "You are NoteVault's strict 100/100 Skill Gym grader. Return ONLY one valid JSON object with score, verdict, rubric, errors, feedback, and optional weakPattern.",
+        "You are NoteVault's qualitative Skill Gym coach. Provide concise Spanish feedback (your note never overrides deterministic tests).",
         String(prompt || ""),
       );
     },
@@ -72,7 +88,7 @@ export function skillGymApi(app: AppState) {
       try {
         if (!app.root) return { errors: [] };
         const mgr = new StudyErrorManager(app.root);
-        const list = mgr.errors(null, null, true);
+        const list = mgr.errors(null, null, true).filter(isProgrammingError);
         list.sort((a, b) => (b.repeat_count || 1) - (a.repeat_count || 1));
         return { errors: list.slice(0, 40).map(toGymError) };
       } catch {
@@ -93,13 +109,13 @@ export function skillGymApi(app: AppState) {
       if (!app.root) return { ok: false };
       const mgr = new StudyErrorManager(app.root);
       const saved = mgr.recordError(
-        payload.category || "logical",
+        payload.category || "implementation",
         "programacion",
         payload.topic || payload.skill,
         String(payload.wrongAnswer || "").slice(0, 600),
         {
           explanation: payload.explanation || "",
-          discipline: payload.discipline || "logic",
+          discipline: payload.discipline || "databases",
           skill: payload.skill || "",
           mode: "skill_gym",
           description_en: payload.explanation || "",
@@ -115,6 +131,24 @@ export function skillGymApi(app: AppState) {
       const mgr = new StudyErrorManager(app.root);
       mgr.markResolved(errorId, true);
       return { ok: true };
+    },
+
+    skill_gym_events_read(): { events: RawGymEvent[] } {
+      try {
+        if (!app.root) return { events: [] };
+        const store = new SkillGymEventStore(app.root);
+        return { events: store.readAll() };
+      } catch {
+        return { events: [] };
+      }
+    },
+
+    skill_gym_event_append(event: RawGymEvent): { ok: boolean; skipped?: boolean; event?: RawGymEvent } {
+      if (AppConfig.get_mentor_testing_mode()) return { ok: true, skipped: true, event };
+      if (!app.root) return { ok: false };
+      const store = new SkillGymEventStore(app.root);
+      const saved = store.append(event);
+      return { ok: true, event: saved };
     },
   };
 }
