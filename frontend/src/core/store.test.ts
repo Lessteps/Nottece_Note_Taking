@@ -164,6 +164,45 @@ describe("store", () => {
     });
   });
 
+  describe("writeText crash safety", () => {
+    const posix = process.platform !== "win32";
+
+    it.runIf(posix)("replaces the file in one step and leaves no temporary file", () => {
+      const p = path.join(tmpDir, "note.md");
+      fs.writeFileSync(p, "old");
+      const before = fs.statSync(p).ino;
+      writeText(p, "new");
+      expect(fs.readFileSync(p, "utf-8")).toBe("new");
+      expect(fs.statSync(p).ino).not.toBe(before);
+      expect(fs.readdirSync(tmpDir)).toEqual(["note.md"]);
+    });
+
+    it("removes its temporary file when the write cannot complete", () => {
+      const target = path.join(tmpDir, "busy");
+      fs.mkdirSync(path.join(target, "child"), { recursive: true });
+      expect(() => writeText(target, "x")).toThrow();
+      expect(fs.readdirSync(tmpDir)).toEqual(["busy"]);
+    });
+
+    it.runIf(posix)("writes through a symlink and keeps the link", () => {
+      const real = path.join(tmpDir, "real.md");
+      const link = path.join(tmpDir, "link.md");
+      fs.writeFileSync(real, "old");
+      fs.symlinkSync(real, link);
+      writeText(link, "new");
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(fs.readFileSync(real, "utf-8")).toBe("new");
+    });
+
+    it.runIf(posix)("keeps the permissions of the file it replaces", () => {
+      const p = path.join(tmpDir, "secret.json");
+      fs.writeFileSync(p, "{}");
+      fs.chmodSync(p, 0o600);
+      writeText(p, "{\"a\":1}");
+      expect(fs.statSync(p).mode & 0o777).toBe(0o600);
+    });
+  });
+
   describe("file operations & trash", () => {
     it("writes and reads atomic text files", () => {
       const p = path.join(tmpDir, "sub", "test.txt");

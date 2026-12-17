@@ -83,7 +83,7 @@ import { killAllChecks } from "../src/core/ppractice/checks";
 import { createVaultChangeNotifier } from "../src/core/vaultChange";
 import { isMentorPlanPath } from "../src/core/vaultFormat";
 import { invalidateVaultCaches } from "../src/api/vaultInvalidate";
-import { isOwnWriteEcho } from "../src/core/ownWrites";
+import { isOwnSaveEcho, isOwnWriteEcho } from "../src/core/ownWrites";
 
 let win: BrowserWindow | null = null;
 let fileWatcher: FileWatcherService | null = null;
@@ -116,7 +116,7 @@ export function restartFileWatcher(root?: string) {
       }
       broadcast("vault-watch-event", event);
       // el eco del autoguardado de una nota que se está editando no es un cambio de fuera: no invalida índices ni manda releer planes y temas
-      if (event.eventType === "change" && isOwnWriteEcho(event.fullPath)) return;
+      if (isOwnSaveEcho(event.eventType, event.fullPath, fs.existsSync)) return;
       notify(event.relPath);
     });
     fileWatcher = watcher;

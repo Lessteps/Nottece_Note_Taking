@@ -3,6 +3,7 @@
 
 import * as fs from "node:fs";
 import { markOwnWrite } from "../../core/ownWrites.js";
+import { writeText } from "../../core/store.js";
 import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { invalidateVaultCaches } from "../vaultInvalidate.js";
 import { archiveCanvasAlternates } from "../../core/canvas/canvasVersions.js";
@@ -188,7 +189,7 @@ export function notesApi(app: AppState) {
       }
       const existed = fs.existsSync(p);
       fs.mkdirSync(path.dirname(p), { recursive: true });
-      fs.writeFileSync(p, raw, "utf-8");
+      writeText(p, raw);
       app.service.noteWritten(p, raw);
       // editar una nota que ya existía no cambia la estructura de la vault: su eco en el vigilante no debe disparar la relectura de planes y temas
       if (existed) {
@@ -437,7 +438,7 @@ export function notesApi(app: AppState) {
       const raw = fs.readFileSync(p, "utf-8");
       // setFrontmatterKeys preserves the note's own line endings.
       const text = setFrontmatterKeys(raw, sanitized);
-      fs.writeFileSync(p, text, "utf-8");
+      writeText(p, text);
       app.service.noteWritten(p, text);
       return { ok: true, conflict: false, modified: fs.statSync(p).mtimeMs / 1000 };
     },

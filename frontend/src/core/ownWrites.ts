@@ -26,3 +26,18 @@ export function isOwnWriteEcho(fullPath: string, now: number = Date.now()): bool
 export function clearOwnWrites(): void {
   recent.clear();
 }
+
+/**
+ * Is this watcher event the echo of the app saving an existing file? Saves go through a temporary file renamed over
+ * the target, which Linux reports as "change" but Windows and macOS report as "rename". A rename that left the file
+ * in place is therefore the save too; a file that is gone was deleted from outside and must still be reported.
+ */
+export function isOwnSaveEcho(
+  eventType: string,
+  fullPath: string,
+  exists: (p: string) => boolean,
+  now: number = Date.now(),
+): boolean {
+  if (!isOwnWriteEcho(fullPath, now)) return false;
+  return eventType === "change" || (eventType === "rename" && exists(fullPath));
+}

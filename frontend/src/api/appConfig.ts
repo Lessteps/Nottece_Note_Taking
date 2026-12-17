@@ -7,6 +7,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { writeText } from "../core/store.js";
 
 // NV_E2E_HOME redirige el home solo en tests E2E Playwright (aisla
 // ~/.notevault y ~/NoteVault sin tocar USERPROFILE/APPDATA, que
@@ -62,10 +63,28 @@ function read(): Settings {
   return {};
 }
 
+/** True when the file exists but does not hold a JSON object (truncated by a crash, or edited by hand). */
+function unreadable(target: string): boolean {
+  if (!fs.existsSync(target)) return false;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(target, "utf-8"));
+    return parsed === null || typeof parsed !== "object" || Array.isArray(parsed);
+  } catch {
+    return true;
+  }
+}
+
 function write(data: Settings): void {
   try {
     const target = getSettingsPath();
-    fs.writeFileSync(target, JSON.stringify(data, null, 2), "utf-8");
+    // `data` was built from `{}` because the file could not be read: keep the old file for recovery
+    // instead of replacing every setting (vaults, AI config, hotkeys) with the one being changed.
+    if (unreadable(target)) {
+      const backup = `${target}.corrupt-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+      fs.renameSync(target, backup);
+      console.error(`Settings file could not be read; kept it as ${backup}`);
+    }
+    writeText(target, JSON.stringify(data, null, 2));
   } catch (e) {
     console.error(`Error saving settings: ${e instanceof Error ? e.message : String(e)}`);
   }
