@@ -30,6 +30,7 @@ import { useApp } from "../../store/app";
 import { cn } from "../ui";
 import { ConceptQuizPanel } from "./ConceptQuizPanel";
 import { PracticeCodeEditor } from "./PracticeCodeEditor";
+import { detectSpecializedLab, SpecializedLabHost } from "../labs/SpecializedLabHost";
 import { ProjectStructureLab } from "./ProjectStructureLab";
 import { md, ResultCard } from "./common";
 
@@ -835,6 +836,18 @@ export function AtomicLessonView({
                         className="w-full rounded-xl border border-line bg-panel px-4 py-3 font-mono text-[13.5px] text-text focus:border-accent focus:outline-none"
                       />
                     )}
+
+                    {(() => {
+                      const specLab = detectSpecializedLab(atom.area, atom.language, atom.title);
+                      return specLab ? (
+                        <SpecializedLabHost
+                          lab={specLab}
+                          initialCode={answer || undefined}
+                          collapsible
+                          onUseAnswer={(val) => handleAnswerChange(val)}
+                        />
+                      ) : null;
+                    })()}
 
                     {/* Submit actions: show instant Check Answer when locally gradable; show AI Grade ONLY when AI is required */}
                     <div className="flex flex-wrap items-center gap-2">

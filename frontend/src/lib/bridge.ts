@@ -1185,6 +1185,8 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
 
   getMentorTestingMode: () => call<{ enabled: boolean }>("get_mentor_testing_mode"),
   setMentorTestingMode: (enabled: boolean) => call<{ enabled: boolean }>("set_mentor_testing_mode", enabled),
+  skillGymGenerate: (prompt: string) => call<{ raw: string }>("skill_gym_generate", prompt),
+  skillGymGrade: (prompt: string) => call<{ raw: string }>("skill_gym_grade", prompt),
 };
 
 /**

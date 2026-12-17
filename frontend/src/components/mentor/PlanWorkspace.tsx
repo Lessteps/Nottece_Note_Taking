@@ -9,6 +9,7 @@ import { dayBases, deliverablesDefined } from "../../lib/planTopicsByArea";
 import { useLearningSystem } from "../../store/learningSystem";
 import { useMentor } from "../../store/mentor";
 import { AtomicMentorHome } from "./AtomicMentorHome";
+import { SkillGymView } from "./SkillGymView";
 import { PlanRun } from "./PlanRun";
 import { usePersistedNav } from "../../store/navState";
 import { focusColour, liveDoneOf, scheduleOf } from "./agendaKit";
@@ -128,6 +129,7 @@ export function PlanWorkspace({ planId }: { planId: string }) {
     }
     list.push(
       { id: "atomic:daily-practice", label: "Mapa de Proyectos", icon: <Dumbbell />, sectionLabel: "PRACTICE & LOGS" },
+      { id: "atomic:skill-gym", label: "Gimnasio de Habilidades", icon: <Sparkles /> },
       { id: "atomic:projects", label: "Projects", icon: <FolderKanban /> },
       { id: "atomic:registers", label: "Registers", icon: <NotebookText /> },
     );
@@ -250,7 +252,11 @@ export function PlanWorkspace({ planId }: { planId: string }) {
           </div>
         </div>
         {learningSystem === "atomic" ? (
-          (atomicNavId === "atomic:daily-practice" || atomicNavId === "atomic:projects" || atomicNavId === "atomic:registers") &&
+          atomicNavId === "atomic:skill-gym" ? (
+            <div className="min-h-0 flex-1 overflow-y-auto" data-testid="atomic-skill-gym-container">
+              <SkillGymView space={plan?.preconditions?.subjects?.[0] || "Programación"} />
+            </div>
+          ) : (atomicNavId === "atomic:daily-practice" || atomicNavId === "atomic:projects" || atomicNavId === "atomic:registers") &&
           source.data &&
           plan ? (
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5" data-testid="atomic-companion-view">
