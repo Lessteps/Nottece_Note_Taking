@@ -1,15 +1,14 @@
 // An opened goal: header, tiles and the Submetas / Hoy / Historial / Notas tabs.
 
-import { ChevronLeft, List, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronLeft, GraduationCap, List, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { shortDate } from "../../lib/tasks";
 import { clearPending, markPending, useApp } from "../../store/app";
-import { pct, useGoals, type GoalTab } from "../../store/goals";
-import { BlockProgress, Columns } from "../common/charts";
-import { Chip, GhostButton, input, Label, PrimaryButton, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
+import { useGoals, type GoalTab } from "../../store/goals";
+import { Columns } from "../common/charts";
+import { Chip, GhostButton, input, Label, PrimaryButton } from "../common/forms";
 import { LinkedNotes } from "../common/LinkedNotes";
-import { StatTile } from "../common/StatTile";
 import { cn, confirmAction } from "../ui";
 import { GoalSummary } from "./GoalSummary";
 import { ItemEditor } from "./ItemEditor";
@@ -19,9 +18,14 @@ import { SubmetaCards, SubmetaTree } from "./Submetas";
 import { ViewToggle } from "../common/SubmetaTable";
 import { SubmetaDetail } from "./SubmetaDetail";
 import { TransferDialog } from "./ItemTransfer";
+import { LinkMentorPlanDialog } from "./LinkMentorPlanDialog";
 import { TodayList } from "./TodayList";
 
-const TABS: Array<[GoalTab, string]> = [["resumen", "Resumen"], ["submetas", "Submetas"], ["tablero", "Tablero"], ["hoy", "Hoy"], ["historial", "Historial"], ["notas", "Notas"]];
+const TABS: Array<[GoalTab, string]> = [
+  ["submetas", "Plan y Submetas"],
+  ["resumen", "Estadísticas"],
+  ["notas", "Notas"],
+];
 
 function History() {
   const d = useGoals((s) => s.detail)!;
@@ -136,6 +140,7 @@ export function GoalView() {
   const toast = useApp((s) => s.toast);
   const [name, setName] = useState("");
   const [demoting, setDemoting] = useState(false);
+  const [linkPhaseOpen, setLinkPhaseOpen] = useState(false);
   useEffect(() => setName(detail?.goal.name ?? ""), [detail?.goal.id, detail?.goal.name]);
 
   if (!detail) return <div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando meta…</div>;
@@ -143,85 +148,192 @@ export function GoalView() {
   const s = detail.stats;
   const area = areas.find((a) => a.id === g.area);
   const editing = itemId ? detail.items.find((i) => i.id === itemId) : undefined;
+  const progressPct = Math.round((s.progress || 0) * 100);
+  const nextPending = detail.items.find((it) => it.is_leaf && it.status !== "hecha" && !(it.topic_progress?.done));
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">
-      <div className="flex items-center gap-2">
-        <GhostButton onClick={() => void open(null)} className="border-transparent px-1.5"><ChevronLeft size={14} /> Metas</GhostButton>
-        <span className="flex-1" />
-        <GhostButton onClick={() => setEditing(g.id)}><Pencil size={13} /> Editar meta…</GhostButton>
-        <GhostButton onClick={() => setDemoting(true)}>↩ Convertir en submeta de…</GhostButton>
-        <GhostButton danger onClick={async () => {
-          if (!(await confirmAction("Eliminar meta", `¿Eliminar «${g.name}» con todas sus submetas? Se mueve a la papelera de la vault. Si solo quieres ocultarla, márcala como Archivada.`, "Eliminar", true))) return;
-          try {
-            await api.goalsDelete(g.id);
-            await open(null);
-          } catch (e) {
-            toast("error", (e as Error).message);
-          }
-        }}><Trash2 size={13} /> Eliminar</GhostButton>
-      </div>
-      <div className="mt-2 flex items-center gap-3">
-        <span className="text-[28px]">{g.icon || "🎯"}</span>
-        <input aria-label="Nombre de la meta" value={name} onChange={(e) => setName(e.target.value)}
-          onBlur={async () => {
-            if (!name.trim() || name.trim() === g.name) return;
-            try {
-              await api.goalsUpdate(g.id, { name: name.trim() });
-              await refresh();
-            } catch (e) {
-              toast("error", (e as Error).message);
-            }
-          }}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-[21px] font-semibold text-text outline-none hover:border-line focus:border-accent" />
-      </div>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
-        <Chip colour={g.status_colour}>{g.status}</Chip>
-        <Chip colour={PRIORITY_COLOURS[g.priority]}>{PRIORITY_GLYPHS[g.priority]} {PRIORITY_NAMES[g.priority]}</Chip>
-        {area && <Chip colour={area.colour}>{area.icon} {area.name}</Chip>}
-        {(g.start || g.end) && <Chip colour={g.overdue ? "var(--nv-danger)" : undefined}>{g.start ? shortDate(g.start) : "…"} → {g.end ? shortDate(g.end) : "…"}</Chip>}
-      </div>
-      <div className="mt-3 grid grid-cols-6 gap-3">
-        <StatTile value={pct(s.progress)} label="Progreso" colour="var(--nv-mint)" />
-        <StatTile value={`${s.counts[0]}/${s.counts[1]}`} label="Submetas hechas" />
-        <StatTile value={pct(s.adherence7)} label="Adherencia 7 días" />
-        <StatTile value={pct(s.adherence30)} label="Adherencia 30 días" />
-        <StatTile value={s.best_streak} label="Mejor racha activa" colour="var(--nv-warn)" />
-        <StatTile value={s.days_left ?? "—"} label="Días restantes" colour={g.overdue ? "var(--nv-danger)" : undefined} />
-      </div>
-      <BlockProgress value={s.progress} colour={g.colour} blocks={40} className="mt-3" />
-      <div className="mt-3 flex items-center gap-1 border-b border-line">
-        {TABS.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={cn("-mb-px border-b-2 px-3.5 py-2 text-[13px]", tab === k ? "border-accent font-semibold text-text" : "border-transparent text-dim hover:text-text")}>{l}</button>
-        ))}
-        {tab === "submetas" && !submetaId && (
-          <span className="ml-auto flex items-center gap-1.5 pb-1">
-            <ViewToggle value={subView === "tarjetas" ? "tarjetas" : "lista"} onChange={(v) => setSubView(v)} />
-            <GhostButton onClick={() => setSubView("arbol")} className={cn(subView === "arbol" && "bg-accent-soft text-text")}><List size={13} /> Árbol</GhostButton>
-            <GhostButton onClick={() => setChecklistFor("")}>📋 + Con checklist</GhostButton>
-            <PrimaryButton onClick={async () => {
+    <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+      <div className="mx-auto max-w-5xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <GhostButton onClick={() => void open(null)} className="border-transparent px-1.5">
+            <ChevronLeft size={14} /> Metas
+          </GhostButton>
+          <span className="flex-1" />
+          <GhostButton onClick={() => setLinkPhaseOpen(true)} data-testid="goal-connect-mentor-phase-btn">
+            <GraduationCap size={13} /> Conectar fase Mentor
+          </GhostButton>
+          <GhostButton onClick={() => setEditing(g.id)}>
+            <Pencil size={13} /> Editar
+          </GhostButton>
+          <GhostButton onClick={() => setDemoting(true)}>↩ Mover como submeta</GhostButton>
+          <GhostButton
+            danger
+            onClick={async () => {
+              if (
+                !(await confirmAction(
+                  "Eliminar meta",
+                  `¿Eliminar «${g.name}» con todas sus submetas? Se mueve a la papelera de la vault. Si solo quieres ocultarla, márcala como Archivada.`,
+                  "Eliminar",
+                  true,
+                ))
+              )
+                return;
               try {
-                const it = await api.goalItemCreate(g.id, "Nueva submeta");
-                await refresh();
-                openItem(it.id);
+                await api.goalsDelete(g.id);
+                await open(null);
               } catch (e) {
                 toast("error", (e as Error).message);
               }
-            }}><Plus size={14} /> Submeta</PrimaryButton>
+            }}
+          >
+            <Trash2 size={13} /> Eliminar
+          </GhostButton>
+        </div>
+
+        {/* Clean Title + Single-Line Progress Bar */}
+        <div className="mt-3 flex items-center gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-[20px]">
+            {g.icon || "🎯"}
           </span>
-        )}
+          <input
+            aria-label="Nombre de la meta"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={async () => {
+              if (!name.trim() || name.trim() === g.name) return;
+              try {
+                await api.goalsUpdate(g.id, { name: name.trim() });
+                await refresh();
+              } catch (e) {
+                toast("error", (e as Error).message);
+              }
+            }}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-[22px] font-bold text-text outline-none hover:border-line focus:border-accent"
+          />
+          <Chip colour={g.status_colour}>{g.status}</Chip>
+          {area && <Chip colour={area.colour}>{area.icon} {area.name}</Chip>}
+        </div>
+
+        <div className="mt-3 space-y-1.5">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="text-dim">
+              {s.counts[0]}/{s.counts[1]} submetas completadas
+              {s.days_left !== null ? ` · ${g.overdue ? "vencida" : `faltan ${s.days_left} días`}` : ""}
+            </span>
+            <span className="font-mono font-semibold text-text">{progressPct}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-panel">
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${progressPct}%`, background: g.colour || "var(--nv-accent)" }}
+            />
+          </div>
+        </div>
+
+        {/* Focused 3-Tab Bar */}
+        <div className="mt-4 flex flex-wrap items-center gap-1 border-b border-line">
+          {TABS.map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={cn(
+                "-mb-px border-b-2 px-3.5 py-2 text-[13px]",
+                tab === k ? "border-accent font-semibold text-text" : "border-transparent text-dim hover:text-text",
+              )}
+            >
+              {l}
+            </button>
+          ))}
+          {tab === "submetas" && !submetaId && (
+            <span className="ml-auto flex items-center gap-1.5 pb-1">
+              <ViewToggle value={subView === "tarjetas" ? "tarjetas" : "lista"} onChange={(v) => setSubView(v)} />
+              <GhostButton onClick={() => setSubView("arbol")} className={cn(subView === "arbol" && "bg-accent-soft text-text")}>
+                <List size={13} /> Árbol
+              </GhostButton>
+              <GhostButton onClick={() => setChecklistFor("")}>+ Checklist</GhostButton>
+              <PrimaryButton
+                onClick={async () => {
+                  try {
+                    const it = await api.goalItemCreate(g.id, "Nueva submeta");
+                    await refresh();
+                    openItem(it.id);
+                  } catch (e) {
+                    toast("error", (e as Error).message);
+                  }
+                }}
+              >
+                <Plus size={14} /> Submeta
+              </PrimaryButton>
+            </span>
+          )}
+        </div>
+
+        {/* Main Content */}
+        <div className="py-4">
+          {tab === "submetas" ? (
+            submetaId ? (
+              <SubmetaDetail />
+            ) : (
+              <div className="space-y-4">
+                {/* Action-First "Siguiente paso" Banner */}
+                {nextPending && (
+                  <div
+                    data-testid="goal-next-step-banner"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-accent-text">
+                        Siguiente paso
+                      </span>
+                      <p className="truncate text-[13.5px] font-semibold text-text">
+                        {nextPending.name}
+                        {nextPending.topic_progress ? ` · ${Math.round(nextPending.topic_progress.pct)}% en Mentor` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {nextPending.topic_links.length > 0 && (
+                        <PrimaryButton onClick={() => useApp.getState().setModule("mentor")}>
+                          <GraduationCap size={13} /> Ir a Mentor <ArrowRight size={13} />
+                        </PrimaryButton>
+                      )}
+                      <GhostButton onClick={() => openItem(nextPending.id)}>Abrir detalle</GhostButton>
+                    </div>
+                  </div>
+                )}
+
+                {subView === "tarjetas" ? (
+                  <SubmetaCards />
+                ) : subView === "lista" ? (
+                  <SubmetaList />
+                ) : (
+                  <SubmetaTree />
+                )}
+              </div>
+            )
+          ) : tab === "resumen" ? (
+            <div className="space-y-6">
+              <GoalSummary />
+              <History />
+            </div>
+          ) : tab === "tablero" ? (
+            <SubmetaBoard />
+          ) : tab === "hoy" ? (
+            <TodayList goalId={g.id} title={false} />
+          ) : tab === "historial" ? (
+            <History />
+          ) : (
+            <Notes />
+          )}
+        </div>
       </div>
-      <div className="py-4">
-        {tab === "resumen" ? <GoalSummary />
-          : tab === "submetas" ? (submetaId ? <SubmetaDetail /> : subView === "tarjetas" ? <SubmetaCards /> : subView === "lista" ? <SubmetaList /> : <SubmetaTree />)
-          : tab === "tablero" ? <SubmetaBoard />
-          : tab === "hoy" ? <TodayList goalId={g.id} title={false} />
-            : tab === "historial" ? <History /> : <Notes />}
-      </div>
+
       {itemId && editing && <ItemEditor item={editing} onClose={() => openItem(null)} />}
       {demoting && <TransferDialog mode="goal" gid={g.id} onClose={() => setDemoting(false)} />}
+      <LinkMentorPlanDialog open={linkPhaseOpen} onClose={() => setLinkPhaseOpen(false)} targetGoalId={g.id} />
     </div>
   );
 }

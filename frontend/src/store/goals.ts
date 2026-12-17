@@ -60,7 +60,7 @@ export const useGoals = create<GoalsState>((set, get) => ({
   loaded: false,
   openId: null,
   detail: null,
-  tab: "resumen",
+  tab: "submetas",
   subView: "lista",
   itemId: null,
   submetaId: null,
@@ -96,7 +96,7 @@ export const useGoals = create<GoalsState>((set, get) => ({
       void get().loadAll();
       return;
     }
-    if (gid !== get().openId) set({ tab: "resumen", itemId: null, submetaId: null, detail: null });
+    if (gid !== get().openId) set({ tab: "submetas", itemId: null, submetaId: null, detail: null });
     set({ openId: gid, view: "tablero" });
     await get().reload();
   },

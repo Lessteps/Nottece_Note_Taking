@@ -139,7 +139,7 @@ describe("open/reload", () => {
     const s = useGoals.getState();
     expect(s.openId).toBe("g1");
     expect(s.view).toBe("tablero");
-    expect(s.tab).toBe("resumen");
+    expect(s.tab).toBe("submetas");
     expect(s.detail?.goal.id).toBe("g1");
   });
   it("open(null) closes and refreshes the board", async () => {
