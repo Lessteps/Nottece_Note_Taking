@@ -1187,6 +1187,31 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   setMentorTestingMode: (enabled: boolean) => call<{ enabled: boolean }>("set_mentor_testing_mode", enabled),
   skillGymGenerate: (prompt: string) => call<{ raw: string }>("skill_gym_generate", prompt),
   skillGymGrade: (prompt: string) => call<{ raw: string }>("skill_gym_grade", prompt),
+  skillGymErrors: () =>
+    call<{
+      errors: Array<{
+        id: string;
+        category: string;
+        topic: string;
+        discipline: string;
+        skill: string;
+        explanation: string;
+        fix_en: string;
+        repeat_count: number;
+        last_seen: string;
+      }>;
+    }>("skill_gym_errors"),
+  skillGymRecordError: (payload: {
+    category?: string;
+    discipline: string;
+    skill: string;
+    topic: string;
+    wrongAnswer: string;
+    explanation: string;
+    fix?: string;
+  }) => call<{ ok: boolean; skipped?: boolean }>("skill_gym_record_error", payload),
+  skillGymResolveError: (errorId: string) =>
+    call<{ ok: boolean; skipped?: boolean }>("skill_gym_resolve_error", errorId),
 };
 
 /**

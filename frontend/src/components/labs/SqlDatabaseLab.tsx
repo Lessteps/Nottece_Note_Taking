@@ -55,9 +55,11 @@ interface QueryResultState {
 
 export function SqlDatabaseLab({
   initialSql,
+  seedSql,
   onUseAnswer,
 }: {
   initialSql?: string;
+  seedSql?: string;
   onUseAnswer?: (answer: string) => void;
 }) {
   const [sql, setSql] = useState(
@@ -80,7 +82,7 @@ export function SqlDatabaseLab({
       }
       const mod = await import("@electric-sql/pglite");
       const db = new mod.PGlite();
-      await db.exec(SEED_SQL);
+      await db.exec(seedSql?.trim() || SEED_SQL);
       dbRef.current = db as unknown as typeof dbRef.current;
       const tbls = await db.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;",
@@ -95,7 +97,7 @@ export function SqlDatabaseLab({
         error: `No se pudo iniciar PostgreSQL (PGlite): ${(e as Error).message}`,
       });
     }
-  }, []);
+  }, [seedSql]);
 
   useEffect(() => {
     void bootDb();

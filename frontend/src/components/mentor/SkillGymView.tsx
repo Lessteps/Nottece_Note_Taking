@@ -1,15 +1,14 @@
 /**
- * Adaptive Non-Repeating Skill Gym ("Gimnasio de Habilidades Adaptativo")
- * Notion-inspired 2-screen workspace:
- * 1) Lobby / Catalog: Collapsible Tracks sidebar, specific Skill/Pattern selector,
- *    difficulty/interleaving filters, and a grid of multiple unique non-repeating drills to choose from.
- * 2) Dedicated Exercise Window: Distraction-free 2-column specialized workspace with
- *    Notion-style property table, Variation Theory constraint callout, interactive rubric checklist,
- *    embedded specialized interactive lab (FigCraft / PGlite PostgreSQL / Live HTML-CSS / HTTP Map / Code),
- *    and unified 3-channel verification (API Key | Chat Web | Agente).
+ * Adaptive Non-Repeating Skill Gym ("Gimnasio de Habilidades Adaptativo") — 3-Axis Notion Workspace:
+ * - Axis 1: Category (Lógica · Frontend · Databases · Backend · Tooling & Git)
+ * - Axis 2: Subcategory -> Concrete Skill
+ * - Axis 3: Independent Language / Engine / Lab selector ("Practicar con:")
+ * - Closed-loop Error-Driven Remediation consuming real StudyErrorManager records.
+ * - 2-Screen Flow: Selectable 6-drill Lobby Catalog -> Dedicated 2-column Specialized Exercise Window.
  */
 
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bot,
@@ -24,7 +23,6 @@ import {
   Layout,
   Lightbulb,
   Loader2,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
@@ -37,7 +35,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
 import {
@@ -45,9 +43,12 @@ import {
   buildGymGeneratePrompt,
   buildGymVerifyPrompt,
   computeAdaptiveDifficulty,
+  getGymMedium,
   getGymTrack,
+  GYM_METHODS,
   GYM_TRACKS,
   loadGymState,
+  mapErrorToTrackId,
   parseGymDrillJson,
   parseGymGradeJson,
   pickNextAdaptiveSeed,
@@ -55,8 +56,8 @@ import {
   type GymChannel,
   type GymDifficulty,
   type GymDrill,
+  type GymErrorSignal,
   type GymGradeResult,
-  type GymLabKind,
   type GymState,
   type GymTrackId,
 } from "../../lib/skillGym";
@@ -67,33 +68,16 @@ import { cn } from "../ui";
 
 function trackIcon(id: GymTrackId) {
   switch (id) {
-    case "python-logic":
+    case "logic":
       return Code2;
-    case "frontend-ui":
+    case "frontend":
       return Layout;
-    case "ux-ui-figma":
-      return Palette;
-    case "databases-sql":
+    case "databases":
       return Database;
-    case "backend-http":
+    case "backend":
       return Server;
-    case "tooling-ops":
+    case "tooling":
       return Wrench;
-  }
-}
-
-function labLabel(lab: GymLabKind): string {
-  switch (lab) {
-    case "figcraft":
-      return "FigCraft Lab";
-    case "sql":
-      return "PostgreSQL (PGlite)";
-    case "live_ui":
-      return "Live HTML/CSS";
-    case "http_arch":
-      return "HTTP Map Lab";
-    default:
-      return "Code Lab";
   }
 }
 
@@ -102,9 +86,16 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
   const testingMode = useMentorTesting((s) => s.enabled);
 
   const [state, setState] = useState<GymState>(() => loadGymState());
+  const [activeErrors, setActiveErrors] = useState<GymErrorSignal[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [trackId, setTrackId] = useState<GymTrackId>("python-logic");
+
+  // 3-Axis Selection State
+  const [trackId, setTrackId] = useState<GymTrackId>("logic");
+  const [subcategoryId, setSubcategoryId] = useState<string>("");
   const [selectedSkill, setSelectedSkill] = useState<string>("");
+  const [mediumId, setMediumId] = useState<string>(
+    () => loadGymState().preferredMediumByTrack.logic || "python",
+  );
   const [interleaving, setInterleaving] = useState(false);
   const [diffOverride, setDiffOverride] = useState<GymDifficulty | "auto">("auto");
   const [channel, setChannel] = useState<GymChannel>("api");
@@ -112,7 +103,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
   const [showCustomGen, setShowCustomGen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Screen 2: Dedicated Exercise Window state (null = Lobby Catalog, non-null = Specialized Exercise Window)
+  // Screen 2: Dedicated Specialized Exercise Window
   const [activeDrill, setActiveDrill] = useState<GymDrill | null>(null);
   const [answer, setAnswer] = useState<string>("");
   const [checkedRubric, setCheckedRubric] = useState<Record<number, boolean>>({});
@@ -121,29 +112,93 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
   const [webGradePaste, setWebGradePaste] = useState("");
   const [grade, setGrade] = useState<GymGradeResult | null>(null);
 
+  // Load real unresolved StudyErrors from StudyErrorManager on mount
+  useEffect(() => {
+    let alive = true;
+    void api
+      .skillGymErrors?.()
+      ?.then((res) => {
+        if (alive && Array.isArray(res?.errors)) setActiveErrors(res.errors);
+      })
+      .catch(() => {
+        /* fallback gracefully when running in isolated tests */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const selectedTrack = useMemo(() => getGymTrack(trackId), [trackId]);
+  const selectedMedium = useMemo(() => getGymMedium(selectedTrack, mediumId), [selectedTrack, mediumId]);
+  const activeSubcategory = useMemo(
+    () => selectedTrack.subcategories.find((s) => s.id === subcategoryId) ?? null,
+    [selectedTrack, subcategoryId],
+  );
+  const visibleSkills = useMemo(
+    () => (activeSubcategory ? activeSubcategory.skills : selectedTrack.patterns),
+    [activeSubcategory, selectedTrack],
+  );
   const adaptiveDiff = useMemo(
     () => (diffOverride === "auto" ? computeAdaptiveDifficulty(trackId, state) : diffOverride),
     [diffOverride, trackId, state],
   );
 
-  // Catalog of 6 unique, non-repeating drills filtered by track + specific skill + difficulty
+  const errorCountByTrack = useMemo(() => {
+    const counts: Record<GymTrackId, number> = { logic: 0, frontend: 0, databases: 0, backend: 0, tooling: 0 };
+    for (const err of activeErrors) {
+      counts[mapErrorToTrackId(err)] += 1;
+    }
+    return counts;
+  }, [activeErrors]);
+
+  // Catalog of 6 unique drills (Slots 1-2 automatically target unresolved errors in this category!)
   const catalogDrills = useMemo(
     () =>
       buildAdaptiveDrillBatch(trackId, state, {
         count: 6,
         interleaving,
         ...(diffOverride !== "auto" ? { difficultyOverride: diffOverride } : {}),
+        ...(subcategoryId ? { subcategoryId } : {}),
         ...(selectedSkill ? { patternOverride: selectedSkill } : {}),
+        mediumId: selectedMedium.id,
+        activeErrors,
         batchSeed,
       }),
-    [trackId, state, interleaving, diffOverride, selectedSkill, batchSeed],
+    [trackId, state, interleaving, diffOverride, subcategoryId, selectedSkill, selectedMedium.id, activeErrors, batchSeed],
   );
 
   const activeTrack = useMemo(
     () => (activeDrill ? getGymTrack(activeDrill.trackId) : selectedTrack),
     [activeDrill, selectedTrack],
   );
+
+  const handleSelectTrack = (nextTrackId: GymTrackId) => {
+    const nextTrack = getGymTrack(nextTrackId);
+    setTrackId(nextTrackId);
+    setSubcategoryId("");
+    setSelectedSkill("");
+    const savedMed = state.preferredMediumByTrack[nextTrackId] || nextTrack.mediums[0]!.id;
+    setMediumId(savedMed);
+  };
+
+  const handleSelectSubcategory = (nextSubId: string) => {
+    setSubcategoryId(nextSubId);
+    setSelectedSkill("");
+    const sub = selectedTrack.subcategories.find((s) => s.id === nextSubId);
+    if (sub?.defaultMediumId) {
+      setMediumId(sub.defaultMediumId);
+    }
+  };
+
+  const handleSelectMedium = (nextMediumId: string) => {
+    setMediumId(nextMediumId);
+    const nextState: GymState = {
+      ...state,
+      preferredMediumByTrack: { ...state.preferredMediumByTrack, [trackId]: nextMediumId },
+    };
+    setState(nextState);
+    saveGymState(nextState, testingMode);
+  };
 
   const registerFingerprint = (nextDrill: GymDrill) => {
     if (state.fingerprints.some((f) => f.key === nextDrill.fingerprintKey)) return;
@@ -157,6 +212,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
           pattern: nextDrill.pattern,
           domain: nextDrill.domain,
           constraint: nextDrill.constraint,
+          mediumId: nextDrill.mediumId,
           difficulty: nextDrill.difficulty,
           at: new Date().toISOString(),
         },
@@ -176,12 +232,17 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
     registerFingerprint(drill);
   };
 
-  const nextSeedFor = (tId: GymTrackId = trackId) =>
-    pickNextAdaptiveSeed(tId, state, {
+  const nextSeedFor = (tId: GymTrackId = trackId) => {
+    const trackErrors = activeErrors.filter((e) => mapErrorToTrackId(e) === tId);
+    return pickNextAdaptiveSeed(tId, state, {
       interleaving,
       ...(diffOverride !== "auto" ? { difficultyOverride: diffOverride } : {}),
+      ...(subcategoryId ? { subcategoryId } : {}),
       ...(selectedSkill ? { patternOverride: selectedSkill } : {}),
+      mediumId: selectedMedium.id,
+      ...(trackErrors[0] && !selectedSkill ? { sourceError: trackErrors[0] } : {}),
     });
+  };
 
   const handleCopyGeneratePrompt = async (ch: "agent" | "web") => {
     const seed = nextSeedFor();
@@ -190,7 +251,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
     toast(
       ok ? "info" : "error",
       ok
-        ? `Prompt de generación (${ch === "agent" ? "Agente" : "Chat Web"}) copiado con 0 repeticiones.`
+        ? `Prompt (${ch === "agent" ? "Agente" : "Chat Web"}) copiado con 0 repeticiones${seed.sourceError ? " + error activo inyectado" : ""}.`
         : "No se pudo copiar.",
     );
   };
@@ -234,14 +295,67 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
         : res.score < 70 && activeDrill.difficulty > 1
           ? ((activeDrill.difficulty - 1) as GymDifficulty)
           : activeDrill.difficulty;
+
     const nextWeak = { ...state.weakPatternByTrack };
-    if (res.score < 100) nextWeak[activeDrill.trackId] = res.weakPattern || activeDrill.pattern;
-    else delete nextWeak[activeDrill.trackId];
+    const nextErrorStreaks = { ...state.errorStreakById };
+
+    if (res.score < 80) {
+      nextWeak[activeDrill.trackId] = res.weakPattern || activeDrill.pattern;
+      const errMsg = res.errors[0] || res.feedback || `Fallo en ${activeDrill.pattern}`;
+      // Record real error into StudyErrorManager (auto-skipped on disk in Testing Mode) + session list
+      void api
+        .skillGymRecordError?.({
+          category: activeDrill.trackId === "logic" ? "logical" : "implementation",
+          discipline: activeDrill.trackId,
+          skill: activeDrill.pattern,
+          topic: `${activeDrill.pattern} (${activeDrill.mediumLabel})`,
+          wrongAnswer: answer.slice(0, 400),
+          explanation: errMsg,
+          fix: activeDrill.constraint,
+        })
+        ?.catch(() => {});
+
+      setActiveErrors((prev) => {
+        const idx = prev.findIndex((e) => e.skill === activeDrill.pattern && mapErrorToTrackId(e) === activeDrill.trackId);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = { ...copy[idx]!, repeat_count: copy[idx]!.repeat_count + 1, explanation: errMsg };
+          return copy;
+        }
+        return [
+          {
+            id: `session_${Date.now().toString(36)}`,
+            category: "logical",
+            topic: activeDrill.pattern,
+            discipline: activeDrill.trackId,
+            skill: activeDrill.pattern,
+            explanation: errMsg,
+            fix_en: activeDrill.constraint,
+            repeat_count: 1,
+            last_seen: new Date().toISOString(),
+          },
+          ...prev,
+        ];
+      });
+    } else if (res.score >= 100) {
+      delete nextWeak[activeDrill.trackId];
+      if (activeDrill.sourceError) {
+        const eid = activeDrill.sourceError.id;
+        const streak = (nextErrorStreaks[eid] ?? 0) + 1;
+        nextErrorStreaks[eid] = streak;
+        if (streak >= 2) {
+          void api.skillGymResolveError?.(eid)?.catch(() => {});
+          setActiveErrors((prev) => prev.filter((e) => e.id !== eid));
+          toast("info", `Error «${activeDrill.sourceError.skill || activeDrill.sourceError.topic}» marcado como resuelto (2/2 aciertos).`);
+        }
+      }
+    }
 
     const nextState: GymState = {
       ...state,
       difficultyByTrack: { ...state.difficultyByTrack, [activeDrill.trackId]: nextDiff },
       weakPatternByTrack: nextWeak,
+      errorStreakById: nextErrorStreaks,
       completed: [
         ...state.completed,
         {
@@ -250,6 +364,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
           trackId: activeDrill.trackId,
           title: activeDrill.title,
           pattern: activeDrill.pattern,
+          mediumId: activeDrill.mediumId,
           difficulty: activeDrill.difficulty,
           score: res.score,
           answer,
@@ -317,12 +432,13 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
   // =========================================================================
   if (activeDrill) {
     const rubricDone = activeDrill.rubric.filter((_, i) => checkedRubric[i]).length;
+    const methodMeta = GYM_METHODS[activeDrill.method];
+
     return (
       <section
         className="flex min-h-[calc(100vh-116px)] w-full flex-col bg-bg"
         data-testid="skill-gym-exercise-window"
       >
-        {/* Top Breadcrumb & Navigation Bar */}
         <header className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -336,12 +452,14 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
             <span className="text-faint">/</span>
             <span className="truncate text-[12px] text-dim">{activeTrack.shortLabel}</span>
             <ChevronRight size={13} className="flex-none text-faint" />
+            <span className="truncate text-[12px] text-dim">{activeDrill.subcategoryLabel}</span>
+            <ChevronRight size={13} className="flex-none text-faint" />
             <span className="truncate text-[12.5px] font-semibold text-text">{activeDrill.pattern}</span>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="rounded-md border border-line bg-card px-2 py-0.5 font-mono text-[11px] text-accent-text">
-              D{activeDrill.difficulty} · {labLabel(activeDrill.lab)}
+              {activeDrill.mediumLabel} · D{activeDrill.difficulty}
             </span>
             {testingMode && (
               <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
@@ -351,14 +469,15 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
             <button
               type="button"
               onClick={() => {
-                const nextBatch = buildAdaptiveDrillBatch(activeDrill.trackId, state, {
+                const next = buildAdaptiveDrillBatch(activeDrill.trackId, state, {
                   count: 1,
                   patternOverride: activeDrill.pattern,
+                  mediumId: activeDrill.mediumId,
                   difficultyOverride: activeDrill.difficulty,
                   batchSeed: batchSeed + 1,
-                });
+                })[0];
                 setBatchSeed((b) => b + 1);
-                if (nextBatch[0]) openExercise(nextBatch[0]);
+                if (next) openExercise(next);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-medium text-text hover:bg-hover"
             >
@@ -367,34 +486,50 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
           </div>
         </header>
 
-        {/* Specialized 2-Column Exercise Workspace */}
         <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 gap-6 p-5 xl:grid-cols-[minmax(360px,0.9fr)_minmax(480px,1.25fr)]">
-          {/* Left Column: Notion-Style Clean Structured Spec */}
+          {/* Left Column: Structured Notion Document Spec */}
           <article className="flex flex-col gap-5 rounded-xl border border-line bg-panel p-6">
             <div className="space-y-2 border-b border-line pb-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-accent/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-text">
-                  {activeDrill.pattern}
-                </span>
-                <span className="rounded-md border border-line bg-card px-2 py-0.5 text-[11px] text-dim">
-                  {activeDrill.domain}
-                </span>
-                {activeDrill.interleaved && (
-                  <span className="rounded-md border border-cyan-400/40 bg-cyan-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-cyan-300">
-                    Interleaving
+                {activeDrill.isErrorRemediation && activeDrill.sourceError && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-200">
+                    <AlertTriangle size={11} /> Cura tu error (×{activeDrill.sourceError.repeat_count})
                   </span>
                 )}
+                <span className="rounded-md bg-accent/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-text">
+                  {methodMeta.shortLabel}
+                </span>
+                <span className="rounded-md border border-line bg-card px-2 py-0.5 text-[11px] text-dim">
+                  {activeDrill.mediumLabel}
+                </span>
               </div>
-              <h1 className="text-[22px] font-bold leading-snug text-text">{activeDrill.title}</h1>
+              <h1 className="text-[21px] font-bold leading-snug text-text">{activeDrill.title}</h1>
             </div>
 
-            {/* Notion-style Database Property Table */}
-            <dl className="grid grid-cols-1 gap-y-2.5 border-b border-line pb-4 text-[12.5px] sm:grid-cols-[120px_1fr]">
-              <dt className="font-medium text-faint">Track</dt>
-              <dd className="text-text">{activeTrack.label}</dd>
+            {/* Why this error drill was chosen */}
+            {activeDrill.sourceError && (
+              <div className="space-y-1 rounded-xl border border-rose-400/35 bg-rose-500/10 p-3.5 text-[12px]">
+                <p className="font-semibold text-rose-200">Por qué te toca este reto (Error detectado)</p>
+                <p className="text-rose-100/90">{activeDrill.sourceError.explanation || activeDrill.sourceError.topic}</p>
+                <p className="text-[11px] text-rose-200/80">
+                  Variación isomórfica: mismo punto débil en un dominio nuevo. Aprueba 2 variantes 100/100 para marcarlo resuelto.
+                </p>
+              </div>
+            )}
 
-              <dt className="font-medium text-faint">Enfoque</dt>
-              <dd className="text-dim">{activeTrack.cognitiveFocus}</dd>
+            {/* Notion-style Property Table */}
+            <dl className="grid grid-cols-1 gap-y-2 border-b border-line pb-4 text-[12.5px] sm:grid-cols-[130px_1fr]">
+              <dt className="font-medium text-faint">Categoría</dt>
+              <dd className="text-text">{activeTrack.shortLabel} · {activeDrill.subcategoryLabel}</dd>
+
+              <dt className="font-medium text-faint">Skill</dt>
+              <dd className="font-medium text-accent-text">{activeDrill.pattern}</dd>
+
+              <dt className="font-medium text-faint">Practicar con</dt>
+              <dd className="font-mono text-[12px] text-text">{activeDrill.mediumLabel}</dd>
+
+              <dt className="font-medium text-faint">Método</dt>
+              <dd className="text-dim">{methodMeta.label}</dd>
 
               <dt className="font-medium text-faint">Dominio</dt>
               <dd>
@@ -402,23 +537,12 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                   {activeDrill.domain}
                 </span>
               </dd>
-
-              <dt className="font-medium text-faint">Dificultad</dt>
-              <dd>
-                <span className="rounded bg-accent/20 px-2 py-0.5 font-mono text-[11.5px] font-semibold text-accent-text">
-                  D{activeDrill.difficulty}
-                </span>
-              </dd>
             </dl>
 
-            {/* Clear Problem Statement */}
+            {/* Statement & Variation Theory Constraint */}
             <div className="space-y-3">
-              <p className="text-[14px] leading-relaxed text-text">
-                Diseña e implementa <strong className="text-accent-text">{activeDrill.pattern}</strong> para un escenario real de{" "}
-                <strong>{activeDrill.domain}</strong>.
-              </p>
+              <p className="text-[13.5px] leading-relaxed text-text">{activeDrill.statement}</p>
 
-              {/* Variation Theory Callout Block */}
               <div className="flex items-start gap-3 rounded-xl border border-accent/35 bg-accent/10 p-3.5">
                 <Zap size={16} className="mt-0.5 flex-none text-accent-text" />
                 <div className="space-y-0.5">
@@ -464,7 +588,6 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
               </div>
             </div>
 
-            {/* Progressive Hints (Fading Scaffolding) */}
             {activeDrill.hints.length > 0 && (
               <div className="mt-auto border-t border-line pt-3">
                 <button
@@ -486,14 +609,15 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
             )}
           </article>
 
-          {/* Right Column: Specialized Interactive Lab + Solution Editor + 3-Channel Verification */}
+          {/* Right Column: Specialized Interactive Lab + Solution + 3-Channel Verification */}
           <div className="flex flex-col gap-4">
-            {/* Embedded Specialized Interactive Lab when applicable (FigCraft / PGlite SQL / Live UI / HTTP Map) */}
             {activeDrill.lab !== "code" && (
               <div className="rounded-xl border border-line bg-panel p-4">
                 <SpecializedLabHost
                   lab={activeDrill.lab}
                   initialCode={activeDrill.starterCode}
+                  sqlSeed={activeDrill.sqlSeed}
+                  nosqlSeed={activeDrill.nosqlSeed}
                   onUseAnswer={(labOut) => {
                     setAnswer(labOut);
                     toast("info", "Salida del laboratorio cargada en tu entrega.");
@@ -502,23 +626,22 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
               </div>
             )}
 
-            {/* Notion-Style Code / Solution Block */}
             <div className="overflow-hidden rounded-xl border border-line bg-panel">
               <div className="flex items-center justify-between border-b border-line bg-card px-4 py-2">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[11.5px] font-semibold text-accent-text">
-                    {activeDrill.language}
+                    {activeDrill.mediumLabel}
                   </span>
                   <span className="text-[11.5px] text-dim">· Tu solución / entrega</span>
                 </div>
-                <span className="text-[11px] text-faint">Planifica antes de codificar</span>
+                <span className="text-[11px] text-faint">{methodMeta.shortLabel}</span>
               </div>
               <textarea
                 data-testid="gym-answer-textarea"
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
                 rows={activeDrill.lab === "code" ? 13 : 6}
-                placeholder="Escribe tu plan, código, consulta SQL o explicación técnica aquí..."
+                placeholder="Escribe tu plan, código, consulta SQL/NoSQL o explicación técnica aquí..."
                 className="w-full resize-y bg-transparent p-4 font-mono text-[12.5px] leading-relaxed text-text placeholder:font-sans placeholder:text-faint focus:outline-none"
               />
             </div>
@@ -567,7 +690,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
               {channel === "api" && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[11.5px] text-dim">
-                    Evalúa tu solución al instante con la API Key configurada en Nottece.
+                    Evalúa al instante con tu API Key configurada (si fallas, registra el error para futuros retos).
                   </p>
                   <button
                     type="button"
@@ -648,7 +771,6 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
               )}
             </div>
 
-            {/* Grade Result Card */}
             {grade && (
               <div
                 className={cn(
@@ -659,7 +781,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                 )}
               >
                 <div className="flex items-center justify-between font-semibold">
-                  <span>{grade.score >= 100 ? "¡Reto superado! Nivel adaptativo actualizado." : "Revisión lista — revisa los ajustes:"}</span>
+                  <span>{grade.score >= 100 ? "¡Reto superado! Nivel adaptativo actualizado." : "Error registrado para futuros retos correctivos:"}</span>
                   <span className="font-mono text-[14px]">{grade.score}/100</span>
                 </div>
                 <p className="leading-relaxed opacity-95">{grade.feedback}</p>
@@ -683,6 +805,8 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                     onClick={() => {
                       const next = buildAdaptiveDrillBatch(activeDrill.trackId, state, {
                         count: 1,
+                        mediumId: activeDrill.mediumId,
+                        activeErrors,
                         batchSeed: batchSeed + 1,
                       })[0];
                       setBatchSeed((b) => b + 1);
@@ -702,21 +826,20 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
   }
 
   // =========================================================================
-  // SCREEN 1: NOTION-STYLE GYM LOBBY & MULTI-EXERCISE CATALOG
+  // SCREEN 1: 3-AXIS NOTION WORKSPACE LOBBY & ERROR-DRIVEN CATALOG
   // =========================================================================
   return (
     <section
       className="flex min-h-[calc(100vh-116px)] w-full flex-col bg-bg lg:flex-row"
       data-testid="skill-gym-view"
     >
-      {/* Notion Workspace Left Sidebar */}
+      {/* Left Sidebar: 5 Clean Categories */}
       {sidebarOpen && (
         <aside
           data-testid="gym-sidebar"
           className="flex w-full shrink-0 flex-col justify-between gap-5 border-b border-line bg-panel p-4 lg:w-64 lg:border-b-0 lg:border-r"
         >
           <div className="flex flex-col gap-5">
-            {/* Workspace Header */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-white">
@@ -734,24 +857,21 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
               </button>
             </div>
 
-            {/* Tracks Navigation */}
-            <nav aria-label="Tracks de práctica" className="flex flex-col gap-1">
+            <nav aria-label="Categorías de práctica" className="flex flex-col gap-1">
               <span className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
-                Tracks de práctica
+                Categorías
               </span>
               {GYM_TRACKS.map((t) => {
                 const Icon = trackIcon(t.id);
                 const active = trackId === t.id;
+                const errCount = errorCountByTrack[t.id] ?? 0;
                 return (
                   <button
                     key={t.id}
                     type="button"
                     data-testid={`gym-track-${t.id}`}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => {
-                      setTrackId(t.id);
-                      setSelectedSkill("");
-                    }}
+                    onClick={() => handleSelectTrack(t.id)}
                     className={cn(
                       "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium transition",
                       active
@@ -763,13 +883,18 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                       <Icon size={14} className={cn("shrink-0", active ? "text-accent-text" : "text-faint")} />
                       <span className="truncate">{t.shortLabel}</span>
                     </span>
-                    <span className="font-mono text-[10px] text-faint">{t.patterns.length}</span>
+                    {errCount > 0 ? (
+                      <span className="rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
+                        {errCount} err
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[10px] text-faint">{t.patterns.length}</span>
+                    )}
                   </button>
                 );
               })}
             </nav>
 
-            {/* Adaptive Status Card */}
             <div className="space-y-2 rounded-xl border border-line bg-card p-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium text-dim">Estado adaptativo</span>
@@ -778,7 +903,9 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                 </span>
               </div>
               <p className="text-[12px] leading-snug text-text">
-                Combinaciones inéditas · 0 repeticiones
+                {activeErrors.length > 0
+                  ? `${activeErrors.length} error(es) activos priorizados automáticamente.`
+                  : "Combinaciones inéditas · 0 repeticiones"}
               </p>
               <div className="flex items-center justify-between border-t border-line/70 pt-2 font-mono text-[11px] text-dim">
                 <span>Vistos: {state.fingerprints.length}</span>
@@ -796,9 +923,8 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
         </aside>
       )}
 
-      {/* Main Catalog Document Area */}
+      {/* Main Catalog Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Breadcrumb & Primary Action Header */}
         <header className="flex h-13 flex-none items-center justify-between gap-3 border-b border-line bg-panel/70 px-5">
           <div className="flex min-w-0 items-center gap-2 text-[12.5px]">
             {!sidebarOpen && (
@@ -814,12 +940,14 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
             <span className="text-dim">Gimnasio</span>
             <ChevronRight size={13} className="text-faint" />
             <span className="truncate font-semibold text-text">{selectedTrack.shortLabel}</span>
-            {selectedSkill && (
+            {activeSubcategory && (
               <>
                 <ChevronRight size={13} className="text-faint" />
-                <span className="truncate text-accent-text">{selectedSkill}</span>
+                <span className="truncate text-dim">{activeSubcategory.label}</span>
               </>
             )}
+            <ChevronRight size={13} className="text-faint" />
+            <span className="truncate font-mono text-[11.5px] text-accent-text">{selectedMedium.shortLabel}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -847,29 +975,90 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
           </div>
         </header>
 
-        {/* Scrollable Catalog Canvas */}
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-6">
-          {/* Title & Pedagogical Focus */}
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[24px] font-bold tracking-tight text-text">
-                {selectedTrack.label}
-              </h1>
-              <span className="rounded-md border border-line bg-card px-2 py-0.5 font-mono text-[11px] text-accent-text">
-                {labLabel(selectedTrack.lab)}
-              </span>
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-6 py-6">
+          {/* Category Title + Independent Language/Motor Selector ("Practicar con:") */}
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1">
+              <h1 className="text-[24px] font-bold tracking-tight text-text">{selectedTrack.label}</h1>
+              <p className="max-w-2xl text-[13px] leading-relaxed text-dim">{selectedTrack.cognitiveFocus}</p>
             </div>
-            <p className="max-w-3xl text-[13.5px] leading-relaxed text-dim">
-              {selectedTrack.cognitiveFocus}
-            </p>
+
+            {/* Axis 3: Language / Tool / Engine Selector */}
+            <div className="flex flex-col gap-1" data-testid="gym-medium-picker">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                Practicar con (Lenguaje / Motor):
+              </span>
+              <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-panel p-1">
+                {selectedTrack.mediums.map((m) => {
+                  const active = selectedMedium.id === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-testid={`gym-medium-${m.id}`}
+                      aria-pressed={active}
+                      onClick={() => handleSelectMedium(m.id)}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition",
+                        active ? "bg-accent text-white" : "text-dim hover:bg-card hover:text-text",
+                      )}
+                    >
+                      {m.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          {/* Specific Skill / Pattern Picker (User Request #2!) */}
+          {/* Axis 2A: Subcategory Tabs */}
+          <nav
+            aria-label="Subcategorías"
+            data-testid="gym-subcategory-bar"
+            className="flex flex-wrap items-center gap-1.5 border-b border-line pb-3"
+          >
+            <button
+              type="button"
+              data-testid="gym-subcat-all"
+              aria-pressed={!subcategoryId}
+              onClick={() => handleSelectSubcategory("")}
+              className={cn(
+                "rounded-lg border px-3 py-1 text-[12px] font-medium transition",
+                !subcategoryId
+                  ? "border-accent bg-accent/15 text-accent-text"
+                  : "border-line bg-card text-dim hover:text-text",
+              )}
+            >
+              Todas las subcategorías
+            </button>
+            {selectedTrack.subcategories.map((sub) => {
+              const active = subcategoryId === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  data-testid={`gym-subcat-${sub.id}`}
+                  aria-pressed={active}
+                  onClick={() => handleSelectSubcategory(sub.id)}
+                  className={cn(
+                    "rounded-lg border px-3 py-1 text-[12px] font-medium transition",
+                    active
+                      ? "border-accent bg-accent text-white"
+                      : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
+                  )}
+                >
+                  {sub.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Axis 2B: Concrete Skills Chips */}
           <section aria-label="Elegir skill concreta" className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
                 <Target size={12} className="text-accent-text" />
-                Elige la skill concreta que quieres entrenar
+                Skills concretas {activeSubcategory ? `(${activeSubcategory.label})` : ""}
               </span>
               {selectedSkill && (
                 <button
@@ -877,7 +1066,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                   onClick={() => setSelectedSkill("")}
                   className="text-[11px] text-accent-text hover:underline"
                 >
-                  Mostrar todas
+                  Ver todas
                 </button>
               )}
             </div>
@@ -894,17 +1083,17 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                     : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
                 )}
               >
-                Todas ({selectedTrack.patterns.length})
+                Todas ({visibleSkills.length})
               </button>
-              {selectedTrack.patterns.map((pattern) => {
-                const active = selectedSkill === pattern;
+              {visibleSkills.map((skill) => {
+                const active = selectedSkill === skill;
                 return (
                   <button
-                    key={pattern}
+                    key={skill}
                     type="button"
-                    data-testid={`gym-skill-${pattern}`}
+                    data-testid={`gym-skill-${skill}`}
                     aria-pressed={active}
-                    onClick={() => setSelectedSkill(active ? "" : pattern)}
+                    onClick={() => setSelectedSkill(active ? "" : skill)}
                     className={cn(
                       "rounded-full border px-3 py-1 text-[11.5px] font-medium transition",
                       active
@@ -912,14 +1101,14 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                         : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
                     )}
                   >
-                    {pattern}
+                    {skill}
                   </button>
                 );
               })}
             </div>
           </section>
 
-          {/* Compact Filter & Mode Strip */}
+          {/* Compact Mode & Difficulty Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-2.5 text-[12px]">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -944,14 +1133,14 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
                 className="rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] text-text focus:border-accent focus:outline-none"
               >
                 <option value="auto">Dificultad: Adaptativa (D{adaptiveDiff})</option>
-                <option value="1">D1 · Fundamentos guiados</option>
-                <option value="2">D2 · Implementación independiente</option>
-                <option value="3">D3 · Variación & Edge Cases</option>
-                <option value="4">D4 · Boss Arquitectura abierta</option>
+                <option value="1">D1 · Guiado / Dry Run</option>
+                <option value="2">D2 · Design-First / Bug-Hunt</option>
+                <option value="3">D3 · Variación / Trade-off</option>
+                <option value="4">D4 · Boss Intercalado</option>
               </select>
             </div>
             <span className="text-[11.5px] text-dim">
-              Elige cualquiera de los <strong className="text-text">{catalogDrills.length} retos inéditos</strong> para abrir su ventana especializada.
+              Practicando con <strong className="text-text">{selectedMedium.label}</strong> · Elige un reto para abrir su ventana especializada.
             </span>
           </div>
 
@@ -960,7 +1149,7 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
             <div className="space-y-3 rounded-xl border border-accent/35 bg-panel p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[12px] font-semibold text-text">
-                  Generar un ejercicio personalizado con IA (3 Canales · 0 repeticiones)
+                  Generar ejercicio personalizado ({selectedMedium.shortLabel} · 0 repeticiones + errores activos)
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -1008,35 +1197,47 @@ export function SkillGymView({ space = "Programación" }: { space?: string }) {
             </div>
           )}
 
-          {/* Multi-Exercise Selectable Catalog Grid (User Request #1!) */}
+          {/* 6-Card Multi-Exercise Catalog (Error Remediation Slots First!) */}
           <div
             data-testid="gym-catalog-grid"
             className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
             {catalogDrills.map((item) => {
-              const itemTrack = getGymTrack(item.trackId);
+              const methodMeta = GYM_METHODS[item.method];
               return (
                 <article
                   key={item.id}
                   data-testid={`gym-drill-card-${item.id}`}
-                  className="group flex flex-col justify-between gap-4 rounded-xl border border-line bg-panel p-4 transition hover:border-accent/60 hover:bg-card/80"
+                  data-error-remediation={item.isErrorRemediation ? "true" : "false"}
+                  className={cn(
+                    "group flex flex-col justify-between gap-4 rounded-xl border bg-panel p-4 transition hover:bg-card/80",
+                    item.isErrorRemediation
+                      ? "border-rose-400/45 hover:border-rose-400"
+                      : "border-line hover:border-accent/60",
+                  )}
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate rounded-md bg-accent/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-accent-text">
-                        {item.pattern}
-                      </span>
-                      <span className="shrink-0 rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-[10.5px] text-dim">
-                        D{item.difficulty}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      {item.isErrorRemediation && item.sourceError ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[10.5px] font-semibold text-rose-200">
+                          <AlertTriangle size={10} /> Cura tu error (×{item.sourceError.repeat_count})
+                        </span>
+                      ) : (
+                        <span className="truncate rounded-md bg-accent/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-accent-text">
+                          {item.pattern}
+                        </span>
+                      )}
+                      <span className="shrink-0 rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-[10px] text-dim">
+                        {methodMeta.shortLabel} · D{item.difficulty}
                       </span>
                     </div>
 
                     <div className="space-y-1">
                       <h2 className="text-[14.5px] font-bold leading-snug text-text group-hover:text-accent-text">
-                        {item.domain}
+                        {item.isErrorRemediation ? item.pattern : item.domain}
                       </h2>
                       <p className="text-[11.5px] text-dim">
-                        {itemTrack.shortLabel} · {labLabel(item.lab)}
+                        {item.mediumLabel} · {item.subcategoryLabel}
                       </p>
                     </div>
 
