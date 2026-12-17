@@ -1182,6 +1182,9 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
       message: string;
       setupPrompt: string;
     }>("atomic_portfolio_sync", opts ?? {}),
+
+  getMentorTestingMode: () => call<{ enabled: boolean }>("get_mentor_testing_mode"),
+  setMentorTestingMode: (enabled: boolean) => call<{ enabled: boolean }>("set_mentor_testing_mode", enabled),
 };
 
 /**

@@ -45,6 +45,7 @@ export function appApi(app: AppState) {
         vault_path: app.root,
         theme: AppConfig.get_theme(),
         rendering: AppConfig.get_rendering(),
+        mentor_testing_mode: AppConfig.get_mentor_testing_mode(),
         sandbox: !!process.env.NV_E2E_HOME && !process.env.NV_E2E_SUPPORT,
       };
     },
@@ -85,6 +86,14 @@ export function appApi(app: AppState) {
     set_theme(theme: string): Record<string, unknown> {
       AppConfig.set_theme(theme === "light" ? "light" : "dark");
       return { theme: AppConfig.get_theme() };
+    },
+
+    get_mentor_testing_mode(): { enabled: boolean } {
+      return { enabled: AppConfig.get_mentor_testing_mode() };
+    },
+
+    set_mentor_testing_mode(enabled: boolean): { enabled: boolean } {
+      return { enabled: AppConfig.set_mentor_testing_mode(Boolean(enabled)) };
     },
 
     open_external(url: string): Record<string, unknown> {

@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import type { AngleBackend, GpuStatus, RenderingMode, RenderingSettings } from "../../lib/types";
 import { applyRenderingSettings, useApp } from "../../store/app";
+import { useMentorTesting } from "../../store/mentorTesting";
 import { useRouteReview } from "../../store/routeReview";
 import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
@@ -46,6 +47,9 @@ export function SettingsDialog() {
   const toast = useApp((s) => s.toast);
   const reviewMode = useRouteReview((s) => s.enabled);
   const setReviewMode = useRouteReview((s) => s.setEnabled);
+  const mentorTesting = useMentorTesting((s) => s.enabled);
+  const hydrateMentorTesting = useMentorTesting((s) => s.hydrate);
+  const setMentorTesting = useMentorTesting((s) => s.setEnabled);
 
   const [rendering, setRenderingState] = useState<RenderingSettings>(DEFAULT_RENDERING);
   const [initialLaunchSettings, setInitialLaunchSettings] = useState<RenderingSettings | null>(null);
@@ -55,6 +59,7 @@ export function SettingsDialog() {
 
   useEffect(() => {
     if (!open) return;
+    void hydrateMentorTesting();
     api.getRendering()
       .then((cfg) => {
         setRenderingState(cfg);
@@ -123,6 +128,29 @@ export function SettingsDialog() {
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--nv-accent)]" checked={reviewMode} onChange={(e) => setReviewMode(e.target.checked)} />
             <span><span className="block text-[13px] font-medium text-text">Modo editor de rutas</span>
               <span className="mt-1 block text-[11.5px] text-dim">Permite abrir temas y meses bloqueados para revisar su teoría y práctica. Abrirlos no los completa ni cambia el plan. Si entregas ejercicios o editas notas, esos cambios sí se guardan. El ajuste queda activo en este equipo hasta desactivarlo.</span></span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-500/40 bg-surface p-3" data-testid="mentor-testing-mode-toggle">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-[var(--nv-accent)]"
+              checked={mentorTesting}
+              onChange={(e) => {
+                const next = e.target.checked;
+                void setMentorTesting(next);
+                toast(
+                  "info",
+                  next
+                    ? "Modo testing del Mentor activado: nada dentro del Mentor se guardará."
+                    : "Modo testing desactivado: el guardado normal del Mentor vuelve a estar activo.",
+                );
+              }}
+            />
+            <span>
+              <span className="block text-[13px] font-medium text-text">Modo testing del Mentor (sandbox sin guardado)</span>
+              <span className="mt-1 block text-[11.5px] text-dim">
+                Inhabilita la pantalla «Prepara tu práctica diaria» para explorar y probar el sistema de prácticas diarias sin requisitos previos. Mientras esté activado, nada dentro del Mentor se guarda en disco (ni archivos, ni prácticas, ni intentos, ni cambios de plan).
+              </span>
+            </span>
           </label>
         </section>
         {/* Rendimiento */}

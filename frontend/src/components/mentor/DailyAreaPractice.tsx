@@ -1,10 +1,12 @@
 // Prácticas por área: utiliza la misma cadena y los mismos estados que Mentor, sin duplicar progreso.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { areaKataDates, kataForDay } from "../../lib/areaPracticeSystem";
 import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
+import { useMentorTesting } from "../../store/mentorTesting";
+import { useSettingsDialog } from "../settings/SettingsDialog";
 import { chainSignalsOf, planChain, type ChainMonth, type ChainWeek } from "../../lib/planChain";
 import { planMonths } from "../../lib/planSchedule";
 import { addMonthsToDate } from "../../lib/planTime";
@@ -26,6 +28,12 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
   const [showKatas, setShowKatas] = useState(false);
   const [kataPage, setKataPage] = useState(0);
   const toast = useApp((state) => state.toast);
+  const testingMode = useMentorTesting((s) => s.enabled);
+  const hydrateTestingMode = useMentorTesting((s) => s.hydrate);
+  const openSettings = useSettingsDialog((s) => s.set);
+  useEffect(() => {
+    void hydrateTestingMode();
+  }, [hydrateTestingMode]);
   const areas = useMemo(() => practice.data?.areas ?? [], [practice.data?.areas]);
   const area = areas.find((a) => a.areaId === selected) ?? areas[0];
   const chain = useMemo(() => planChain(plan, m.schedule, chainSignalsOf(data.practice, data.dailyProjectDone)), [plan, m.schedule, data.practice, data.dailyProjectDone]);
@@ -165,7 +173,7 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
   };
 
   const foundation = practice.data?.foundation;
-  if (foundation?.required && !foundation.ready) {
+  if (foundation?.required && !foundation.ready && !testingMode) {
     const refreshStatus = async () => {
       try {
         const result = await api.mentorPlanGet(plan.id);
@@ -213,6 +221,24 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
   }
 
   return <section className="mx-auto w-full max-w-6xl space-y-5 p-5" data-testid="daily-area-practice">
+    {testingMode && (
+      <div
+        role="status"
+        data-testid="mentor-testing-banner"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-text"
+      >
+        <span>
+          <strong>Modo testing activo:</strong> la pantalla de preparación está inhabilitada y nada dentro del Mentor se guarda en disco.
+        </span>
+        <button
+          type="button"
+          onClick={() => openSettings(true)}
+          className="rounded-lg border border-amber-500/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-500/15"
+        >
+          Configuración
+        </button>
+      </div>
+    )}
     <header><p className="text-sm font-semibold text-accent-text">MENTOR · PRÁCTICA POR ÁREA</p><h1 className="mt-1 text-2xl font-bold">Prácticas diarias</h1><p className="mt-2 text-dim">Consulta las prácticas diarias por área y su relación prevista con los proyectos mensuales.</p></header>
     {practice.loading && <p role="status">Cargando prácticas…</p>}
     {practice.error && <p role="alert" className="text-danger">{practice.error} <button type="button" onClick={practice.reload} className="underline">Reintentar</button></p>}

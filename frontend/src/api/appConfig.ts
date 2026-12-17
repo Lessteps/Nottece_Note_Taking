@@ -113,6 +113,17 @@ export const AppConfig = {
     write(s);
   },
 
+  // ── Mentor Testing Mode (Zero-Persistence Sandbox) ───────────────────────
+  get_mentor_testing_mode(): boolean {
+    return read().mentorTestingMode === true;
+  },
+  set_mentor_testing_mode(enabled: boolean): boolean {
+    const s = read();
+    s.mentorTestingMode = Boolean(enabled);
+    write(s);
+    return s.mentorTestingMode;
+  },
+
   // ── Rendering & Performance ────────────────────────────────────────────────
   get_rendering(): Rendering {
     const raw = read().rendering ?? {};

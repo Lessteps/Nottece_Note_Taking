@@ -5,6 +5,7 @@
 
 import { AppConfig } from "./appConfig.js";
 import { AppState } from "./appState.js";
+import { wrapRegistryForMentorTesting } from "./mentorTestingGuard.js";
 import { appApi } from "./modules/app.js";
 import { atomicApi } from "./modules/atomic.js";
 import { assistantApi } from "./modules/assistant.js";
@@ -50,7 +51,7 @@ export type Registry = Record<string, Method>;
 
 /** Assemble every module's methods against one shared AppState. */
 export function buildRegistry(app: AppState): Registry {
-  return {
+  return wrapRegistryForMentorTesting({
     ...appApi(app),
     ...assistantApi(app),
     ...conversationsApi(app),
@@ -91,7 +92,7 @@ export function buildRegistry(app: AppState): Registry {
     ...mediaApi(app),
     ...notesApi(app),
     // Antigravity: add `...<m>Api(app),` here as each module lands.
-  };
+  });
 }
 
 let appState: AppState | null = null;
