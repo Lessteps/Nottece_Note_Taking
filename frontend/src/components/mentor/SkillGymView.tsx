@@ -11,7 +11,9 @@ import {
   AlertTriangle,
   ArrowLeft,
   Award,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   Code2,
@@ -106,6 +108,131 @@ function scaffoldingLabel(k: ApprovedGymExercise["scaffoldingKind"]): string {
     default:
       return "Desde cero";
   }
+}
+
+function rankToLvl(rank: GymRankId): string {
+  return `LVL ${RANK_ORDER[rank]}`;
+}
+
+interface GymDropdownOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  levelBadge?: string;
+  highlightLevel?: boolean;
+  metaText?: string;
+}
+
+function GymCascadeDropdown({
+  testId,
+  value,
+  options,
+  onChange,
+}: {
+  testId: string;
+  value: string;
+  options: GymDropdownOption[];
+  onChange: (val: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const selected = options.find((o) => o.value === value) ?? options[0];
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        data-testid={testId}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12.5px] font-medium normal-case transition-all",
+          open
+            ? "border-accent bg-panel text-text ring-2 ring-accent/25"
+            : "border-line bg-card text-text hover:border-line-strong hover:bg-panel",
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate">{selected?.label ?? "Seleccionar"}</span>
+        <ChevronDown size={14} className={cn("shrink-0 text-dim transition-transform", open && "rotate-180 text-accent-text")} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          data-testid={`${testId}-menu`}
+          className="absolute left-0 right-0 z-40 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-line-strong bg-[#151821] p-1.5 shadow-2xl"
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value || "__all__"}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                disabled={opt.disabled}
+                data-value={opt.value}
+                onClick={() => {
+                  if (opt.disabled) return;
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] normal-case transition-colors",
+                  opt.disabled
+                    ? "cursor-not-allowed text-zinc-500/75 opacity-70"
+                    : isSelected
+                      ? "bg-accent/20 font-semibold text-white"
+                      : "text-zinc-200 hover:bg-white/5 hover:text-white",
+                )}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="w-3.5 shrink-0">
+                    {isSelected && !opt.disabled ? <Check size={13} className="text-accent-text" /> : null}
+                  </span>
+                  <span className="truncate">{opt.label}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {opt.metaText && (
+                    <span className="font-mono text-[10px] text-amber-300">{opt.metaText}</span>
+                  )}
+                  {opt.levelBadge && (
+                    <span
+                      className={cn(
+                        "rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide",
+                        opt.highlightLevel
+                          ? "border border-amber-400/50 bg-amber-400/20 text-amber-200 shadow-xs"
+                          : "border border-white/10 bg-white/5 text-zinc-400",
+                      )}
+                    >
+                      {opt.levelBadge}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 type GymScreenMode = "lobby" | "exercise" | "placement" | "phase_exam";
@@ -1010,65 +1137,66 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
             data-testid="gym-cascade-bar"
             className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-panel p-4 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
-              1. Subcategoría
-              <select
-                data-testid="gym-select-subcategory"
+            <div className="flex flex-col gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              <span>1. Subcategoría</span>
+              <GymCascadeDropdown
+                testId="gym-select-subcategory"
                 value={subcategoryId}
-                onChange={(e) => handleSubcategoryChange(e.target.value)}
-                className="rounded-lg border border-line bg-card px-2.5 py-2 text-[12.5px] font-normal normal-case text-text focus:border-accent focus:outline-none"
-              >
-                <option value="">Todas ({subcatOptions.length})</option>
-                {subcatOptions.map((sc) => (
-                  <option key={sc.id} value={sc.id}>{sc.label}</option>
-                ))}
-              </select>
-            </label>
+                onChange={handleSubcategoryChange}
+                options={[
+                  { value: "", label: `Todas (${subcatOptions.length})` },
+                  ...subcatOptions.map((sc) => ({ value: sc.id, label: sc.label })),
+                ]}
+              />
+            </div>
 
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
-              2. Skill concreta
-              <select
-                data-testid="gym-select-skill"
+            <div className="flex flex-col gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              <span>2. Skill concreta</span>
+              <GymCascadeDropdown
+                testId="gym-select-skill"
                 value={skillId}
-                onChange={(e) => handleSkillChange(e.target.value)}
-                className="rounded-lg border border-line bg-card px-2.5 py-2 text-[12.5px] font-normal normal-case text-text focus:border-accent focus:outline-none"
-              >
-                <option value="">
-                  {subcategoryId
-                    ? `Todas en ${subcatOptions.find((s) => s.id === subcategoryId)?.label ?? "subcategoría"} (${skillOptions.length})`
-                    : `Todas las skills (${skillOptions.length})`}
-                </option>
-                {skillOptions.map((sk) => {
-                  const lock = isSkillUnlocked(sk.id, projected.masteryBySkill, todayIso);
-                  const m = projected.masteryBySkill[sk.id];
-                  const errTag = m && m.openErrorIds.length > 0 ? ` ⚠ ${m.openErrorIds.length} err` : "";
-                  return (
-                    <option key={sk.id} value={sk.id} disabled={!lock.unlocked}>
-                      {lock.unlocked ? "" : "🔒 "}{sk.label} ({sk.minRank}){errTag}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
+                onChange={handleSkillChange}
+                options={[
+                  {
+                    value: "",
+                    label: subcategoryId
+                      ? `Todas en ${subcatOptions.find((s) => s.id === subcategoryId)?.label ?? "subcategoría"} (${skillOptions.length})`
+                      : `Todas las skills (${skillOptions.length})`,
+                  },
+                  ...skillOptions.map((sk) => {
+                    const lock = isSkillUnlocked(sk.id, projected.masteryBySkill, todayIso);
+                    const m = projected.masteryBySkill[sk.id];
+                    const needsHigherLevel = RANK_ORDER[sk.minRank] > RANK_ORDER[categoryProg.currentRank];
+                    return {
+                      value: sk.id,
+                      label: sk.label,
+                      disabled: !lock.unlocked,
+                      levelBadge: rankToLvl(sk.minRank),
+                      highlightLevel: needsHigherLevel || !lock.unlocked,
+                      metaText: m && m.openErrorIds.length > 0 ? `${m.openErrorIds.length} err` : undefined,
+                    };
+                  }),
+                ]}
+              />
+            </div>
 
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
-              3. Motor / Lenguaje
-              <select
-                data-testid="gym-select-engine"
+            <div className="flex flex-col gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              <span>3. Motor / Lenguaje</span>
+              <GymCascadeDropdown
+                testId="gym-select-engine"
                 value={engineId}
-                onChange={(e) => setEngineId(e.target.value as GymEngineId)}
-                className="rounded-lg border border-line bg-card px-2.5 py-2 text-[12.5px] font-normal normal-case text-text focus:border-accent focus:outline-none"
-              >
-                {GYM_ENGINES.map((eng) => {
+                onChange={(v) => setEngineId(v as GymEngineId)}
+                options={GYM_ENGINES.map((eng) => {
                   const compatible = compatibleEngines.includes(eng.id);
-                  return (
-                    <option key={eng.id} value={eng.id} disabled={!compatible}>
-                      {compatible ? eng.label : `✕ ${eng.shortLabel} (incompatible)`}
-                    </option>
-                  );
+                  return {
+                    value: eng.id,
+                    label: eng.label,
+                    disabled: !compatible,
+                    metaText: compatible ? undefined : "No compatible",
+                  };
                 })}
-              </select>
-            </label>
+              />
+            </div>
 
             <div className="flex flex-col justify-between gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
               <span>4. Avance obligatorio</span>
