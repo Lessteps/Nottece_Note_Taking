@@ -242,6 +242,20 @@ export function AtomicMentorHome({
   const [activeReviewMode, setActiveReviewMode] = useState(false);
   const [portfolioMenuOpen, setPortfolioMenuOpen] = useState(false);
   const [portfolioBusy, setPortfolioBusy] = useState(false);
+  const [portfolioRepoDir, setPortfolioRepoDir] = useState<string>(() => {
+    try {
+      return localStorage.getItem("nv.atomic.portfolioRepoDir") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [lastPortfolioSync, setLastPortfolioSync] = useState<string>(() => {
+    try {
+      return localStorage.getItem("nv.atomic.lastPortfolioSync") || "";
+    } catch {
+      return "";
+    }
+  });
   const [autoSyncGithub, setAutoSyncGithub] = useState<boolean>(() => {
     try {
       return localStorage.getItem("nv.atomic.autoSyncGithub") === "true";
@@ -249,6 +263,16 @@ export function AtomicMentorHome({
       return false;
     }
   });
+
+  const updatePortfolioRepoDir = (val: string) => {
+    setPortfolioRepoDir(val);
+    try {
+      if (val.trim()) localStorage.setItem("nv.atomic.portfolioRepoDir", val.trim());
+      else localStorage.removeItem("nv.atomic.portfolioRepoDir");
+    } catch {
+      // ignore
+    }
+  };
 
   const toggleAutoSyncGithub = () => {
     setAutoSyncGithub((prev) => {
@@ -258,7 +282,7 @@ export function AtomicMentorHome({
       } catch {
         // ignore
       }
-      toast("info", next ? "Auto-Sync to GitHub enabled on 100/100 progress." : "Auto-Sync to GitHub paused.");
+      toast("info", next ? "Auto-Sync to GitHub enabled on 100/100 mastery." : "Auto-Sync to GitHub paused.");
       return next;
     });
   };
@@ -266,7 +290,17 @@ export function AtomicMentorHome({
   const runPortfolioSync = async (push: boolean, copyPromptOnly = false) => {
     setPortfolioBusy(true);
     try {
-      const res = await api.atomicPortfolioSync({ space, push });
+      const targetDir = portfolioRepoDir.trim() || undefined;
+      const res = await api.atomicPortfolioSync({ space, push, ...(targetDir ? { targetDir } : {}) });
+      if (res.ok && (!push || res.pushed)) {
+        const ts = new Date().toISOString();
+        setLastPortfolioSync(ts);
+        try {
+          localStorage.setItem("nv.atomic.lastPortfolioSync", ts);
+        } catch {
+          // ignore
+        }
+      }
       if (copyPromptOnly) {
         const ok = await copyText(res.setupPrompt);
         toast(
@@ -637,12 +671,32 @@ export function AtomicMentorHome({
           void reload();
         }}
         onAbandonFailed={applyRedPenalty}
-        onMasteredPass={recordMasteryPassForPenalty}
+        onMasteredPass={(folder) => {
+          recordMasteryPassForPenalty(folder);
+          if (autoSyncGithub) {
+            const targetDir = portfolioRepoDir.trim() || undefined;
+            void api
+              .atomicPortfolioSync({ space, push: true, ...(targetDir ? { targetDir } : {}) })
+              .then((res) => {
+                if (res.pushed) {
+                  const ts = new Date().toISOString();
+                  setLastPortfolioSync(ts);
+                  try {
+                    localStorage.setItem("nv.atomic.lastPortfolioSync", ts);
+                  } catch {
+                    // ignore
+                  }
+                } else if (res.message) {
+                  toast("error", res.message);
+                }
+              })
+              .catch((err) => {
+                toast("error", (err as Error)?.message || "Auto-Sync to GitHub failed.");
+              });
+          }
+        }}
         onProgressChanged={() => {
           void reload();
-          if (autoSyncGithub) {
-            void api.atomicPortfolioSync({ space, push: true }).catch(() => {});
-          }
         }}
         onNextAtom={
           nextUnlockedAtom
@@ -1001,9 +1055,20 @@ export function AtomicMentorHome({
                       </button>
                     </div>
                     <p className="text-[11.5px] text-dim">
-                      Exports mastered code, open-ended explanations, resolved errors, and stats to{" "}
-                      <code className="font-mono text-text">_portfolio/</code>.
+                      Exports verified 100/100 code, explanations, Purple Mastery, projects &amp; static{" "}
+                      <code className="font-mono text-text">index.html</code> (secrets &amp; local paths redacted).
                     </p>
+                    <label className="flex flex-col gap-1 text-[11px] text-dim">
+                      <span>Public Repo Folder (optional · defaults to <code className="font-mono text-text">_portfolio/</code>)</span>
+                      <input
+                        type="text"
+                        data-testid="atomic-portfolio-repo-input"
+                        value={portfolioRepoDir}
+                        onChange={(e) => updatePortfolioRepoDir(e.target.value)}
+                        placeholder="e.g. C:/Users/you/projects/learning-portfolio"
+                        className="w-full rounded-lg border border-line bg-panel px-2.5 py-1.5 font-mono text-[11px] text-text placeholder:text-dim/60 focus:border-accent focus:outline-none"
+                      />
+                    </label>
                     <button
                       type="button"
                       data-testid="atomic-publish-github-btn"
@@ -1012,6 +1077,15 @@ export function AtomicMentorHome({
                       className="w-full rounded-lg bg-accent px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
                     >
                       Publish Progress to GitHub
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="atomic-export-local-btn"
+                      disabled={portfolioBusy}
+                      onClick={() => void runPortfolioSync(false, false)}
+                      className="w-full rounded-lg border border-line-strong bg-panel px-3 py-1.5 text-[12px] font-semibold text-text hover:bg-hover disabled:opacity-50"
+                    >
+                      Export Locally (with GitHub Pages index.html)
                     </button>
                     <button
                       type="button"
@@ -1031,6 +1105,11 @@ export function AtomicMentorHome({
                         className="accent-[var(--color-accent)]"
                       />
                     </label>
+                    {lastPortfolioSync && (
+                      <p className="text-[10.5px] text-dim" data-testid="atomic-portfolio-last-sync">
+                        Last synced: {formatAttemptDate(lastPortfolioSync)}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

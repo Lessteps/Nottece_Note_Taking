@@ -6,9 +6,12 @@
  */
 
 import * as crypto from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 import { withAiSignal } from "../../core/aiAbort.js";
 import { AIConfig } from "../../core/aiClient.js";
 import { ApiError } from "../../core/errors.js";
@@ -1122,10 +1125,13 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
     },
 
     /**
-     * Export verified Atomic Learning progress, code solutions, and open explanations
-     * into `<vaultRoot>/_portfolio/` and optionally commit & push to GitHub.
+     * Export verified Atomic Learning progress, code solutions, open explanations,
+     * and a ready-to-host static `index.html` into `<vaultRoot>/_portfolio/` (or a
+     * dedicated public repo folder) and optionally commit & push to GitHub asynchronously.
      */
-    atomic_portfolio_sync(input: { space?: string; push?: boolean } = {}): {
+    async atomic_portfolio_sync(
+      input: { space?: string; push?: boolean; targetDir?: string; includeAreas?: string[] } = {},
+    ): Promise<{
       ok: boolean;
       exportedFiles: number;
       portfolioPath: string;
@@ -1133,34 +1139,43 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       pushed: boolean;
       message: string;
       setupPrompt: string;
-    } {
+    }> {
       const scan = this.atomic_scan({ space: input?.space });
-      const { portfolioDir, exportedFiles, snapshot } = exportAtomicPortfolio(app.root, scan);
-      const setupPrompt = buildPortfolioSetupPrompt(app.root);
+      const customTarget = input?.targetDir?.trim() || undefined;
+      const { portfolioDir, exportedFiles, snapshot } = exportAtomicPortfolio(app.root, scan, {
+        ...(customTarget ? { targetDir: customTarget } : {}),
+        ...(input?.includeAreas?.length ? { includeAreas: input.includeAreas } : {}),
+      });
+      const setupPrompt = buildPortfolioSetupPrompt(app.root, customTarget);
       let committed = false;
       let pushed = false;
-      let message = `Exported ${exportedFiles} portfolio files to _portfolio/ (${snapshot.summary.masteredAtoms} Atoms, ${snapshot.summary.totalMasteredExercises} mastered exercises).`;
+      let message = `Exported ${exportedFiles} portfolio files (incl. index.html) to ${customTarget ? portfolioDir : "_portfolio/"} (${snapshot.summary.masteredAtoms} Atoms, ${snapshot.summary.totalMasteredExercises} mastered exercises).`;
 
       if (input?.push) {
+        const gitCwd = customTarget ? portfolioDir : app.root;
+        const addArgs = customTarget ? ["add", "-A"] : ["add", "--", "_portfolio"];
+        const statusArgs = customTarget
+          ? ["status", "--porcelain"]
+          : ["status", "--porcelain", "--", "_portfolio"];
         try {
-          execFileSync("git", ["add", "_portfolio"], { cwd: app.root, stdio: "pipe" });
-          const statusOut = execFileSync("git", ["status", "--porcelain", "_portfolio"], {
-            cwd: app.root,
-            encoding: "utf-8",
-            stdio: "pipe",
-          }).trim();
-          if (statusOut) {
+          await execFileAsync("git", addArgs, { cwd: gitCwd });
+          const { stdout } = await execFileAsync("git", statusArgs, { cwd: gitCwd });
+          if (stdout.trim()) {
             const msg = `chore(portfolio): sync progress (Lv ${snapshot.summary.level}, ${snapshot.summary.masteredAtoms} atoms, ${snapshot.summary.totalMasteredExercises} exercises)`;
-            execFileSync("git", ["commit", "-m", msg], { cwd: app.root, stdio: "pipe" });
+            const commitArgs = customTarget
+              ? ["commit", "-m", msg]
+              : ["commit", "-m", msg, "--", "_portfolio"];
+            await execFileAsync("git", commitArgs, { cwd: gitCwd });
             committed = true;
           }
-          execFileSync("git", ["push"], { cwd: app.root, stdio: "pipe" });
+          await execFileAsync("git", ["push"], { cwd: gitCwd });
           pushed = true;
           message = committed
             ? `Published ${exportedFiles} portfolio files and pushed to GitHub!`
             : "Portfolio is already up to date on GitHub.";
         } catch (e) {
-          const errMsg = String((e as { stderr?: Buffer | string; message?: string })?.stderr || (e as Error).message || e).trim().slice(0, 220);
+          const errObj = e as { stderr?: Buffer | string; message?: string };
+          const errMsg = String(errObj?.stderr || errObj?.message || e).trim().slice(0, 220);
           message = `Exported ${exportedFiles} files locally, but Git push failed: ${errMsg}`;
         }
       }

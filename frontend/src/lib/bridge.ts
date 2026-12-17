@@ -1172,7 +1172,7 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     via: "api" | "paste";
     jsonText?: string;
   }) => call<{ folder: string; title: string }>("atomic_mastery_create", payload),
-  atomicPortfolioSync: (opts?: { space?: string; push?: boolean }) =>
+  atomicPortfolioSync: (opts?: { space?: string; push?: boolean; targetDir?: string; includeAreas?: string[] }) =>
     call<{
       ok: boolean;
       exportedFiles: number;
