@@ -495,20 +495,26 @@ export function ProjectBlueprintMap({
     [commitCamera],
   );
 
-  // Non-passive mouse wheel zoom & Shift+wheel pan on the infinite diagram viewport
+  // Figma-standard Touchpad & Mouse Wheel handler:
+  // - Two-finger touchpad swipe (or plain wheel) -> smooth omnidirectional pan (up/down/left/right)
+  // - Touchpad pinch-to-zoom or Ctrl/Cmd + wheel -> cursor-anchored smooth zoom
+  // - Shift + wheel -> horizontal pan for mouse wheels
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
-        const prev = cameraRef.current;
-        commitCamera({ ...prev, x: prev.x - e.deltaY, y: prev.y - e.deltaX }, false);
+      if (e.ctrlKey || e.metaKey) {
+        const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
+        const factor = Math.exp(-clampedDelta * 0.008);
+        applyZoom(cameraRef.current.zoom * factor, e.clientX, e.clientY);
         return;
       }
-      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      applyZoom(cameraRef.current.zoom * factor, e.clientX, e.clientY);
+      const prev = cameraRef.current;
+      const dx = e.shiftKey && Math.abs(e.deltaX) < 1 ? e.deltaY : e.deltaX;
+      const dy = e.shiftKey && Math.abs(e.deltaX) < 1 ? 0 : e.deltaY;
+      commitCamera({ ...prev, x: prev.x - dx, y: prev.y - dy }, false);
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -607,6 +613,13 @@ export function ProjectBlueprintMap({
       if ((e.code === "Space" || e.key === " ") && !detailOpen) {
         e.preventDefault();
         handleFitAll(true);
+      } else if (!detailOpen && (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        const step = 120;
+        const prev = cameraRef.current;
+        const dx = e.key === "ArrowLeft" ? step : e.key === "ArrowRight" ? -step : 0;
+        const dy = e.key === "ArrowUp" ? step : e.key === "ArrowDown" ? -step : 0;
+        commitCamera({ ...prev, x: prev.x + dx, y: prev.y + dy }, true);
       } else if (e.key === "+" || e.key === "=") {
         e.preventDefault();
         applyZoom(cameraRef.current.zoom * 1.14);
@@ -620,7 +633,7 @@ export function ProjectBlueprintMap({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [applyZoom, detailOpen, handleFitAll]);
+  }, [applyZoom, commitCamera, detailOpen, handleFitAll]);
 
   const handleSelectArea = (areaId: string) => {
     setIsolateChain(false);
