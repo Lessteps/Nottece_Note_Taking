@@ -4,6 +4,7 @@ import {
   buildProjectNodeGeneratePrompt,
   buildProjectNodeVerifyPrompt,
   computeFocusedNodeIds,
+  computeIsolatedChainIds,
 } from "./projectGraph";
 import type { MentorPlan } from "./types";
 
@@ -71,10 +72,23 @@ describe("projectGraph (Top-Down Decision Flowchart)", () => {
     expect(capstone).toBeTruthy();
     expect(start.y).toBeLessThan(capstone.y);
     expect(decisions.length).toBeGreaterThanOrEqual(2);
-    expect(integrations.length).toBeGreaterThanOrEqual(2);
+    expect(integrations.length).toBeGreaterThanOrEqual(1);
+    const connectors = graph.nodes.filter((n) => n.kind === "connector");
+    expect(connectors.length).toBeGreaterThanOrEqual(3);
+    expect(connectors.every((c) => Boolean(c.artifactPath))).toBe(true);
+    expect(graph.edges.some((e) => e.kind === "contract")).toBe(true);
     expect(graph.edges.some((e) => e.kind === "decision_yes")).toBe(true);
     expect(graph.edges.some((e) => e.kind === "decision_no")).toBe(true);
     expect(graph.edges.some((e) => e.kind === "integration")).toBe(true);
+
+    // Isolate Chain traces full upstream & downstream dependencies of the API connector
+    const chain = computeIsolatedChainIds(graph, "connector:api-client-contracts");
+    expect(chain.nodeIds.has("connector:api-client-contracts")).toBe(true);
+    expect(chain.nodeIds.has("connector:orm-repository-bridge")).toBe(true);
+    expect(chain.nodeIds.has("node:databases:databases-from-zero")).toBe(true);
+    expect(chain.nodeIds.has("integration:full-stack-app")).toBe(true);
+    expect(chain.nodeIds.has("project-capstone-final")).toBe(true);
+    expect(chain.edgeIds.size).toBeGreaterThanOrEqual(4);
   });
 
   it("supports Focus-in-Place by General Path, Area, and Subarea without losing neighbors", () => {

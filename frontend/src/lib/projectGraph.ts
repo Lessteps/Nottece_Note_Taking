@@ -12,9 +12,9 @@
 import type { AreaPracticeView } from "./areaPracticeView";
 import type { MentorPlan } from "./types";
 
-export type ProjectNodeKind = "start" | "build" | "decision" | "integration" | "capstone";
+export type ProjectNodeKind = "start" | "build" | "connector" | "decision" | "integration" | "capstone";
 export type ProjectNodeStatus = "done" | "current" | "available" | "locked";
-export type ProjectEdgeKind = "flow" | "decision_yes" | "decision_no" | "integration";
+export type ProjectEdgeKind = "flow" | "contract" | "decision_yes" | "decision_no" | "integration";
 
 export interface ProjectGraphNode {
   id: string;
@@ -22,6 +22,8 @@ export interface ProjectGraphNode {
   title: string;
   subtitle: string;
   description: string;
+  /** Real intermediate file, contract, or API artifact this node produces or bridges (e.g. `api/client.ts`, `db/schema.sql`). */
+  artifactPath?: string;
   areaId: string;
   areaLabel: string;
   subareaId?: string;
@@ -81,16 +83,36 @@ const AREA_COLORS: Record<string, string> = {
   "tooling-and-quality": "#a78bfa",  // violet
   automation: "#38bdf8",             // sky
   "logica-de-programacion": "#fb923c", // orange
+  connector: "#38bdf8",              // sky-cyan (API / Contract glue)
   integration: "#22d3ee",            // cyan
   decision: "#f59e0b",               // amber-gold
   capstone: "#10b981",               // green
 };
 
 function areaColor(areaId: string, kind: ProjectNodeKind): string {
+  if (kind === "connector") return AREA_COLORS.connector!;
   if (kind === "decision") return AREA_COLORS.decision!;
   if (kind === "integration") return AREA_COLORS.integration!;
   if (kind === "capstone") return AREA_COLORS.capstone!;
   return AREA_COLORS[areaId] ?? "#818cf8";
+}
+
+function defaultArtifactPathFor(areaId: string, subareaTitle: string): string {
+  const txt = `${areaId} ${subareaTitle}`.toLowerCase();
+  if (txt.includes("ux") || txt.includes("ui") || txt.includes("figma")) return "design/tokens.json · figma";
+  if (txt.includes("typescript")) return "shared/types/contracts.ts";
+  if (txt.includes("javascript")) return "frontend/src/lib/runtime.js";
+  if (txt.includes("html")) return "frontend/src/components/semantic.html";
+  if (txt.includes("css")) return "frontend/src/styles/tokens.css";
+  if (txt.includes("frontend")) return "frontend/src/App.tsx";
+  if (txt.includes("database") || txt.includes("sql") || txt.includes("relational")) return "db/migrations/001_schema.sql";
+  if (txt.includes("security")) return "backend/src/middleware/auth.ts";
+  if (txt.includes("backend") || txt.includes("python")) return "backend/src/routes/api.ts";
+  if (txt.includes("software") || txt.includes("foundation")) return "docs/openapi.yaml · specs/";
+  if (txt.includes("tooling") || txt.includes("terminal") || txt.includes("git")) return ".github/workflows/ci.yml";
+  if (txt.includes("automation")) return "automation/workflows/sync.ts";
+  if (txt.includes("logica") || txt.includes("problemas")) return "core/algorithms/solver.py";
+  return `src/${normId(areaId)}/${normId(subareaTitle)}.ts`;
 }
 
 function normId(raw: string): string {
@@ -280,6 +302,7 @@ export function buildProjectGraph(
         title: g.title,
         subtitle: `${aLabel} · ${win}`,
         description: `Incremento real de ${aLabel} enfocado en «${g.title}» (${gTopics.length} temas del plan). Construye la pieza del proyecto real y verifícala antes de integrar.`,
+        artifactPath: defaultArtifactPathFor(aId, g.title),
         areaId: aId,
         areaLabel: aLabel,
         subareaId: g.id,
@@ -322,22 +345,156 @@ export function buildProjectGraph(
     });
   });
 
-  // Row maxBuildRow + 1: Decision & Cross-Area Integration Nodes (Process Flow / Decision Tree)
+  // Row maxBuildRow + 1: Intermediate Product Connectors (Glue Files, APIs, Schemas, Design Tokens)
+  // + Decision Gates + Cross-Area Integration Bridges
   const decisionRow = maxBuildRow + 1;
   const integrationRow = maxBuildRow + 2;
   const qaDecisionRow = maxBuildRow + 3;
   const finalRow = maxBuildRow + 4;
 
   const feEnd = areaEndNode.get("frontend");
+  const feStart = areaEntryNode.get("frontend");
   const beEnd = areaEndNode.get("backend");
+  const beStart = areaEntryNode.get("backend");
   const dbEnd = areaEndNode.get("databases");
+  const dbStart = areaEntryNode.get("databases");
+  const seStart = areaEntryNode.get("software-engineering");
   const seEnd = areaEndNode.get("software-engineering");
   const tqEnd = areaEndNode.get("tooling-and-quality");
-  const uxNode = subareaNodeByKey.get("frontend:ux-ui-design") ?? feEnd;
+  const autoEnd = areaEndNode.get("automation");
+  const logicEnd = areaEndNode.get("logica-de-programacion");
+  const uxNode = subareaNodeByKey.get("frontend:ux-ui-design") ?? feStart;
+  const feCoreNode = subareaNodeByKey.get("frontend:core") ?? feEnd;
+  const tsNode = subareaNodeByKey.get("frontend:lang-typescript");
+
+  // Direct semantic cross-deliverable contract edges (showing how files/specs feed each other!)
+  if (seStart && uxNode) {
+    edges.push({ id: `contract:${seStart}->${uxNode}`, from: seStart, to: uxNode, label: "specs/requirements.md", kind: "contract" });
+  }
+  if (seStart && dbStart) {
+    edges.push({ id: `contract:${seStart}->${dbStart}`, from: seStart, to: dbStart, label: "domain-model.md", kind: "contract" });
+  }
+  if (seStart && beStart) {
+    edges.push({ id: `contract:${seStart}->${beStart}`, from: seStart, to: beStart, label: "openapi.yaml", kind: "contract" });
+  }
+  if (uxNode && feCoreNode && uxNode !== feCoreNode) {
+    edges.push({ id: `contract:${uxNode}->${feCoreNode}`, from: uxNode, to: feCoreNode, label: "design/tokens.json", kind: "contract" });
+  }
+  if (logicEnd && beStart) {
+    edges.push({ id: `contract:${logicEnd}->${beStart}`, from: logicEnd, to: beStart, label: "core/services", kind: "contract" });
+  }
 
   const mergeInputs: string[] = [];
 
-  // 1) UX/UI Usability Decision Gate (if Frontend exists)
+  // Intermediate Glue Node 1: Design Tokens & UI Bridge (Figma/UX -> Frontend Components)
+  if (feEnd && uxNode) {
+    const connDesignId = "connector:design-tokens-bridge";
+    rawNodes.push({
+      id: connDesignId,
+      kind: "connector",
+      title: "Conector: Design Tokens & UI Kit",
+      subtitle: "Archivo puente · UX/UI → Frontend",
+      artifactPath: "frontend/src/styles/tokens.css + components/",
+      description:
+        "Archivo intermedio que traduce decisiones de UX/UI y Figma (colores, tipografía 8pt, estados y accesibilidad) en tokens CSS y componentes React reutilizables.",
+      areaId: "frontend",
+      areaLabel: "UX/UI ↔ Frontend",
+      subareaId: "ux-ui-design",
+      subareaLabel: "UX & UI Design",
+      areaIds: ["frontend", ...(seEnd ? ["software-engineering"] : [])],
+      color: areaColor("connector", "connector"),
+      row: decisionRow,
+      col: Math.max(0, centerCol - 1.5),
+      width: DECISION_W + 14,
+      height: NODE_H,
+      estimatedWindow: "Puente UI",
+      status: "available",
+      deliverables: [
+        "tokens.css / theme.ts sincronizado con variables de Figma",
+        "Componentes base con contraste WCAG AA y estados completos",
+      ],
+      skillGymHint: "Usa FigCraft + Live UI Lab para validar los tokens antes de conectar la API.",
+      sddHint: "Conecta el sistema de diseño de SDD con la capa visual.",
+    });
+    edges.push({ id: `edge:${uxNode}->${connDesignId}`, from: uxNode, to: connDesignId, label: "tokens.json", kind: "contract" });
+    if (feCoreNode && feCoreNode !== uxNode) {
+      edges.push({ id: `edge:${feCoreNode}->${connDesignId}`, from: feCoreNode, to: connDesignId, label: "UI Components", kind: "integration" });
+    }
+    mergeInputs.push(connDesignId);
+  }
+
+  // Intermediate Glue Node 2: Data Access / Repository & ORM Bridge (Databases <-> Backend)
+  if (beEnd && dbEnd) {
+    const connDbId = "connector:orm-repository-bridge";
+    rawNodes.push({
+      id: connDbId,
+      kind: "connector",
+      title: "Conector: Repositorios & Migraciones SQL",
+      subtitle: "Archivo puente · Databases ↔ Backend",
+      artifactPath: "backend/src/repositories/ + db/migrations/",
+      description:
+        "Capa intermedia que conecta las tablas SQL con la lógica del Backend: migraciones versionadas, queries parametrizadas, transacciones y mapeo de entidades.",
+      areaId: "backend",
+      areaLabel: "Backend ↔ Databases",
+      areaIds: ["backend", "databases"],
+      color: areaColor("connector", "connector"),
+      row: decisionRow,
+      col: centerCol,
+      width: NODE_W + 14,
+      height: NODE_H,
+      estimatedWindow: "Puente Datos",
+      status: "available",
+      deliverables: [
+        "Migraciones SQL reproducibles conectadas al cliente de BD",
+        "Repositorios tipados con manejo de errores y transacciones",
+      ],
+      skillGymHint: "Entrena SQL (PGlite) y el patrón Repository antes de exponer endpoints.",
+      sddHint: "Implementa la capa Data Access & Repositories definida en SDD.",
+    });
+    edges.push({ id: `edge:${dbEnd}->${connDbId}`, from: dbEnd, to: connDbId, label: "db/schema.sql", kind: "contract" });
+    edges.push({ id: `edge:${beEnd}->${connDbId}`, from: beEnd, to: connDbId, label: "Services", kind: "integration" });
+    mergeInputs.push(connDbId);
+
+    // Intermediate Glue Node 3: Shared API Client & HTTP Contracts Bridge (Backend -> Frontend)
+    if (feEnd) {
+      const connApiId = "connector:api-client-contracts";
+      rawNodes.push({
+        id: connApiId,
+        kind: "connector",
+        title: "Conector: Cliente API & Contratos HTTP",
+        subtitle: "Archivo puente · Backend ↔ Frontend",
+        artifactPath: "shared/contracts.ts + frontend/src/api/client.ts",
+        description:
+          "Capa de contrato que une Backend y Frontend: tipos compartidos (request/response), cliente fetch con auth/retries y manejo de status codes (401/404/429).",
+        areaId: "backend",
+        areaLabel: "API ↔ Frontend",
+        areaIds: ["backend", "frontend"],
+        color: areaColor("connector", "connector"),
+        row: decisionRow,
+        col: Math.min(laneCount - 1, centerCol + 1.5),
+        width: NODE_W + 14,
+        height: NODE_H,
+        estimatedWindow: "Puente API",
+        status: "available",
+        deliverables: [
+          "Contratos TypeScript compartidos entre servidor y cliente",
+          "Cliente HTTP tipado con manejo de errores, auth y estados",
+        ],
+        skillGymHint: "Usa el Backend & HTTP Lab para simular requests y status codes.",
+        sddHint: "Materializa el contrato API/IPC de tu especificación SDD.",
+      });
+      edges.push({ id: `edge:${connDbId}->${connApiId}`, from: connDbId, to: connApiId, label: "REST Endpoints", kind: "contract" });
+      if (tsNode) {
+        edges.push({ id: `edge:${tsNode}->${connApiId}`, from: tsNode, to: connApiId, label: "contracts.ts", kind: "contract" });
+      }
+      if (autoEnd) {
+        edges.push({ id: `edge:${autoEnd}->${connApiId}`, from: autoEnd, to: connApiId, label: "webhooks", kind: "contract" });
+      }
+      mergeInputs.push(connApiId);
+    }
+  }
+
+  // UX/UI Usability Decision Gate (if Frontend exists)
   if (feEnd && uxNode) {
     const decUiId = "decision:ux-ui-validation";
     rawNodes.push({
@@ -345,6 +502,7 @@ export function buildProjectGraph(
       kind: "decision",
       title: "¿Flujo UX/UI y A11y validados?",
       subtitle: "Decision Gate · Frontend & UX/UI",
+      artifactPath: "docs/usability-audit.md",
       description:
         "Verifica usabilidad, contraste WCAG, navegación por teclado y diseño responsivo antes de conectar la interfaz al backend.",
       areaId: "frontend",
@@ -383,50 +541,6 @@ export function buildProjectGraph(
       });
     }
     mergeInputs.push(decUiId);
-  }
-
-  // 2) Backend + Databases Integration Bridge (if both exist)
-  if (beEnd && dbEnd) {
-    const intBeDbId = "integration:backend-databases";
-    rawNodes.push({
-      id: intBeDbId,
-      kind: "integration",
-      title: "Integración: Backend ↔ Databases",
-      subtitle: "Bridge · API + Persistencia Real",
-      description:
-        "Conecta los endpoints del Backend con el motor PostgreSQL/SQLite real: migraciones, transacciones, validación de entrada y manejo de errores.",
-      areaId: "backend",
-      areaLabel: "Backend + Databases",
-      areaIds: ["backend", "databases"],
-      color: areaColor("integration", "integration"),
-      row: decisionRow,
-      col: Math.min(laneCount - 1, centerCol + 1.2),
-      width: NODE_W + 14,
-      height: NODE_H,
-      estimatedWindow: "Integración Core",
-      status: "available",
-      deliverables: [
-        "Endpoints CRUD y Auth conectados a PostgreSQL/SQLite real",
-        "Tests de integración cubriendo éxito, 400/404 y rollback",
-      ],
-      skillGymHint: "Entrena SQL (PGlite) y arquitectura HTTP antes de integrar.",
-      sddHint: "Conecta el contrato OpenAPI/IPC y el esquema físico de SDD.",
-    });
-    edges.push({
-      id: `edge:${beEnd}->${intBeDbId}`,
-      from: beEnd,
-      to: intBeDbId,
-      label: "API",
-      kind: "integration",
-    });
-    edges.push({
-      id: `edge:${dbEnd}->${intBeDbId}`,
-      from: dbEnd,
-      to: intBeDbId,
-      label: "Schema & SQL",
-      kind: "integration",
-    });
-    mergeInputs.push(intBeDbId);
   }
 
   // 3) Full Stack Integration Node (converges Frontend + Backend/DB + any remaining lanes)
@@ -624,6 +738,56 @@ export function computeFocusedNodeIds(
     }
   }
   return focused;
+}
+
+/**
+ * Traces the full transitive upstream + downstream dependency chain of a single node
+ * so the user can "Isolate" one file, API connector, or deliverable and see every
+ * connected piece across stages while dimming everything unrelated.
+ */
+export function computeIsolatedChainIds(graph: ProjectGraph, nodeId: string): {
+  nodeIds: Set<string>;
+  edgeIds: Set<string>;
+} {
+  const nodeIds = new Set<string>([nodeId]);
+  const edgeIds = new Set<string>();
+  const nonFeedbackEdges = graph.edges.filter((e) => e.kind !== "decision_no");
+
+  // BFS upstream (inputs feeding into nodeId)
+  const upQueue = [nodeId];
+  const seenUp = new Set<string>([nodeId]);
+  while (upQueue.length) {
+    const cur = upQueue.shift()!;
+    for (const e of nonFeedbackEdges) {
+      if (e.to === cur) {
+        edgeIds.add(e.id);
+        nodeIds.add(e.from);
+        if (!seenUp.has(e.from)) {
+          seenUp.add(e.from);
+          upQueue.push(e.from);
+        }
+      }
+    }
+  }
+
+  // BFS downstream (deliverables & connectors unlocked by nodeId)
+  const downQueue = [nodeId];
+  const seenDown = new Set<string>([nodeId]);
+  while (downQueue.length) {
+    const cur = downQueue.shift()!;
+    for (const e of nonFeedbackEdges) {
+      if (e.from === cur) {
+        edgeIds.add(e.id);
+        nodeIds.add(e.to);
+        if (!seenDown.has(e.to)) {
+          seenDown.add(e.to);
+          downQueue.push(e.to);
+        }
+      }
+    }
+  }
+
+  return { nodeIds, edgeIds };
 }
 
 /**
