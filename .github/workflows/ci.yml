@@ -34,6 +34,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: node ../module-packages/verify-catalog.mjs
       - run: npm run typecheck
       - run: npx vitest run --pool=forks --maxWorkers=2
 
@@ -58,3 +59,25 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Pruebas de bóveda, notas y módulos en Electron (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts --workers=1
+      - name: Pruebas de bóveda, notas y módulos en Electron (Windows)
+        if: runner.os == 'Windows'
+        run: npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts --workers=1
+      - name: Compilar y probar instalación silenciosa de Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npx electron-builder --win nsis --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $target = Join-Path $env:RUNNER_TEMP 'notevault-nsis-smoke'
+          $installer = Get-ChildItem release/NoteVault-Setup-*.exe | Select-Object -First 1
+          if (-not $installer) { throw 'No se generó el instalador' }
+          $install = Start-Process $installer.FullName -ArgumentList "/S /currentuser /D=$target" -Wait -PassThru
+          if ($install.ExitCode -ne 0 -or -not (Test-Path (Join-Path $target 'NoteVault.exe'))) {
+            throw 'La instalación silenciosa no dejó NoteVault.exe'
+          }
+          if (Test-Path (Join-Path $target 'resources/optional-module-setup')) {
+            throw 'El instalador no debe incluir una selección inicial de módulos'
+          }

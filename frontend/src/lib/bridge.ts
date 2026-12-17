@@ -162,6 +162,14 @@ export const setRendering = (patch: Partial<RenderingSettings>) => call<Renderin
 export const gpuStatus = () => call<GpuStatus>("gpu_status");
 export const relaunchApp = () => call<{ ok: boolean }>("relaunch_app");
 
+export type OptionalModuleStatus = {
+  id: string;
+  name: string;
+  description: string;
+  fileName: string;
+  byteLength: number;
+} & ({ status: "active" | "disabled"; title: string } | { status: "missing" | "damaged" });
+
 /** An area the AI proposed for a study space, with its topics. */
 export type ProposedArea = { name: string; topics: Array<{ name: string }> };
 
@@ -177,6 +185,13 @@ export const api = {
   setRendering,
   gpuStatus,
   relaunchApp,
+  optionalModuleStatus: () => call<OptionalModuleStatus>("optional_module_status"),
+  optionalModuleDownload: () => call<OptionalModuleStatus>("optional_module_download"),
+  optionalModuleInstall: (base64: string) => call<OptionalModuleStatus>("optional_module_install", base64),
+  optionalModuleUninstall: () => call<OptionalModuleStatus>("optional_module_uninstall"),
+  optionalModuleEnable: (enabled: boolean) => call<OptionalModuleStatus>("optional_module_enable", enabled),
+  optionalModuleConfigure: (title: string) => call<OptionalModuleStatus>("optional_module_configure", title),
+  optionalModuleCreateNote: () => call<{ path: string }>("optional_module_create_note"),
 
   listDir: (path = "") => call<TreeEntry[]>("list_dir", path),
   noteIndex: () => call<IndexEntry[]>("note_index"),

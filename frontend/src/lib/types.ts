@@ -25,6 +25,8 @@ export interface AppInfo {
   api_version: number;
   vault_name: string;
   vault_path: string;
+  /** Rutas relativas de las entradas que la migración dejó en su sitio. */
+  vault_migration_conflicts?: string[];
   theme: "dark" | "light";
   rendering?: RenderingSettings;
   /** HOME aislado (pruebas y capturas): la app no enseña avisos de apoyo. */
