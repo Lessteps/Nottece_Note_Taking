@@ -16,6 +16,10 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   ClipboardPaste,
   Compass,
   Copy,
@@ -35,8 +39,10 @@ import {
   Maximize2,
   Network,
   Play,
+  SlidersHorizontal,
   Sparkles,
   Target,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -86,7 +92,6 @@ interface NodeTaskSession {
   };
 }
 
-type InspectorTab = "task" | "connections";
 type ExecutionChannel = "api" | "web" | "agent";
 
 const HUB_W = 244;
@@ -401,12 +406,19 @@ export function ProjectBlueprintMap({
   const zoomRef = useRef<number>(0.84);
   const [panning, setPanning] = useState(false);
 
-  // Actionable Inspector state
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("task");
+  // Collapsible navbar & on-demand node detail modal state
+  const [navHidden, setNavHidden] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
+  const [detailOpen, setDetailOpen] = useState<boolean>(false);
   const [channel, setChannel] = useState<ExecutionChannel>("api");
   const [sessions, setSessions] = useState<Record<string, NodeTaskSession>>({});
   const [webPasteDraft, setWebPasteDraft] = useState("");
   const [busyAction, setBusyAction] = useState<"generate" | "verify" | null>(null);
+
+  const openNodeDetail = useCallback((nodeId: string) => {
+    setSelectedId(nodeId);
+    setDetailOpen(true);
+  }, []);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -498,9 +510,14 @@ export function ProjectBlueprintMap({
     return () => el.removeEventListener("wheel", onWheel);
   }, [applyZoom]);
 
-  // Keyboard shortcuts (+ / - / 0) when not typing inside form fields
+  // Keyboard shortcuts (Esc to close modal, + / - / 0 for zoom) when not typing inside form fields
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && detailOpen) {
+        e.preventDefault();
+        setDetailOpen(false);
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "+" || e.key === "=") {
@@ -516,7 +533,7 @@ export function ProjectBlueprintMap({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [applyZoom]);
+  }, [applyZoom, detailOpen]);
 
   const isolated = useMemo(
     () => (selectedNode ? computeIsolatedChainIds(graph, selectedNode.id) : { nodeIds: new Set<string>(), edgeIds: new Set<string>() }),
@@ -698,6 +715,20 @@ export function ProjectBlueprintMap({
     setWebPasteDraft("");
   };
 
+  const allCards = useMemo(() => layout.stages.flatMap((s) => s.cards), [layout.stages]);
+  const currentCardIdx = useMemo(
+    () => (selectedNode ? allCards.findIndex((c) => c.node.id === selectedNode.id) : -1),
+    [allCards, selectedNode],
+  );
+  const activeFocusLabel = useMemo(() => {
+    if (isolateChain && selectedNode) return `Cadena: ${selectedNode.title}`;
+    if (focusArea === "all") return "Camino General";
+    const areaName = activeAreaFilter?.label ?? focusArea;
+    if (!focusSubarea) return areaName;
+    const subName = activeAreaFilter?.subareas.find((s) => s.id === focusSubarea)?.label ?? focusSubarea;
+    return `${areaName} · ${subName}`;
+  }, [isolateChain, selectedNode, focusArea, activeAreaFilter, focusSubarea]);
+
   const checkedCount = selectedNode
     ? selectedNode.deliverables.filter((d) => currentSession.checked[d]).length
     : 0;
@@ -708,227 +739,319 @@ export function ProjectBlueprintMap({
       className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-bg"
       data-testid="project-blueprint-map"
     >
-      {/* Top Toolbar */}
-      <header className="flex flex-none flex-col gap-2 border-b border-line bg-panel px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-card text-accent-text">
-              <Network size={15} />
+      {/* Collapsible & Organized Top Navbar */}
+      {navHidden ? (
+        <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="project-map-expand-nav-btn"
+            onClick={() => setNavHidden(false)}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-line bg-panel/95 px-3 py-1.5 text-[11.5px] font-semibold text-text shadow-lg backdrop-blur hover:border-accent"
+          >
+            <Network size={13} className="text-accent-text" />
+            <span>Mapa de Proyectos</span>
+            <span className="rounded-md bg-card px-1.5 py-0.5 font-mono text-[10px] text-dim">
+              {activeFocusLabel}
             </span>
-            <div>
-              <h1 className="text-[14.5px] font-bold leading-tight text-text">
-                Mapa de Proyectos · Entregables, APIs y Contratos
-              </h1>
-              <p className="text-[11px] text-dim">
-                {graph.progress.done}/{graph.progress.total} nodos · {crossEdges.length} conexiones · Rueda: Zoom · Arrastrar: Mover
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {testingMode && (
-              <button
-                type="button"
-                data-testid="project-map-testing-pill"
-                onClick={() => openSettings(true)}
-                className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
-              >
-                Modo testing (sin guardado)
-              </button>
-            )}
+            <ChevronDown size={13} className="text-dim" />
+          </button>
+          <div className="pointer-events-auto flex items-center rounded-xl border border-line bg-panel/95 shadow-lg backdrop-blur">
             <button
               type="button"
-              data-testid="project-map-isolate-btn"
-              aria-pressed={isolateChain}
-              onClick={() => setIsolateChain((v) => !v)}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] font-semibold transition",
-                isolateChain
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                  : "border-line bg-card text-text hover:bg-hover",
-              )}
-              title="Aislar únicamente los archivos, APIs y etapas conectadas al nodo seleccionado"
+              aria-label="Alejar diagrama"
+              onClick={() => applyZoom(zoomRef.current - 0.12)}
+              className="px-2 py-1.5 text-dim hover:text-text"
             >
-              <Filter size={12} /> {isolateChain ? "Cadena aislada (Quitar)" : "Aislar cadena"}
+              <ZoomOut size={12} />
             </button>
+            <span className="px-1 font-mono text-[10.5px] text-dim">{Math.round(zoom * 100)}%</span>
             <button
               type="button"
-              data-testid="project-map-toggle-links-btn"
-              aria-pressed={showAllCrossLinks}
-              onClick={() => setShowAllCrossLinks((v) => !v)}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] transition",
-                showAllCrossLinks
-                  ? "border-sky-400/50 bg-sky-500/15 text-sky-200"
-                  : "border-line bg-card text-dim hover:text-text",
-              )}
-              title="Mostrar solo las conexiones del nodo seleccionado (recomendado) o toda la malla"
+              aria-label="Acercar diagrama"
+              onClick={() => applyZoom(zoomRef.current + 0.12)}
+              className="px-2 py-1.5 text-dim hover:text-text"
             >
-              <Link2 size={12} /> {showAllCrossLinks ? "Cables: Todos" : "Cables: Selección"}
+              <ZoomIn size={12} />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const cur = layout.stages.flatMap((s) => s.cards).find((c) => c.node.status === "current");
-                if (cur) {
-                  setSelectedId(cur.node.id);
-                  scrollToBox(cur.box);
-                }
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] text-text hover:bg-hover"
-            >
-              <Compass size={13} /> Mi posición
-            </button>
-            <button
-              type="button"
-              onClick={handleFitAll}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] text-text hover:bg-hover"
-            >
-              <Maximize2 size={13} /> Encuadrar
-            </button>
-            <div className="flex items-center rounded-lg border border-line bg-card">
-              <button
-                type="button"
-                data-testid="project-map-zoom-out"
-                aria-label="Alejar diagrama"
-                onClick={() => applyZoom(zoomRef.current - 0.12)}
-                className="px-2 py-1 text-dim hover:text-text"
-              >
-                <ZoomOut size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => applyZoom(0.84)}
-                title="Restablecer zoom (84%)"
-                className="px-1.5 font-mono text-[11px] text-dim hover:text-text"
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-              <button
-                type="button"
-                data-testid="project-map-zoom-in"
-                aria-label="Acercar diagrama"
-                onClick={() => applyZoom(zoomRef.current + 0.12)}
-                className="px-2 py-1 text-dim hover:text-text"
-              >
-                <ZoomIn size={13} />
-              </button>
-            </div>
-            {onClassicList && (
-              <button
-                type="button"
-                data-testid="project-map-classic-btn"
-                onClick={onClassicList}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] text-dim hover:bg-hover hover:text-text"
-              >
-                <List size={13} /> Lista
-              </button>
-            )}
           </div>
         </div>
-
-        {/* Focus-in-Place: Camino General + Areas + Conectores */}
-        <nav className="flex flex-wrap items-center gap-1.5" aria-label="Enfoque de área en el diagrama">
-          <button
-            type="button"
-            data-testid="focus-area-all"
-            aria-pressed={focusArea === "all" && !isolateChain}
-            onClick={() => handleSelectArea("all")}
-            className={cn(
-              "rounded-full border px-3 py-1 text-[11.5px] font-medium transition",
-              focusArea === "all" && !isolateChain
-                ? "border-accent bg-accent text-white"
-                : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
-            )}
-          >
-            Camino General ({stages.length} etapas)
-          </button>
-          {graph.areas.map((a) => {
-            const active = focusArea === a.id && !isolateChain;
-            return (
+      ) : (
+        <header
+          data-testid="project-map-navbar"
+          className="flex flex-none flex-col border-b border-line bg-panel"
+        >
+          {/* Compact Primary Navbar Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            {/* Group 1: Identity + Progress + Active Filter Pill */}
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-line bg-card text-accent-text">
+                <Network size={14} />
+              </span>
+              <h1 className="truncate text-[13.5px] font-bold text-text">Mapa de Proyectos</h1>
+              <span className="rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-[10.5px] text-dim">
+                {graph.progress.done}/{graph.progress.total}
+              </span>
               <button
-                key={a.id}
                 type="button"
-                data-testid={`focus-area-${a.id}`}
-                aria-pressed={active}
-                onClick={() => handleSelectArea(a.id)}
+                data-testid="project-map-toggle-filters-btn"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((v) => !v)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium transition",
-                  active
-                    ? "border-accent bg-accent/20 text-text"
-                    : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
+                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11.5px] font-medium transition",
+                  filtersOpen || focusArea !== "all"
+                    ? "border-accent/60 bg-accent/15 text-accent-text"
+                    : "border-line bg-card text-text hover:bg-hover",
                 )}
+                title="Desplegar o replegar el selector de áreas y subáreas"
               >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: a.color }} />
-                {a.label}
+                <SlidersHorizontal size={12} />
+                <span className="max-w-[160px] truncate">{activeFocusLabel}</span>
+                {filtersOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => {
-              const connStage = layout.stages.find((s) => s.stage.id === "stage:connectors");
-              if (connStage) {
-                setIsolateChain(false);
-                setFocusArea("all");
-                if (connStage.cards[0]) setSelectedId(connStage.cards[0].node.id);
-                scrollToBox(connStage.hub);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/10 px-3 py-1 text-[11.5px] font-medium text-sky-300 hover:bg-sky-500/20"
-          >
-            <Link2 size={11} /> Conectores / APIs
-          </button>
-        </nav>
+            </div>
 
-        {/* Subarea Focus-in-Place pills */}
-        {activeAreaFilter && activeAreaFilter.subareas.length > 0 && !isolateChain && (
-          <nav
-            className="flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2"
-            aria-label={`Subáreas de ${activeAreaFilter.label}`}
-            data-testid="focus-subareas-bar"
-          >
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-faint">
-              Subáreas ({activeAreaFilter.label}):
-            </span>
-            <button
-              type="button"
-              aria-pressed={!focusSubarea}
-              onClick={() => handleSelectSubarea("")}
-              className={cn(
-                "rounded-md border px-2.5 py-0.5 text-[11px] transition",
-                !focusSubarea
-                  ? "border-accent/60 bg-accent/15 text-accent-text"
-                  : "border-line bg-card text-dim hover:text-text",
-              )}
-            >
-              Todas
-            </button>
-            {activeAreaFilter.subareas.map((sub) => {
-              const active = focusSubarea === sub.id;
-              return (
+            {/* Group 2: Organized Map Controls */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {testingMode && (
                 <button
-                  key={sub.id}
                   type="button"
-                  data-testid={`focus-subarea-${sub.id}`}
-                  aria-pressed={active}
-                  onClick={() => handleSelectSubarea(sub.id)}
+                  data-testid="project-map-testing-pill"
+                  onClick={() => openSettings(true)}
+                  className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
+                  title="Modo testing activo: nada se guarda en disco"
+                >
+                  Testing
+                </button>
+              )}
+
+              {/* View & Connections group */}
+              <div className="flex items-center overflow-hidden rounded-lg border border-line bg-card">
+                <button
+                  type="button"
+                  data-testid="project-map-isolate-btn"
+                  aria-pressed={isolateChain}
+                  onClick={() => setIsolateChain((v) => !v)}
                   className={cn(
-                    "rounded-md border px-2.5 py-0.5 text-[11px] transition",
-                    active
+                    "inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium transition",
+                    isolateChain
+                      ? "bg-cyan-500/20 text-cyan-200"
+                      : "text-text hover:bg-hover",
+                  )}
+                  title="Aislar únicamente los archivos y APIs conectados al nodo seleccionado"
+                >
+                  <Filter size={11} /> {isolateChain ? "Aislada" : "Aislar"}
+                </button>
+                <span className="h-4 w-px bg-line" />
+                <button
+                  type="button"
+                  data-testid="project-map-toggle-links-btn"
+                  aria-pressed={showAllCrossLinks}
+                  onClick={() => setShowAllCrossLinks((v) => !v)}
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2.5 py-1 text-[11px] transition",
+                    showAllCrossLinks
+                      ? "bg-sky-500/15 text-sky-200"
+                      : "text-dim hover:bg-hover hover:text-text",
+                  )}
+                  title="Alternar entre cables del nodo seleccionado o toda la malla"
+                >
+                  <Link2 size={11} /> {showAllCrossLinks ? "Todos" : "Selección"}
+                </button>
+              </div>
+
+              {/* Navigation & Zoom group */}
+              <div className="flex items-center overflow-hidden rounded-lg border border-line bg-card">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cur = allCards.find((c) => c.node.status === "current");
+                    if (cur) {
+                      setSelectedId(cur.node.id);
+                      scrollToBox(cur.box);
+                    }
+                  }}
+                  title="Ir a mi posición actual"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-text hover:bg-hover"
+                >
+                  <Compass size={12} />
+                </button>
+                <span className="h-4 w-px bg-line" />
+                <button
+                  type="button"
+                  onClick={handleFitAll}
+                  title="Encuadrar todo el mapa"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-text hover:bg-hover"
+                >
+                  <Maximize2 size={12} />
+                </button>
+                <span className="h-4 w-px bg-line" />
+                <button
+                  type="button"
+                  data-testid="project-map-zoom-out"
+                  aria-label="Alejar diagrama"
+                  onClick={() => applyZoom(zoomRef.current - 0.12)}
+                  className="px-2 py-1 text-dim hover:bg-hover hover:text-text"
+                >
+                  <ZoomOut size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyZoom(0.84)}
+                  title="Restablecer zoom (84%)"
+                  className="px-1.5 font-mono text-[10.5px] text-dim hover:text-text"
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  data-testid="project-map-zoom-in"
+                  aria-label="Acercar diagrama"
+                  onClick={() => applyZoom(zoomRef.current + 0.12)}
+                  className="px-2 py-1 text-dim hover:bg-hover hover:text-text"
+                >
+                  <ZoomIn size={12} />
+                </button>
+              </div>
+
+              {onClassicList && (
+                <button
+                  type="button"
+                  data-testid="project-map-classic-btn"
+                  onClick={onClassicList}
+                  title="Cambiar a vista de lista clásica"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[11px] text-dim hover:bg-hover hover:text-text"
+                >
+                  <List size={12} /> Lista
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-testid="project-map-collapse-nav-btn"
+                onClick={() => {
+                  setFiltersOpen(false);
+                  setNavHidden(true);
+                }}
+                title="Replegar toda la barra superior para ver el mapa a pantalla completa"
+                className="inline-flex items-center justify-center rounded-lg border border-line bg-card p-1 text-dim hover:bg-hover hover:text-text"
+              >
+                <ChevronUp size={13} />
+              </button>
+            </div>
+          </div>
+
+          {/* Collapsible Organized Filter Drawer (Areas + Subareas) */}
+          {filtersOpen && (
+            <div
+              data-testid="project-map-filters-drawer"
+              className="flex flex-col gap-2 border-t border-line/70 bg-bg/50 px-3 py-2.5"
+            >
+              <nav className="flex flex-wrap items-center gap-1.5" aria-label="Enfoque de área en el diagrama">
+                <span className="mr-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                  Áreas:
+                </span>
+                <button
+                  type="button"
+                  data-testid="focus-area-all"
+                  aria-pressed={focusArea === "all" && !isolateChain}
+                  onClick={() => handleSelectArea("all")}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition",
+                    focusArea === "all" && !isolateChain
                       ? "border-accent bg-accent text-white"
                       : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
                   )}
                 >
-                  {sub.label}
+                  Camino General ({stages.length})
                 </button>
-              );
-            })}
-          </nav>
-        )}
-      </header>
+                {graph.areas.map((a) => {
+                  const active = focusArea === a.id && !isolateChain;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      data-testid={`focus-area-${a.id}`}
+                      aria-pressed={active}
+                      onClick={() => handleSelectArea(a.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition",
+                        active
+                          ? "border-accent bg-accent/20 text-text"
+                          : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
+                      )}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: a.color }} />
+                      {a.label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const connStage = layout.stages.find((s) => s.stage.id === "stage:connectors");
+                    if (connStage) {
+                      setIsolateChain(false);
+                      setFocusArea("all");
+                      if (connStage.cards[0]) setSelectedId(connStage.cards[0].node.id);
+                      scrollToBox(connStage.hub);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20"
+                >
+                  <Link2 size={10} /> Conectores / APIs
+                </button>
+              </nav>
 
-      {/* Main Split: SDD Orthogonal Diagram + Actionable Task Runner */}
+              {activeAreaFilter && activeAreaFilter.subareas.length > 0 && !isolateChain && (
+                <nav
+                  className="flex flex-wrap items-center gap-1.5 border-t border-line/50 pt-2"
+                  aria-label={`Subáreas de ${activeAreaFilter.label}`}
+                  data-testid="focus-subareas-bar"
+                >
+                  <span className="mr-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                    Subáreas ({activeAreaFilter.label}):
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={!focusSubarea}
+                    onClick={() => handleSelectSubarea("")}
+                    className={cn(
+                      "rounded-md border px-2 py-0.5 text-[11px] transition",
+                      !focusSubarea
+                        ? "border-accent/60 bg-accent/15 text-accent-text"
+                        : "border-line bg-card text-dim hover:text-text",
+                    )}
+                  >
+                    Todas
+                  </button>
+                  {activeAreaFilter.subareas.map((sub) => {
+                    const active = focusSubarea === sub.id;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        data-testid={`focus-subarea-${sub.id}`}
+                        aria-pressed={active}
+                        onClick={() => handleSelectSubarea(sub.id)}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-[11px] transition",
+                          active
+                            ? "border-accent bg-accent text-white"
+                            : "border-line bg-card text-dim hover:border-line-strong hover:text-text",
+                        )}
+                      >
+                        {sub.label}
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
+          )}
+        </header>
+      )}
+
+      {/* Full-Width SDD Orthogonal Diagram (100% canvas, no permanent sidebar!) */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={viewportRef}
@@ -1197,7 +1320,7 @@ export function ProjectBlueprintMap({
                     <button
                       type="button"
                       data-testid={`project-stage-${st.stage.id}`}
-                      onClick={() => setSelectedId(st.stage.hubNode.id)}
+                      onClick={() => openNodeDetail(st.stage.hubNode.id)}
                       style={{
                         left: st.hub.x,
                         top: st.hub.y,
@@ -1249,7 +1372,7 @@ export function ProjectBlueprintMap({
                           type="button"
                           data-testid={`project-node-${node.id}`}
                           data-focused={isFocused ? "true" : "false"}
-                          onClick={() => setSelectedId(node.id)}
+                          onClick={() => openNodeDetail(node.id)}
                           style={{
                             left: box.x,
                             top: box.y,
@@ -1323,71 +1446,198 @@ export function ProjectBlueprintMap({
           </div>
         </div>
 
-        {/* Actionable Right Task Runner & Architecture Connections Inspector */}
-        {selectedNode && (
-          <aside
-            data-testid="project-node-inspector"
-            className="flex w-[372px] flex-none flex-col overflow-hidden border-l border-line bg-panel"
+        {/* On-Demand Spacious Node Detail Modal (opens when clicking any node; 100% map width when closed) */}
+        {detailOpen && selectedNode && (
+          <div
+            data-testid="project-node-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detalle del nodo ${selectedNode.title}`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDetailOpen(false);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
           >
-            {/* Compact Node Header */}
-            <div className="flex-none space-y-1.5 border-b border-line px-4 py-3">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
-                  style={{ backgroundColor: `${selectedNode.color}22`, color: selectedNode.color }}
-                >
-                  {kindLabel(selectedNode.kind)} · {selectedNode.areaLabel}
-                </span>
-                <span className="font-mono text-[10.5px] text-dim">{selectedNode.estimatedWindow}</span>
-              </div>
-              <h2 className="text-[15px] font-bold leading-snug text-text">{selectedNode.title}</h2>
-              {selectedNode.artifactPath && (
-                <p className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] text-sky-300">
-                  <FileCode2 size={12} className="flex-none" />
-                  <span className="truncate">{selectedNode.artifactPath}</span>
-                </p>
-              )}
-
-              {/* Inspector Tabs: Hacer tarea | Conexiones */}
-              <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-line bg-card p-1">
-                <button
-                  type="button"
-                  data-testid="inspector-tab-task"
-                  onClick={() => setInspectorTab("task")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition",
-                    inspectorTab === "task"
-                      ? "bg-accent text-white"
-                      : "text-dim hover:text-text",
-                  )}
-                >
-                  Hacer tarea
-                </button>
-                <button
-                  type="button"
-                  data-testid="inspector-tab-connections"
-                  onClick={() => setInspectorTab("connections")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition",
-                    inspectorTab === "connections"
-                      ? "bg-accent text-white"
-                      : "text-dim hover:text-text",
-                  )}
-                >
-                  Conexiones ({upstreamEdges.length + downstreamEdges.length})
-                </button>
-              </div>
-            </div>
-
-            {/* Tab 1: Hacer tarea (Actionable Step-by-Step Runner) */}
-            {inspectorTab === "task" ? (
-              <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-4">
-                {/* Primary Start / Status Banner */}
-                {!currentSession.started ? (
-                  <div className="space-y-2 rounded-xl border border-accent/40 bg-accent/10 p-3">
-                    <p className="text-[12px] leading-relaxed text-text">
-                      {selectedNode.description}
+            <div
+              data-testid="project-node-inspector"
+              className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-2xl"
+            >
+              {/* Modal Header */}
+              <div className="flex flex-none items-start justify-between gap-3 border-b border-line bg-bg/60 px-5 py-4">
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{ backgroundColor: `${selectedNode.color}22`, color: selectedNode.color }}
+                    >
+                      {kindLabel(selectedNode.kind)} · {selectedNode.areaLabel}
+                    </span>
+                    <span className="font-mono text-[11px] text-dim">{selectedNode.estimatedWindow}</span>
+                    {currentSession.verificationResult?.passed ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300">
+                        <CheckCircle2 size={11} /> Aprobado ({currentSession.verificationResult.score}/100)
+                      </span>
+                    ) : currentSession.started ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sky-300">
+                        En curso · {checkedCount}/{totalDeliverables}
+                      </span>
+                    ) : null}
+                  </div>
+                  <h2 className="text-[18px] font-bold leading-snug text-text">{selectedNode.title}</h2>
+                  {selectedNode.artifactPath && (
+                    <p className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-sky-400/30 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11.5px] text-sky-300">
+                      <FileCode2 size={12} className="flex-none" />
+                      <span className="truncate">{selectedNode.artifactPath}</span>
                     </p>
+                  )}
+                </div>
+
+                <div className="flex flex-none items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="modal-isolate-chain-btn"
+                    onClick={() => {
+                      setIsolateChain((v) => !v);
+                      setDetailOpen(false);
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition",
+                      isolateChain
+                        ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
+                        : "border-line bg-card text-text hover:bg-hover",
+                    )}
+                    title="Cerrar ventana y aislar esta cadena en el mapa"
+                  >
+                    <Filter size={12} /> {isolateChain ? "Quitar aislamiento" : "Aislar en mapa"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="project-node-modal-close"
+                    aria-label="Cerrar detalle del nodo"
+                    onClick={() => setDetailOpen(false)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-card text-dim hover:bg-hover hover:text-text"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Body: Spacious 2-Column Layout showing ALL Node Info + Full Task Runner */}
+              <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 md:grid-cols-2">
+                {/* Left Column: Context, Deliverables Checklist & Connections */}
+                <div className="flex flex-col gap-4">
+                  <div className="space-y-2">
+                    <p className="text-[12.5px] leading-relaxed text-text">{selectedNode.description}</p>
+                    <div className="space-y-1.5 rounded-xl border border-line bg-card/70 p-3 text-[11.5px]">
+                      <p className="text-text">
+                        <strong className="text-accent-text">SDD:</strong> {selectedNode.sddHint}
+                      </p>
+                      <p className="text-dim">
+                        <strong className="text-text">Entrenamiento previo:</strong> {selectedNode.skillGymHint}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Paso 1: Checklist interactivo de entregables */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+                        1. Qué debes construir
+                      </h3>
+                      <span className="font-mono text-[11px] text-dim">
+                        {checkedCount}/{totalDeliverables}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {selectedNode.deliverables.map((d) => {
+                        const isDone = Boolean(currentSession.checked[d]);
+                        return (
+                          <label
+                            key={d}
+                            className={cn(
+                              "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-[12px] transition",
+                              isDone
+                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100 line-through decoration-emerald-400/60"
+                                : "border-line bg-card text-text hover:border-line-strong",
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isDone}
+                              onChange={(e) =>
+                                updateCurrentSession((prev) => ({
+                                  ...prev,
+                                  started: true,
+                                  checked: { ...prev.checked, [d]: e.target.checked },
+                                }))
+                              }
+                              className="mt-0.5 accent-emerald-500"
+                            />
+                            <span className="leading-snug">{d}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Conexiones del nodo (Recibe de / Alimenta a) */}
+                  {(upstreamEdges.length > 0 || downstreamEdges.length > 0) && (
+                    <div className="space-y-2.5 rounded-xl border border-line bg-card/50 p-3">
+                      <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
+                        <Link2 size={12} className="text-sky-400" />
+                        Conexiones de arquitectura ({upstreamEdges.length + downstreamEdges.length})
+                      </h3>
+                      {upstreamEdges.length > 0 && (
+                        <div className="space-y-1">
+                          <p className="text-[10.5px] font-medium text-dim">Recibe contratos / datos de:</p>
+                          <div className="flex flex-col gap-1">
+                            {upstreamEdges.map(({ edge, node }) => (
+                              <button
+                                key={edge.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedId(node.id);
+                                  const b = layout.cardBoxes.get(node.id)?.box;
+                                  if (b) scrollToBox(b);
+                                }}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-[11.5px] text-text hover:border-sky-400"
+                              >
+                                <span className="truncate">← {node.title}</span>
+                                {edge.label && <span className="flex-none font-mono text-[10px] text-sky-300">{edge.label}</span>}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {downstreamEdges.length > 0 && (
+                        <div className="space-y-1">
+                          <p className="text-[10.5px] font-medium text-dim">Conecta / Alimenta a:</p>
+                          <div className="flex flex-col gap-1">
+                            {downstreamEdges.map(({ edge, node }) => (
+                              <button
+                                key={edge.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedId(node.id);
+                                  const b = layout.cardBoxes.get(node.id)?.box;
+                                  if (b) scrollToBox(b);
+                                }}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-[11.5px] text-text hover:border-sky-400"
+                              >
+                                <span className="truncate">→ {node.title}</span>
+                                {edge.label && <span className="flex-none font-mono text-[10px] text-sky-300">{edge.label}</span>}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column: Actionable Task Runner (Start -> Evidence -> 3-Channel Help & Verify) */}
+                <div className="flex flex-col gap-3.5">
+                  {!currentSession.started && (
                     <button
                       type="button"
                       data-testid="project-node-start-btn"
@@ -1395,403 +1645,311 @@ export function ProjectBlueprintMap({
                         updateCurrentSession({ started: true });
                         toast("info", `Tarea iniciada: ${selectedNode.title}`);
                       }}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[12.5px] font-semibold text-white hover:bg-accent-strong"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-accent-strong"
                     >
-                      <Play size={13} /> Comenzar esta tarea
+                      <Play size={14} /> Comenzar esta tarea
                     </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
-                    <div className="flex items-center gap-2 text-[12px] font-semibold text-emerald-300">
-                      <CheckCircle2 size={14} />
-                      {currentSession.verificationResult?.passed
-                        ? `Aprobado (${currentSession.verificationResult.score}/100)`
-                        : "Tarea en curso"}
-                    </div>
-                    <span className="font-mono text-[10.5px] text-emerald-200/80">
-                      {checkedCount}/{totalDeliverables} checks
-                    </span>
-                  </div>
-                )}
+                  )}
 
-                {testingMode && (
-                  <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-                    Modo testing activo: puedes probar todo el flujo libremente, nada se guarda en disco.
-                  </p>
-                )}
+                  {testingMode && (
+                    <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
+                      Modo testing activo: puedes probar todo el flujo libremente, nada se guarda en disco.
+                    </p>
+                  )}
 
-                {/* Paso 1: Checklist interactivo de entregables */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
-                      1. Qué debes construir
-                    </h3>
-                    <span className="font-mono text-[10.5px] text-dim">
-                      {checkedCount}/{totalDeliverables}
-                    </span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {selectedNode.deliverables.map((d) => {
-                      const isDone = Boolean(currentSession.checked[d]);
-                      return (
-                        <label
-                          key={d}
-                          className={cn(
-                            "flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-[12px] transition",
-                            isDone
-                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100 line-through decoration-emerald-400/60"
-                              : "border-line bg-card text-text hover:border-line-strong",
-                          )}
+                  {/* Guía generada o pegada si existe */}
+                  {currentSession.guideText && (
+                    <div className="space-y-1 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-sky-300">Guía / Spec activa</span>
+                        <button
+                          type="button"
+                          onClick={() => updateCurrentSession({ guideText: "" })}
+                          className="text-[10.5px] text-dim hover:text-text"
                         >
-                          <input
-                            type="checkbox"
-                            checked={isDone}
-                            onChange={(e) =>
-                              updateCurrentSession((prev) => ({
-                                ...prev,
-                                started: true,
-                                checked: { ...prev.checked, [d]: e.target.checked },
-                              }))
-                            }
-                            className="mt-0.5 accent-emerald-500"
-                          />
-                          <span className="leading-snug">{d}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Guía generada o pegada si existe */}
-                {currentSession.guideText && (
-                  <div className="space-y-1 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-sky-300">Guía / Spec activa</span>
-                      <button
-                        type="button"
-                        onClick={() => updateCurrentSession({ guideText: "" })}
-                        className="text-[10.5px] text-dim hover:text-text"
-                      >
-                        Limpiar
-                      </button>
+                          Limpiar
+                        </button>
+                      </div>
+                      <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-[11.5px] leading-relaxed text-slate-200">
+                        {currentSession.guideText}
+                      </pre>
                     </div>
-                    <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-[11.5px] leading-relaxed text-slate-200">
-                      {currentSession.guideText}
-                    </pre>
-                  </div>
-                )}
+                  )}
 
-                {/* Paso 2: Tu entrega / evidencia */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
-                      2. Tu entrega (código, diff o notas)
-                    </h3>
-                    {selectedNode.kataDate && selectedNode.areaId !== "all" && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenKata(selectedNode.areaId, selectedNode.kataDate!)}
-                        className="text-[11px] font-medium text-accent-text hover:underline"
-                      >
-                        Abrir archivo local
-                      </button>
-                    )}
+                  {/* Paso 2: Tu entrega / evidencia */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+                        2. Tu entrega (código, diff o notas)
+                      </h3>
+                      {selectedNode.kataDate && selectedNode.areaId !== "all" && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenKata(selectedNode.areaId, selectedNode.kataDate!)}
+                          className="text-[11px] font-medium text-accent-text hover:underline"
+                        >
+                          Abrir archivo local
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      data-testid="project-node-evidence-input"
+                      value={currentSession.evidence}
+                      onChange={(e) =>
+                        updateCurrentSession({ started: true, evidence: e.target.value })
+                      }
+                      rows={4}
+                      placeholder={`Pega aquí tu avance de ${selectedNode.artifactPath || selectedNode.title} (código, decisiones técnicas o resumen de lo que construiste en SDD)...`}
+                      className="w-full resize-y rounded-lg border border-line bg-card px-3 py-2 font-mono text-[11.5px] text-text placeholder:font-sans placeholder:text-faint focus:border-accent focus:outline-none"
+                    />
                   </div>
-                  <textarea
-                    data-testid="project-node-evidence-input"
-                    value={currentSession.evidence}
-                    onChange={(e) =>
-                      updateCurrentSession({ started: true, evidence: e.target.value })
-                    }
-                    rows={4}
-                    placeholder={`Pega aquí tu avance de ${selectedNode.artifactPath || selectedNode.title} (código, decisiones técnicas o resumen de lo que construiste en SDD)...`}
-                    className="w-full resize-y rounded-lg border border-line bg-card px-2.5 py-2 font-mono text-[11.5px] text-text placeholder:font-sans placeholder:text-faint focus:border-accent focus:outline-none"
-                  />
-                </div>
 
-                {/* Paso 3: Elegir cómo generar guía o verificar (API Key | Chat Web | Agente) */}
-                <div className="space-y-2.5 rounded-xl border border-line bg-card/60 p-3">
-                  <div className="flex items-center justify-between">
+                  {/* Paso 3: Elegir cómo generar guía o verificar (API Key | Chat Web | Agente) */}
+                  <div className="space-y-2.5 rounded-xl border border-line bg-card/60 p-3">
                     <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
                       <Sparkles size={12} className="text-accent-text" />
                       3. Ayuda y verificación
                     </h3>
-                  </div>
 
-                  {/* Clean 3-channel selector */}
-                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-bg p-0.5">
-                    <button
-                      type="button"
-                      data-testid="channel-tab-api"
-                      onClick={() => setChannel("api")}
-                      className={cn(
-                        "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
-                        channel === "api" ? "bg-accent text-white" : "text-dim hover:text-text",
-                      )}
-                    >
-                      <KeyRound size={11} /> API Key
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="channel-tab-web"
-                      onClick={() => setChannel("web")}
-                      className={cn(
-                        "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
-                        channel === "web" ? "bg-accent text-white" : "text-dim hover:text-text",
-                      )}
-                    >
-                      <Globe size={11} /> Chat Web
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="channel-tab-agent"
-                      onClick={() => setChannel("agent")}
-                      className={cn(
-                        "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
-                        channel === "agent" ? "bg-accent text-white" : "text-dim hover:text-text",
-                      )}
-                    >
-                      <Bot size={11} /> Agente
-                    </button>
-                  </div>
-
-                  {channel === "api" && (
-                    <div className="space-y-2">
-                      <p className="text-[11px] text-dim">
-                        Ejecuta directo dentro de Nottece usando tu API Key configurada (sin copiar ni pegar).
-                      </p>
-                      <div className="flex flex-col gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="project-node-api-generate"
-                          disabled={busyAction !== null}
-                          onClick={() => void runApiGenerate()}
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] font-medium text-text hover:bg-hover disabled:opacity-50"
-                        >
-                          {busyAction === "generate" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                          Generar guía paso a paso con IA
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="project-node-api-verify"
-                          disabled={busyAction !== null}
-                          onClick={() => void runApiVerify()}
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
-                        >
-                          {busyAction === "verify" ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
-                          Verificar mi entrega (0–100)
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {channel === "web" && (
-                    <div className="space-y-2">
-                      <p className="text-[11px] text-dim">
-                        <strong>Paso A:</strong> copia el prompt y pégalo en ChatGPT, Claude o Gemini.{" "}
-                        <strong>Paso B:</strong> pega aquí su respuesta para aplicarla.
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="project-node-gen-web"
-                          onClick={() => void copyPrompt("generate", "web")}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
-                        >
-                          <Copy size={11} /> Copiar guía
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="project-node-verify-web"
-                          onClick={() => void copyPrompt("verify", "web")}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
-                        >
-                          <Copy size={11} /> Copiar verificación
-                        </button>
-                      </div>
-                      <textarea
-                        data-testid="project-node-web-paste"
-                        value={webPasteDraft}
-                        onChange={(e) => setWebPasteDraft(e.target.value)}
-                        rows={3}
-                        placeholder="Pega aquí la respuesta del Chat Web (guía o evaluación JSON/texto)..."
-                        className="w-full resize-y rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[11.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
-                      />
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => applyWebPaste("guide")}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
-                        >
-                          <ClipboardPaste size={11} /> Guardar guía
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => applyWebPaste("verify")}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg bg-accent px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-strong"
-                        >
-                          <Check size={11} /> Aplicar evaluación
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {channel === "agent" && (
-                    <div className="space-y-2">
-                      <p className="text-[11px] text-dim">
-                        Pega este prompt en <strong>Antigravity</strong> o <strong>Claude Code</strong> para que construya o audite directamente tus archivos reales del repositorio SDD.
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="project-node-gen-agent"
-                          onClick={() => void copyPrompt("generate", "agent")}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
-                        >
-                          <Copy size={11} /> Prompt construir
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="project-node-verify-agent"
-                          onClick={() => void copyPrompt("verify", "agent")}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
-                        >
-                          <Copy size={11} /> Prompt auditar
-                        </button>
-                      </div>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-bg p-0.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          updateCurrentSession({
-                            started: true,
-                            verificationResult: {
-                              passed: true,
-                              score: 100,
-                              feedback: "Marcado como completado tras auditoría del agente local.",
-                            },
-                          });
-                          toast("info", `Entregable marcado como completado: ${selectedNode.title}`);
-                        }}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                        data-testid="channel-tab-api"
+                        onClick={() => setChannel("api")}
+                        className={cn(
+                          "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                          channel === "api" ? "bg-accent text-white" : "text-dim hover:text-text",
+                        )}
                       >
-                        <CheckCircle2 size={12} /> Marcar como verificado por agente
+                        <KeyRound size={11} /> API Key
                       </button>
+                      <button
+                        type="button"
+                        data-testid="channel-tab-web"
+                        onClick={() => setChannel("web")}
+                        className={cn(
+                          "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                          channel === "web" ? "bg-accent text-white" : "text-dim hover:text-text",
+                        )}
+                      >
+                        <Globe size={11} /> Chat Web
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="channel-tab-agent"
+                        onClick={() => setChannel("agent")}
+                        className={cn(
+                          "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                          channel === "agent" ? "bg-accent text-white" : "text-dim hover:text-text",
+                        )}
+                      >
+                        <Bot size={11} /> Agente
+                      </button>
+                    </div>
+
+                    {channel === "api" && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] text-dim">
+                          Ejecuta directo dentro de Nottece usando tu API Key configurada (sin copiar ni pegar).
+                        </p>
+                        <div className="flex flex-col gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="project-node-api-generate"
+                            disabled={busyAction !== null}
+                            onClick={() => void runApiGenerate()}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] font-medium text-text hover:bg-hover disabled:opacity-50"
+                          >
+                            {busyAction === "generate" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                            Generar guía paso a paso con IA
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="project-node-api-verify"
+                            disabled={busyAction !== null}
+                            onClick={() => void runApiVerify()}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+                          >
+                            {busyAction === "verify" ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                            Verificar mi entrega (0–100)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {channel === "web" && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] text-dim">
+                          <strong>Paso A:</strong> copia el prompt y pégalo en ChatGPT, Claude o Gemini.{" "}
+                          <strong>Paso B:</strong> pega aquí su respuesta para aplicarla.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="project-node-gen-web"
+                            onClick={() => void copyPrompt("generate", "web")}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
+                          >
+                            <Copy size={11} /> Copiar guía
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="project-node-verify-web"
+                            onClick={() => void copyPrompt("verify", "web")}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
+                          >
+                            <Copy size={11} /> Copiar verificación
+                          </button>
+                        </div>
+                        <textarea
+                          data-testid="project-node-web-paste"
+                          value={webPasteDraft}
+                          onChange={(e) => setWebPasteDraft(e.target.value)}
+                          rows={3}
+                          placeholder="Pega aquí la respuesta del Chat Web (guía o evaluación JSON/texto)..."
+                          className="w-full resize-y rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[11.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
+                        />
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => applyWebPaste("guide")}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
+                          >
+                            <ClipboardPaste size={11} /> Guardar guía
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => applyWebPaste("verify")}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg bg-accent px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-strong"
+                          >
+                            <Check size={11} /> Aplicar evaluación
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {channel === "agent" && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] text-dim">
+                          Pega este prompt en <strong>Antigravity</strong> o <strong>Claude Code</strong> para que construya o audite directamente tus archivos reales del repositorio SDD.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="project-node-gen-agent"
+                            onClick={() => void copyPrompt("generate", "agent")}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
+                          >
+                            <Copy size={11} /> Prompt construir
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="project-node-verify-agent"
+                            onClick={() => void copyPrompt("verify", "agent")}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
+                          >
+                            <Copy size={11} /> Prompt auditar
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateCurrentSession({
+                              started: true,
+                              verificationResult: {
+                                passed: true,
+                                score: 100,
+                                feedback: "Marcado como completado tras auditoría del agente local.",
+                              },
+                            });
+                            toast("info", `Entregable marcado como completado: ${selectedNode.title}`);
+                          }}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                        >
+                          <CheckCircle2 size={12} /> Marcar como verificado por agente
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {currentSession.verificationResult && (
+                    <div
+                      className={cn(
+                        "space-y-1 rounded-xl border p-3 text-[11.5px]",
+                        currentSession.verificationResult.passed
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                          : "border-amber-500/40 bg-amber-500/10 text-amber-100",
+                      )}
+                    >
+                      <div className="flex items-center justify-between font-semibold">
+                        <span>
+                          {currentSession.verificationResult.passed ? "Entrega aprobada" : "Requiere ajustes"}
+                        </span>
+                        <span className="font-mono">{currentSession.verificationResult.score}/100</span>
+                      </div>
+                      <p className="whitespace-pre-wrap leading-relaxed opacity-90">
+                        {currentSession.verificationResult.feedback}
+                      </p>
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* Resultado de verificación si existe */}
-                {currentSession.verificationResult && (
-                  <div
-                    className={cn(
-                      "space-y-1 rounded-xl border p-3 text-[11.5px]",
-                      currentSession.verificationResult.passed
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
-                        : "border-amber-500/40 bg-amber-500/10 text-amber-100",
-                    )}
-                  >
-                    <div className="flex items-center justify-between font-semibold">
-                      <span>
-                        {currentSession.verificationResult.passed ? "Entrega aprobada" : "Requiere ajustes"}
-                      </span>
-                      <span className="font-mono">{currentSession.verificationResult.score}/100</span>
-                    </div>
-                    <p className="whitespace-pre-wrap leading-relaxed opacity-90">
-                      {currentSession.verificationResult.feedback}
-                    </p>
-                  </div>
-                )}
-
-                {/* Contexto SDD + Enlace al tablero */}
-                <div className="mt-auto space-y-2 border-t border-line pt-3">
-                  <p className="text-[11px] leading-snug text-dim">
-                    <strong className="text-text">SDD:</strong> {selectedNode.sddHint}
-                  </p>
+              {/* Modal Footer: Prev / Next Node Navigation + Projects Board + Close */}
+              <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-line bg-bg/60 px-5 py-3">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={onProjects}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] font-medium text-text hover:bg-hover"
+                    disabled={currentCardIdx <= 0}
+                    onClick={() => {
+                      const prev = allCards[currentCardIdx - 1];
+                      if (prev) {
+                        setSelectedId(prev.node.id);
+                        scrollToBox(prev.box);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-[11.5px] text-text hover:bg-hover disabled:opacity-40"
                   >
-                    <FolderGit2 size={13} /> Abrir tablero de Proyectos
+                    <ChevronLeft size={13} /> Anterior
+                  </button>
+                  <button
+                    type="button"
+                    disabled={currentCardIdx < 0 || currentCardIdx >= allCards.length - 1}
+                    onClick={() => {
+                      const next = allCards[currentCardIdx + 1];
+                      if (next) {
+                        setSelectedId(next.node.id);
+                        scrollToBox(next.box);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-[11.5px] text-text hover:bg-hover disabled:opacity-40"
+                  >
+                    Siguiente <ChevronRight size={13} />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailOpen(false);
+                      onProjects();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] font-medium text-text hover:bg-hover"
+                  >
+                    <FolderGit2 size={13} /> Tablero de Proyectos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailOpen(false)}
+                    className="rounded-lg bg-card px-3 py-1.5 text-[11.5px] font-semibold text-dim hover:bg-hover hover:text-text"
+                  >
+                    Cerrar (Esc)
                   </button>
                 </div>
               </div>
-            ) : (
-              /* Tab 2: Conexiones (Upstream / Downstream / Isolate Chain) */
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-                <p className="text-[12px] leading-relaxed text-dim">{selectedNode.description}</p>
-                <button
-                  type="button"
-                  onClick={() => setIsolateChain((v) => !v)}
-                  className={cn(
-                    "inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[12px] font-semibold transition",
-                    isolateChain
-                      ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                      : "border-line bg-card text-text hover:bg-hover",
-                  )}
-                >
-                  <Filter size={13} />
-                  {isolateChain ? "Mostrando solo esta cadena (Ver todo)" : "Aislar cadena de conexiones"}
-                </button>
-
-                {upstreamEdges.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-faint">
-                      Recibe contratos / datos de ({upstreamEdges.length})
-                    </p>
-                    <div className="flex flex-col gap-1">
-                      {upstreamEdges.map(({ edge, node }) => (
-                        <button
-                          key={edge.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedId(node.id);
-                            const b = layout.cardBoxes.get(node.id)?.box;
-                            if (b) scrollToBox(b);
-                          }}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-2 text-left text-[11.5px] text-text hover:border-sky-400"
-                        >
-                          <span className="truncate">← {node.title}</span>
-                          {edge.label && <span className="flex-none font-mono text-[10px] text-sky-300">{edge.label}</span>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {downstreamEdges.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-faint">
-                      Conecta / Alimenta a ({downstreamEdges.length})
-                    </p>
-                    <div className="flex flex-col gap-1">
-                      {downstreamEdges.map(({ edge, node }) => (
-                        <button
-                          key={edge.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedId(node.id);
-                            const b = layout.cardBoxes.get(node.id)?.box;
-                            if (b) scrollToBox(b);
-                          }}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-2 text-left text-[11.5px] text-text hover:border-sky-400"
-                        >
-                          <span className="truncate">→ {node.title}</span>
-                          {edge.label && <span className="flex-none font-mono text-[10px] text-sky-300">{edge.label}</span>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {upstreamEdges.length === 0 && downstreamEdges.length === 0 && (
-                  <p className="rounded-lg border border-line bg-card p-3 text-[12px] text-dim">
-                    Selecciona una tarjeta de entregable o conector para inspeccionar sus contratos de entrada y salida.
-                  </p>
-                )}
-              </div>
-            )}
-          </aside>
+            </div>
+          </div>
         )}
       </div>
     </section>
