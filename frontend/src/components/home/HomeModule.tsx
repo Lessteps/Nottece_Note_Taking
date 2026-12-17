@@ -52,6 +52,7 @@ type FilterMode = "todos" | "habits" | "code" | "notes";
 type TaskFilter = "all" | "todo" | "in_progress" | "done";
 
 export function HomeModule() {
+  const visible = useModuleVisible();
   const toast = useApp((s) => s.toast);
   const info = useApp((s) => s.info);
   const setModule = useApp((s) => s.setModule);
@@ -125,6 +126,7 @@ export function HomeModule() {
 
   // Keyboard shortcut Ctrl+K / Cmd+K to open search
   useEffect(() => {
+    if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -133,7 +135,7 @@ export function HomeModule() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [visible]);
 
   const load = useCallback(async () => {
     try {
@@ -159,7 +161,6 @@ export function HomeModule() {
     }
   }, [toast]);
 
-  const visible = useModuleVisible();
   useEffect(() => {
     if (visible) void load();
   }, [visible, load]);

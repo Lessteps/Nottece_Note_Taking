@@ -156,11 +156,12 @@ export function ProjectNotes() {
     }
   };
 
-  const editar = (text: string) => {
-    setDocs((d) => ({ ...d, [activeKey]: { ...d[activeKey]!, text, conflict: false } }));
-    setSaving((s) => ({ ...s, [activeKey]: "dirty" }));
-    window.clearTimeout(timers.current[activeKey]);
-    timers.current[activeKey] = window.setTimeout(() => void flush(activeKey), 800);
+  const editar = (text: string, targetKey = activeKey) => {
+    if (!targetKey) return;
+    setDocs((d) => (d[targetKey] ? { ...d, [targetKey]: { ...d[targetKey]!, text, conflict: false } } : d));
+    setSaving((s) => ({ ...s, [targetKey]: "dirty" }));
+    window.clearTimeout(timers.current[targetKey]);
+    timers.current[targetKey] = window.setTimeout(() => void flush(targetKey), 800);
   };
 
   const vincular = async () => {
@@ -345,8 +346,8 @@ export function ProjectNotes() {
               </div>
             )}
             {active && !active.binary && active.kind === "markdown" && (
-              <NoteEditor initial={active.loaded} revision={active.revision} readOnly={active.readonly}
-                onMarkdown={editar} onSave={() => void flush(activeKey)} />
+              <NoteEditor key={activeKey} initial={active.loaded} revision={active.revision} readOnly={active.readonly}
+                onMarkdown={(md) => editar(md, activeKey)} onSave={() => void flush(activeKey)} />
             )}
             {active && !active.binary && active.kind !== "markdown" && (
               <textarea

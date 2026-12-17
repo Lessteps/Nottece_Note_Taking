@@ -126,4 +126,27 @@ describe("tipos de pestaña", () => {
     expect(app().pinnedTabIds.has("note:a.md")).toBe(false);
     expect(app().pinnedTabIds.has("note:2026/b.md")).toBe(true);
   });
+
+  it("renaming a dirty note preserves pending autosave under the new path, and deleting cancels it", async () => {
+    vi.useFakeTimers();
+    try {
+      await app().openNote("dirty.md");
+      app().editRaw("dirty.md", "updated body");
+      app().pathRenamed("dirty.md", "renamed.md");
+
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(invoke).toHaveBeenCalledWith("write_note", ["renamed.md", "updated body", 1]);
+      expect(invoke).not.toHaveBeenCalledWith("write_note", ["dirty.md", expect.anything(), expect.anything()]);
+
+      invoke.mockClear();
+      await app().openNote("todelete.md");
+      app().editRaw("todelete.md", "temp body");
+      app().pathDeleted("todelete.md");
+
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(invoke).not.toHaveBeenCalledWith("write_note", expect.anything());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

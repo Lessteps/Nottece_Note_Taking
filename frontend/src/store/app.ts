@@ -495,7 +495,12 @@ export const useApp = create<State>((setState, get) => {
             });
           }
           for (const ft of fileTabs) {
-            await get().openNote(ft.path, { pin: true }).catch(() => {});
+            if (ft.kind === "canvas") {
+              get().openTab({ kind: "canvas", path: ft.path });
+              get().keepTab(`canvas:${ft.path}`);
+            } else {
+              await get().openNote(ft.path, { pin: true }).catch(() => {});
+            }
           }
           if (saved.activeTabId && get().openTabs.some((t) => t.tabId === saved.activeTabId)) {
             set({ activeTabId: saved.activeTabId });
@@ -578,9 +583,6 @@ export const useApp = create<State>((setState, get) => {
       // Anything that is not a note needs its own pane: the right column shows
       // the module itself, with the tab as its only header.
       set({ sideModule: dragged.id, side: null });
-      if (keepTargetAsMain) {
-        set({ activeTabId: dragged.tabId, module: tabModuleId(dragged) });
-      }
       return;
     }
     // A web page lives in its own rail; there is nothing to split.
@@ -887,9 +889,29 @@ export const useApp = create<State>((setState, get) => {
   /** A file or folder moved: re-key any open tab under it. */
   pathRenamed: (from, to) => {
     pathEvents.renamed.forEach((f) => f(from, to));
+    const remap = (p: string) =>
+      p === from ? to : p.startsWith(from + "/") ? to + p.slice(from.length) : p;
+    const remappedWrites: Array<[string, number]> = [];
+    for (const [p, ts] of recentWrites) {
+      const np = remap(p);
+      if (np !== p) {
+        recentWrites.delete(p);
+        remappedWrites.push([np, ts]);
+      }
+    }
+    for (const [np, ts] of remappedWrites) recentWrites.set(np, ts);
+
+    const pendingSaves: string[] = [];
+    for (const [p, timer] of saveTimers) {
+      const np = remap(p);
+      if (np !== p) {
+        clearTimeout(timer);
+        saveTimers.delete(p);
+        pendingSaves.push(np);
+      }
+    }
+
     set((st) => {
-      const remap = (p: string) =>
-        p === from ? to : p.startsWith(from + "/") ? to + p.slice(from.length) : p;
       const remapTabId = (tabId: string) => {
         if (tabId.startsWith("note:")) {
           const p = tabId.slice("note:".length);
@@ -946,13 +968,27 @@ export const useApp = create<State>((setState, get) => {
         treeVersion: st.treeVersion + 1,
       };
     });
+    for (const np of pendingSaves) {
+      if (get().notes[np]?.dirty && !saveTimers.has(np)) {
+        saveTimers.set(np, setTimeout(() => void get().save(np), AUTOSAVE_MS));
+      }
+    }
     savePinned(get().vault, get().pinnedTabIds);
   },
 
   pathDeleted: (path) => {
     pathEvents.deleted.forEach((f) => f(path));
+    const gone = (p: string) => p === path || p.startsWith(path + "/");
+    for (const [p, timer] of saveTimers) {
+      if (gone(p)) {
+        clearTimeout(timer);
+        saveTimers.delete(p);
+      }
+    }
+    for (const p of recentWrites.keys()) {
+      if (gone(p)) recentWrites.delete(p);
+    }
     set((st) => {
-      const gone = (p: string) => p === path || p.startsWith(path + "/");
       const pinnedGone = (tabId: string) => {
         if (tabId.startsWith("note:")) return gone(tabId.slice("note:".length));
         if (tabId.startsWith("canvas:")) return gone(tabId.slice("canvas:".length));
