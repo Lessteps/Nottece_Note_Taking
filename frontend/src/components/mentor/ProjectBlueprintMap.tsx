@@ -1,19 +1,22 @@
 /**
  * SDD-Style Orthogonal Hub-and-Stack Process Flow Diagram ("Mapa de Proyectos")
- * with REAL Cross-Stage Contract/API Connections, Intermediate Glue Nodes, and Isolate Chain Mode.
- *
- * - Crisp matte dark surface (no dot-grid canvas).
- * - Stage Hubs (A.0..A.N) + vertical deliverable stacks (D1..Dk) + dedicated Intermediate
- *   Connectors stage (Design Tokens, SQL Repositories, Shared API Client/Contracts) + Final Release.
- * - Real orthogonal SVG cross-stage connection wires labeled with the exact contract/API artifact
- *   (`openapi.yaml`, `db/schema.sql`, `design/tokens.json`, `contracts.ts`, `REST Endpoints`).
- * - Focus-in-Place (General Path / Area / Subarea) + 1-click "Aislar cadena" (Isolate transitive
- *   upstream + downstream dependency chain of any selected file/API/deliverable).
+ * with:
+ * - Cursor-anchored smooth Wheel Zoom + Drag Pan + Keyboard shortcuts (+ / - / 0).
+ * - Collision-free Orthogonal Cross-Stage Contract/API Routing (dedicated bottom bus highway
+ *   & per-node port spreading so wires and pill labels never overlap cards).
+ * - Actionable Right Task Runner Inspector ("Hacer tarea" | "Conexiones") with:
+ *   - Primary "Comenzar esta tarea" CTA
+ *   - Interactive deliverable checklist
+ *   - Evidence / code / notes box
+ *   - Clean 3-channel switcher (API Key direct execution | Chat Web copy+paste-back | Agente local)
  */
 
 import {
   BookOpen,
+  Bot,
   Check,
+  CheckCircle2,
+  ClipboardPaste,
   Compass,
   Copy,
   FileCode2,
@@ -23,11 +26,15 @@ import {
   FolderGit2,
   GitBranch,
   GitMerge,
+  Globe,
+  KeyRound,
   Link2,
   List,
+  Loader2,
   Lock,
   Maximize2,
   Network,
+  Play,
   Sparkles,
   Target,
   ZoomIn,
@@ -35,6 +42,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AreaPracticeView } from "../../lib/areaPracticeView";
+import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
 import {
   buildProjectGraph,
@@ -66,18 +74,35 @@ interface OrthogonalStage {
   deliverables: ProjectGraphNode[];
 }
 
+interface NodeTaskSession {
+  started: boolean;
+  checked: Record<string, boolean>;
+  evidence: string;
+  guideText: string;
+  verificationResult?: {
+    passed: boolean;
+    score: number;
+    feedback: string;
+  };
+}
+
+type InspectorTab = "task" | "connections";
+type ExecutionChannel = "api" | "web" | "agent";
+
 const HUB_W = 244;
 const HUB_H = 104;
 const CARD_W = 282;
 const CARD_H = 108;
-const CARD_GAP = 20;
-const BUS_GAP = 40;
-const BRANCH_GAP = 40;
-const STAGE_GAP = 104;
+const CARD_GAP = 24;
+const BUS_GAP = 42;
+const BRANCH_GAP = 44;
+const STAGE_GAP = 172;
 const TOP_BRIDGE_Y = 34;
 const STACK_TOP_Y = 86;
 const PAD_X = 56;
-const PAD_BOTTOM = 110;
+const PAD_BOTTOM = 190;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 1.6;
 
 function kindLabel(kind: ProjectNodeKind): string {
   switch (kind) {
@@ -100,15 +125,37 @@ function crossEdgeColor(kind: ProjectEdgeKind, active: boolean): string {
   if (!active) return "rgba(148,163,184,0.14)";
   switch (kind) {
     case "contract":
-      return "#38bdf8"; // sky cyan for API / contract files
+      return "#38bdf8";
     case "integration":
-      return "#22d3ee"; // bright cyan for integration bridges
+      return "#22d3ee";
     case "decision_yes":
-      return "#34d399"; // emerald
+      return "#34d399";
     case "decision_no":
-      return "#f59e0b"; // amber loopback
+      return "#f59e0b";
     default:
       return "#818cf8";
+  }
+}
+
+function parseVerificationPayload(raw: string): { passed: boolean; score: number; feedback: string } {
+  const trimmed = raw.trim();
+  const jsonMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i) ?? [null, trimmed];
+  try {
+    const parsed = JSON.parse((jsonMatch[1] ?? trimmed).trim()) as {
+      passed?: boolean;
+      score?: number;
+      feedback?: string;
+      summary?: string;
+    };
+    const score = typeof parsed.score === "number" ? Math.max(0, Math.min(100, Math.round(parsed.score))) : parsed.passed ? 100 : 60;
+    const passed = typeof parsed.passed === "boolean" ? parsed.passed : score >= 80;
+    const feedback = String(parsed.feedback ?? parsed.summary ?? trimmed).slice(0, 1200);
+    return { passed, score, feedback };
+  } catch {
+    const scoreMatch = trimmed.match(/(\d{1,3})\s*(?:\/\s*100|%)/);
+    const score = scoreMatch ? Math.max(0, Math.min(100, Number(scoreMatch[1]))) : /aprobado|passed|correcto|excelente/i.test(trimmed) ? 90 : 70;
+    const passed = score >= 80 || /aprobado|passed/i.test(trimmed);
+    return { passed, score, feedback: trimmed.slice(0, 1200) };
   }
 }
 
@@ -132,10 +179,6 @@ export function ProjectBlueprintMap({
   const graph = useMemo(() => buildProjectGraph(plan, areas), [plan, areas]);
   const nodeMap = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
 
-  // Organize into structured SDD Stages:
-  // 1) Area stages (A.0..A.k)
-  // 2) Intermediate Connectors & APIs stage (Design Tokens, SQL Repositories, Shared API Client)
-  // 3) Integration, QA Gates & Final Product Release stage
   const stages = useMemo<OrthogonalStage[]>(() => {
     const out: OrthogonalStage[] = [];
     const startNode = graph.nodes.find((n) => n.kind === "start");
@@ -231,7 +274,6 @@ export function ProjectBlueprintMap({
     return out;
   }, [graph]);
 
-  // Compute deterministic SDD orthogonal geometry + card box lookup for cross-stage SVG wires
   const layout = useMemo(() => {
     type Box = { x: number; y: number; w: number; h: number };
     const cardBoxes = new Map<string, { box: Box; stageIdx: number; cardIdx: number }>();
@@ -245,7 +287,7 @@ export function ProjectBlueprintMap({
     }> = [];
 
     let curX = PAD_X;
-    let maxY = 520;
+    let maxStackBottom = 380;
 
     stages.forEach((stage, stageIdx) => {
       const n = Math.max(1, stage.deliverables.length);
@@ -282,18 +324,18 @@ export function ProjectBlueprintMap({
 
       stageBoxes.push({ stage, hub, busX, cards, stackMinY, stackMaxY });
       curX = cardX + CARD_W + STAGE_GAP;
-      maxY = Math.max(maxY, stackTop + stackHeight + PAD_BOTTOM);
+      maxStackBottom = Math.max(maxStackBottom, stackTop + stackHeight);
     });
 
     return {
       stages: stageBoxes,
       cardBoxes,
+      maxStackBottom,
       width: Math.max(960, curX),
-      height: maxY,
+      height: maxStackBottom + PAD_BOTTOM,
     };
   }, [stages]);
 
-  // All cross-deliverable edges whose both endpoints exist as rendered cards
   const crossEdges = useMemo(
     () =>
       graph.edges.filter(
@@ -305,7 +347,38 @@ export function ProjectBlueprintMap({
     [graph.edges, layout.cardBoxes],
   );
 
-  // Incoming & outgoing counts per node for card badges
+  // Per-node port Y distribution so multiple outgoing/incoming wires never stack on the same pixel
+  const edgePortOffsets = useMemo(() => {
+    const outGroups = new Map<string, ProjectGraphEdge[]>();
+    const inGroups = new Map<string, ProjectGraphEdge[]>();
+    for (const e of crossEdges) {
+      const o = outGroups.get(e.from) ?? [];
+      o.push(e);
+      outGroups.set(e.from, o);
+      const i = inGroups.get(e.to) ?? [];
+      i.push(e);
+      inGroups.set(e.to, i);
+    }
+
+    const outOffset = new Map<string, number>();
+    const inOffset = new Map<string, number>();
+    const spread = (count: number, idx: number): number => {
+      if (count <= 1) return 0;
+      const span = Math.min(54, (count - 1) * 14);
+      return -span / 2 + (span * idx) / (count - 1);
+    };
+
+    for (const [, list] of outGroups) {
+      list.sort((a, b) => (layout.cardBoxes.get(a.to)?.box.y ?? 0) - (layout.cardBoxes.get(b.to)?.box.y ?? 0));
+      list.forEach((e, idx) => outOffset.set(e.id, spread(list.length, idx)));
+    }
+    for (const [, list] of inGroups) {
+      list.sort((a, b) => (layout.cardBoxes.get(a.from)?.box.y ?? 0) - (layout.cardBoxes.get(b.from)?.box.y ?? 0));
+      list.forEach((e, idx) => inOffset.set(e.id, spread(list.length, idx)));
+    }
+    return { outOffset, inOffset };
+  }, [crossEdges, layout.cardBoxes]);
+
   const connectionCounts = useMemo(() => {
     const inc = new Map<string, number>();
     const out = new Map<string, number>();
@@ -319,15 +392,28 @@ export function ProjectBlueprintMap({
   const [focusArea, setFocusArea] = useState<string>("all");
   const [focusSubarea, setFocusSubarea] = useState<string>("");
   const [isolateChain, setIsolateChain] = useState<boolean>(false);
-  const [showAllCrossLinks, setShowAllCrossLinks] = useState<boolean>(true);
+  // Default false so unselected wires stay clean; selected node's connections always shine clearly!
+  const [showAllCrossLinks, setShowAllCrossLinks] = useState<boolean>(false);
   const [selectedId, setSelectedId] = useState<string>(
     () => layout.stages[0]?.cards[0]?.node.id ?? graph.nodes[0]?.id ?? "",
   );
   const [zoom, setZoom] = useState<number>(0.84);
+  const zoomRef = useRef<number>(0.84);
   const [panning, setPanning] = useState(false);
+
+  // Actionable Inspector state
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("task");
+  const [channel, setChannel] = useState<ExecutionChannel>("api");
+  const [sessions, setSessions] = useState<Record<string, NodeTaskSession>>({});
+  const [webPasteDraft, setWebPasteDraft] = useState("");
+  const [busyAction, setBusyAction] = useState<"generate" | "verify" | null>(null);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
 
   const selectedNode = useMemo(() => {
     const direct = nodeMap.get(selectedId);
@@ -335,6 +421,102 @@ export function ProjectBlueprintMap({
     const hubMatch = stages.find((s) => s.hubNode.id === selectedId)?.hubNode;
     return hubMatch ?? layout.stages[0]?.cards[0]?.node ?? null;
   }, [nodeMap, selectedId, stages, layout.stages]);
+
+  const currentSession: NodeTaskSession = useMemo(() => {
+    if (!selectedNode) return { started: false, checked: {}, evidence: "", guideText: "" };
+    return (
+      sessions[selectedNode.id] ?? {
+        started: selectedNode.status === "current",
+        checked: {},
+        evidence: "",
+        guideText: "",
+      }
+    );
+  }, [selectedNode, sessions]);
+
+  const updateCurrentSession = useCallback(
+    (patch: Partial<NodeTaskSession> | ((prev: NodeTaskSession) => NodeTaskSession)) => {
+      if (!selectedNode) return;
+      setSessions((prev) => {
+        const base = prev[selectedNode.id] ?? {
+          started: selectedNode.status === "current",
+          checked: {},
+          evidence: "",
+          guideText: "",
+        };
+        const next = typeof patch === "function" ? patch(base) : { ...base, ...patch };
+        return { ...prev, [selectedNode.id]: next };
+      });
+    },
+    [selectedNode],
+  );
+
+  // Cursor-anchored smooth zoom helper
+  const applyZoom = useCallback((rawNext: number, anchorClientX?: number, anchorClientY?: number) => {
+    const el = viewportRef.current;
+    const prevZoom = zoomRef.current;
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(rawNext.toFixed(2))));
+    if (Math.abs(nextZoom - prevZoom) < 0.001) return;
+
+    if (!el) {
+      zoomRef.current = nextZoom;
+      setZoom(nextZoom);
+      return;
+    }
+
+    const rect = el.getBoundingClientRect();
+    const offsetX = anchorClientX != null ? anchorClientX - rect.left : el.clientWidth / 2;
+    const offsetY = anchorClientY != null ? anchorClientY - rect.top : el.clientHeight / 2;
+    const worldX = (el.scrollLeft + offsetX) / prevZoom;
+    const worldY = (el.scrollTop + offsetY) / prevZoom;
+
+    zoomRef.current = nextZoom;
+    setZoom(nextZoom);
+
+    requestAnimationFrame(() => {
+      el.scrollLeft = Math.max(0, worldX * nextZoom - offsetX);
+      el.scrollTop = Math.max(0, worldY * nextZoom - offsetY);
+    });
+  }, []);
+
+  // Non-passive mouse wheel zoom on the diagram viewport
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      // Shift + wheel pans horizontally; plain wheel or Ctrl/Meta + wheel zooms smoothly around cursor
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        return;
+      }
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      applyZoom(zoomRef.current * factor, e.clientX, e.clientY);
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [applyZoom]);
+
+  // Keyboard shortcuts (+ / - / 0) when not typing inside form fields
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        applyZoom(zoomRef.current + 0.12);
+      } else if (e.key === "-") {
+        e.preventDefault();
+        applyZoom(zoomRef.current - 0.12);
+      } else if (e.key === "0") {
+        e.preventDefault();
+        applyZoom(0.84);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [applyZoom]);
 
   const isolated = useMemo(
     () => (selectedNode ? computeIsolatedChainIds(graph, selectedNode.id) : { nodeIds: new Set<string>(), edgeIds: new Set<string>() }),
@@ -379,7 +561,7 @@ export function ProjectBlueprintMap({
     (box: { x: number; y: number; w: number; h: number }, targetZoom?: number) => {
       const el = viewportRef.current;
       if (!el) return;
-      const z = targetZoom ?? zoom;
+      const z = targetZoom ?? zoomRef.current;
       const cx = (box.x + box.w / 2) * z;
       const cy = (box.y + box.h / 2) * z;
       el.scrollTo({
@@ -388,7 +570,7 @@ export function ProjectBlueprintMap({
         behavior: "smooth",
       });
     },
-    [zoom],
+    [],
   );
 
   const handleSelectArea = (areaId: string) => {
@@ -426,8 +608,9 @@ export function ProjectBlueprintMap({
     if (!el) return;
     const zx = (el.clientWidth - 48) / Math.max(1, layout.width);
     const zy = (el.clientHeight - 48) / Math.max(1, layout.height);
-    const nextZoom = Math.max(0.32, Math.min(1.0, Math.min(zx, zy)));
-    setZoom(Number(nextZoom.toFixed(2)));
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(1.0, Math.min(zx, zy)));
+    zoomRef.current = Number(nextZoom.toFixed(2));
+    setZoom(zoomRef.current);
     requestAnimationFrame(() => el.scrollTo({ left: 0, top: 0, behavior: "smooth" }));
   };
 
@@ -438,20 +621,87 @@ export function ProjectBlueprintMap({
     if (firstCurrent) setSelectedId(firstCurrent.node.id);
   }, [plan.id, layout.stages]);
 
-  const copyPrompt = async (kind: "generate" | "verify", channel: "agent" | "web") => {
+  const copyPrompt = async (kind: "generate" | "verify", targetChannel: "agent" | "web") => {
     if (!selectedNode) return;
-    const text =
+    let text =
       kind === "generate"
-        ? buildProjectNodeGeneratePrompt(plan.name || plan.id, selectedNode, channel)
-        : buildProjectNodeVerifyPrompt(plan.name || plan.id, selectedNode, channel);
+        ? buildProjectNodeGeneratePrompt(plan.name || plan.id, selectedNode, targetChannel)
+        : buildProjectNodeVerifyPrompt(plan.name || plan.id, selectedNode, targetChannel);
+
+    if (kind === "verify" && currentSession.evidence.trim()) {
+      text += `\n\n--- EVIDENCIA / ENTREGA DEL ESTUDIANTE ---\n${currentSession.evidence.trim()}`;
+    }
+
     const ok = await copyText(text);
     toast(
       ok ? "info" : "error",
       ok
-        ? `Prompt de ${kind === "generate" ? "generación" : "verificación"} (${channel === "agent" ? "Agente" : "Chat Web"}) copiado.`
+        ? kind === "generate"
+          ? `Prompt de guía copiado (${targetChannel === "agent" ? "Agente" : "Chat Web"}).`
+          : `Prompt de verificación copiado (${targetChannel === "agent" ? "Agente" : "Chat Web"}).`
         : "No se pudo copiar el prompt.",
     );
   };
+
+  const runApiGenerate = async () => {
+    if (!selectedNode) return;
+    setBusyAction("generate");
+    try {
+      const prompt = buildProjectNodeGeneratePrompt(plan.name || plan.id, selectedNode, "web");
+      const res = await api.skillGymGenerate(prompt);
+      updateCurrentSession({ started: true, guideText: res.raw.trim() });
+      toast("info", "Guía del entregable generada con IA.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "No se pudo generar con API Key. Revisa tu configuración o usa Chat Web.");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const runApiVerify = async () => {
+    if (!selectedNode) return;
+    if (!currentSession.evidence.trim()) {
+      toast("error", "Primero pega tu código, resumen de cambios o notas en «Tu entrega».");
+      return;
+    }
+    setBusyAction("verify");
+    try {
+      const basePrompt = buildProjectNodeVerifyPrompt(plan.name || plan.id, selectedNode, "web");
+      const checkedList = selectedNode.deliverables
+        .map((d) => `- [${currentSession.checked[d] ? "x" : " "}] ${d}`)
+        .join("\n");
+      const prompt = `${basePrompt}\n\nChecklist marcado por el estudiante:\n${checkedList}\n\nEvidencia / Entrega:\n${currentSession.evidence.trim()}\n\nResponde SOLO con JSON válido: {"passed": boolean, "score": 0-100, "feedback": "resumen breve y mejoras concretas"}.`;
+      const res = await api.skillGymGrade(prompt);
+      const verdict = parseVerificationPayload(res.raw);
+      updateCurrentSession({ started: true, verificationResult: verdict });
+      toast("info", verdict.passed ? `Entrega aprobada (${verdict.score}/100).` : `Revisión lista (${verdict.score}/100).`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "No se pudo verificar con API Key. Usa Chat Web o revisa tu API en Configuración.");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const applyWebPaste = (mode: "guide" | "verify") => {
+    if (!webPasteDraft.trim()) {
+      toast("error", "Pega primero la respuesta que te dio el Chat Web.");
+      return;
+    }
+    if (mode === "guide") {
+      updateCurrentSession({ started: true, guideText: webPasteDraft.trim() });
+      toast("info", "Guía guardada en esta tarea.");
+    } else {
+      const verdict = parseVerificationPayload(webPasteDraft);
+      updateCurrentSession({ started: true, verificationResult: verdict });
+      toast("info", verdict.passed ? `Evaluación aplicada: aprobado (${verdict.score}/100).` : `Evaluación aplicada (${verdict.score}/100).`);
+    }
+    setWebPasteDraft("");
+  };
+
+  const checkedCount = selectedNode
+    ? selectedNode.deliverables.filter((d) => currentSession.checked[d]).length
+    : 0;
+  const totalDeliverables = selectedNode?.deliverables.length ?? 0;
 
   return (
     <section
@@ -467,10 +717,10 @@ export function ProjectBlueprintMap({
             </span>
             <div>
               <h1 className="text-[14.5px] font-bold leading-tight text-text">
-                Mapa de Proyectos · Conexiones, APIs y Entregables
+                Mapa de Proyectos · Entregables, APIs y Contratos
               </h1>
               <p className="text-[11px] text-dim">
-                {graph.progress.done}/{graph.progress.total} nodos · {crossEdges.length} conexiones entre archivos y APIs · Haz clic en cualquier nodo para ver o aislar su cadena
+                {graph.progress.done}/{graph.progress.total} nodos · {crossEdges.length} conexiones · Rueda: Zoom · Arrastrar: Mover
               </p>
             </div>
           </div>
@@ -512,9 +762,9 @@ export function ProjectBlueprintMap({
                   ? "border-sky-400/50 bg-sky-500/15 text-sky-200"
                   : "border-line bg-card text-dim hover:text-text",
               )}
-              title="Alternar entre todas las conexiones del producto o solo las del nodo seleccionado"
+              title="Mostrar solo las conexiones del nodo seleccionado (recomendado) o toda la malla"
             >
-              <Link2 size={12} /> {showAllCrossLinks ? "Conexiones: Todas" : "Conexiones: Selección"}
+              <Link2 size={12} /> {showAllCrossLinks ? "Cables: Todos" : "Cables: Selección"}
             </button>
             <button
               type="button"
@@ -539,17 +789,26 @@ export function ProjectBlueprintMap({
             <div className="flex items-center rounded-lg border border-line bg-card">
               <button
                 type="button"
+                data-testid="project-map-zoom-out"
                 aria-label="Alejar diagrama"
-                onClick={() => setZoom((z) => Math.max(0.32, Number((z - 0.1).toFixed(2))))}
+                onClick={() => applyZoom(zoomRef.current - 0.12)}
                 className="px-2 py-1 text-dim hover:text-text"
               >
                 <ZoomOut size={13} />
               </button>
-              <span className="px-1.5 font-mono text-[11px] text-dim">{Math.round(zoom * 100)}%</span>
               <button
                 type="button"
+                onClick={() => applyZoom(0.84)}
+                title="Restablecer zoom (84%)"
+                className="px-1.5 font-mono text-[11px] text-dim hover:text-text"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                data-testid="project-map-zoom-in"
                 aria-label="Acercar diagrama"
-                onClick={() => setZoom((z) => Math.min(1.25, Number((z + 0.1).toFixed(2))))}
+                onClick={() => applyZoom(zoomRef.current + 0.12)}
                 className="px-2 py-1 text-dim hover:text-text"
               >
                 <ZoomIn size={13} />
@@ -618,7 +877,7 @@ export function ProjectBlueprintMap({
             }}
             className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/10 px-3 py-1 text-[11.5px] font-medium text-sky-300 hover:bg-sky-500/20"
           >
-            <Link2 size={11} /> Ver Conectores / APIs
+            <Link2 size={11} /> Conectores / APIs
           </button>
         </nav>
 
@@ -669,7 +928,7 @@ export function ProjectBlueprintMap({
         )}
       </header>
 
-      {/* Main Split: SDD Orthogonal Diagram + Cross-Stage Contract Wires + Docked Inspector */}
+      {/* Main Split: SDD Orthogonal Diagram + Actionable Task Runner */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={viewportRef}
@@ -717,7 +976,7 @@ export function ProjectBlueprintMap({
                 position: "relative",
               }}
             >
-              {/* Layer 1: Structural Stage Bus-Lines + Real Cross-Stage Contract/API Connections */}
+              {/* Layer 1: Structural Stage Buses + Collision-Free Cross-Stage Contract Wires */}
               <svg
                 width={layout.width}
                 height={layout.height}
@@ -728,7 +987,7 @@ export function ProjectBlueprintMap({
                     <path d="M 0 1 L 9 5 L 0 9 z" fill="#7c8598" />
                   </marker>
                   <marker id="sdd-arrow-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                    <path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(148,163,184,0.18)" />
+                    <path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(148,163,184,0.16)" />
                   </marker>
                   <marker id="sdd-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
                     <path d="M 0 1 L 9 5 L 0 9 z" fill="#38bdf8" />
@@ -747,7 +1006,7 @@ export function ProjectBlueprintMap({
                   const stageFocused = !isolateChain
                     ? focusArea === "all" || st.stage.areaId === focusArea || st.stage.areaIds.includes(focusArea)
                     : stageHasFocusedCard;
-                  const stroke = stageFocused ? "rgba(124,133,152,0.55)" : "rgba(148,163,184,0.12)";
+                  const stroke = stageFocused ? "rgba(124,133,152,0.48)" : "rgba(148,163,184,0.1)";
                   const marker = stageFocused ? "url(#sdd-arrow)" : "url(#sdd-arrow-dim)";
                   const hubRightX = st.hub.x + st.hub.w;
                   const hubCenterY = st.hub.y + st.hub.h / 2;
@@ -762,18 +1021,18 @@ export function ProjectBlueprintMap({
                           x2={st.hub.x - 4}
                           y2={hubCenterY}
                           stroke={stroke}
-                          strokeWidth={1.4}
+                          strokeWidth={1.3}
                           markerEnd={marker}
                         />
                       )}
-                      <line x1={hubRightX} y1={hubCenterY} x2={st.busX} y2={hubCenterY} stroke={stroke} strokeWidth={1.4} />
+                      <line x1={hubRightX} y1={hubCenterY} x2={st.busX} y2={hubCenterY} stroke={stroke} strokeWidth={1.3} />
                       <line
                         x1={st.busX}
                         y1={Math.min(st.stackMinY, hubCenterY)}
                         x2={st.busX}
                         y2={Math.max(st.stackMaxY, hubCenterY)}
                         stroke={stroke}
-                        strokeWidth={1.4}
+                        strokeWidth={1.3}
                       />
                       {st.cards.map((c) => {
                         const cy = c.box.y + c.box.h / 2;
@@ -785,8 +1044,8 @@ export function ProjectBlueprintMap({
                             y1={cy}
                             x2={c.box.x - 4}
                             y2={cy}
-                            stroke={cardFocused ? "rgba(139,149,169,0.7)" : "rgba(148,163,184,0.12)"}
-                            strokeWidth={cardFocused ? 1.5 : 1}
+                            stroke={cardFocused ? "rgba(139,149,169,0.62)" : "rgba(148,163,184,0.1)"}
+                            strokeWidth={cardFocused ? 1.4 : 1}
                             markerEnd={cardFocused ? "url(#sdd-arrow)" : "url(#sdd-arrow-dim)"}
                           />
                         );
@@ -802,7 +1061,7 @@ export function ProjectBlueprintMap({
                           ].join(" ")}
                           fill="none"
                           stroke={stroke}
-                          strokeWidth={1.3}
+                          strokeWidth={1.2}
                           markerEnd={marker}
                         />
                       )}
@@ -810,7 +1069,7 @@ export function ProjectBlueprintMap({
                   );
                 })}
 
-                {/* B) REAL Cross-Stage Contract & API Wires between Deliverable Cards */}
+                {/* B) Collision-Free Cross-Stage Contract & API Wires */}
                 {crossEdges.map((edge, eIdx) => {
                   const src = layout.cardBoxes.get(edge.from);
                   const dst = layout.cardBoxes.get(edge.to);
@@ -821,51 +1080,59 @@ export function ProjectBlueprintMap({
                     selectedNode?.id === edge.from || selectedNode?.id === edge.to;
                   const endpointsFocused = focusedIds.has(edge.from) && focusedIds.has(edge.to);
 
-                  if (!showAllCrossLinks && !inSelectedChain) return null;
+                  if (!showAllCrossLinks && !directlyTouchesSelected && !(isolateChain && inSelectedChain)) {
+                    return null;
+                  }
 
                   const isActive = isolateChain
                     ? inSelectedChain
-                    : directlyTouchesSelected || (endpointsFocused && inSelectedChain);
-                  const isSoftVisible = showAllCrossLinks && endpointsFocused && !isolateChain;
+                    : directlyTouchesSelected;
+                  const isSoftVisible =
+                    (showAllCrossLinks && endpointsFocused && !isolateChain) ||
+                    (inSelectedChain && !isolateChain && showAllCrossLinks);
 
                   if (!isActive && !isSoftVisible) return null;
 
-                  const sx = src.box.x + src.box.w;
-                  const sy = src.box.y + src.box.h / 2;
-                  const tx = dst.box.x;
-                  const ty = dst.box.y + dst.box.h / 2;
+                  const outYOff = edgePortOffsets.outOffset.get(edge.id) ?? 0;
+                  const inYOff = edgePortOffsets.inOffset.get(edge.id) ?? 0;
 
-                  // Route cleanly: adjacent stages step orthogonally through the stage gutter;
-                  // multi-stage jumps route cleanly along the bottom product bus channel so cards are never crossed!
+                  const sx = src.box.x + src.box.w;
+                  const sy = src.box.y + src.box.h / 2 + outYOff;
+                  const tx = dst.box.x;
+                  const ty = dst.box.y + dst.box.h / 2 + inYOff;
+
                   let d: string;
-                  let labelX: number;
-                  let labelY: number;
+                  let labelX: number | null = null;
+                  let labelY: number | null = null;
+                  let labelAlign: "middle" | "start" = "middle";
 
                   if (dst.stageIdx === src.stageIdx) {
-                    // Same stage (e.g. UX/UI -> Frontend Core or Connectors -> Connectors): clean right-side C-bracket
-                    const rx = Math.max(sx, tx) + 28 + (eIdx % 3) * 14;
-                    d = `M ${sx} ${sy} L ${rx} ${sy} L ${rx} ${ty} L ${dst.box.x + dst.box.w + 4} ${ty}`;
-                    labelX = rx + 6;
+                    // Same-stage vertical link: clean right-side C-bracket inside the wide 172px stage gutter
+                    const rx = sx + 26 + (eIdx % 4) * 14;
+                    d = `M ${sx} ${sy} L ${rx} ${sy} L ${rx} ${ty} L ${dst.box.x + dst.box.w + 5} ${ty}`;
+                    labelX = rx + 8;
                     labelY = (sy + ty) / 2;
-                  } else if (dst.stageIdx === src.stageIdx + 1) {
-                    const midX = sx + 22 + (eIdx % 4) * 11;
-                    d = `M ${sx} ${sy} L ${midX} ${sy} L ${midX} ${ty} L ${tx - 4} ${ty}`;
-                    labelX = midX;
-                    labelY = (sy + ty) / 2;
+                    labelAlign = "start";
                   } else {
-                    // Multi-stage jump: drop cleanly into dedicated bottom API/Contract highway channel
-                    const laneOffset = (eIdx % 5) * 14;
-                    const busY = layout.height - 26 - laneOffset;
-                    const outX = sx + 18 + (eIdx % 3) * 8;
-                    const inX = tx - 18 - (eIdx % 3) * 8;
-                    d = `M ${sx} ${sy} L ${outX} ${sy} L ${outX} ${busY} L ${inX} ${busY} L ${inX} ${ty} L ${tx - 4} ${ty}`;
-                    labelX = (outX + inX) / 2;
+                    // Cross-stage link: drop cleanly into the dedicated bottom Architecture Bus Highway
+                    // so wires & contract pills NEVER cross or overlap any card or hub!
+                    const laneIdx = eIdx % 6;
+                    const busY = layout.maxStackBottom + 32 + laneIdx * 24;
+                    const outX = sx + 20 + (eIdx % 5) * 14;
+                    const inX = tx - 16 - (eIdx % 3) * 8;
+                    d = `M ${sx} ${sy} L ${outX} ${sy} L ${outX} ${busY} L ${inX} ${busY} L ${inX} ${ty} L ${tx - 5} ${ty}`;
+                    const segWidth = Math.abs(inX - outX);
+                    const rawCenter = (outX + inX) / 2;
+                    // Stagger pills slightly horizontally so adjacent lanes never stack labels vertically
+                    const stagger = ((eIdx % 3) - 1) * Math.min(90, segWidth * 0.22);
+                    labelX = Math.max(Math.min(outX, inX) + 74, Math.min(Math.max(outX, inX) - 74, rawCenter + stagger));
                     labelY = busY;
+                    labelAlign = "middle";
                   }
 
                   const stroke = isActive
                     ? crossEdgeColor(edge.kind, true)
-                    : "rgba(56,189,248,0.22)";
+                    : "rgba(56,189,248,0.16)";
                   const markerId = !isActive
                     ? "url(#sdd-arrow-dim)"
                     : edge.kind === "decision_yes"
@@ -874,29 +1141,34 @@ export function ProjectBlueprintMap({
                         ? "url(#sdd-arrow-amber)"
                         : "url(#sdd-arrow-cyan)";
 
+                  const showLabel = Boolean(edge.label && directlyTouchesSelected && labelX !== null && labelY !== null);
+                  const pillW = edge.label ? Math.max(76, edge.label.length * 6.6 + 20) : 0;
+
                   return (
                     <g key={edge.id} data-testid={`cross-edge-${edge.id}`}>
                       <path
                         d={d}
                         fill="none"
                         stroke={stroke}
-                        strokeWidth={isActive ? 2.2 : 1.2}
+                        strokeWidth={isActive ? 2.1 : 1.1}
+                        strokeLinejoin="round"
                         strokeDasharray={edge.kind === "decision_no" ? "5 4" : undefined}
                         markerEnd={markerId}
                       />
-                      {edge.label && isActive && (
+                      {showLabel && labelX !== null && labelY !== null && edge.label && (
                         <g transform={`translate(${labelX}, ${labelY})`}>
                           <rect
-                            x={-Math.max(36, edge.label.length * 3.5 + 10)}
-                            y={-9}
-                            width={Math.max(72, edge.label.length * 7 + 20)}
-                            height={18}
-                            rx={9}
+                            x={labelAlign === "start" ? 0 : -pillW / 2}
+                            y={-10}
+                            width={pillW}
+                            height={20}
+                            rx={10}
                             fill="#090d16"
                             stroke={stroke}
-                            strokeWidth={1}
+                            strokeWidth={1.1}
                           />
                           <text
+                            x={labelAlign === "start" ? pillW / 2 : 0}
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="#e0f2fe"
@@ -922,7 +1194,6 @@ export function ProjectBlueprintMap({
 
                 return (
                   <div key={st.stage.id}>
-                    {/* Stage Hub */}
                     <button
                       type="button"
                       data-testid={`project-stage-${st.stage.id}`}
@@ -962,11 +1233,12 @@ export function ProjectBlueprintMap({
                       </div>
                     </button>
 
-                    {/* Deliverable / Connector / Integration Cards */}
                     {st.cards.map(({ node, code, box }) => {
                       const isFocused = focusedIds.has(node.id);
                       const isSelected = selectedNode?.id === node.id;
-                      const isCurrent = node.status === "current";
+                      const nodeSess = sessions[node.id];
+                      const isApproved = node.status === "done" || Boolean(nodeSess?.verificationResult?.passed);
+                      const isInProgress = !isApproved && (node.status === "current" || Boolean(nodeSess?.started));
                       const isConnector = node.kind === "connector";
                       const inCount = connectionCounts.inc.get(node.id) ?? 0;
                       const outCount = connectionCounts.out.get(node.id) ?? 0;
@@ -990,11 +1262,13 @@ export function ProjectBlueprintMap({
                             isFocused ? "opacity-100" : "opacity-15 hover:opacity-75",
                             isSelected
                               ? "border-sky-400 ring-1 ring-sky-400"
-                              : isConnector
-                                ? "border-sky-400/40 hover:border-sky-400/70"
-                                : isCurrent && isFocused
-                                  ? "border-emerald-400/50"
-                                  : "border-white/12 hover:border-white/25",
+                              : isApproved
+                                ? "border-emerald-400/60"
+                                : isConnector
+                                  ? "border-sky-400/40 hover:border-sky-400/70"
+                                  : isInProgress && isFocused
+                                    ? "border-emerald-400/45"
+                                    : "border-white/12 hover:border-white/25",
                           )}
                         >
                           <div className="space-y-0.5">
@@ -1011,8 +1285,8 @@ export function ProjectBlueprintMap({
                                 )}
                                 <span className="truncate">{code} · {node.title}</span>
                               </span>
-                              {node.status === "done" && <Check size={12} className="flex-none text-emerald-400" />}
-                              {node.status === "locked" && <Lock size={11} className="flex-none text-slate-500" />}
+                              {isApproved && <Check size={12} className="flex-none text-emerald-400" />}
+                              {!isApproved && node.status === "locked" && <Lock size={11} className="flex-none text-slate-500" />}
                             </div>
                             {node.artifactPath && (
                               <p className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[10px] text-sky-300/90">
@@ -1029,11 +1303,15 @@ export function ProjectBlueprintMap({
                             <span className="font-mono text-slate-500">
                               {inCount > 0 ? `←${inCount}` : ""}{inCount > 0 && outCount > 0 ? " · " : ""}{outCount > 0 ? `${outCount}→` : ""}
                             </span>
-                            {isCurrent && (
-                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-300">
+                            {isApproved ? (
+                              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-300">
+                                LISTO
+                              </span>
+                            ) : isInProgress ? (
+                              <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-sky-300">
                                 EN CURSO
                               </span>
-                            )}
+                            ) : null}
                           </div>
                         </button>
                       );
@@ -1045,13 +1323,14 @@ export function ProjectBlueprintMap({
           </div>
         </div>
 
-        {/* Docked Right Node Inspector with Real Upstream/Downstream Contract Navigation */}
+        {/* Actionable Right Task Runner & Architecture Connections Inspector */}
         {selectedNode && (
           <aside
             data-testid="project-node-inspector"
-            className="flex w-[345px] flex-none flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-4"
+            className="flex w-[372px] flex-none flex-col overflow-hidden border-l border-line bg-panel"
           >
-            <div className="space-y-1.5 border-b border-line pb-3">
+            {/* Compact Node Header */}
+            <div className="flex-none space-y-1.5 border-b border-line px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <span
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
@@ -1061,35 +1340,404 @@ export function ProjectBlueprintMap({
                 </span>
                 <span className="font-mono text-[10.5px] text-dim">{selectedNode.estimatedWindow}</span>
               </div>
-              <h2 className="text-[15px] font-bold text-text">{selectedNode.title}</h2>
+              <h2 className="text-[15px] font-bold leading-snug text-text">{selectedNode.title}</h2>
               {selectedNode.artifactPath && (
-                <p className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] text-sky-300">
-                  <FileCode2 size={12} /> {selectedNode.artifactPath}
+                <p className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] text-sky-300">
+                  <FileCode2 size={12} className="flex-none" />
+                  <span className="truncate">{selectedNode.artifactPath}</span>
                 </p>
               )}
-              <p className="pt-0.5 text-[12px] leading-relaxed text-dim">{selectedNode.description}</p>
-              <button
-                type="button"
-                onClick={() => setIsolateChain((v) => !v)}
-                className={cn(
-                  "mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition",
-                  isolateChain
-                    ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                    : "border-line bg-card text-text hover:bg-hover",
-                )}
-              >
-                <Filter size={12} />
-                {isolateChain ? "Mostrando solo esta cadena (Ver todo)" : "Aislar cadena de conexiones de este nodo"}
-              </button>
+
+              {/* Inspector Tabs: Hacer tarea | Conexiones */}
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-line bg-card p-1">
+                <button
+                  type="button"
+                  data-testid="inspector-tab-task"
+                  onClick={() => setInspectorTab("task")}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition",
+                    inspectorTab === "task"
+                      ? "bg-accent text-white"
+                      : "text-dim hover:text-text",
+                  )}
+                >
+                  Hacer tarea
+                </button>
+                <button
+                  type="button"
+                  data-testid="inspector-tab-connections"
+                  onClick={() => setInspectorTab("connections")}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition",
+                    inspectorTab === "connections"
+                      ? "bg-accent text-white"
+                      : "text-dim hover:text-text",
+                  )}
+                >
+                  Conexiones ({upstreamEdges.length + downstreamEdges.length})
+                </button>
+              </div>
             </div>
 
-            {/* Real Upstream & Downstream Connections */}
-            {(upstreamEdges.length > 0 || downstreamEdges.length > 0) && (
-              <div className="space-y-2 border-b border-line pb-3">
+            {/* Tab 1: Hacer tarea (Actionable Step-by-Step Runner) */}
+            {inspectorTab === "task" ? (
+              <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-4">
+                {/* Primary Start / Status Banner */}
+                {!currentSession.started ? (
+                  <div className="space-y-2 rounded-xl border border-accent/40 bg-accent/10 p-3">
+                    <p className="text-[12px] leading-relaxed text-text">
+                      {selectedNode.description}
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="project-node-start-btn"
+                      onClick={() => {
+                        updateCurrentSession({ started: true });
+                        toast("info", `Tarea iniciada: ${selectedNode.title}`);
+                      }}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[12.5px] font-semibold text-white hover:bg-accent-strong"
+                    >
+                      <Play size={13} /> Comenzar esta tarea
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                    <div className="flex items-center gap-2 text-[12px] font-semibold text-emerald-300">
+                      <CheckCircle2 size={14} />
+                      {currentSession.verificationResult?.passed
+                        ? `Aprobado (${currentSession.verificationResult.score}/100)`
+                        : "Tarea en curso"}
+                    </div>
+                    <span className="font-mono text-[10.5px] text-emerald-200/80">
+                      {checkedCount}/{totalDeliverables} checks
+                    </span>
+                  </div>
+                )}
+
+                {testingMode && (
+                  <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                    Modo testing activo: puedes probar todo el flujo libremente, nada se guarda en disco.
+                  </p>
+                )}
+
+                {/* Paso 1: Checklist interactivo de entregables */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+                      1. Qué debes construir
+                    </h3>
+                    <span className="font-mono text-[10.5px] text-dim">
+                      {checkedCount}/{totalDeliverables}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {selectedNode.deliverables.map((d) => {
+                      const isDone = Boolean(currentSession.checked[d]);
+                      return (
+                        <label
+                          key={d}
+                          className={cn(
+                            "flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-[12px] transition",
+                            isDone
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100 line-through decoration-emerald-400/60"
+                              : "border-line bg-card text-text hover:border-line-strong",
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isDone}
+                            onChange={(e) =>
+                              updateCurrentSession((prev) => ({
+                                ...prev,
+                                started: true,
+                                checked: { ...prev.checked, [d]: e.target.checked },
+                              }))
+                            }
+                            className="mt-0.5 accent-emerald-500"
+                          />
+                          <span className="leading-snug">{d}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Guía generada o pegada si existe */}
+                {currentSession.guideText && (
+                  <div className="space-y-1 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-sky-300">Guía / Spec activa</span>
+                      <button
+                        type="button"
+                        onClick={() => updateCurrentSession({ guideText: "" })}
+                        className="text-[10.5px] text-dim hover:text-text"
+                      >
+                        Limpiar
+                      </button>
+                    </div>
+                    <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-[11.5px] leading-relaxed text-slate-200">
+                      {currentSession.guideText}
+                    </pre>
+                  </div>
+                )}
+
+                {/* Paso 2: Tu entrega / evidencia */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+                      2. Tu entrega (código, diff o notas)
+                    </h3>
+                    {selectedNode.kataDate && selectedNode.areaId !== "all" && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenKata(selectedNode.areaId, selectedNode.kataDate!)}
+                        className="text-[11px] font-medium text-accent-text hover:underline"
+                      >
+                        Abrir archivo local
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    data-testid="project-node-evidence-input"
+                    value={currentSession.evidence}
+                    onChange={(e) =>
+                      updateCurrentSession({ started: true, evidence: e.target.value })
+                    }
+                    rows={4}
+                    placeholder={`Pega aquí tu avance de ${selectedNode.artifactPath || selectedNode.title} (código, decisiones técnicas o resumen de lo que construiste en SDD)...`}
+                    className="w-full resize-y rounded-lg border border-line bg-card px-2.5 py-2 font-mono text-[11.5px] text-text placeholder:font-sans placeholder:text-faint focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                {/* Paso 3: Elegir cómo generar guía o verificar (API Key | Chat Web | Agente) */}
+                <div className="space-y-2.5 rounded-xl border border-line bg-card/60 p-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
+                      <Sparkles size={12} className="text-accent-text" />
+                      3. Ayuda y verificación
+                    </h3>
+                  </div>
+
+                  {/* Clean 3-channel selector */}
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-bg p-0.5">
+                    <button
+                      type="button"
+                      data-testid="channel-tab-api"
+                      onClick={() => setChannel("api")}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                        channel === "api" ? "bg-accent text-white" : "text-dim hover:text-text",
+                      )}
+                    >
+                      <KeyRound size={11} /> API Key
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="channel-tab-web"
+                      onClick={() => setChannel("web")}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                        channel === "web" ? "bg-accent text-white" : "text-dim hover:text-text",
+                      )}
+                    >
+                      <Globe size={11} /> Chat Web
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="channel-tab-agent"
+                      onClick={() => setChannel("agent")}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                        channel === "agent" ? "bg-accent text-white" : "text-dim hover:text-text",
+                      )}
+                    >
+                      <Bot size={11} /> Agente
+                    </button>
+                  </div>
+
+                  {channel === "api" && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] text-dim">
+                        Ejecuta directo dentro de Nottece usando tu API Key configurada (sin copiar ni pegar).
+                      </p>
+                      <div className="flex flex-col gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="project-node-api-generate"
+                          disabled={busyAction !== null}
+                          onClick={() => void runApiGenerate()}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] font-medium text-text hover:bg-hover disabled:opacity-50"
+                        >
+                          {busyAction === "generate" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                          Generar guía paso a paso con IA
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="project-node-api-verify"
+                          disabled={busyAction !== null}
+                          onClick={() => void runApiVerify()}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[12px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+                        >
+                          {busyAction === "verify" ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                          Verificar mi entrega (0–100)
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {channel === "web" && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] text-dim">
+                        <strong>Paso A:</strong> copia el prompt y pégalo en ChatGPT, Claude o Gemini.{" "}
+                        <strong>Paso B:</strong> pega aquí su respuesta para aplicarla.
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="project-node-gen-web"
+                          onClick={() => void copyPrompt("generate", "web")}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
+                        >
+                          <Copy size={11} /> Copiar guía
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="project-node-verify-web"
+                          onClick={() => void copyPrompt("verify", "web")}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
+                        >
+                          <Copy size={11} /> Copiar verificación
+                        </button>
+                      </div>
+                      <textarea
+                        data-testid="project-node-web-paste"
+                        value={webPasteDraft}
+                        onChange={(e) => setWebPasteDraft(e.target.value)}
+                        rows={3}
+                        placeholder="Pega aquí la respuesta del Chat Web (guía o evaluación JSON/texto)..."
+                        className="w-full resize-y rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[11.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => applyWebPaste("guide")}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
+                        >
+                          <ClipboardPaste size={11} /> Guardar guía
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyWebPaste("verify")}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg bg-accent px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-strong"
+                        >
+                          <Check size={11} /> Aplicar evaluación
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {channel === "agent" && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] text-dim">
+                        Pega este prompt en <strong>Antigravity</strong> o <strong>Claude Code</strong> para que construya o audite directamente tus archivos reales del repositorio SDD.
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="project-node-gen-agent"
+                          onClick={() => void copyPrompt("generate", "agent")}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
+                        >
+                          <Copy size={11} /> Prompt construir
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="project-node-verify-agent"
+                          onClick={() => void copyPrompt("verify", "agent")}
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
+                        >
+                          <Copy size={11} /> Prompt auditar
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateCurrentSession({
+                            started: true,
+                            verificationResult: {
+                              passed: true,
+                              score: 100,
+                              feedback: "Marcado como completado tras auditoría del agente local.",
+                            },
+                          });
+                          toast("info", `Entregable marcado como completado: ${selectedNode.title}`);
+                        }}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                      >
+                        <CheckCircle2 size={12} /> Marcar como verificado por agente
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Resultado de verificación si existe */}
+                {currentSession.verificationResult && (
+                  <div
+                    className={cn(
+                      "space-y-1 rounded-xl border p-3 text-[11.5px]",
+                      currentSession.verificationResult.passed
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                        : "border-amber-500/40 bg-amber-500/10 text-amber-100",
+                    )}
+                  >
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>
+                        {currentSession.verificationResult.passed ? "Entrega aprobada" : "Requiere ajustes"}
+                      </span>
+                      <span className="font-mono">{currentSession.verificationResult.score}/100</span>
+                    </div>
+                    <p className="whitespace-pre-wrap leading-relaxed opacity-90">
+                      {currentSession.verificationResult.feedback}
+                    </p>
+                  </div>
+                )}
+
+                {/* Contexto SDD + Enlace al tablero */}
+                <div className="mt-auto space-y-2 border-t border-line pt-3">
+                  <p className="text-[11px] leading-snug text-dim">
+                    <strong className="text-text">SDD:</strong> {selectedNode.sddHint}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onProjects}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] font-medium text-text hover:bg-hover"
+                  >
+                    <FolderGit2 size={13} /> Abrir tablero de Proyectos
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* Tab 2: Conexiones (Upstream / Downstream / Isolate Chain) */
+              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+                <p className="text-[12px] leading-relaxed text-dim">{selectedNode.description}</p>
+                <button
+                  type="button"
+                  onClick={() => setIsolateChain((v) => !v)}
+                  className={cn(
+                    "inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[12px] font-semibold transition",
+                    isolateChain
+                      ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
+                      : "border-line bg-card text-text hover:bg-hover",
+                  )}
+                >
+                  <Filter size={13} />
+                  {isolateChain ? "Mostrando solo esta cadena (Ver todo)" : "Aislar cadena de conexiones"}
+                </button>
+
                 {upstreamEdges.length > 0 && (
-                  <div>
-                    <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
-                      Recibe de ({upstreamEdges.length})
+                  <div className="space-y-1.5">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                      Recibe contratos / datos de ({upstreamEdges.length})
                     </p>
                     <div className="flex flex-col gap-1">
                       {upstreamEdges.map(({ edge, node }) => (
@@ -1101,7 +1749,7 @@ export function ProjectBlueprintMap({
                             const b = layout.cardBoxes.get(node.id)?.box;
                             if (b) scrollToBox(b);
                           }}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-1.5 text-left text-[11px] text-text hover:border-sky-400"
+                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-2 text-left text-[11.5px] text-text hover:border-sky-400"
                         >
                           <span className="truncate">← {node.title}</span>
                           {edge.label && <span className="flex-none font-mono text-[10px] text-sky-300">{edge.label}</span>}
@@ -1110,9 +1758,10 @@ export function ProjectBlueprintMap({
                     </div>
                   </div>
                 )}
+
                 {downstreamEdges.length > 0 && (
-                  <div>
-                    <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                  <div className="space-y-1.5">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wider text-faint">
                       Conecta / Alimenta a ({downstreamEdges.length})
                     </p>
                     <div className="flex flex-col gap-1">
@@ -1125,7 +1774,7 @@ export function ProjectBlueprintMap({
                             const b = layout.cardBoxes.get(node.id)?.box;
                             if (b) scrollToBox(b);
                           }}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-1.5 text-left text-[11px] text-text hover:border-sky-400"
+                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-2.5 py-2 text-left text-[11.5px] text-text hover:border-sky-400"
                         >
                           <span className="truncate">→ {node.title}</span>
                           {edge.label && <span className="flex-none font-mono text-[10px] text-sky-300">{edge.label}</span>}
@@ -1134,91 +1783,14 @@ export function ProjectBlueprintMap({
                     </div>
                   </div>
                 )}
+
+                {upstreamEdges.length === 0 && downstreamEdges.length === 0 && (
+                  <p className="rounded-lg border border-line bg-card p-3 text-[12px] text-dim">
+                    Selecciona una tarjeta de entregable o conector para inspeccionar sus contratos de entrada y salida.
+                  </p>
+                )}
               </div>
             )}
-
-            <div className="space-y-1.5">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
-                Entregables reales del nodo
-              </h3>
-              <ul className="space-y-1.5 text-[12px] text-text">
-                {selectedNode.deliverables.map((d) => (
-                  <li key={d} className="flex items-start gap-2 rounded-lg border border-line bg-card px-2.5 py-1.5">
-                    <span className="mt-1 h-1.5 w-1.5 flex-none rounded-full bg-accent" />
-                    <span>{d}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="space-y-2 rounded-xl border border-line bg-card p-3 text-[11.5px]">
-              <p className="text-text">
-                <strong className="text-accent-text">SDD:</strong> {selectedNode.sddHint}
-              </p>
-              <p className="text-dim">
-                <strong className="text-text">Entrenamiento previo:</strong> {selectedNode.skillGymHint}
-              </p>
-            </div>
-
-            <div className="space-y-2 border-t border-line pt-3">
-              <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
-                <Sparkles size={12} className="text-accent-text" />
-                Generar y Verificar (3 Canales)
-              </h3>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  data-testid="project-node-gen-agent"
-                  onClick={() => void copyPrompt("generate", "agent")}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
-                >
-                  <Copy size={11} /> Spec · Agente
-                </button>
-                <button
-                  type="button"
-                  data-testid="project-node-gen-web"
-                  onClick={() => void copyPrompt("generate", "web")}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-line bg-card px-2 py-1.5 text-[11px] font-medium text-text hover:bg-hover"
-                >
-                  <Copy size={11} /> Spec · Web
-                </button>
-                <button
-                  type="button"
-                  data-testid="project-node-verify-agent"
-                  onClick={() => void copyPrompt("verify", "agent")}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
-                >
-                  <Copy size={11} /> Verificar · Agente
-                </button>
-                <button
-                  type="button"
-                  data-testid="project-node-verify-web"
-                  onClick={() => void copyPrompt("verify", "web")}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2 py-1.5 text-[11px] font-medium text-accent-text hover:bg-accent/25"
-                >
-                  <Copy size={11} /> Verificar · Web
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
-              {selectedNode.kataDate && selectedNode.areaId !== "all" && (
-                <button
-                  type="button"
-                  onClick={() => onOpenKata(selectedNode.areaId, selectedNode.kataDate!)}
-                  className="w-full rounded-lg bg-accent px-3 py-2 text-[12px] font-semibold text-white hover:bg-accent-strong"
-                >
-                  Abrir práctica / reto manual
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onProjects}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-text hover:bg-hover"
-              >
-                <FolderGit2 size={13} /> Abrir tablero de Proyectos
-              </button>
-            </div>
           </aside>
         )}
       </div>
