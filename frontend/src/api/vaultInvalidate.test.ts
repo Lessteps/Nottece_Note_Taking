@@ -26,4 +26,16 @@ describe("invalidateVaultCaches", () => {
     invalidateVaultCaches(dir);
     expect(vaultScan(app).notes.length).toBe(before + 1);
   });
+
+  it("preserves the live VaultIndex vault target so search still finds notes after invalidation", () => {
+    const app = new AppState(dir);
+    fs.writeFileSync(path.join(dir, "AlphaNote.md"), "---\ntitle: Alpha\n---\n# Alpha\n", "utf-8");
+    expect(app.service.search("Alpha").some((r) => r.path.endsWith("AlphaNote.md"))).toBe(true);
+
+    fs.writeFileSync(path.join(dir, "BetaNote.md"), "---\ntitle: Beta\n---\n# Beta\n", "utf-8");
+    invalidateVaultCaches(dir);
+
+    expect(app.service.search("Alpha").some((r) => r.path.endsWith("AlphaNote.md"))).toBe(true);
+    expect(app.service.search("Beta").some((r) => r.path.endsWith("BetaNote.md"))).toBe(true);
+  });
 });

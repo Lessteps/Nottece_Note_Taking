@@ -4,6 +4,7 @@
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import { writeText } from "../store.js";
 
 export const CANVAS_EXT = ".canvas";
 export const CURRENT_VERSION = 1;
@@ -173,9 +174,7 @@ export function load(p: string): CanvasDoc {
 
 export function dump(p: string, doc: CanvasDoc): void {
   const text = JSON.stringify(doc.toDict(), null, 2);
-  const tmp = p + ".tmp";
-  fs.writeFileSync(tmp, text, "utf-8");
-  fs.renameSync(tmp, p);
+  writeText(p, text);
 }
 
 export function createEmpty(p: string): string {

@@ -76,4 +76,15 @@ describe("canvas format", () => {
     fs.writeFileSync(p, "{ not json", "utf-8");
     expect(cf.load(p).nodes).toEqual([]);
   });
+
+  it("dump writes atomically, preserves symlinks, and leaves no temp files", () => {
+    const real = path.join(dir, "real.canvas");
+    const link = path.join(dir, "link.canvas");
+    fs.writeFileSync(real, "{}", "utf-8");
+    fs.symlinkSync(real, link);
+    cf.dump(link, new cf.CanvasDoc([new cf.CanvasNode({ id: "n1", type: "text", text: "safe" })]));
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(cf.load(real).nodes[0]?.text).toBe("safe");
+    expect(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
 });

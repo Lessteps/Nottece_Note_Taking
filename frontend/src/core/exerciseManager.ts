@@ -10,6 +10,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseIsoDate, todayIso, weekday } from "./dates";
+import { writeText } from "./store";
 import { LAYOUT } from "./vaultFormat";
 
 export interface ExerciseEntry {
@@ -128,8 +129,7 @@ export class ExerciseManager {
       gender: updates.gender !== undefined ? updates.gender : (current.gender ?? ""),
       age: updates.age !== undefined ? updates.age : (current.age ?? null),
     };
-    fs.mkdirSync(this.ejercicioDir, { recursive: true });
-    fs.writeFileSync(this._profilePath, JSON.stringify(next, null, 2), "utf-8");
+    writeText(this._profilePath, JSON.stringify(next, null, 2));
     return next;
   }
 

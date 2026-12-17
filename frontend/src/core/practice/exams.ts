@@ -7,6 +7,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { writeText } from "../store";
 import type { ExerciseRef } from "./exerciseIndex";
 import { buildExerciseGenerationPrompt, type SessionAIClient, type TheoryNoteContext } from "./sessionBuilder";
 import type { DifficultyLevel } from "./skills";
@@ -94,10 +95,9 @@ export function examDir(vaultRoot: string): string {
 
 export function saveExamRecord(vaultRoot: string, record: ExamRecord): void {
   const dir = examDir(vaultRoot);
-  fs.mkdirSync(dir, { recursive: true });
   const slug = examSlug(record.topic_or_group);
   const filePath = path.join(dir, `${slug}.json`);
-  fs.writeFileSync(filePath, JSON.stringify(record, null, 2), "utf-8");
+  writeText(filePath, JSON.stringify(record, null, 2));
 }
 
 export function loadExamRecord(vaultRoot: string, topicOrGroup: string): ExamRecord | null {
