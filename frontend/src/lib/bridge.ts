@@ -1216,6 +1216,10 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<{ events: import("./skillGymV3").GymEvent[] }>("skill_gym_events_read"),
   skillGymEventAppend: (event: import("./skillGymV3").GymEvent) =>
     call<{ ok: boolean; skipped?: boolean; event?: import("./skillGymV3").GymEvent }>("skill_gym_event_append", event),
+  skillGymCustomBankRead: () =>
+    call<{ exercises: import("./skillGymV3").ApprovedGymExercise[] }>("skill_gym_custom_bank_read"),
+  skillGymCustomBankAdd: (exercise: import("./skillGymV3").ApprovedGymExercise) =>
+    call<{ ok: boolean; skipped?: boolean }>("skill_gym_custom_bank_add", exercise),
 };
 
 /**

@@ -647,6 +647,109 @@ function buildSqlVerticalSliceBank(): ApprovedGymExercise[] {
     );
   }
 
+  // ── R3 · Mid-Junior (Window Functions + EXPLAIN FORMAT JSON) ──
+  const r3Diff = (sub: GymSublevel): ApprovedGymExercise["difficulty"] => ({
+    conceptsCombined: 4,
+    solutionSize: 3,
+    edgeCases: sub === 3 ? 4 : 3,
+    scaffolding: 4,
+    ambiguity: 3,
+  });
+
+  // 11) db.sql.window_functions (3 exercises, S1-S3)
+  for (let i = 0; i < 3; i++) {
+    const sub = ((i + 1) as GymSublevel);
+    const pack = DOMAIN_PACKS[i % DOMAIN_PACKS.length]!;
+    out.push(
+      makeEx({
+        id: `sql_r3_window_rank_${i + 1}`,
+        subcategoryId: "db.cte_windows",
+        skillId: "db.sql.window_functions",
+        sublevel: sub,
+        difficulty: r3Diff(sub),
+        scaffoldingKind: "from_scratch",
+        title: `Window Function RANK() OVER en ${pack.label} #${i + 1}`,
+        statement: `Devuelve ${pack.itemCol}, ${pack.statusCol}, ${pack.numCol} y RANK() OVER (PARTITION BY ${pack.statusCol} ORDER BY ${pack.numCol} DESC) AS rk de ${pack.table} excluyendo ${pack.numCol} NULL. Ordena por ${pack.statusCol} ASC, rk ASC, ${pack.itemCol} ASC.`,
+        starterCode: `-- Tabla: ${pack.table}(id, ${pack.itemCol}, ${pack.numCol}, ${pack.statusCol})\n`,
+        referenceSolution: `SELECT ${pack.itemCol}, ${pack.statusCol}, ${pack.numCol}, RANK() OVER (PARTITION BY ${pack.statusCol} ORDER BY ${pack.numCol} DESC) AS rk FROM ${pack.table} WHERE ${pack.numCol} IS NOT NULL ORDER BY ${pack.statusCol} ASC, rk ASC, ${pack.itemCol} ASC;`,
+        buggyVariant: `SELECT ${pack.itemCol}, ${pack.statusCol}, ${pack.numCol}, ROW_NUMBER() OVER (ORDER BY ${pack.numCol} DESC) AS rk FROM ${pack.table} WHERE ${pack.numCol} IS NOT NULL ORDER BY ${pack.statusCol} ASC, rk ASC, ${pack.itemCol} ASC;`,
+        datasets: [
+          {
+            id: "v",
+            visibility: "visible",
+            label: "Dataset visible",
+            seedSql: `CREATE TABLE ${pack.table} (id INT PRIMARY KEY, ${pack.itemCol} TEXT, ${pack.numCol} INT, ${pack.statusCol} TEXT); INSERT INTO ${pack.table} VALUES (1, 'A', 100, 's1'), (2, 'B', 100, 's1'), (3, 'C', 60, 's1'), (4, 'D', 90, 's2'), (5, 'E', NULL, 's2');`,
+            expectedRows: [
+              { [pack.itemCol]: "A", [pack.statusCol]: "s1", [pack.numCol]: 100, rk: 1 },
+              { [pack.itemCol]: "B", [pack.statusCol]: "s1", [pack.numCol]: 100, rk: 1 },
+              { [pack.itemCol]: "C", [pack.statusCol]: "s1", [pack.numCol]: 60, rk: 3 },
+              { [pack.itemCol]: "D", [pack.statusCol]: "s2", [pack.numCol]: 90, rk: 1 },
+            ],
+            orderSensitive: true,
+          },
+          {
+            id: "h",
+            visibility: "hidden",
+            label: "Dataset oculto",
+            seedSql: `CREATE TABLE ${pack.table} (id INT PRIMARY KEY, ${pack.itemCol} TEXT, ${pack.numCol} INT, ${pack.statusCol} TEXT); INSERT INTO ${pack.table} VALUES (1, 'X', 200, 'g1'), (2, 'Y', 150, 'g1'), (3, 'Z', 150, 'g1'), (4, 'W', 50, 'g2');`,
+            expectedRows: [
+              { [pack.itemCol]: "X", [pack.statusCol]: "g1", [pack.numCol]: 200, rk: 1 },
+              { [pack.itemCol]: "Y", [pack.statusCol]: "g1", [pack.numCol]: 150, rk: 2 },
+              { [pack.itemCol]: "Z", [pack.statusCol]: "g1", [pack.numCol]: 150, rk: 2 },
+              { [pack.itemCol]: "W", [pack.statusCol]: "g2", [pack.numCol]: 50, rk: 1 },
+            ],
+            orderSensitive: true,
+          },
+        ],
+        hints: [`Usa RANK() OVER (PARTITION BY ${pack.statusCol} ORDER BY ${pack.numCol} DESC) para empatar puestos y saltar el siguiente.`],
+      }),
+    );
+  }
+
+  // 12) db.sql.indexes_explain (3 exercises, S1-S3, verified with EXPLAIN (FORMAT JSON))
+  for (let i = 0; i < 3; i++) {
+    const sub = ((i + 1) as GymSublevel);
+    const tbl = `audit_events_${i + 1}`;
+    const targetId = 42 + i * 10;
+    const targetCode = `EVT-${targetId}`;
+    out.push(
+      makeEx({
+        id: `sql_r3_explain_sargable_${i + 1}`,
+        subcategoryId: "db.perf_tx",
+        skillId: "db.sql.indexes_explain",
+        sublevel: sub,
+        difficulty: r3Diff(sub),
+        scaffoldingKind: "from_scratch",
+        title: `Consulta Sargable sin Seq Scan (EXPLAIN JSON) #${i + 1}`,
+        statement: `La tabla ${tbl}(id, code, payload) tiene 600 filas y un índice B-Tree en code. Devuelve id y code donde code = '${targetCode}' SIN romper el índice (EXPLAIN (FORMAT JSON) rechazará Seq Scan).`,
+        starterCode: `-- Tabla indexada: ${tbl}(id INT, code TEXT, payload TEXT) · Índice B-Tree en (code)\n`,
+        referenceSolution: `SELECT id, code FROM ${tbl} WHERE code = '${targetCode}';`,
+        buggyVariant: `SELECT id, code FROM ${tbl} WHERE LOWER(code) = '${targetCode.toLowerCase()}';`,
+        datasets: [
+          {
+            id: "v",
+            visibility: "visible",
+            label: "Dataset visible (600 filas + índice)",
+            seedSql: `CREATE TABLE ${tbl} (id INT PRIMARY KEY, code TEXT NOT NULL, payload TEXT); INSERT INTO ${tbl} SELECT g, 'EVT-' || g, 'p-' || g FROM generate_series(1, 600) g; CREATE INDEX idx_${tbl}_code ON ${tbl}(code); ANALYZE ${tbl};`,
+            expectedRows: [{ id: targetId, code: targetCode }],
+            orderSensitive: false,
+            explainAssertions: { forbiddenNodeTypes: ["Seq Scan"] },
+          },
+          {
+            id: "h",
+            visibility: "hidden",
+            label: "Dataset oculto (600 filas con offset + índice)",
+            seedSql: `CREATE TABLE ${tbl} (id INT PRIMARY KEY, code TEXT NOT NULL, payload TEXT); INSERT INTO ${tbl} SELECT g + 1000, 'EVT-' || g, 'h-' || g FROM generate_series(1, 600) g; CREATE INDEX idx_${tbl}_code ON ${tbl}(code); ANALYZE ${tbl};`,
+            expectedRows: [{ id: targetId + 1000, code: targetCode }],
+            orderSensitive: false,
+            explainAssertions: { forbiddenNodeTypes: ["Seq Scan"] },
+          },
+        ],
+        hints: [`Evita envolver la columna indexada code en funciones como LOWER(code); compara directamente code = '${targetCode}'.`],
+      }),
+    );
+  }
+
   return out;
 }
 

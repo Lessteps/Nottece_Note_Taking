@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Clock,
   Code2,
+  Copy,
   Database,
   Flame,
   GraduationCap,
@@ -25,6 +26,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  RefreshCw,
   Server,
   ShieldCheck,
   Sparkles,
@@ -61,7 +63,15 @@ import {
   getPlacementExercisesForSql,
   SQL_VERTICAL_SLICE_BANK,
 } from "../../lib/sqlGymBank";
-import { runSqlExerciseDeterministic, type DeterministicRunResult } from "../../lib/sqlGymRunner";
+import { LOGIC_R0_BANK } from "../../lib/logicGymBank";
+import { runLogicExerciseDeterministic } from "../../lib/logicGymRunner";
+import {
+  buildV3SqlGeneratePrompt,
+  parseCustomSqlExerciseJson,
+  runSqlContentGate,
+  runSqlExerciseDeterministic,
+  type DeterministicRunResult,
+} from "../../lib/sqlGymRunner";
 import { useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
 import { cn } from "../ui";
@@ -103,10 +113,18 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
   const testingMode = useMentorTesting((s) => s.enabled);
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
-  // Append-only JSONL event state
+  // Append-only JSONL event state & persistent custom bank
   const [events, setEvents] = useState<GymEvent[]>([]);
+  const [customExercises, setCustomExercises] = useState<ApprovedGymExercise[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [screen, setScreen] = useState<GymScreenMode>("lobby");
+
+  // 3-Channel AI Generator + PGlite Content Gate drawer state
+  const [genOpen, setGenOpen] = useState(false);
+  const [genJson, setGenJson] = useState("");
+  const [genBusy, setGenBusy] = useState(false);
+  const [genStatus, setGenStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [isReviewDrill, setIsReviewDrill] = useState(false);
 
   // Strict 3-level cascade state (Rank is NEVER manually chosen — strictly driven by continuous progression!)
   const [categoryId, setCategoryId] = useState<GymCategoryId>("databases");
@@ -131,13 +149,19 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
   const [examTargetRank, setExamTargetRank] = useState<GymRankId>("R0");
   const [examSummary, setExamSummary] = useState<{ passed: boolean; scorePct: number; message: string } | null>(null);
 
-  // Hydrate JSONL events from `.notevault/estudio/skill_gym_events.jsonl` on mount
+  // Hydrate JSONL events & custom bank from `.notevault/estudio/` on mount
   useEffect(() => {
     let alive = true;
     void api
       .skillGymEventsRead?.()
       ?.then((res) => {
         if (alive && Array.isArray(res?.events)) setEvents(res.events);
+      })
+      .catch(() => {});
+    void api
+      .skillGymCustomBankRead?.()
+      ?.then((res) => {
+        if (alive && Array.isArray(res?.exercises)) setCustomExercises(res.exercises);
       })
       .catch(() => {});
     return () => {
@@ -221,15 +245,21 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     }
   };
 
+  const allBankExercises = useMemo(
+    () => [...SQL_VERTICAL_SLICE_BANK, ...LOGIC_R0_BANK, ...customExercises],
+    [customExercises],
+  );
+
   // Strictly filtered approved bank exercises following MANDATORY continuous progression:
   // Only shows exercises at the user's current unlocked Rank & Sublevel (never allows skipping ahead!)
   const filteredExercises = useMemo(() => {
-    if (categoryId !== "databases") return [];
-    return SQL_VERTICAL_SLICE_BANK.filter((ex) => {
+    if (categoryId !== "databases" && categoryId !== "logic") return [];
+    return allBankExercises.filter((ex) => {
       if (ex.categoryId !== categoryId) return false;
       if (subcategoryId && ex.subcategoryId !== subcategoryId) return false;
       if (skillId && !ex.skillIds.includes(skillId)) return false;
-      if (ex.engine !== engineId) return false;
+      if (categoryId === "databases" && ex.engine !== engineId) return false;
+      if (categoryId === "logic" && engineId !== "javascript" && engineId !== "typescript") return false;
       const primarySkill = ex.skillIds[0]!;
       const m = projected.masteryBySkill[primarySkill] ?? defaultSkillMastery(primarySkill);
       const maxAllowedOrder = Math.max(RANK_ORDER[categoryProg.currentRank], RANK_ORDER[m.rank]);
@@ -237,22 +267,136 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
       if (ex.rank === m.rank && ex.sublevel > m.sublevel) return false;
       return true;
     });
-  }, [categoryId, subcategoryId, skillId, engineId, projected.masteryBySkill, categoryProg.currentRank]);
+  }, [allBankExercises, categoryId, subcategoryId, skillId, engineId, projected.masteryBySkill, categoryProg.currentRank]);
 
-  const openExercise = (ex: ApprovedGymExercise) => {
+  // Spaced-repetition review queue (3 / 7 / 21 days) for active category
+  const dueReviewSkills = useMemo(() => {
+    return GYM_SKILLS.filter((s) => s.categoryId === categoryId)
+      .map((s) => {
+        const m = projected.masteryBySkill[s.id];
+        if (!m) return null;
+        const decay = computeSkillDecay(m, todayIso);
+        if (!decay.review || (decay.review.status !== "due_soon" && decay.review.status !== "overdue")) return null;
+        return { skill: s, mastery: m, decay };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [categoryId, projected.masteryBySkill, todayIso]);
+
+  const openExercise = (ex: ApprovedGymExercise, reviewMode = false) => {
     const primarySkill = ex.skillIds[0]!;
     const lockInfo = isSkillUnlocked(primarySkill, projected.masteryBySkill, todayIso);
-    if (!lockInfo.unlocked) {
+    if (!lockInfo.unlocked && !reviewMode) {
       toast("error", `Skill bloqueada. Requiere: ${[...lockInfo.missingPrerequisites, ...lockInfo.decayedPrerequisites].join(", ")}`);
       return;
     }
     setActiveExercise(ex);
+    setIsReviewDrill(reviewMode);
     setCode(ex.starterCode);
     setHintsRevealed(0);
     setRunResult(null);
     setAiFeedback("");
     startedAtRef.current = Date.now();
     setScreen("exercise");
+  };
+
+  const startReviewDrill = (targetSkillId: string) => {
+    const candidate = allBankExercises.find((e) => e.skillIds.includes(targetSkillId));
+    if (!candidate) {
+      toast("error", "No hay un reto determinista disponible para repasar esta skill.");
+      return;
+    }
+    openExercise(candidate, true);
+  };
+
+  const targetGenSkill = useMemo(() => {
+    if (skillId) return GYM_SKILLS.find((s) => s.id === skillId) ?? skillOptions[0];
+    return skillOptions[0];
+  }, [skillId, skillOptions]);
+
+  const handleCopyGenPrompt = async (channel: "agent" | "web") => {
+    if (!targetGenSkill) return;
+    const m = projected.masteryBySkill[targetGenSkill.id] ?? defaultSkillMastery(targetGenSkill.id);
+    const promptText = buildV3SqlGeneratePrompt({
+      skillId: targetGenSkill.id,
+      skillName: targetGenSkill.label,
+      subcategoryId: targetGenSkill.subcategoryId,
+      rank: m.rank,
+      sublevel: m.sublevel,
+      existingTitles: allBankExercises.filter((e) => e.skillIds.includes(targetGenSkill.id)).map((e) => e.title),
+      channel,
+    });
+    try {
+      await navigator.clipboard.writeText(promptText);
+      toast("info", `Prompt (${channel === "agent" ? "Agente" : "Chat Web"}) copiado. Pega el JSON abajo para validarlo en PGlite.`);
+    } catch {
+      setGenStatus({ ok: false, text: "No se pudo copiar al portapapeles." });
+    }
+  };
+
+  const validateAndAcceptCustomJson = async (rawJson: string) => {
+    if (!targetGenSkill) return;
+    setGenBusy(true);
+    setGenStatus(null);
+    try {
+      const m = projected.masteryBySkill[targetGenSkill.id] ?? defaultSkillMastery(targetGenSkill.id);
+      const parsed = parseCustomSqlExerciseJson({
+        raw: rawJson,
+        skillId: targetGenSkill.id,
+        subcategoryId: targetGenSkill.subcategoryId,
+        rank: m.rank,
+        sublevel: m.sublevel,
+      });
+      if (!parsed.exercise) {
+        setGenStatus({ ok: false, text: parsed.error ?? "JSON inválido." });
+        return;
+      }
+      const gate = await runSqlContentGate(parsed.exercise);
+      if (!gate.passed) {
+        setGenStatus({
+          ok: false,
+          text: `Rechazado por Compuerta PGlite: ${gate.errorLog ?? "falló referencia, buggyVariant o anti-hardcoding."}`,
+        });
+        return;
+      }
+      const approved: ApprovedGymExercise = { ...parsed.exercise, gateReport: gate };
+      setCustomExercises((prev) => [approved, ...prev]);
+      void api.skillGymCustomBankAdd?.(approved)?.catch(() => {});
+      setGenJson("");
+      setGenStatus({ ok: true, text: `✓ Aprobado por Compuerta PGlite (${gate.datasetsChecked} datasets) y añadido al banco.` });
+      toast("info", `Reto "${approved.title}" aprobado en PGlite.`);
+      openExercise(approved, false);
+    } finally {
+      setGenBusy(false);
+    }
+  };
+
+  const handleGenerateViaApi = async () => {
+    if (!targetGenSkill) return;
+    setGenBusy(true);
+    setGenStatus(null);
+    try {
+      const m = projected.masteryBySkill[targetGenSkill.id] ?? defaultSkillMastery(targetGenSkill.id);
+      const promptText = buildV3SqlGeneratePrompt({
+        skillId: targetGenSkill.id,
+        skillName: targetGenSkill.label,
+        subcategoryId: targetGenSkill.subcategoryId,
+        rank: m.rank,
+        sublevel: m.sublevel,
+        existingTitles: allBankExercises.filter((e) => e.skillIds.includes(targetGenSkill.id)).map((e) => e.title),
+        channel: "api",
+      });
+      const res = await api.skillGymGenerate?.(promptText);
+      const raw = res?.raw ?? "";
+      if (!raw) {
+        setGenStatus({ ok: false, text: "La API Key no devolvió contenido. Configura tu API Key o usa Prompt Agente / Chat Web." });
+        return;
+      }
+      await validateAndAcceptCustomJson(raw);
+    } catch (err) {
+      setGenStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setGenBusy(false);
+    }
   };
 
   const startPlacementExam = () => {
@@ -282,7 +426,10 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     if (!activeExercise) return;
     setRunning(true);
     try {
-      const res = await runSqlExerciseDeterministic(activeExercise, code);
+      const res =
+        activeExercise.categoryId === "logic"
+          ? await runLogicExerciseDeterministic(activeExercise, code)
+          : await runSqlExerciseDeterministic(activeExercise, code);
       setRunResult(res);
       const seconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       const primarySkill = activeExercise.skillIds[0]!;
@@ -304,6 +451,10 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
           hintsUsed: hintsRevealed,
           xpAwarded,
         });
+        if (isReviewDrill) {
+          appendEvent("review_completed", { skillId: primarySkill, exerciseId: activeExercise.id });
+          setIsReviewDrill(false);
+        }
         // Resolve any open deterministic error on this skill upon passing
         for (const eid of curMastery.openErrorIds) {
           appendEvent("error_resolved", { skillId: primarySkill, errorId: eid });
@@ -592,7 +743,9 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
           <div className="flex flex-col gap-4">
             <div className="overflow-hidden rounded-xl border border-line bg-panel">
               <div className="flex items-center justify-between border-b border-line bg-card px-4 py-2">
-                <span className="font-mono text-[11.5px] font-semibold text-accent-text">PostgreSQL (PGlite real)</span>
+                <span className="font-mono text-[11.5px] font-semibold text-accent-text">
+                  {activeExercise.categoryId === "logic" ? "JavaScript / TypeScript (Runner determinista)" : "PostgreSQL (PGlite real)"}
+                </span>
                 <span className="text-[11px] text-dim">Verificación determinista obligatoria</span>
               </div>
               <textarea
@@ -913,6 +1066,102 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
               </div>
             </div>
           </section>
+
+          {/* Spaced-Repetition Review Queue (3 / 7 / 21 days) */}
+          {dueReviewSkills.length > 0 && (
+            <section
+              data-testid="gym-review-queue"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-[12px]"
+            >
+              <div className="flex items-center gap-2 text-amber-100">
+                <RefreshCw size={14} className="text-amber-300" />
+                <span className="font-semibold">Repasos pendientes (3/7/21d):</span>
+                <span className="text-amber-200/90">
+                  {dueReviewSkills.map((d) => `${d.skill.label} (${d.decay.strength}%)`).join(" · ")}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="gym-review-now-btn"
+                onClick={() => startReviewDrill(dueReviewSkills[0]!.skill.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-[11.5px] font-semibold text-black hover:bg-amber-400"
+              >
+                <Play size={12} /> Repasar ahora
+              </button>
+            </section>
+          )}
+
+          {/* Collapsible 3-Channel AI Exercise Generator -> Automatic PGlite Content Gate */}
+          {categoryId === "databases" && (
+            <section className="rounded-xl border border-line bg-panel">
+              <button
+                type="button"
+                data-testid="gym-toggle-generator-btn"
+                onClick={() => setGenOpen((o) => !o)}
+                className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[12px] font-semibold text-text hover:bg-hover/40"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Sparkles size={13} className="text-accent-text" />
+                  Generar reto inédito con IA (3 canales: Agente · Chat Web · API Key → Compuerta PGlite)
+                </span>
+                <span className="text-[11px] font-normal text-dim">{genOpen ? "Ocultar" : "Abrir"}</span>
+              </button>
+              {genOpen && (
+                <div className="space-y-3 border-t border-line p-4 text-[12px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyGenPrompt("agent")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] text-text hover:bg-hover"
+                    >
+                      <Copy size={12} /> Prompt Agente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyGenPrompt("web")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[11.5px] text-text hover:bg-hover"
+                    >
+                      <Copy size={12} /> Prompt Chat Web
+                    </button>
+                    <button
+                      type="button"
+                      disabled={genBusy}
+                      onClick={() => void handleGenerateViaApi()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+                    >
+                      {genBusy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                      Generar con API Key
+                    </button>
+                    <span className="text-[11px] text-dim">
+                      Skill objetivo: <strong className="text-text">{targetGenSkill?.label ?? "SQL"}</strong>
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={genJson}
+                      onChange={(e) => setGenJson(e.target.value)}
+                      placeholder="Pega aquí el JSON devuelto por tu Agente o Chat Web para pasarlo por la Compuerta PGlite..."
+                      className="flex-1 rounded-lg border border-line bg-bg px-3 py-1.5 font-mono text-[11.5px] text-text focus:border-accent focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={genBusy || !genJson.trim()}
+                      onClick={() => void validateAndAcceptCustomJson(genJson)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <ShieldCheck size={13} /> Validar en PGlite y guardar
+                    </button>
+                  </div>
+                  {genStatus && (
+                    <p className={cn("text-[11.5px]", genStatus.ok ? "text-emerald-300" : "text-rose-300")}>
+                      {genStatus.text}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Selected Skill Sublevel & Decay Bar */}
           {selectedSkillMastery && selectedSkillDecay && (

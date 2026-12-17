@@ -269,3 +269,147 @@ export async function runSqlContentGate(exercise: ApprovedGymExercise): Promise<
       : `ref=${refRun.passed}, bugFailed=${!bugRun.passed}, antiHardcode=${hardcodedVisibleRejected}`,
   };
 }
+
+/**
+ * Builds a strict JSON-only prompt for generating a new PostgreSQL (PGlite) micro-exercise
+ * via any of the 3 channels (Agent, Web Chat, or API Key).
+ * Every generated candidate MUST pass `runSqlContentGate()` before entering the user's bank.
+ */
+export function buildV3SqlGeneratePrompt(params: {
+  skillId: string;
+  skillName: string;
+  subcategoryId: string;
+  rank: ApprovedGymExercise["rank"];
+  sublevel: 1 | 2 | 3;
+  existingTitles: string[];
+  channel: "agent" | "web" | "api";
+}): string {
+  const { skillId, skillName, subcategoryId, rank, sublevel, existingTitles, channel } = params;
+  const avoidList = existingTitles.slice(-12).join(" | ") || "(ninguno)";
+  const channelNote =
+    channel === "agent"
+      ? "Modo Agente: responde SOLO con el bloque JSON válido listo para importar en Nottece."
+      : channel === "web"
+        ? "Modo Chat Web: devuelve SOLO el objeto JSON (sin explicaciones fuera del JSON) para pegarlo en Nottece."
+        : "Modo API Key: devuelve estrictamente un JSON válido sin texto adicional.";
+
+  return [
+    `Eres un diseñador de micro-ejercicios deterministas de PostgreSQL (PGlite) para Nottece Skill Gym v3.1.`,
+    channelNote,
+    `Skill objetivo: ${skillName} (${skillId}) · Subcategoría: ${subcategoryId} · Rango: ${rank} · Subnivel: S${sublevel}.`,
+    `Reglas obligatorias (si falla alguna, la compuerta PGlite lo rechazará automáticamente):`,
+    `1. Micro-problema enfocado en UNA skill (no pidas construir una app).`,
+    `2. Incluye al menos 2 datasets en "datasets": uno con "visibility": "visible" y otro con "visibility": "hidden" cuyas "expectedRows" sean DIFERENTES (anti-hardcoding).`,
+    `3. "referenceSolution" DEBE pasar ambos datasets en PostgreSQL estándar (PGlite).`,
+    `4. "buggyVariant" DEBE ser SQL sintácticamente válido pero con un error lógico realista que FALLE al menos 1 dataset.`,
+    `5. Evita repetir estos títulos ya existentes: ${avoidList}`,
+    ``,
+    `Devuelve SOLO un JSON con esta estructura exacta:`,
+    `{`,
+    `  "title": "Título corto e inédito",`,
+    `  "prompt": "Enunciado claro con tablas, columnas y criterio de orden si aplica.",`,
+    `  "starterCode": "-- Escribe tu consulta SQL aquí\\nSELECT ",`,
+    `  "referenceSolution": "SELECT ...",`,
+    `  "buggyVariant": "SELECT ...",`,
+    `  "hints": ["Pista conceptual 1", "Pista sintáctica 2"],`,
+    `  "datasets": [`,
+    `    { "id": "vis", "visibility": "visible", "label": "Dataset visible", "seedSql": "CREATE TABLE ...; INSERT INTO ...;", "expectedRows": [{"col": "val"}], "orderSensitive": false },`,
+    `    { "id": "hid", "visibility": "hidden", "label": "Dataset oculto", "seedSql": "CREATE TABLE ...; INSERT INTO ...;", "expectedRows": [{"col": "val2"}], "orderSensitive": false }`,
+    `  ]`,
+    `}`,
+  ].join("\n");
+}
+
+/**
+ * Parses a raw LLM/Agent JSON string into an `ApprovedGymExercise` candidate
+ * ready to be verified by `runSqlContentGate()`.
+ */
+export function parseCustomSqlExerciseJson(params: {
+  raw: string;
+  skillId: string;
+  subcategoryId: string;
+  rank: ApprovedGymExercise["rank"];
+  sublevel: 1 | 2 | 3;
+}): { exercise?: ApprovedGymExercise; error?: string } {
+  const { raw, skillId, subcategoryId, rank, sublevel } = params;
+  const trimmed = raw.trim();
+  if (!trimmed) return { error: "Pega un JSON válido primero." };
+
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const jsonText = (fenceMatch?.[1] ?? trimmed).trim();
+  const start = jsonText.indexOf("{");
+  const end = jsonText.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) {
+    return { error: "No se encontró un objeto JSON válido en la respuesta." };
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(jsonText.slice(start, end + 1)) as Record<string, unknown>;
+  } catch (err) {
+    return { error: `JSON inválido: ${err instanceof Error ? err.message : String(err)}` };
+  }
+
+  const title = String(parsed.title ?? "").trim();
+  const statement = String(parsed.statement ?? parsed.prompt ?? "").trim();
+  const starterCode = String(parsed.starterCode ?? "-- Escribe tu consulta SQL\n").trim();
+  const referenceSolution = String(parsed.referenceSolution ?? "").trim();
+  const buggyVariant = String(parsed.buggyVariant ?? "").trim();
+  const rawDatasets = Array.isArray(parsed.datasets) ? parsed.datasets : [];
+  const hints = Array.isArray(parsed.hints)
+    ? parsed.hints.map((h) => String(h).trim()).filter(Boolean)
+    : ["Revisa el esquema y los casos borde del enunciado."];
+
+  if (!title || !statement || !referenceSolution || !buggyVariant) {
+    return { error: "Faltan campos obligatorios (title, statement/prompt, referenceSolution o buggyVariant)." };
+  }
+  if (rawDatasets.length < 2) {
+    return { error: "El ejercicio debe incluir al menos 2 datasets (1 visible y 1 oculto)." };
+  }
+
+  const datasets: DeterministicDataset[] = rawDatasets.map((d, idx) => {
+    const obj = (d ?? {}) as Record<string, unknown>;
+    return {
+      id: String(obj.id ?? (idx === 0 ? "vis" : `hid_${idx}`)),
+      visibility: obj.visibility === "hidden" ? "hidden" : idx === 0 ? "visible" : "hidden",
+      label: String(obj.label ?? (idx === 0 ? "Dataset visible" : "Dataset oculto")),
+      seedSql: String(obj.seedSql ?? ""),
+      expectedRows: Array.isArray(obj.expectedRows)
+        ? (obj.expectedRows as Record<string, unknown>[])
+        : undefined,
+      orderSensitive: Boolean(obj.orderSensitive),
+      mustRejectError: Boolean(obj.mustRejectError),
+    };
+  });
+
+  const baseScore = rank === "R0" ? 7 : rank === "R1" ? 10 : rank === "R2" ? 14 : 18;
+  const customId = `custom_sql_${skillId.replace(/\./g, "_")}_${Date.now().toString(36)}`;
+  const exercise: ApprovedGymExercise = {
+    id: customId,
+    fingerprintKey: customId,
+    categoryId: "databases",
+    subcategoryId,
+    skillIds: [skillId],
+    engine: "pglite",
+    rank,
+    sublevel,
+    scaffoldingKind: rank === "R0" ? "fill_blanks" : "from_scratch",
+    difficulty: {
+      conceptsCombined: rank === "R0" ? 1 : rank === "R1" ? 2 : 3,
+      solutionSize: rank === "R0" ? 1 : 2,
+      edgeCases: rank === "R0" ? 2 : 3,
+      scaffolding: rank === "R0" ? 2 : 4,
+      ambiguity: 1,
+    },
+    difficultyTotal: baseScore,
+    title,
+    statement,
+    starterCode,
+    hints,
+    datasets,
+    referenceSolution,
+    buggyVariant,
+  };
+
+  return { exercise };
+}

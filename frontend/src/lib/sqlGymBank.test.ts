@@ -14,17 +14,19 @@ import { SQL_VERTICAL_SLICE_BANK } from "./sqlGymBank";
 import { runSqlContentGate } from "./sqlGymRunner";
 
 describe("SQL Vertical Slice Bank (99 exercises) & PGlite Content Gate", () => {
-  it("contains exactly 159 unique R0-R2 exercises (60 R0, 45 R1, 54 R2) with >=2 datasets each", () => {
-    expect(SQL_VERTICAL_SLICE_BANK).toHaveLength(159);
+  it("contains 165 unique R0-R3 exercises (60 R0, 45 R1, 54 R2, 6 R3) with >=2 datasets each", () => {
+    expect(SQL_VERTICAL_SLICE_BANK).toHaveLength(165);
     const r0 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R0");
     const r1 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R1");
     const r2 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R2");
+    const r3 = SQL_VERTICAL_SLICE_BANK.filter((e) => e.rank === "R3");
     expect(r0).toHaveLength(60);
     expect(r1).toHaveLength(45);
     expect(r2).toHaveLength(54);
+    expect(r3).toHaveLength(6);
 
     const fps = new Set(SQL_VERTICAL_SLICE_BANK.map((e) => e.fingerprintKey));
-    expect(fps.size).toBe(159);
+    expect(fps.size).toBe(165);
 
     for (const ex of SQL_VERTICAL_SLICE_BANK) {
       expect(ex.datasets.length).toBeGreaterThanOrEqual(2);

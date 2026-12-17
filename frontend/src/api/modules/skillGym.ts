@@ -8,7 +8,7 @@
 
 import { AIConfig, sendChat } from "../../core/aiClient.js";
 import { ApiError } from "../../core/errors.js";
-import { SkillGymEventStore, type RawGymEvent } from "../../core/skillGymStore.js";
+import { SkillGymCustomBankStore, SkillGymEventStore, type RawGymEvent } from "../../core/skillGymStore.js";
 import { StudyErrorManager, type StudyError } from "../../core/studyErrorManager.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
@@ -149,6 +149,24 @@ export function skillGymApi(app: AppState) {
       const store = new SkillGymEventStore(app.root);
       const saved = store.append(event);
       return { ok: true, event: saved };
+    },
+
+    skill_gym_custom_bank_read(): { exercises: Record<string, unknown>[] } {
+      try {
+        if (!app.root) return { exercises: [] };
+        const store = new SkillGymCustomBankStore(app.root);
+        return { exercises: store.readAll() };
+      } catch {
+        return { exercises: [] };
+      }
+    },
+
+    skill_gym_custom_bank_add(exercise: Record<string, unknown>): { ok: boolean; skipped?: boolean } {
+      if (AppConfig.get_mentor_testing_mode()) return { ok: true, skipped: true };
+      if (!app.root) return { ok: false };
+      const store = new SkillGymCustomBankStore(app.root);
+      store.add(exercise);
+      return { ok: true };
     },
   };
 }

@@ -179,8 +179,8 @@ export const GYM_CATEGORIES: readonly GymCategorySpec[] = [
     id: "logic",
     label: "Lógica de Programación",
     shortLabel: "Lógica",
-    description: "Micro-problemas de flujo, estructuras y algoritmos (próxima expansión tras validar Databases/SQL).",
-    verticalSliceReady: false,
+    description: "Micro-problemas deterministas de flujo, hashing y pipelines puros con motor JS/TS real (visible + oculto).",
+    verticalSliceReady: true,
   },
   {
     id: "frontend",
