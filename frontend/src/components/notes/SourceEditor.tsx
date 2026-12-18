@@ -18,6 +18,9 @@ import { livePreview } from "../../lib/livePreview";
 import { liveImages } from "../../lib/liveImages";
 import { hierarchicalNumbers } from "../../lib/listNumbering";
 import { livePreviewBlocks } from "../../lib/livePreviewBlocks";
+import { activeEditor, editorSelection, insertAtCursor } from "./editorRegistry";
+
+export { activeEditor, editorSelection, insertAtCursor };
 
 // Markdown shortcuts (the Qt editor's Ctrl+B / Ctrl+I / Ctrl+L / Ctrl+Shift+T).
 const mdKeymap = keymap.of([
@@ -133,29 +136,6 @@ const mdHighlight = HighlightStyle.define([
   { tag: t.meta, color: "var(--nv-faint)" },
 ]);
 
-/** The editor on screen, for tools that act on the selection or cursor
- * (the assistant inserting an answer, study actions on the selected text). */
-export const activeEditor: { view: EditorView | null } = { view: null };
-
-export function editorSelection(): string {
-  const v = activeEditor.view;
-  if (v) {
-    const { from, to } = v.state.selection.main;
-    if (to > from) return v.state.sliceDoc(from, to);
-  }
-  return window.getSelection()?.toString() ?? "";
-}
-
-/** Insert text at the cursor of the editor; false when no editor is open. */
-export function insertAtCursor(text: string): boolean {
-  const v = activeEditor.view;
-  if (!v) return false;
-  const { from, to } = v.state.selection.main;
-  v.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
-  v.focus();
-  return true;
-}
-
 export function SourceEditor({
   notePath = "", value, eol, code, numbered, onChange, onCursor, revealLine, onRevealed,
 }: {
@@ -172,9 +152,12 @@ export function SourceEditor({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const notePathRef = useRef(notePath);
+  notePathRef.current = notePath;
   const insertImages = async (files: File[]) => {
     const target = view.current;
-    if (!target || !notePath) return;
+    const currentPath = notePathRef.current;
+    if (!target || !currentPath) return;
     for (const file of files) {
       try {
         if (file.size > 15 * 1024 * 1024) throw new Error("La imagen supera los 15 MB.");
@@ -184,7 +167,7 @@ export function SourceEditor({
           reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
           reader.readAsDataURL(file);
         });
-        const result = await api.importNoteImage(notePath, file.name || `Imagen pegada ${Date.now()}`, base64);
+        const result = await api.importNoteImage(currentPath, file.name || `Imagen pegada ${Date.now()}`, base64);
         if (view.current !== target) { useApp.getState().toast("info", `Imagen guardada en ${result.path}; abre la nota para insertarla.`); continue; }
         target.dispatch(target.state.replaceSelection(result.markdown));
         target.focus();
@@ -225,8 +208,8 @@ export function SourceEditor({
         // With two editors (split view) the tools act on the focused one.
         EditorView.domEventHandlers({
           focus: (_e, view) => { activeEditor.view = view; },
-          paste: (event) => { const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/")); if (!files.length || code || !notePath) return false; event.preventDefault(); void insertImages(files); return true; },
-          drop: (event, editor) => { const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith("image/")); if (!files.length || code || !notePath) return false; event.preventDefault(); const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY }); if (pos !== null) editor.dispatch({ selection: { anchor: pos } }); void insertImages(files); return true; },
+          paste: (event) => { const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/")); if (!files.length || code || !notePathRef.current) return false; event.preventDefault(); void insertImages(files); return true; },
+          drop: (event, editor) => { const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith("image/")); if (!files.length || code || !notePathRef.current) return false; event.preventDefault(); const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY }); if (pos !== null) editor.dispatch({ selection: { anchor: pos } }); void insertImages(files); return true; },
         }),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) {
@@ -254,7 +237,7 @@ export function SourceEditor({
     // The editor is rebuilt only when the file identity changes; value
     // updates from outside are applied by the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eol, code, numbered]);
+  }, [eol, code, numbered, notePath]);
 
   // Outside changes (reload from disk, a task ticked in the preview). The echo of
   // our own save is ignored: replacing the document with what it already says

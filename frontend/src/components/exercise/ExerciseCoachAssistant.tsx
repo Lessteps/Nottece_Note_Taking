@@ -24,6 +24,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { renderMarkdown } from "../../lib/markdown";
 import { toggleFace } from "../../lib/panelFaces";
+import { useResizableWidth } from "../../lib/useResizableWidth";
 import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { useExercise } from "../../store/exercise";
@@ -79,12 +80,8 @@ export function ExerciseCoachAssistant() {
   const setSettings = useAssistant((s) => s.setSettings);
 
   const [input, setInput] = useState("");
-  const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem(WIDTH_KEY));
-    return stored >= MIN_WIDTH ? stored : 360;
-  });
+  const { width, onResizeStart } = useResizableWidth(WIDTH_KEY, { defaultWidth: 360, min: MIN_WIDTH, max: MAX_WIDTH });
 
-  const drag = useRef<{ x: number; w: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -92,24 +89,6 @@ export function ExerciseCoachAssistant() {
     void loadModels(true);
     void loadContext();
   }, [loadModels, loadContext]);
-
-  useEffect(() => {
-    const move = (e: MouseEvent) => {
-      if (!drag.current) return;
-      setWidth(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, drag.current.w + drag.current.x - e.clientX)));
-    };
-    const up = () => {
-      if (drag.current) localStorage.setItem(WIDTH_KEY, String(width));
-      drag.current = null;
-      document.body.style.cursor = "";
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-    return () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-    };
-  }, [width]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -172,10 +151,7 @@ export function ExerciseCoachAssistant() {
       {/* Tirador para redimensionar ancho */}
       <div
         className="absolute top-0 bottom-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent/40"
-        onMouseDown={(e) => {
-          drag.current = { x: e.clientX, w: width };
-          document.body.style.cursor = "col-resize";
-        }}
+        onMouseDown={onResizeStart}
       />
 
       {/* Encabezado */}

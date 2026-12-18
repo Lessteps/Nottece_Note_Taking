@@ -11,7 +11,7 @@ import {
   heading, indentLines, insertCodeBlock, insertLink, insertRule, insertTable,
   numberedList, togglePrefix, toggleTask, wrap,
 } from "../../lib/editorCommands";
-import { activeEditor } from "./SourceEditor";
+import { activeEditor } from "./editorRegistry";
 import { cn } from "../ui";
 
 const BUTTON = "grid h-7 w-7 flex-none place-items-center rounded-md text-dim transition-colors hover:bg-hover hover:text-text disabled:opacity-40";

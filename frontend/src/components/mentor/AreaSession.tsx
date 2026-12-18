@@ -69,11 +69,19 @@ const beep = (): void => {
     const Ctx = (window as unknown as { AudioContext?: typeof AudioContext }).AudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    osc.connect(ctx.destination);
-    osc.frequency.value = 880;
-    osc.start();
-    osc.stop(ctx.currentTime + 0.25);
+    try {
+      const osc = ctx.createOscillator();
+      osc.connect(ctx.destination);
+      osc.frequency.value = 880;
+      osc.onended = () => {
+        void ctx.close().catch(() => {});
+      };
+      osc.start();
+      osc.stop(ctx.currentTime + 0.25);
+    } catch (err) {
+      void ctx.close().catch(() => {});
+      throw err;
+    }
   } catch {
     /* sin sonido: el aviso visual basta */
   }

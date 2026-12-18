@@ -4,7 +4,7 @@
 
 import { latexForNote } from "../../lib/inkFile";
 import { useApp } from "../../store/app";
-import { insertAtCursor } from "../notes/SourceEditor";
+import { insertAtCursor } from "../notes/editorRegistry";
 
 type AnswerTarget = (latex: string, display: boolean) => void;
 

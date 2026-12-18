@@ -2,12 +2,13 @@
 // group, flowchart shape or freehand drawing.
 
 import { FileQuestion, Globe, LayoutDashboard } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { colorOf, shapePath, type CNode, type Side } from "../../lib/canvas";
 import { renderMarkdown } from "../../lib/markdown";
-import { SourceEditor } from "../notes/SourceEditor";
 import { cn } from "../ui";
+
+const SourceEditor = lazy(() => import("../notes/SourceEditor").then((m) => ({ default: m.SourceEditor })));
 
 type FileInfo = { exists: boolean; kind?: string; title?: string; path?: string; text?: string; src?: string };
 const infoCache = new Map<string, Promise<FileInfo>>();
@@ -45,6 +46,10 @@ function FileBody({ node }: { node: CNode }) {
       live = false;
     };
   }, [node.file]);
+  const noteHtml = useMemo(
+    () => (info?.exists && info.kind === "note" ? renderMarkdown(stripFrontmatter(info.text ?? "")) : ""),
+    [info?.exists, info?.kind, info?.text],
+  );
   if (!info) return <div className="p-3 text-[12px] text-faint">…</div>;
   if (!info.exists) {
     return (
@@ -77,7 +82,7 @@ function FileBody({ node }: { node: CNode }) {
       {info.kind === "note" ? (
         <div
           className="nv-prose nv-inline min-h-0 flex-1 px-3 py-2 text-[12.5px]"
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(stripFrontmatter(info.text ?? "")) }}
+          dangerouslySetInnerHTML={{ __html: noteHtml }}
         />
       ) : (
         <pre className="min-h-0 flex-1 overflow-hidden px-3 py-2 font-mono text-[11px] text-dim">{info.text}</pre>
@@ -134,7 +139,9 @@ function CardEditor({ value, onDone }: { value: string; onDone: (v: string | nul
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <SourceEditor value={value} eol={"\n"} code={false} numbered onChange={(raw) => { draft.current = raw; }} />
+      <Suspense fallback={<div className="p-2 text-[12px] text-faint">…</div>}>
+        <SourceEditor value={value} eol={"\n"} code={false} numbered onChange={(raw) => { draft.current = raw; }} />
+      </Suspense>
     </div>
   );
 }
@@ -172,6 +179,10 @@ export const CanvasNodeView = memo(function CanvasNodeView({
     borderStyle: "solid",
   };
   const done = (v: string | null) => onEditDone(node.id, v);
+  const textHtml = useMemo(
+    () => (node.type === "text" && !editing ? renderMarkdown(node.text ?? "") : ""),
+    [node.type, editing, node.text],
+  );
 
   if (node.type === "group") {
     return (
@@ -253,7 +264,7 @@ export const CanvasNodeView = memo(function CanvasNodeView({
           ? <CardEditor value={node.text ?? ""} onDone={done} />
           : (
             <div className="nv-prose nv-inline h-full px-3 py-2 text-[13.5px]"
-              dangerouslySetInnerHTML={{ __html: renderMarkdown(node.text ?? "") }} />
+              dangerouslySetInnerHTML={{ __html: textHtml }} />
           ))}
         {node.type === "file" && <FileBody node={node} />}
         {node.type === "link" && (
