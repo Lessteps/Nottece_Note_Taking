@@ -94,10 +94,12 @@ export class FileWatcherService {
   }
 
   private watchNative(): fs.FSWatcher {
-    return fs.watch(this.watchDir, { recursive: true }, (eventType, rawFilename) => {
+    const watcher = fs.watch(this.watchDir, { recursive: true }, (eventType, rawFilename) => {
       if (!rawFilename) return;
       this.handle(eventType, String(rawFilename).replace(/\\/g, "/"));
     });
+    watcher.on("error", () => this.stop());
+    return watcher;
   }
 
   private watchWithChokidar(): ChokidarWatcher {

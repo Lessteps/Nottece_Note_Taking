@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { ApiError } from "../../core/errors.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
+import { invalidateVaultCaches } from "../vaultInvalidate.js";
 
 export const CODE_MARKERS = new Set([
   "package.json",
@@ -205,7 +206,10 @@ export function vaultsApi(app: AppState) {
       if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
         throw new ApiError(`No existe la carpeta: ${folder}`);
       }
+      const prevRoot = app.root;
       app.open(folder);
+      if (prevRoot && prevRoot !== app.root) invalidateVaultCaches(prevRoot);
+      invalidateVaultCaches(app.root);
       AppConfig.set_active_vault(folder);
       return { ok: true, name: path.basename(folder), path: folder };
     },

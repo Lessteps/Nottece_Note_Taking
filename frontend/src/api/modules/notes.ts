@@ -248,6 +248,7 @@ export function notesApi(app: AppState) {
     delete(rel: string): { ok: boolean } {
       const p = app.resolve(rel);
       app.service.deletePath(p);
+      invalidateVaultCaches(app.root);
       return { ok: true };
     },
 
@@ -269,6 +270,7 @@ export function notesApi(app: AppState) {
         try { syncPlanFolderMove(app.root, app.rel(src), app.rel(target)); }
         catch (error) { fs.renameSync(target, src); throw error; }
       }
+      invalidateVaultCaches(app.root);
       return { path: app.rel(target) };
     },
 
@@ -499,6 +501,7 @@ export function notesApi(app: AppState) {
         n += 1;
       }
       fs.copyFileSync(src, target);
+      invalidateVaultCaches(app.root);
       return { path: app.rel(target) };
     },
 

@@ -351,7 +351,11 @@ async function postJson(
   if (!resp.ok) {
     throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, { status: resp.status, transient: isTransientStatus(resp.status) });
   }
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new AIError(`Respuesta JSON inválida del servidor: ${text.slice(0, 200)}`);
+  }
 }
 
 async function chatOpenAiStyle(cfg: AIConfig, messages: ChatMessage[], opts: SendOpts = {}): Promise<string> {
@@ -479,8 +483,19 @@ export async function listModels(cfg: AIConfig): Promise<string[]> {
   try {
     const resp = await fetch(url, { headers, signal: controller.signal });
     const text = await resp.text();
-    data = JSON.parse(text);
+    if (!resp.ok) {
+      throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, {
+        status: resp.status,
+        transient: isTransientStatus(resp.status),
+      });
+    }
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new AIError(`Respuesta JSON inválida del servidor: ${text.slice(0, 200)}`);
+    }
   } catch (e) {
+    if (e instanceof AIError) throw e;
     throw new AIError(e instanceof Error ? e.message : String(e));
   } finally {
     clearTimeout(timer);
@@ -501,6 +516,8 @@ export interface StreamHandlers {
   onThinking?: (text: string) => void;
   /** Cancels the request; the promise resolves with the text received so far. */
   signal?: AbortSignal;
+  /** Idle/connect timeout in milliseconds (defaults to 120s). */
+  timeoutMs?: number;
 }
 
 /** One SSE line -> the token it carries, or null when it carries none. */
@@ -574,56 +591,106 @@ export async function streamChat(
     };
   }
 
+  const timeoutMs = handlers.timeoutMs ?? 120_000;
+  const internalCtl = new AbortController();
+  let timedOut = false;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const resetIdle = () => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    if (timeoutMs > 0 && Number.isFinite(timeoutMs)) {
+      idleTimer = setTimeout(() => {
+        timedOut = true;
+        internalCtl.abort();
+      }, timeoutMs);
+    }
+  };
+  const onCallerAbort = () => internalCtl.abort();
+  if (handlers.signal?.aborted) return "";
+  handlers.signal?.addEventListener("abort", onCallerAbort, { once: true });
+  resetIdle();
+
   let resp: Response;
   try {
     resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(payload),
-      signal: handlers.signal,
+      signal: internalCtl.signal,
     });
   } catch (e) {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    handlers.signal?.removeEventListener("abort", onCallerAbort);
     if (handlers.signal?.aborted) return "";
+    if (timedOut) {
+      throw new AIError("La respuesta en streaming tardó demasiado y se canceló.", { transient: true });
+    }
     const reason = e instanceof Error ? e.message : String(e);
     throw new AIError(
       `No se pudo conectar con ${url}.\n${reason}\n\n` +
         "Si usas LM Studio u Ollama, comprueba que el servidor local esté encendido.",
+      { transient: true },
     );
   }
   if (!resp.ok) {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    handlers.signal?.removeEventListener("abort", onCallerAbort);
     const text = await resp.text().catch(() => "");
-    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`);
+    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, {
+      status: resp.status,
+      transient: isTransientStatus(resp.status),
+    });
   }
-  if (!resp.body) throw new AIError("El servidor no devolvió un flujo de datos.");
+  if (!resp.body) {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    handlers.signal?.removeEventListener("abort", onCallerAbort);
+    throw new AIError("El servidor no devolvió un flujo de datos.");
+  }
 
   const reader = resp.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let answer = "";
+  const emitLine = (rawLine: string) => {
+    const line = rawLine.replace(/\r$/, "");
+    if (!line) return;
+    const token = tokenFromSse(line);
+    if (token?.text) {
+      answer += token.text;
+      handlers.onDelta?.(token.text);
+    } else if (token?.thinking) {
+      handlers.onThinking?.(token.thinking);
+    }
+  };
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      resetIdle();
       buffer += decoder.decode(value, { stream: true });
       let nl: number;
       while ((nl = buffer.indexOf("\n")) >= 0) {
-        const line = buffer.slice(0, nl).replace(/\r$/, "");
+        const line = buffer.slice(0, nl);
         buffer = buffer.slice(nl + 1);
-        if (line) {
-          const token = tokenFromSse(line);
-          if (token?.text) {
-            answer += token.text;
-            handlers.onDelta?.(token.text);
-          } else if (token?.thinking) {
-            handlers.onThinking?.(token.thinking);
-          }
-        }
+        emitLine(line);
       }
     }
+    buffer += decoder.decode();
+    if (buffer) emitLine(buffer);
   } catch (e) {
     // A cancel lands here as an AbortError on the reader: keep what we got.
+    if (timedOut) {
+      throw new AIError("La respuesta en streaming tardó demasiado y se canceló.", { transient: true });
+    }
     if (!handlers.signal?.aborted) {
       throw new AIError(e instanceof Error ? e.message : String(e));
+    }
+  } finally {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    handlers.signal?.removeEventListener("abort", onCallerAbort);
+    try {
+      reader.releaseLock();
+    } catch {
+      /* already released */
     }
   }
   return answer;

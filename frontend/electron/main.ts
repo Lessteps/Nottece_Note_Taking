@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
 import { startReviewNotifier } from "./reviewNotifier";
 import { getAppState, initRegistry, warmStudyIndex } from "../src/api/registry";
+import { shutdownAllMediaServers } from "../src/api/media";
 
 import fs from "node:fs";
 import { AppConfig } from "../src/api/appConfig";
@@ -243,6 +244,7 @@ app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("before-quit", () => {
   killAllChecks();
+  shutdownAllMediaServers();
   browserManager.destroy();
   fileWatcher?.stop();
 });

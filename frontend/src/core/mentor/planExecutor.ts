@@ -12,6 +12,7 @@
  */
 
 import * as path from "node:path";
+import { AIError } from "../aiClient.js";
 import {
   blockedBy,
   EXEC_CONCURRENCY,
@@ -390,16 +391,31 @@ export class ExecutionRunner {
         return;
       }
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 400);
-      if (attempt < this.maxAttempts) {
+      const retryable = !(e instanceof AIError) || e.transient;
+      if (attempt < this.maxAttempts && retryable) {
         this.say(`  Falló (${msg}); se reintenta.`);
+        if (this.delay > 0) {
+          await new Promise<void>((ok) => {
+            const done = () => {
+              clearTimeout(t);
+              ac.signal.removeEventListener("abort", done);
+              ok();
+            };
+            const t = setTimeout(done, this.delay);
+            ac.signal.addEventListener("abort", done, { once: true });
+          });
+        }
+        if (ac.signal.aborted || this.stopping) {
+          this.patch(task.id, { status: "pending", attempts: Math.max(0, attempt - 1) });
+          return;
+        }
         this.patch(task.id, { status: "pending", error: msg });
-        if (this.delay > 0) await new Promise((ok) => setTimeout(ok, this.delay));
       } else {
         this.say(`  Falló definitivamente: ${msg}`);
         this.patch(task.id, { status: "failed", error: msg, endedAt: this.now() });
       }
     } finally {
-      this.controllers.delete(task.id);
+      if (this.controllers.get(task.id) === ac) this.controllers.delete(task.id);
     }
   }
 }

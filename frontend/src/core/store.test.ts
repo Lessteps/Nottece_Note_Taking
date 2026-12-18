@@ -316,4 +316,12 @@ describe("store", () => {
       }
     });
   });
+
+  it("quote and unquote round-trip newlines, carriage returns, and tabs without breaking YAML lines", () => {
+    const raw = "line1\nline2\r\ncol\tval\\end\"q";
+    const quoted = quote(raw);
+    expect(quoted).not.toContain("\n");
+    expect(quoted).not.toContain("\r");
+    expect(unquote(quoted)).toBe(raw);
+  });
 });

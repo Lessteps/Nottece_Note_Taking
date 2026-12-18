@@ -57,6 +57,7 @@ export class VaultIndex {
   private entries = new Map<string, [[number, number], IndexedNote]>();
   private walked = 0;
   private isReady = false;
+  private gen = 0;
   private warming: Promise<IndexedNote[]> | null = null;
 
   constructor(vault: VaultIndexTarget) {
@@ -123,6 +124,7 @@ export class VaultIndex {
       return this.warming;
     }
 
+    const startGen = this.gen;
     const task = (async (): Promise<IndexedNote[]> => {
       const known = new Map(this.entries);
       const nextEntries = new Map<string, [[number, number], IndexedNote]>();
@@ -160,9 +162,11 @@ export class VaultIndex {
         );
       }
 
-      this.entries = nextEntries;
-      this.walked = performance.now();
-      this.isReady = true;
+      if (this.gen === startGen) {
+        this.entries = nextEntries;
+        this.walked = performance.now();
+        this.isReady = true;
+      }
       return Array.from(nextEntries.values()).map(([, note]) => note);
     })();
 
@@ -181,6 +185,7 @@ export class VaultIndex {
       const stamp: [number, number] = [stat.mtimeMs, stat.size];
       const title = path.parse(filePath).name;
       this.entries.set(norm, [stamp, new IndexedNote(norm, title, text)]);
+      this.gen += 1;
     } catch {
       // Ignore stat error
     }
@@ -190,16 +195,19 @@ export class VaultIndex {
     const norm = toPosix(path.resolve(filePath));
     this.entries.delete(norm);
     this.walked = 0;
+    this.gen += 1;
   }
 
   invalidate(): void {
     this.walked = 0;
     this.isReady = false;
+    this.gen += 1;
   }
 
   clear(): void {
     this.entries.clear();
     this.walked = 0;
     this.isReady = false;
+    this.gen += 1;
   }
 }
