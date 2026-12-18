@@ -25,8 +25,14 @@ export function parseIsoDate(s: unknown): Date | null {
   }
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? "").trim());
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return Number.isNaN(d.getTime()) ? null : d;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(year, month - 1, day);
+  if (Number.isNaN(d.getTime()) || d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return null;
+  }
+  return d;
 }
 
 /** datetime.fromisoformat("YYYY-MM-DDTHH:MM") → local Date, or null. Accepts Date or string. */
@@ -37,15 +43,26 @@ export function parseIsoDatetime(s: unknown): Date | null {
   const str = String(s ?? "").trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(str);
   if (!m) return null;
-  const d = new Date(
-    Number(m[1]),
-    Number(m[2]) - 1,
-    Number(m[3]),
-    m[4] ? Number(m[4]) : 0,
-    m[5] ? Number(m[5]) : 0,
-    m[6] ? Number(m[6]) : 0,
-  );
-  return Number.isNaN(d.getTime()) ? null : d;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = m[4] ? Number(m[4]) : 0;
+  const min = m[5] ? Number(m[5]) : 0;
+  const sec = m[6] ? Number(m[6]) : 0;
+  if (hour > 23 || min > 59 || sec > 59) return null;
+  const d = new Date(year, month - 1, day, hour, min, sec);
+  if (
+    Number.isNaN(d.getTime()) ||
+    d.getFullYear() !== year ||
+    d.getMonth() !== month - 1 ||
+    d.getDate() !== day ||
+    d.getHours() !== hour ||
+    d.getMinutes() !== min ||
+    d.getSeconds() !== sec
+  ) {
+    return null;
+  }
+  return d;
 }
 
 /** Python date.weekday(): Monday=0 … Sunday=6 (JS getDay is Sunday=0). */

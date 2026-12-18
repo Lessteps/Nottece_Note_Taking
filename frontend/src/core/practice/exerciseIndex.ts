@@ -312,7 +312,8 @@ function extractFrontmatterFast(text: string): Record<string, any> {
 function winLongPath(p: string): string {
   if (process.platform !== "win32" || p.startsWith("\\\\?\\")) return p;
   const resolved = path.resolve(p);
-  return resolved.length >= 248 ? `\\\\?\\${resolved}` : resolved;
+  if (resolved.length < 248) return resolved;
+  return resolved.startsWith("\\\\") ? `\\\\?\\UNC\\${resolved.slice(2)}` : `\\\\?\\${resolved}`;
 }
 
 async function _readAsync(filePath: string): Promise<{ entry: CacheEntry; mtimeMs: number; missed: boolean } | null> {

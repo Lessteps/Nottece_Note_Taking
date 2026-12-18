@@ -181,6 +181,10 @@ function createWindow() {
         }
         // Small tick so Chromium flushes LevelDB localStorage cleanly before relaunch
         await new Promise((r) => setTimeout(r, 60));
+        killAllChecks();
+        shutdownAllMediaServers();
+        browserManager.destroy();
+        fileWatcher?.stop();
         app.releaseSingleInstanceLock();
         app.relaunch();
         app.exit(0);

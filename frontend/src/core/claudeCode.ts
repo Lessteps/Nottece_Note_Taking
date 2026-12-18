@@ -224,14 +224,28 @@ export async function runClaudeCode(
       let settled = false;
       let timedOut = false;
       let aborted = false;
+      let killTimer: ReturnType<typeof setTimeout> | undefined;
       const finish = (fn: () => void): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        if (killTimer !== undefined) clearTimeout(killTimer);
         handlers.signal?.removeEventListener("abort", onAbort);
         fn();
       };
-      const kill = (): void => { try { child.kill(); } catch { /* ya terminó */ } };
+      const kill = (): void => {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          try { child.kill(); } catch { /* ya terminó */ }
+        }
+        if (killTimer === undefined) {
+          killTimer = setTimeout(() => {
+            try { child.kill("SIGKILL"); } catch { /* ya terminó */ }
+          }, 500);
+          killTimer.unref?.();
+        }
+      };
       const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
       const onAbort = (): void => { aborted = true; kill(); };
       handlers.signal?.addEventListener("abort", onAbort, { once: true });
@@ -265,7 +279,7 @@ export async function runClaudeCode(
         if (buffer.trim()) handleLine(buffer);
         if (aborted) return resolve(answer);
         if (timedOut) {
-          return reject(new AIError(`Claude Code tardó más de ${Math.round(timeoutMs / 1000)} s y se canceló.`));
+          return reject(new AIError(`Claude Code tardó más de ${Math.round(timeoutMs / 1000)} s y se canceló.`, { transient: true }));
         }
         const res = resultText as { text: string; isError: boolean } | null;
         if (res?.isError) return reject(new AIError(translateError(res.text || stderr)));

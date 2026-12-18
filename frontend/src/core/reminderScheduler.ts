@@ -3,7 +3,7 @@
  * Ported from notevault_app/core/reminder_scheduler.py.
  */
 
-import { formatDate, parseIsoDate } from "./dates";
+import { formatDate, parseIsoDate, parseIsoDatetime } from "./dates";
 
 export const STALE_AFTER_MS = 2 * 24 * 60 * 60 * 1000; // 2 days
 export const DEFAULT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
@@ -55,8 +55,11 @@ function parseDateTime(val: unknown): Date | null {
   if (!val) return null;
   if (val instanceof Date) return val;
   const s = String(val).trim();
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  return parseIsoDatetime(s);
 }
 
 function describeTask(task: TaskLike): [string, string] {

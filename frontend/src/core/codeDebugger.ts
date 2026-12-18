@@ -337,12 +337,18 @@ function collect(child: ChildProcessWithoutNullStreams, stdin: string, timeoutMs
     child.stdout.on("data", (d: Buffer) => { stdout = take(stdout, d); });
     child.stderr.on("data", (d: Buffer) => { stderr = take(stderr, d); });
     child.stdin.on("error", () => undefined);
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      try { child.kill("SIGTERM"); } catch { try { child.kill(); } catch {} }
+      killTimer = setTimeout(() => {
+        try { child.kill("SIGKILL"); } catch {}
+      }, 500);
+      killTimer.unref?.();
     }, timeoutMs);
     const done = (code: number | null): void => {
       clearTimeout(timer);
+      if (killTimer !== undefined) clearTimeout(killTimer);
       resolve({ stdout, stderr, code, timedOut, truncated, ms: Date.now() - started });
     };
     child.on("error", (e) => {
@@ -502,7 +508,12 @@ function connectCdp(url: string): Promise<Cdp> {
     let seq = 0;
     const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
     const handlers = new Map<string, Array<(p: any) => void>>();
-    ws.onopen = () =>
+    const connectTimer = setTimeout(() => {
+      try { ws.close(); } catch {}
+      reject(new Error("Tiempo de espera agotado al conectar con el depurador de Node."));
+    }, 10_000);
+    ws.onopen = () => {
+      clearTimeout(connectTimer);
       resolve({
         send: (method, params = {}) =>
           new Promise((res, rej) => {
@@ -515,13 +526,23 @@ function connectCdp(url: string): Promise<Cdp> {
           try { ws.close(); } catch { /* already closed */ }
         },
       });
-    ws.onerror = () => reject(new Error("No se pudo conectar con el depurador de Node."));
+    };
+    ws.onerror = () => {
+      clearTimeout(connectTimer);
+      reject(new Error("No se pudo conectar con el depurador de Node."));
+    };
     ws.onclose = () => {
+      clearTimeout(connectTimer);
       for (const p of pending.values()) p.reject(new Error("closed"));
       pending.clear();
     };
     ws.onmessage = (ev: { data: unknown }) => {
-      const msg = JSON.parse(String(ev.data)) as { id?: number; result?: unknown; error?: { message: string }; method?: string; params?: unknown };
+      let msg: { id?: number; result?: unknown; error?: { message: string }; method?: string; params?: unknown };
+      try {
+        msg = JSON.parse(String(ev.data)) as typeof msg;
+      } catch {
+        return;
+      }
       if (msg.id !== undefined) {
         const p = pending.get(msg.id);
         pending.delete(msg.id);
@@ -577,9 +598,19 @@ async function traceScript(file: string, dir: string, stdin: string, timeoutMs: 
     });
   });
   let timedOut = false;
+  let killTimer: ReturnType<typeof setTimeout> | undefined;
+  const forceKill = (): void => {
+    try { child.kill("SIGTERM"); } catch { try { child.kill(); } catch {} }
+    if (killTimer === undefined) {
+      killTimer = setTimeout(() => {
+        try { child.kill("SIGKILL"); } catch {}
+      }, 500);
+      killTimer.unref?.();
+    }
+  };
   const timer = setTimeout(() => {
     timedOut = true;
-    child.kill();
+    forceKill();
   }, timeoutMs);
 
   try {
@@ -660,10 +691,11 @@ async function traceScript(file: string, dir: string, stdin: string, timeoutMs: 
     }
   } catch (e) {
     stderr += `\n${(e as Error).message}`;
-    child.kill();
+    forceKill();
   }
-  clearTimeout(timer);
   const code = await exited;
+  clearTimeout(timer);
+  if (killTimer !== undefined) clearTimeout(killTimer);
   // The inspector announces itself on stderr; hide that line from the learner.
   const cleanErr = stderr.split("\n").filter((l) => !/^Debugger (listening|attached)|^For help, see|^Waiting for the debugger/.test(l.trim())).join("\n").trim();
   const sp: Spawned = { stdout, stderr: cleanErr.split(file).join(path.basename(file)), code, timedOut, truncated, ms: Date.now() - started };

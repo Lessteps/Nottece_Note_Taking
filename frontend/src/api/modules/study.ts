@@ -148,9 +148,13 @@ function getStudyArea(app: AppState, rel: string): StudyArea | null {
   if (!isDir && ext === ".md") {
     try {
       const fd = fs.openSync(absPath, "r");
+      let bytesRead = 0;
       const buf = Buffer.alloc(4096);
-      const bytesRead = fs.readSync(fd, buf, 0, 4096, 0);
-      fs.closeSync(fd);
+      try {
+        bytesRead = fs.readSync(fd, buf, 0, 4096, 0);
+      } finally {
+        fs.closeSync(fd);
+      }
       const text = buf.toString("utf-8", 0, bytesRead);
       const [parsed] = parseFrontmatter(text);
       if (parsed && typeof parsed === "object") {

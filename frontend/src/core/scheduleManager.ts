@@ -199,7 +199,7 @@ export class ScheduleManager {
       }
       this._routinesMtime = mtime;
     }
-    return [...this._routinesCache];
+    return this._routinesCache.map((r) => ({ ...r }));
   }
 
   private _saveRoutines(routinesList: Record<string, any>[]): void {
@@ -235,9 +235,9 @@ export class ScheduleManager {
     for (let i = 0; i < rList.length; i++) {
       const cur = rList[i];
       if (cur && cur.id === routineId) {
-        Object.assign(cur, fields);
-        rList[i] = sanitizeRoutine(cur);
-        target = rList[i]!;
+        const updated = sanitizeRoutine({ ...cur, ...fields });
+        rList[i] = updated;
+        target = updated;
         break;
       }
     }

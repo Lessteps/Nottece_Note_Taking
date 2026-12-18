@@ -9,7 +9,10 @@ export const OWN_WRITE_ECHO_MS = 3000;
 
 const recent = new Map<string, number>();
 
-const key = (p: string): string => path.resolve(p);
+const key = (p: string): string => {
+  const resolved = path.resolve(p);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+};
 
 /** Anota que la app acaba de escribir este archivo (que ya existía: editar una nota no cambia la estructura de la vault). */
 export function markOwnWrite(fullPath: string, now: number = Date.now()): void {

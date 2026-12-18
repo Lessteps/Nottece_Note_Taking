@@ -15,7 +15,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { formatIsoDate, formatIsoDatetime, parseIsoDate } from "../dates.js";
+import { addDays as addCalendarDays, formatIsoDate, formatIsoDatetime, parseIsoDate } from "../dates.js";
 import * as store from "../store.js";
 import { formatLayout, isSyncConflict, LAYOUT } from "../vaultFormat.js";
 import { DISCIPLINES, skillOf } from "./disciplineCatalog.js";
@@ -142,8 +142,7 @@ function _day(stamp: any): string {
 
 function addDays(dayStr: string, days: number): string {
   const d = parseIsoDate(dayStr) || new Date();
-  const next = new Date(d.getTime() + days * 86400000);
-  return formatIsoDate(next);
+  return formatIsoDate(addCalendarDays(d, days));
 }
 
 export interface SkillReplay {
