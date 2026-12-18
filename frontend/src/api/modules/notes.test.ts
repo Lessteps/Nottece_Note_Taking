@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { ApiError } from "../../core/errors.js";
 import { AppState } from "../appState.js";
-import { notesApi } from "./notes.js";
+import { buildEnglishSpeakCommand, notesApi } from "./notes.js";
 
 const PNG_1PX = Buffer.from(
   "89504e470d0a1a0a0000000d4948445200000001000000010806000000" +
@@ -260,5 +260,35 @@ describe("note saves are crash-safe", () => {
     expect(fs.readFileSync(p, "utf-8")).toContain("status: mastered");
     expect(fs.statSync(p).ino).not.toBe(before);
     expect(fs.readdirSync(vault).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+  });
+});
+
+describe("buildEnglishSpeakCommand", () => {
+  it("never interpolates ASCII or Unicode quotes or subexpressions into PowerShell -Command", () => {
+    const payload = "don't ‘stop’ ‚now‛ $(calc)";
+    const { args, envText } = buildEnglishSpeakCommand(payload);
+    const cmd = args.join(" ");
+    expect(cmd).toContain("$env:NV_SPEAK_TEXT");
+    expect(cmd).not.toContain("don't");
+    expect(cmd).not.toContain("stop");
+    expect(cmd).not.toContain("calc");
+    expect(envText).toBe(payload);
+  });
+
+  it.runIf(process.platform !== "win32")("read_attachment refuses symlinked images pointing outside the vault", () => {
+    const vault = fs.mkdtempSync(path.join(os.tmpdir(), "nv_notes_sym_"));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nv_notes_out_"));
+    try {
+      fs.writeFileSync(path.join(vault, "Note.md"), "# Note\n", "utf-8");
+      fs.mkdirSync(path.join(vault, "attachments"), { recursive: true });
+      const extImg = path.join(outside, "secret.png");
+      fs.writeFileSync(extImg, PNG_1PX);
+      fs.symlinkSync(extImg, path.join(vault, "attachments", "leak.png"));
+      const nApi = notesApi(new AppState(vault));
+      expect(() => nApi.read_attachment("Note.md", "leak.png")).toThrow(ApiError);
+    } finally {
+      fs.rmSync(vault, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

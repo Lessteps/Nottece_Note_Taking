@@ -163,4 +163,10 @@ describe("claude code: running", () => {
     await expect(streamChat(c, msgs)).rejects.toThrow(/Claude Code/);
     expect(await listModels(c)).toEqual(["sonnet", "opus", "haiku", "default"]);
   });
+
+  it("rejects arbitrary non-claude executables in resolveClaudeExecutable", async () => {
+    const { resolveClaudeExecutable } = await import("./claudeCode");
+    expect(() => resolveClaudeExecutable("/bin/bash", { exists: () => true })).toThrow(/claude/);
+    expect(() => resolveClaudeExecutable("C:\\Windows\\calc.exe", { exists: () => true, platform: "win32" })).toThrow(/claude/);
+  });
 });

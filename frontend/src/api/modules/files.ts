@@ -13,7 +13,7 @@ import {
 } from "../../core/moduleAttachments.js";
 import { ATTACHMENT_EXTS } from "../../core/vaultFormat.js";
 import type { AppState } from "../appState.js";
-import { oneLine } from "../common.js";
+import { isUnsafeOpenExt, oneLine } from "../common.js";
 
 export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 export const ATTACH_MODULES = ["proyectos", "finanzas"] as const;
@@ -57,9 +57,12 @@ function guessMime(filename: string): string {
 function openWithSystem(filePath: string): void {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const electron = require("electron") as { shell?: { openPath(p: string): Promise<string> } };
+    const electron = require("electron") as {
+      shell?: { openPath(p: string): Promise<string>; showItemInFolder(p: string): void };
+    };
     if (electron?.shell) {
-      void electron.shell.openPath(filePath);
+      if (isUnsafeOpenExt(filePath)) electron.shell.showItemInFolder(filePath);
+      else void electron.shell.openPath(filePath);
       return;
     }
   } catch {
@@ -114,8 +117,8 @@ export function filesApi(app: AppState) {
       if (!filePath) {
         throw new ApiError("El archivo todavía no está disponible.");
       }
-      const resolvedPath = path.resolve(filePath);
-      const resolvedRoot = path.resolve(app.root);
+      const resolvedPath = fs.realpathSync(path.resolve(filePath));
+      const resolvedRoot = fs.realpathSync(path.resolve(app.root));
       const rel = path.relative(resolvedRoot, resolvedPath);
       if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel) || rel === "") {
         throw new ApiError("El adjunto está fuera del vault.");
@@ -139,8 +142,8 @@ export function filesApi(app: AppState) {
       if (!filePath) {
         throw new ApiError("El archivo todavía no está disponible.");
       }
-      const resolvedPath = path.resolve(filePath);
-      const resolvedRoot = path.resolve(app.root);
+      const resolvedPath = fs.realpathSync(path.resolve(filePath));
+      const resolvedRoot = fs.realpathSync(path.resolve(app.root));
       const rel = path.relative(resolvedRoot, resolvedPath);
       if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel) || rel === "") {
         throw new ApiError("El adjunto está fuera del vault.");

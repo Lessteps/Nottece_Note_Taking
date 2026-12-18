@@ -30,6 +30,7 @@ import {
   setFrontmatterKeys,
   type AppState,
 } from "../appState.js";
+import { isUnsafeOpenExt } from "../common.js";
 
 /** One record per line; git separates the fields inside it with US (0x1f). */
 const SPLIT_LINE = "\n";
@@ -68,6 +69,18 @@ const _noteIndexCache = new Map<string, { limit: number; ts: number; items: { pa
 export function clearNoteIndexCache(root?: string): void {
   if (root) _noteIndexCache.delete(path.resolve(root));
   else _noteIndexCache.clear();
+}
+
+export function buildEnglishSpeakCommand(text: string): { args: string[]; envText: string } {
+  const envText = String(text || "")
+    .replace(/[\r\n\x00-\x1f]+/g, " ")
+    .slice(0, 2000);
+  const script =
+    "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoiceByHints('en'); $s.Speak($env:NV_SPEAK_TEXT)";
+  return {
+    args: ["-NoProfile", "-NonInteractive", "-Command", script],
+    envText,
+  };
 }
 
 export function notesApi(app: AppState) {
@@ -466,17 +479,15 @@ export function notesApi(app: AppState) {
 
     english_speak(text: string): { ok: boolean } {
       if (process.platform !== "win32") return { ok: false };
-      const safe = String(text || "")
-        .replace(/[\r\n\x00-\x1f]+/g, " ")
-        .slice(0, 2000)
-        .replace(/'/g, "''");
-      const script = `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoiceByHints('en'); $s.Speak('${safe}')`;
+      const { args, envText } = buildEnglishSpeakCommand(text);
       try {
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const { spawn } = require("node:child_process") as typeof import("node:child_process");
-        spawn("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+        spawn("powershell", args, {
           stdio: "ignore",
           detached: true,
+          windowsHide: true,
+          env: { ...process.env, NV_SPEAK_TEXT: envText },
         }).unref();
       } catch {
         return { ok: false };
@@ -507,9 +518,12 @@ export function notesApi(app: AppState) {
       try {
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
-          shell?: { openPath(p: string): Promise<string> };
+          shell?: { openPath(p: string): Promise<string>; showItemInFolder(p: string): void };
         };
-        if (electron?.shell) void electron.shell.openPath(p);
+        if (electron?.shell) {
+          if (isUnsafeOpenExt(p)) electron.shell.showItemInFolder(p);
+          else void electron.shell.openPath(p);
+        }
       } catch {
         // Ignore outside electron runtime
       }
@@ -600,7 +614,7 @@ export function notesApi(app: AppState) {
       const folder = path.join(path.dirname(note), "attachments");
       if (fs.existsSync(folder) && (fs.lstatSync(folder).isSymbolicLink() || !fs.lstatSync(folder).isDirectory())) throw new ApiError("La carpeta de adjuntos no es válida.");
       fs.mkdirSync(folder, { recursive: true });
-      if (!isInside(app.root, fs.realpathSync(folder))) throw new ApiError("La carpeta de adjuntos está fuera del vault.");
+      if (!isInside(fs.realpathSync(app.root), fs.realpathSync(folder))) throw new ApiError("La carpeta de adjuntos está fuera del vault.");
       const raw = path.basename(String(name || "Imagen")).replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|#\[\]\x00-\x1f]/g, "_").trim().slice(0, 100) || "Imagen";
       let file = "";
       for (let n = 0; n < 10000; n++) {
@@ -628,7 +642,7 @@ export function notesApi(app: AppState) {
         throw new ApiError(`No se encontró el adjunto: ${cleanName}`);
       }
       const abs = path.resolve(found);
-      if (!isInside(app.root, abs)) {
+      if (!isInside(fs.realpathSync(app.root), fs.realpathSync(abs))) {
         throw new ApiError("El adjunto está fuera del vault.");
       }
       const ext = path.extname(abs).toLowerCase();

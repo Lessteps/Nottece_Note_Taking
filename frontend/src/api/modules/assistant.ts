@@ -260,6 +260,11 @@ export function assistantApi(app: AppState) {
       }
       const f = fields as Record<string, unknown>;
       const cfg = aiCfg();
+      const prevProvider = cfg.provider;
+      const originOf = (u: string): string => {
+        try { return new URL(u).origin; } catch { return ""; }
+      };
+      const prevOrigin = originOf(cfg.base_url);
       const provider = (f.provider as string) ?? cfg.provider;
       if (!(provider in PROVIDER_BY_KEY)) throw new ApiError("Proveedor desconocido.");
       cfg.provider = provider;
@@ -273,10 +278,24 @@ export function assistantApi(app: AppState) {
       if ("model" in f) {
         cfg.model = oneLine(f.model, 200) || PROVIDER_BY_KEY[provider]!.default_model;
       }
-      if (f.clear_key) {
+      const nextOrigin = originOf(cfg.base_url);
+      const endpointChanged = cfg.provider !== prevProvider || (prevOrigin !== "" && nextOrigin !== prevOrigin);
+      if (f.clear_key || (endpointChanged && !f.api_key)) {
         cfg.api_key = "";
       } else if (f.api_key) {
         cfg.api_key = oneLine(f.api_key, 400);
+      }
+      if (cfg.api_key && cfg.base_url) {
+        try {
+          const parsed = new URL(cfg.base_url);
+          const host = parsed.hostname.toLowerCase();
+          const loopback = host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+          if (parsed.protocol === "http:" && !loopback) {
+            throw new ApiError("No se permite enviar una API key por http:// fuera de localhost. Usa https://.");
+          }
+        } catch (err) {
+          if (err instanceof ApiError) throw err;
+        }
       }
       if ("temperature" in f) {
         const t = Number(f.temperature);
@@ -288,7 +307,13 @@ export function assistantApi(app: AppState) {
         if (!Number.isFinite(n)) throw new ApiError("Máximo de tokens inválido.");
         cfg.max_tokens = Math.max(64, Math.min(32_000, Math.trunc(n)));
       }
-      if ("claude_path" in f) cfg.claude_path = oneLine(f.claude_path, 500);
+      if ("claude_path" in f) {
+        const cp = oneLine(f.claude_path, 500);
+        if (cp && !/^claude(\.(exe|cmd|bat))?$/i.test(path.basename(cp.replace(/\\/g, "/")))) {
+          throw new ApiError("Ruta de Claude Code inválida: debe apuntar al ejecutable claude.");
+        }
+        cfg.claude_path = cp;
+      }
       if ("claude_timeout_s" in f) {
         const n = Number(f.claude_timeout_s);
         if (Number.isFinite(n)) cfg.claude_timeout_s = Math.max(10, Math.min(1800, Math.trunc(n)));

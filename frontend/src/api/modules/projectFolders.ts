@@ -9,8 +9,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ApiError } from "../../core/errors.js";
+import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
-import { oneLine } from "../common.js";
+import { isUnsafeOpenExt, oneLine } from "../common.js";
 
 /** Folders that never show up in the tree. */
 const IGNORED = new Set([".git", "node_modules", ".notevault", "$RECYCLE.BIN", "System Volume Information"]);
@@ -69,6 +70,14 @@ function realOf(p: string): string {
 
 export function projectFoldersApi(app: AppState) {
   const pm = () => app.mgrs().projects;
+  const pickedProjectFolders = new Set<string>();
+  const normKey = (p: string) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const isFolderTrusted = (abs: string): boolean => {
+    if (app.window === null || app.window === undefined) return true;
+    if (insideRoot(realOf(app.root), realOf(abs))) return true;
+    if (pickedProjectFolders.has(normKey(abs))) return true;
+    return AppConfig.is_trusted_folder(abs);
+  };
 
   /** The project's linked folders, normalised (older records may lack the field). */
   function folders(pid: string): LinkedFolder[] {
@@ -122,6 +131,9 @@ export function projectFoldersApi(app: AppState) {
       throw new ApiError("La carpeta vinculada ya no existe o no es accesible.");
     }
     const abs = parts.length ? path.resolve(root, ...parts) : root;
+    if (!isFolderTrusted(root)) {
+      throw new ApiError("Esa carpeta no está autorizada en este equipo. Vuelve a vincularla desde el diálogo del sistema.");
+    }
     if (!allowRoot && samePath(abs, root)) {
       throw new ApiError("Falta indicar el archivo.");
     }
@@ -239,7 +251,10 @@ export function projectFoldersApi(app: AppState) {
         ? await electron.dialog.showOpenDialog(win, options)
         : await electron.dialog.showOpenDialog(options);
       if (res.canceled || !res.filePaths.length) return { path: null };
-      return { path: res.filePaths[0]! };
+      const chosen = path.resolve(res.filePaths[0]!);
+      pickedProjectFolders.add(normKey(chosen));
+      AppConfig.add_trusted_folder(chosen);
+      return { path: chosen };
     },
 
     projects_folders(pid: string): LinkedFolder[] {
@@ -251,6 +266,9 @@ export function projectFoldersApi(app: AppState) {
       const raw = String(folderPath || "").trim();
       if (!raw) throw new ApiError("Ruta vacía.");
       const abs = path.resolve(raw);
+      if (!isFolderTrusted(abs)) {
+        throw new ApiError("Elige la carpeta con el diálogo del sistema.");
+      }
       let stat: fs.Stats;
       try {
         stat = fs.statSync(abs);
@@ -282,6 +300,7 @@ export function projectFoldersApi(app: AppState) {
 
       const folder: LinkedFolder = { id: newId("f"), path: abs, name: path.basename(abs) || abs, target: false };
       const next = store(pid, [...list, folder]);
+      if (app.window !== null && app.window !== undefined) AppConfig.add_trusted_folder(abs);
       return { folder: next.find((f) => f.id === folder.id)!, folders: next, warning };
     },
 
@@ -433,7 +452,7 @@ export function projectFoldersApi(app: AppState) {
           shell?: { openPath(p: string): Promise<string>; showItemInFolder(p: string): void };
         };
         if (electron?.shell) {
-          if (mode === "reveal") electron.shell.showItemInFolder(abs);
+          if (mode === "reveal" || isUnsafeOpenExt(abs)) electron.shell.showItemInFolder(abs);
           else void electron.shell.openPath(abs);
         }
       } catch {

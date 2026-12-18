@@ -69,6 +69,10 @@ export function resolveClaudeExecutable(configured: string, deps: ClaudeCodeDeps
 
   const cfgPath = configured.trim().replace(/^"|"$/g, "");
   if (cfgPath) {
+    const base = path.basename(cfgPath.replace(/\\/g, "/"));
+    if (!/^claude(\.(exe|cmd|bat))?$/i.test(base)) {
+      throw new AIError(`Ruta de Claude Code inválida: debe apuntar al ejecutable claude: ${cfgPath}`);
+    }
     const hit = pick(cfgPath) ?? (win && !path.extname(cfgPath) ? pick(cfgPath + ".exe") ?? pick(cfgPath + ".cmd") : null);
     if (hit) return hit;
     throw new AIError(`La ruta de Claude Code configurada no existe o no es utilizable: ${cfgPath}\n${NOT_FOUND_MSG}`);

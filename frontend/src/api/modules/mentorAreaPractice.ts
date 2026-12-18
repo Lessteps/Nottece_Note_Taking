@@ -29,6 +29,7 @@ import { loadAllAttempts } from "../../core/practice/ledger.js";
 import { kataDatesOf, verifiedKataFilesOf } from "../../lib/areaPracticeDerive.js";
 import { areaFolderOf, areaKataDates, areaPracticeFor, isPracticeAreaId, kataForDay, practiceAreasOf } from "../../lib/areaPracticeSystem.js";
 import type { AppState } from "../appState.js";
+import { AppConfig } from "../appConfig.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -61,7 +62,16 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
   return {
     mentor_daily_repository_prepare(opts: unknown) {
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, unknown>;
-      return prepareDailyRepository(app.root, planOf(o), String(o.folder ?? ""));
+      const folder = String(o.folder ?? "");
+      if (app.window !== null && app.window !== undefined && folder.trim()) {
+        const abs = path.resolve(folder);
+        const rel = path.relative(path.resolve(app.root), abs);
+        const inVault = rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+        if (!inVault && !AppConfig.is_trusted_folder(abs)) {
+          throw new ApiError("Elige la carpeta del repositorio con el diálogo del sistema.");
+        }
+      }
+      return prepareDailyRepository(app.root, planOf(o), folder);
     },
     mentor_area_practice(opts: unknown) {
       return viewOf(planOf(opts));

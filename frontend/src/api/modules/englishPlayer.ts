@@ -30,6 +30,7 @@ import {
   type SentencePair,
 } from "../../core/english/subtitles.js";
 import { ApiError } from "../../core/errors.js";
+import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { MediaServer } from "../media.js";
 import { formatDate } from "../../core/dates.js";
@@ -150,6 +151,22 @@ export function englishPlayerApi(app: AppState) {
     };
   };
 
+  const pickedMediaFiles = new Set<string>();
+
+  const isSourcePathTrusted = (p: string): boolean => {
+    const abs = path.resolve(p);
+    let realTarget = abs;
+    let realRoot = path.resolve(app.root);
+    try { realTarget = fs.realpathSync(abs); } catch { /* may not exist yet */ }
+    try { realRoot = fs.realpathSync(app.root); } catch { /* fallback */ }
+    const rel = path.relative(realRoot, realTarget);
+    if (rel && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) return true;
+    if (app.window === null || app.window === undefined) return true;
+    const norm = process.platform === "win32" ? abs.toLowerCase() : abs;
+    if (pickedMediaFiles.has(norm) || AppConfig.is_trusted_file(abs)) return true;
+    return false;
+  };
+
   const dialog = (filters: { name: string; extensions: string[] }[]): string | null => {
     if (app.window === null) {
       throw new ApiError("Elegir archivos solo está disponible en la app de escritorio.");
@@ -160,7 +177,10 @@ export function englishPlayerApi(app: AppState) {
     };
     const chosen = electron.dialog.showOpenDialogSync({ properties: ["openFile"], filters });
     if (!chosen || !chosen.length) return null;
-    return chosen[0]!;
+    const file = path.resolve(chosen[0]!);
+    pickedMediaFiles.add(process.platform === "win32" ? file.toLowerCase() : file);
+    AppConfig.add_trusted_file(file);
+    return file;
   };
 
   /** The folder of the learner's library inside the English space (created on use). */
@@ -188,8 +208,12 @@ export function englishPlayerApi(app: AppState) {
     if (!s) throw new ApiError("Esa fuente ya no existe.");
     if (!s.media) throw new ApiError(`«${s.title}» solo tiene transcripción, no hay audio que reproducir.`);
     const media = absolutePath(app.root, s.media);
+    if (!isSourcePathTrusted(media)) throw new ApiError("El archivo de audio está fuera de la bóveda y no fue autorizado en este equipo.");
     if (!fs.existsSync(media)) throw new ApiError(`No encuentro el archivo de «${s.title}». Quizá lo moviste: vuelve a añadir la fuente.`);
     const transcript = s.transcript ? absolutePath(app.root, s.transcript) : "";
+    if (transcript && !isSourcePathTrusted(transcript)) {
+      throw new ApiError("La transcripción está fuera de la bóveda y no fue autorizada en este equipo.");
+    }
     const timed = transcript !== "" && isTimedFile(transcript) && fs.existsSync(transcript);
     // A plain-text transcript has no times: it is offered as text, not as subtitles.
     const plain = transcript && !timed && fs.existsSync(transcript) ? plainTextOfNote(fs.readFileSync(transcript, "utf-8")) : "";
@@ -408,8 +432,14 @@ export function englishPlayerApi(app: AppState) {
       if (!s) throw new ApiError("Esa fuente ya no existe.");
       if (!s.transcript) return { ok: false, reason: "no_subtitles", message: "Esta fuente todavía no tiene transcripción. Pega el texto o añade un .srt o .vtt y vuelve a intentarlo." };
       const transcriptAbs = absolutePath(app.root, s.transcript);
+      if (!isSourcePathTrusted(transcriptAbs)) {
+        throw new ApiError("La transcripción está fuera de la bóveda y no fue autorizada en este equipo.");
+      }
       if (!fs.existsSync(transcriptAbs)) return { ok: false, reason: "no_subtitles", message: "No encuentro el archivo de la transcripción." };
       const mediaAbs = s.media ? absolutePath(app.root, s.media) : "";
+      if (mediaAbs && !isSourcePathTrusted(mediaAbs)) {
+        throw new ApiError("El archivo de audio está fuera de la bóveda y no fue autorizado en este equipo.");
+      }
       const timed = isTimedFile(transcriptAbs);
       const withAudio = timed && Boolean(mediaAbs) && fs.existsSync(mediaAbs);
       let entry: Entry | null = null;

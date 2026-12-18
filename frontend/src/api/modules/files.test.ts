@@ -87,5 +87,19 @@ describe("files api", () => {
       const suggested = api.areas_create_suggested() as Record<string, any>[];
       expect(suggested.length).toBeGreaterThan(0);
     });
+
+    it.runIf(process.platform !== "win32")("attach_read refuses symlinked attachments pointing outside the vault", () => {
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nv_files_out_"));
+      try {
+        const extPng = path.join(outside, "secret.png");
+        fs.writeFileSync(extPng, Buffer.from(PNG_1PX_B64, "base64"));
+        const adjDir = path.join(dir, ".notevault", "finanzas", "adjuntos");
+        fs.mkdirSync(adjDir, { recursive: true });
+        fs.symlinkSync(extPng, path.join(adjDir, "leak.png"));
+        expect(() => api.attach_read("finanzas/adjuntos/leak.png")).toThrow(ApiError);
+      } finally {
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    });
   });
 });

@@ -35,7 +35,8 @@ export const DEFAULT_RENDERING: Rendering = {
 };
 
 try {
-  fs.mkdirSync(APP_DATA_DIR, { recursive: true });
+  fs.mkdirSync(APP_DATA_DIR, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") fs.chmodSync(APP_DATA_DIR, 0o700);
 } catch {
   /* best effort */
 }
@@ -50,6 +51,27 @@ function getSettingsPath(): string {
 }
 
 type Settings = Record<string, any>;
+
+function getSafeStorage(): {
+  isEncryptionAvailable(): boolean;
+  encryptString(plain: string): Buffer;
+  decryptString(buf: Buffer): string;
+} | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const electron = require("electron") as {
+      safeStorage?: {
+        isEncryptionAvailable(): boolean;
+        encryptString(plain: string): Buffer;
+        decryptString(buf: Buffer): string;
+      };
+    };
+    const ss = electron?.safeStorage;
+    return ss && ss.isEncryptionAvailable() ? ss : null;
+  } catch {
+    return null;
+  }
+}
 
 function read(): Settings {
   try {
@@ -85,6 +107,13 @@ function write(data: Settings): void {
       console.error(`Settings file could not be read; kept it as ${backup}`);
     }
     writeText(target, JSON.stringify(data, null, 2));
+    if (process.platform !== "win32") {
+      try {
+        fs.chmodSync(target, 0o600);
+      } catch {
+        /* best effort */
+      }
+    }
   } catch (e) {
     console.error(`Error saving settings: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -231,11 +260,35 @@ export const AppConfig = {
 
   // ── AI assistant ───────────────────────────────────────────────────────────
   get_ai_config(): Record<string, unknown> {
-    return read().ai ?? {};
+    const raw = { ...(read().ai ?? {}) } as Record<string, unknown>;
+    if (typeof raw.api_key_enc === "string" && raw.api_key_enc && !raw.api_key) {
+      const ss = getSafeStorage();
+      if (ss) {
+        try {
+          raw.api_key = ss.decryptString(Buffer.from(raw.api_key_enc, "base64"));
+        } catch {
+          raw.api_key = "";
+        }
+      }
+    }
+    delete raw.api_key_enc;
+    return raw;
   },
   set_ai_config(cfg: Record<string, unknown>): void {
     const s = read();
-    s.ai = cfg;
+    const next = { ...cfg };
+    const ss = getSafeStorage();
+    if (ss && typeof next.api_key === "string" && next.api_key) {
+      try {
+        next.api_key_enc = ss.encryptString(next.api_key).toString("base64");
+        delete next.api_key;
+      } catch {
+        /* fallback to plaintext when keyring fails */
+      }
+    } else {
+      delete next.api_key_enc;
+    }
+    s.ai = next;
     write(s);
   },
 
@@ -338,5 +391,48 @@ export const AppConfig = {
   },
   clear_hotkey(commandId: string): void {
     AppConfig.set_hotkey(commandId, "");
+  },
+
+  // ── Machine-local trusted paths (never stored inside syncable vaults) ─────
+  get_trusted_folders(): string[] {
+    const raw = read().trusted_folders;
+    return Array.isArray(raw) ? raw.map((p) => String(p)).filter(Boolean) : [];
+  },
+  add_trusted_folder(p: string): void {
+    const abs = path.resolve(String(p || ""));
+    if (!abs) return;
+    const s = read();
+    const cur = Array.isArray(s.trusted_folders) ? s.trusted_folders.map((x: unknown) => String(x)) : [];
+    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
+    if (!cur.some((x: string) => norm(x) === norm(abs))) {
+      s.trusted_folders = [...cur, abs];
+      write(s);
+    }
+  },
+  is_trusted_folder(p: string): boolean {
+    const abs = path.resolve(String(p || ""));
+    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
+    return AppConfig.get_trusted_folders().some((x) => norm(x) === norm(abs));
+  },
+
+  get_trusted_files(): string[] {
+    const raw = read().trusted_files;
+    return Array.isArray(raw) ? raw.map((p) => String(p)).filter(Boolean) : [];
+  },
+  add_trusted_file(p: string): void {
+    const abs = path.resolve(String(p || ""));
+    if (!abs) return;
+    const s = read();
+    const cur = Array.isArray(s.trusted_files) ? s.trusted_files.map((x: unknown) => String(x)) : [];
+    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
+    if (!cur.some((x: string) => norm(x) === norm(abs))) {
+      s.trusted_files = [...cur, abs];
+      write(s);
+    }
+  },
+  is_trusted_file(p: string): boolean {
+    const abs = path.resolve(String(p || ""));
+    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
+    return AppConfig.get_trusted_files().some((x) => norm(x) === norm(abs));
   },
 };

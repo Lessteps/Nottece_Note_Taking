@@ -141,4 +141,23 @@ describe("projectFoldersApi", () => {
     expect(again.moved).toEqual([]);
     expect(again.skipped).toEqual(["General.md"]);
   });
+
+  it("refuses unapproved host folders in desktop mode (both direct link and synced frontmatter)", () => {
+    const desktopState = new AppState(tmpDir);
+    desktopState.window = {};
+    const desktopApi = projectFoldersApi(desktopState);
+    const untrustedDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_untrusted_proj_"));
+    fs.writeFileSync(path.join(untrustedDir, "secret.txt"), "top secret", "utf-8");
+    try {
+      expect(() => desktopApi.projects_folder_link(p.id, untrustedDir)).toThrow(ApiError);
+
+      // Simulate a synced vault project markdown with pre-seeded extra.folders pointing outside vault
+      desktopState.mgrs().projects.update(p.id, {
+        extra: { folders: [{ id: "f_evil", path: untrustedDir, name: "Evil", target: true }] },
+      });
+      expect(() => desktopApi.projects_file_read(p.id, "f_evil", "secret.txt")).toThrow(ApiError);
+    } finally {
+      fs.rmSync(untrustedDir, { recursive: true, force: true });
+    }
+  });
 });

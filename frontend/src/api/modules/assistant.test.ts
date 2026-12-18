@@ -199,4 +199,33 @@ describe("assistant api", () => {
     await expect(streaming.ai_chat_stream("s3", [], "x", "../secreto.md")).rejects.toThrow(ApiError);
     expect(events).toEqual([]);
   });
+
+  it("clears api_key on base_url/provider change, rejects remote http with api_key, and validates claude_path", () => {
+    const events: Array<Record<string, unknown>> = [];
+    const api = withWindow(events);
+    const saved1 = api.ai_settings_save({
+      provider: "openai",
+      base_url: "https://api.openai.com/v1",
+      api_key: "sk-secret-1",
+    }) as { has_key: boolean };
+    expect(saved1.has_key).toBe(true);
+
+    // Changing base_url origin without supplying a new key clears the stored key
+    const saved2 = api.ai_settings_save({ base_url: "https://evil.example.com/v1" }) as { has_key: boolean };
+    expect(saved2.has_key).toBe(false);
+
+    // Remote plaintext http:// with an API key is rejected
+    expect(() =>
+      api.ai_settings_save({
+        provider: "openai",
+        base_url: "http://remote.example.com/v1",
+        api_key: "sk-secret-2",
+      }),
+    ).toThrow(ApiError);
+
+    // Non-claude executables are rejected
+    expect(() => api.ai_settings_save({ claude_path: "/bin/sh" })).toThrow(ApiError);
+    expect(() => api.ai_settings_save({ claude_path: "C:\\Windows\\System32\\cmd.exe" })).toThrow(ApiError);
+    expect(() => api.ai_settings_save({ claude_path: "/usr/local/bin/claude" })).not.toThrow();
+  });
 });

@@ -3,7 +3,7 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addSource } from "../../core/english/sources.js";
+import { addSource, removeSource } from "../../core/english/sources.js";
 import { ApiError } from "../../core/errors.js";
 import { AppState } from "../appState.js";
 import { englishPlayerApi } from "./englishPlayer.js";
@@ -270,5 +270,30 @@ describe("pasted transcripts and recordings", () => {
     expect(() => api.en_recording_remove("../../etc/passwd")).toThrow(ApiError); // never leaves the folder
     expect(api.en_recording_remove(renamed.id)).toEqual({ ok: true });
     expect(((await api.en_recording_list()) as { items: unknown[] }).items).toEqual([]);
+  });
+
+  it("blocks path traversal in removeSource and untrusted external transcript reads in en_source_open", async () => {
+    const outside = path.join(dir, "..", `nv_outside_${Date.now()}.json`);
+    fs.writeFileSync(outside, JSON.stringify({ secret: true }), "utf-8");
+    const secretTxt = path.join(dir, "..", `nv_secret_${Date.now()}.txt`);
+    fs.writeFileSync(secretTxt, "TOP_SECRET_LINE", "utf-8");
+    try {
+      expect(removeSource(dir, `../../../${path.basename(outside, ".json")}`)).toBe(false);
+      expect(fs.existsSync(outside)).toBe(true);
+
+      const desktopState = new AppState(dir);
+      desktopState.window = {};
+      const desktopApi = englishPlayerApi(desktopState);
+      const crafted = addSource(dir, {
+        kind: "podcast",
+        title: "Crafted",
+        media: path.join(dir, "Pelis", "film.mp4"),
+        transcript: secretTxt,
+      });
+      await expect(desktopApi.en_source_open(crafted.id)).rejects.toThrow(ApiError);
+    } finally {
+      fs.rmSync(outside, { force: true });
+      fs.rmSync(secretTxt, { force: true });
+    }
   });
 });

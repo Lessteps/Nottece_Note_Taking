@@ -2,7 +2,6 @@
 // (app_info, stats, set_theme, open_external, set_unsaved, close_window).
 
 import fs from "node:fs";
-import path from "node:path";
 import { ApiError } from "../../core/errors.js";
 import { AppConfig, type Rendering } from "../appConfig.js";
 import { API_VERSION, type AppState } from "../appState.js";
@@ -120,10 +119,19 @@ export function appApi(app: AppState) {
 
     /** `rel` is a vault-relative path ("" = the vault root). A folder is opened; a file is shown selected in its folder. */
     reveal_path(rel: string): Record<string, unknown> {
-      const root = path.resolve(app.root);
-      const abs = path.resolve(root, String(rel || "").replace(/^[\\/]+/, ""));
-      if (abs !== root && !abs.startsWith(root + path.sep)) throw new ApiError("Esa ruta está fuera de la bóveda.");
-      if (!fs.existsSync(abs)) throw new ApiError("Esa ruta no existe.");
+      const cleaned = String(rel || "").replace(/^[\\/]+/, "");
+      let abs: string;
+      try {
+        abs = app.resolve(cleaned, { allowRoot: true });
+      } catch (err) {
+        if (err instanceof ApiError && /dentro del vault/i.test(err.message)) {
+          throw new ApiError("Esa ruta está fuera de la bóveda.");
+        }
+        if (err instanceof ApiError && /^No existe:/i.test(err.message)) {
+          throw new ApiError("Esa ruta no existe.");
+        }
+        throw err;
+      }
       const isDir = fs.statSync(abs).isDirectory();
       revealInShell(abs, isDir);
       return { ok: true, folder: isDir };
