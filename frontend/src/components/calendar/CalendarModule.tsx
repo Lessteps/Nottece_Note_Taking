@@ -1,8 +1,11 @@
-import { CalendarDays, CalendarRange, ChevronDown, List, Plus, Settings2, Sun, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect } from "react";
+import { CalendarDays, CalendarRange, ChevronDown, List, Loader2, Plus, Settings2, Sparkles, Sun, ZoomIn, ZoomOut } from "lucide-react";
+import { useEffect, useState } from "react";
+import { api } from "../../lib/bridge";
 import { KIND_FILTERS, MONTHS_ES } from "../../lib/calendar";
+import { autoScheduleDailyGoals } from "../../lib/calendarAutoSchedule";
 import { addDays, parseIso, weekStart } from "../../lib/habits";
 import { todayIso } from "../../lib/tasks";
+import { useApp } from "../../store/app";
 import { useCalendar, type CalView } from "../../store/calendar";
 import { ModuleSidebar } from "../ModuleSidebar";
 import { openMenu } from "../ui";
@@ -46,6 +49,69 @@ export function CalendarModule() {
   const setZoom = useCalendar((s) => s.setZoom);
   const zoomIn = useCalendar((s) => s.zoomIn);
   const zoomOut = useCalendar((s) => s.zoomOut);
+  const days = useCalendar((s) => s.days);
+  const toast = useApp((s) => s.toast);
+  const [autoBusy, setAutoBusy] = useState(false);
+
+  const handleAutoPlanDailyGoals = async () => {
+    setAutoBusy(true);
+    const targetDate = view === "dia" ? day : todayIso();
+    try {
+      const [todayGoalsRes, gymRes] = await Promise.all([
+        api.goalsToday(targetDate),
+        api.skillGymEventsRead?.().catch(() => ({ events: [] })),
+      ]);
+      const todayRows = todayGoalsRes.rows ?? [];
+
+      // Auto-detect Skill Gym deterministic completion today
+      const gymPassedToday = (gymRes?.events ?? []).some(
+        (ev) =>
+          ev.at.slice(0, 10) === targetDate &&
+          ((ev.type === "attempt_recorded" && Boolean(ev.payload?.deterministicPassed)) ||
+            ev.type === "review_completed"),
+      );
+      let autoChecked = 0;
+      if (gymPassedToday) {
+        for (const row of todayRows) {
+          if (
+            !row.done &&
+            /skill gym|gimnasio de habilidades/i.test(row.item.name)
+          ) {
+            await api.goalSetDone(row.goal.id, row.item.id, targetDate, true);
+            row.done = true;
+            autoChecked += 1;
+          }
+        }
+      }
+
+      const blocks = autoScheduleDailyGoals({
+        date: targetDate,
+        dailyGoals: todayRows,
+        existingItems: days[targetDate] ?? [],
+      });
+
+      for (const b of blocks) {
+        await api.goalItemUpdate(b.goalId, b.itemId, {
+          due_time: b.start,
+          duration_min: b.duration_min,
+        });
+      }
+
+      await load();
+      if (blocks.length > 0 || autoChecked > 0) {
+        toast(
+          "info",
+          `✓ ${blocks.length} meta(s) diaria(s) asignada(s) en tu horario de biblioteca${autoChecked ? ` · ${autoChecked} autocompletada(s)` : ""}.`,
+        );
+      } else {
+        toast("info", "Todas tus metas diarias de hoy ya tienen horario o están completadas.");
+      }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "No se pudo auto-planificar las metas.");
+    } finally {
+      setAutoBusy(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -132,6 +198,17 @@ export function CalendarModule() {
           <button type="button" onClick={() => setDay(todayIso())}
             className="rounded-full border border-line-strong px-4 py-1.5 text-[13px] font-medium text-text hover:bg-hover">
             Hoy
+          </button>
+          <button
+            type="button"
+            data-testid="calendar-auto-plan-goals-btn"
+            disabled={autoBusy}
+            onClick={() => void handleAutoPlanDailyGoals()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/15 px-3.5 py-1.5 text-[12px] font-semibold text-accent-text hover:bg-accent/25 disabled:opacity-50"
+            title="Asigna automáticamente tus metas diarias pendientes (Mentor, Práctica, Skill Gym) en huecos libres de biblioteca"
+          >
+            {autoBusy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            Auto-planificar metas
           </button>
           <button type="button" aria-label="Anterior" onClick={() => step(-1)} className={navBtn}>‹</button>
           <button type="button" aria-label="Siguiente" onClick={() => step(1)} className={navBtn}>›</button>

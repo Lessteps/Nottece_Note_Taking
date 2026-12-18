@@ -53,16 +53,19 @@ describe("mentorGoalSync", () => {
     expect(areas[0]!.phases[1]!.topicFolders).toEqual(["Programacion/Frontend/React"]);
   });
 
-  it("builds a representative plan goal with areas as parent submetas and phases as child submetas", () => {
+  it("builds a representative plan goal with areas as parent submetas, phases as child submetas, and daily execution goals", () => {
     const draft = buildRepresentativePlanGoal(MOCK_PLAN);
     expect(draft.name).toBe("Ruta Full-Stack");
-    expect(draft.items).toHaveLength(2);
+    expect(draft.items).toHaveLength(3);
     expect(draft.items[0]!.name).toBe("Frontend");
     expect(draft.items[0]!.children).toHaveLength(2);
     expect(draft.items[0]!.children![0]!.topic_links).toHaveLength(2);
     // Single-phase area links directly on the area submeta
     expect(draft.items[1]!.name).toBe("Databases");
     expect(draft.items[1]!.topic_links).toEqual(["Programacion/DB/SQL"]);
+    // Daily execution group includes Mentor daily, Practice daily, and Skill Gym
+    expect(draft.items[2]!.children).toHaveLength(3);
+    expect(draft.items[2]!.children!.every((c) => c.repeat === "daily")).toBe(true);
   });
 
   it("builds independent goals per phase in per_phase mode", () => {

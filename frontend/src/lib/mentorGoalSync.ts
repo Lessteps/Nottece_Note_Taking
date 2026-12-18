@@ -114,11 +114,17 @@ export interface MentorLinkDraftGoal {
     category: string;
     topic_links: string[];
     notes: string;
+    repeat?: string;
+    due_time?: string;
+    duration_min?: number;
     children?: Array<{
       name: string;
       category: string;
       topic_links: string[];
       notes: string;
+      repeat?: string;
+      due_time?: string;
+      duration_min?: number;
     }>;
   }>;
 }
@@ -128,6 +134,9 @@ export interface MentorLinkDraftGoal {
  * - Each selected Area becomes a parent submeta.
  * - Each Phase inside the Area becomes a child submeta linked via `topic_links`
  *   so it auto-completes when 100% of Mentor requirements for that phase are met.
+ * - Also adds a "Metas diarias de ejecución" group (Mentor temas diarios, Práctica diaria,
+ *   and Skill Gym) with daily recurrence and default Library time blocks so they sync
+ *   directly into the Calendar.
  */
 export function buildRepresentativePlanGoal(
   plan: MentorPlan,
@@ -140,27 +149,64 @@ export function buildRepresentativePlanGoal(
       : allAreas;
 
   return {
-    name: plan.name?.trim() || "Plan de Aprendizaje (Mentor)",
-    description: `Meta representativa vinculada al plan de Mentor (${plan.id}). Las fases se sincronizan y autocompletan al cumplir el 100% de requisitos en Mentor.`,
+    name: plan.name?.trim() || "Plan Full-Stack Junior (Mentor)",
+    description: `Meta representativa vinculada al plan de Mentor (${plan.id}). Cada área y fase se sincroniza y autocompleta al cumplir el 100% de requisitos en Mentor.`,
     start: plan.start || null,
     end: plan.end || null,
     icon: "🎓",
     colour: "#7c5cff",
-    items: areas.map((area) => ({
-      name: area.areaName,
-      category: "Mentor",
-      topic_links: area.phases.length <= 1 ? area.allTopicFolders : [],
-      notes: area.objective ? `Objetivo del área: ${area.objective}` : `Área vinculada a Mentor (${area.areaName}).`,
-      children:
-        area.phases.length > 1
-          ? area.phases.map((ph) => ({
-              name: ph.phaseName,
-              category: area.areaName,
-              topic_links: ph.topicFolders,
-              notes: `Fase sincronizada con Mentor (${ph.topics.length} temas). Se autocompleta al dominar todos los temas y aprobar el examen de fase.`,
-            }))
-          : undefined,
-    })),
+    items: [
+      ...areas.map((area) => ({
+        name: area.areaName,
+        category: "Mentor",
+        topic_links: area.phases.length <= 1 ? area.allTopicFolders : [],
+        notes: area.objective ? `Objetivo del área: ${area.objective}` : `Área vinculada a Mentor (${area.areaName}).`,
+        children:
+          area.phases.length > 1
+            ? area.phases.map((ph) => ({
+                name: ph.phaseName,
+                category: area.areaName,
+                topic_links: ph.topicFolders,
+                notes: `Fase sincronizada con Mentor (${ph.topics.length} temas). Se autocompleta al dominar todos los temas y aprobar el examen de fase.`,
+              }))
+            : undefined,
+      })),
+      {
+        name: "Metas diarias de ejecución (Mentor · Práctica · Gimnasio)",
+        category: "Diarias",
+        topic_links: [],
+        notes: "Submetas recurrentes diarias vinculables al Calendario con detección automática de avance.",
+        children: [
+          {
+            name: "Temas diarios de Mentor (Áreas del plan)",
+            category: "Mentor",
+            topic_links: [],
+            repeat: "daily",
+            due_time: "08:00",
+            duration_min: 120,
+            notes: "[auto:mentor_daily] Se completa automáticamente al terminar los temas diarios de Mentor.",
+          },
+          {
+            name: "Práctica diaria / Mapa de Proyectos (SDD)",
+            category: "Práctica",
+            topic_links: [],
+            repeat: "daily",
+            due_time: "10:15",
+            duration_min: 90,
+            notes: "[auto:practice_daily] Se completa automáticamente al avanzar en el entregable diario del Mapa de Proyectos.",
+          },
+          {
+            name: "Gimnasio de Habilidades (Skill Gym)",
+            category: "Skill Gym",
+            topic_links: [],
+            repeat: "daily",
+            due_time: "13:30",
+            duration_min: 45,
+            notes: "[auto:skill_gym_daily] Se completa automáticamente al aprobar ≥ 1 reto determinista hoy en Skill Gym.",
+          },
+        ],
+      },
+    ],
   };
 }
 

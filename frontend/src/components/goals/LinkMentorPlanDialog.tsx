@@ -135,6 +135,9 @@ export function LinkMentorPlanDialog({
         category: item.category,
         topic_links: item.topic_links,
         notes: item.notes,
+        repeat: item.repeat,
+        due_time: item.due_time,
+        duration_min: item.duration_min,
       });
       if (item.children && item.children.length > 0) {
         for (const child of item.children) {
@@ -142,6 +145,9 @@ export function LinkMentorPlanDialog({
             category: child.category,
             topic_links: child.topic_links,
             notes: child.notes,
+            repeat: child.repeat,
+            due_time: child.due_time,
+            duration_min: child.duration_min,
           });
         }
       }
