@@ -36,12 +36,21 @@ const MODULE_OF: Record<string, [ModuleId, string]> = {
 export function isIntegratedBlock(occ: Occurrence): boolean {
   if (occ.kind === "integrated_block") return true;
   if (occ.id.startsWith("mentor:block:") || occ.id.startsWith("integrated:")) return true;
+  if (occ.id.startsWith("rt_area_") || occ.id === "rt_practica_sdd" || occ.id === "rt_skill_gym") return true;
   if (occ.links?.some((l) => l.type === "integrated_block" || l.type === "mentor_day")) return true;
   const title = (occ.title || "").toLowerCase();
-  if (title.includes("bloque integrado")) return true;
+  if (
+    title.includes("bloque integrado") ||
+    title.includes("· mentor") ||
+    title.includes("mapa de proyectos") ||
+    title.includes("skill gym") ||
+    title.includes("gimnasio de habilidades") ||
+    title.includes("práctica diaria")
+  )
+    return true;
   if (
     (occ.source === "mentor" || occ.kind === "mentor_study") &&
-    (title.includes("backend") || title.includes("frontend") || title.includes("estudio") || title.includes("desarrollo"))
+    (title.includes("backend") || title.includes("frontend") || title.includes("databases") || title.includes("estudio") || title.includes("desarrollo"))
   )
     return true;
   return false;

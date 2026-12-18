@@ -12,9 +12,13 @@ import {
   Circle,
   Clock,
   Code2,
+  Dumbbell,
   ExternalLink,
+  Flame,
   Layers,
+  Map as MapIcon,
   Search,
+  Target,
   Workflow,
   X,
 } from "lucide-react";
@@ -22,6 +26,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { buildSchedule, progressPlan } from "../../lib/planSchedule";
 import { dayByArea } from "../../lib/planTopicsByArea";
+import { computeUnifiedStreak, projectGymEvents } from "../../lib/skillGymV3";
 import type { MentorPlan, MentorPlannedTopic, MentorSubplan } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
@@ -67,6 +72,11 @@ export function IntegratedBlockModal() {
   const [search, setSearch] = useState("");
   const [viewScope, setViewScope] = useState<"day" | "all">("day");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [gymSummary, setGymSummary] = useState<{ streakDays: number; doneToday: boolean; xpToday: number }>({
+    streakDays: 0,
+    doneToday: false,
+    xpToday: 0,
+  });
 
   useEffect(() => {
     if (!occ) return;
@@ -77,6 +87,32 @@ export function IntegratedBlockModal() {
       try {
         const link = occ.links?.find((l) => l.type === "integrated_block" || l.type === "mentor_day");
         const planId = link?.planId || link?.id;
+
+        const [, gymRes] = await Promise.all([
+          Promise.resolve(),
+          api.skillGymEventsRead?.().catch(() => ({ events: [] })),
+        ]);
+        if (!cancel) {
+          const evs = gymRes?.events ?? [];
+          const projected = projectGymEvents(evs);
+          const todayKey = occ.date || new Date().toISOString().slice(0, 10);
+          const streak = computeUnifiedStreak({
+            gymActiveDates: projected.activeDates,
+            gymDailyXpByDate: projected.dailyXpByDate,
+            todayIso: todayKey,
+          });
+          const doneToday = evs.some(
+            (e) =>
+              e.at.slice(0, 10) === todayKey &&
+              ((e.type === "attempt_recorded" && Boolean(e.payload?.deterministicPassed)) ||
+                e.type === "review_completed"),
+          );
+          setGymSummary({
+            streakDays: streak.streakDays,
+            doneToday,
+            xpToday: projected.dailyXpByDate[todayKey] ?? 0,
+          });
+        }
 
         let active: MentorPlan | null = null;
         if (planId) {
@@ -97,11 +133,16 @@ export function IntegratedBlockModal() {
         setPlan(active);
 
         const subIdFromLink = link?.subplanId || "";
-        const initial = active?.subplans?.find((s) =>
-          subIdFromLink
-            ? s.id === subIdFromLink || s.areaId === subIdFromLink
-            : s.areaId === "backend" || s.id.includes("backend")
-        ) || active?.subplans?.[0];
+        const normTitle = (occ.title || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const initial =
+          active?.subplans?.find((s) =>
+            subIdFromLink ? s.id === subIdFromLink || s.areaId === subIdFromLink : false,
+          ) ||
+          active?.subplans?.find((s) => {
+            const a = (s.area || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            return a.length >= 4 && (normTitle.includes(a) || normTitle.includes(a.split(" ")[0]!));
+          }) ||
+          active?.subplans?.[0];
 
         if (initial) {
           setActiveSubplanId(initial.id);
@@ -401,6 +442,84 @@ export function IntegratedBlockModal() {
             })}
           </div>
         )}
+
+        {/* Resumen diario unificado: Avance de hoy · Racha · Práctica SDD · Skill Gym */}
+        <div
+          data-testid="integrated-block-daily-summary"
+          className="grid flex-none grid-cols-1 gap-2.5 border-b border-line bg-surface/50 px-6 py-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {/* 1. Avance de hoy en esta área */}
+          <div className="rounded-xl border border-line bg-card px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-faint">
+              <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider">
+                <Target size={12} className="text-accent-text" /> Avance de hoy
+              </span>
+              <span className="font-mono text-text">
+                {groupsWithTopics.reduce((acc, g) => acc + (g.topics ?? []).filter((i) => i.isToday && i.done).length, 0)}/{totalDayTopics}
+              </span>
+            </div>
+            <p className="mt-1 truncate text-[12px] font-medium text-text">
+              {totalDayTopics > 0 ? `${totalDayTopics} tema(s) programados hoy` : "Al día en esta área"}
+            </p>
+          </div>
+
+          {/* 2. Racha activa */}
+          <div className="rounded-xl border border-line bg-card px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-faint">
+              <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider">
+                <Flame size={12} className="text-amber-400" /> Racha activa
+              </span>
+              <span className="font-mono text-amber-300">{gymSummary.xpToday} XP hoy</span>
+            </div>
+            <p className="mt-1 text-[12px] font-semibold text-text">
+              Día {Math.max(1, gymSummary.streakDays)} de racha {gymSummary.streakDays === 0 ? "(inicia hoy)" : ""}
+            </p>
+          </div>
+
+          {/* 3. Práctica diaria / Mapa de Proyectos */}
+          <div className="flex flex-col justify-between rounded-xl border border-line bg-card px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-faint">
+              <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider">
+                <MapIcon size={12} className="text-emerald-400" /> Práctica SDD
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  setModule("mentor");
+                }}
+                className="text-[10.5px] font-semibold text-accent-text hover:underline"
+              >
+                Abrir →
+              </button>
+            </div>
+            <p className="mt-1 truncate text-[12px] text-dim">
+              Entregable de <strong className="text-text">{activeSubplan?.area || "Proyecto"}</strong>
+            </p>
+          </div>
+
+          {/* 4. Gimnasio de Habilidades (Skill Gym) */}
+          <div className="flex flex-col justify-between rounded-xl border border-line bg-card px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-faint">
+              <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider">
+                <Dumbbell size={12} className="text-rose-400" /> Gimnasio
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  setModule("mentor");
+                }}
+                className="text-[10.5px] font-semibold text-accent-text hover:underline"
+              >
+                Entrenar →
+              </button>
+            </div>
+            <p className={cn("mt-1 truncate text-[12px] font-medium", gymSummary.doneToday ? "text-emerald-300" : "text-amber-200")}>
+              {gymSummary.doneToday ? "✓ Reto determinista aprobado hoy" : "Pendiente: 1 reto determinista"}
+            </p>
+          </div>
+        </div>
 
         {/* Barra de control: Selección de temas de hoy vs temario completo y buscador */}
         <div className="flex flex-none flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-2.5 bg-card">
