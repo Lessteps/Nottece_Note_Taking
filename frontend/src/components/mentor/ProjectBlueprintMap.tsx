@@ -408,6 +408,92 @@ export function ProjectBlueprintMap({
   const [navHidden, setNavHidden] = useState<boolean>(false);
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [detailOpen, setDetailOpen] = useState<boolean>(false);
+
+  // Paso 0: Mandatory Project Root Folder per monthly plan (before docs & SDD)
+  const rootStorageKey = `nv.projectMap.rootFolder.${plan.id}`;
+  const [rootConfig, setRootConfig] = useState<{
+    rootPath: string;
+    projectId?: string;
+    scaffolded?: boolean;
+  } | null>(() => {
+    try {
+      const raw = localStorage.getItem(`nv.projectMap.rootFolder.${plan.id}`);
+      return raw ? (JSON.parse(raw) as { rootPath: string; projectId?: string; scaffolded?: boolean }) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [rootBusy, setRootBusy] = useState(false);
+
+  const saveRootConfig = useCallback(
+    (next: { rootPath: string; projectId?: string; scaffolded?: boolean } | null) => {
+      setRootConfig(next);
+      try {
+        if (next) localStorage.setItem(rootStorageKey, JSON.stringify(next));
+        else localStorage.removeItem(rootStorageKey);
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [rootStorageKey],
+  );
+
+  const handlePickProjectRoot = useCallback(async () => {
+    setRootBusy(true);
+    try {
+      const res = await api.pickFolder?.();
+      if (!res?.path) return;
+      saveRootConfig({ rootPath: res.path, projectId: rootConfig?.projectId, scaffolded: false });
+      toast("info", `Carpeta raíz seleccionada: ${res.path}`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "No se pudo abrir el selector de carpetas.");
+    } finally {
+      setRootBusy(false);
+    }
+  }, [rootConfig?.projectId, saveRootConfig, toast]);
+
+  const handleInitSddScaffold = useCallback(async () => {
+    if (!rootConfig?.rootPath) {
+      toast("error", "Primero elige la carpeta raíz del proyecto.");
+      return;
+    }
+    if (testingMode) {
+      saveRootConfig({ ...rootConfig, scaffolded: true });
+      toast("info", "Modo testing: estructura SDD (docs/, specs/, src/, README.md) simulada sin escribir en disco.");
+      return;
+    }
+    setRootBusy(true);
+    try {
+      let pid = rootConfig.projectId;
+      if (!pid) {
+        const created = await api.projectsCreate({
+          name: plan.name?.trim() || `Proyecto ${plan.id}`,
+          description: `Proyecto del mes vinculado al Mapa de Proyectos (${plan.id}) y flujo SDD.`,
+        });
+        pid = created.id;
+      }
+      const linked = await api.projectFolderLink(pid, rootConfig.rootPath);
+      const fid = linked.folder.id;
+      for (const dir of ["docs", "specs", "src"]) {
+        try {
+          await api.projectFileCreate(pid, fid, "", dir, true);
+        } catch {
+          // folder may already exist
+        }
+      }
+      try {
+        await api.projectFileCreate(pid, fid, "", "README.md", false);
+      } catch {
+        // README may already exist
+      }
+      saveRootConfig({ rootPath: rootConfig.rootPath, projectId: pid, scaffolded: true });
+      toast("info", "Estructura SDD inicializada (docs/, specs/, src/, README.md) y vinculada a Proyectos.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Error al inicializar la estructura SDD.");
+    } finally {
+      setRootBusy(false);
+    }
+  }, [plan.id, plan.name, rootConfig, saveRootConfig, testingMode, toast]);
   const [channel, setChannel] = useState<ExecutionChannel>("api");
   const [sessions, setSessions] = useState<Record<string, NodeTaskSession>>({});
   const [webPasteDraft, setWebPasteDraft] = useState("");
@@ -1677,6 +1763,74 @@ export function ProjectBlueprintMap({
                         <strong className="text-text">Entrenamiento previo:</strong> {selectedNode.skillGymHint}
                       </p>
                     </div>
+                  </div>
+
+                  {/* Paso 0: Carpeta raíz del proyecto (obligatorio antes de documentar / SDD) */}
+                  <div
+                    data-testid="project-root-folder-step"
+                    className={cn(
+                      "space-y-2 rounded-xl border p-3.5 text-[12px]",
+                      rootConfig?.rootPath
+                        ? "border-emerald-500/35 bg-emerald-500/10"
+                        : "border-amber-500/45 bg-amber-500/10",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-text">
+                        0. Carpeta raíz del proyecto (obligatorio para SDD)
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                          rootConfig?.rootPath ? "bg-emerald-500/20 text-emerald-200" : "bg-amber-500/25 text-amber-200",
+                        )}
+                      >
+                        {rootConfig?.scaffolded ? "SDD listo ✓" : rootConfig?.rootPath ? "Raíz lista" : "Pendiente"}
+                      </span>
+                    </div>
+
+                    {rootConfig?.rootPath ? (
+                      <div className="space-y-2">
+                        <p className="truncate font-mono text-[11px] text-emerald-100" title={rootConfig.rootPath}>
+                          {rootConfig.rootPath}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!rootConfig.scaffolded && (
+                            <button
+                              type="button"
+                              disabled={rootBusy}
+                              onClick={() => void handleInitSddScaffold()}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                            >
+                              Inicializar docs/ · specs/ · src/
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={rootBusy}
+                            onClick={() => void handlePickProjectRoot()}
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] text-dim hover:text-text"
+                          >
+                            Cambiar carpeta
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-[11.5px] leading-snug text-amber-100/90">
+                          Antes de crear la documentación (`docs/openapi.yaml`, `specs/`) y desarrollar con SDD, establece la carpeta raíz local de este proyecto del mes.
+                        </p>
+                        <button
+                          type="button"
+                          data-testid="project-pick-root-btn"
+                          disabled={rootBusy}
+                          onClick={() => void handlePickProjectRoot()}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-[11.5px] font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+                        >
+                          <FolderGit2 size={13} /> Elegir o crear carpeta raíz
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Paso 1: Checklist interactivo de entregables */}
