@@ -20,7 +20,7 @@ export interface ScheduledGoalBlock {
 
 const DEFAULT_STUDY_WINDOWS: Array<[number, number]> = [
   [8 * 60, 12 * 60],       // 08:00 - 12:00 Biblioteca Mañana
-  [13 * 60, 17 * 60 + 15], // 13:00 - 17:15 Biblioteca Tarde
+  [13 * 60, 18 * 60 + 45], // 13:00 - 18:45 Biblioteca Tarde (cierre 18:45)
 ];
 
 function toMinutes(hhmm: string): number {
