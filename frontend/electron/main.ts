@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, Menu } from "electron";
+import { app, BrowserWindow, globalShortcut, Menu, session } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { AppConfig } from "../src/api/appConfig";
 import { readGpuStatus } from "../src/api/gpuStatus";
 import { browserManager } from "./browserManager";
-import { getPreloadPath } from "./windowFactory";
+import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { installZoom } from "./zoom";
@@ -147,7 +147,7 @@ function createWindow() {
   const state = getAppState();
   if (state) state.window = win;
   browserManager.setWindow(win);
-  hardenWindow(win, DEV_URL);
+  hardenWindow(win, DEV_URL, appIndexFileUrl());
   watchWindowHealth(win);
   installZoom(win);
   // Ctrl+R (or Cmd+R): full app relaunch in built Electron (reloads both main.js backend and dist/ UI)
@@ -211,6 +211,9 @@ if (!gotInstanceLock) {
 
 app.whenReady().then(() => {
   if (!gotInstanceLock) return;
+  // Deny browser permissions (camera, mic, geolocation, notifications) by default on the app session.
+  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
   const state = initRegistry();

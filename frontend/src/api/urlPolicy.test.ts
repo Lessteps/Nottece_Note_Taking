@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isIpcAllowed } from "../../electron/urlPolicy";
+import { escapeHtml, isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isIpcAllowed, isPublicHttpUrl, isSafeHttpUrl } from "../../electron/urlPolicy";
 
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, "..", "..", rel), "utf-8");
 
@@ -18,7 +18,21 @@ describe("urlPolicy", () => {
     expect(isAppUrl("file:///app/dist/index.html", undefined)).toBe(true);
     expect(isAppUrl("https://evil.example", undefined)).toBe(false);
     expect(isAppUrl("http://localhost:5173/?note=a", "http://localhost:5173")).toBe(true);
+    expect(isAppUrl("http://localhost:5173.evil.com/", "http://localhost:5173")).toBe(false);
+    expect(isAppUrl("file:///app/dist/index.html?x=1", undefined, "file:///app/dist/index.html")).toBe(true);
+    expect(isAppUrl("file:///etc/passwd", undefined, "file:///app/dist/index.html")).toBe(false);
     expect(isAppUrl("file:///etc/passwd", "http://localhost:5173")).toBe(false);
+  });
+
+  it("escapes HTML and validates safe/public HTTP URLs", () => {
+    expect(escapeHtml(`<script>"a"&'b'</script>`)).toBe("&lt;script&gt;&quot;a&quot;&amp;&#39;b&#39;&lt;/script&gt;");
+    expect(isSafeHttpUrl("https://example.com/a")).toBe(true);
+    expect(isSafeHttpUrl("javascript:alert(1)")).toBe(false);
+    expect(isSafeHttpUrl("FILE:///etc/passwd")).toBe(false);
+    expect(isPublicHttpUrl("https://example.com/favicon.ico")).toBe(true);
+    for (const priv of ["http://localhost/x", "http://127.0.0.1:8080/x", "http://169.254.169.254/latest", "http://192.168.1.1/", "http://10.0.0.1/"]) {
+      expect(isPublicHttpUrl(priv), priv).toBe(false);
+    }
   });
 
   it("restricts the webview source to web origins or a blank page", () => {

@@ -107,6 +107,9 @@ export async function startCapture(requester: WebContents, folderRel: string): P
   const windows = await listWindows();
 
   const dir = fs.mkdtempSync(path.join(app.getPath("temp"), "nv-capture-"));
+  if (process.platform !== "win32") {
+    try { fs.chmodSync(dir, 0o700); } catch { /* best effort */ }
+  }
   fs.writeFileSync(path.join(dir, "shot.png"), screenPng);
   const data = JSON.stringify({ windows }).replace(/</g, "\\u003c");
   fs.writeFileSync(path.join(dir, "overlay.html"), OVERLAY_HTML.replace("__DATA__", () => data));
@@ -128,9 +131,16 @@ export async function startCapture(requester: WebContents, folderRel: string): P
     webPreferences: { preload: getPreloadPath(), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   overlay.setAlwaysOnTop(true, "screen-saver");
+  overlay.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  overlay.webContents.on("will-navigate", (e) => e.preventDefault());
   session = { overlay, dir, screenPng, folderRel, requester };
   overlay.on("closed", () => {
     if (session?.overlay === overlay) session = null;
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* best effort */
+    }
   });
   overlay.once("ready-to-show", () => {
     overlay.show();
@@ -179,7 +189,7 @@ export async function commitCapture(choice: CaptureCommit): Promise<{ rel: strin
 }
 
 const OVERLAY_HTML = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Captura</title>
+<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Captura</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Segoe UI,system-ui,sans-serif;user-select:none}
   canvas{position:fixed;inset:0;width:100vw;height:100vh;cursor:crosshair}
