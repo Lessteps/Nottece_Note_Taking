@@ -257,7 +257,7 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
     {practice.loading && <p role="status">Cargando prácticas…</p>}
     {practice.error && <p role="alert" className="text-danger">{practice.error} <button type="button" onClick={practice.reload} className="underline">Reintentar</button></p>}
     {!practice.loading && !practice.error && !areas.length && <p>No hay prácticas por área disponibles para este plan.</p>}
-    {!!areas.length && <><div className="flex flex-wrap gap-2" role="group" aria-label="Vista de prácticas diarias">{(plan.subplans?.length ?? 0) > 0 && <button type="button" aria-pressed={view === "blueprint"} onClick={() => setView("blueprint")} className="rounded-lg border border-accent/50 bg-accent/15 px-3 py-2 text-sm font-medium text-accent-text hover:bg-accent/25">Mapa de Proyectos (Blueprint 2D)</button>}<button type="button" aria-pressed={view !== "interactiva" && view !== "blueprint"} onClick={() => setView("informativa")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista informativa</button><button type="button" aria-pressed={view === "interactiva"} onClick={() => setView("interactiva")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista interactiva</button></div>
+    {!!areas.length && <><div className="flex flex-wrap gap-2" role="group" aria-label="Vista de prácticas diarias">{(plan.subplans?.length ?? 0) > 0 && <button type="button" aria-pressed={view === "blueprint"} onClick={() => setView("blueprint")} className="rounded-lg border border-line px-3 py-2 text-sm font-medium aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-text hover:bg-hover">Mapa de Proyectos (Canvas)</button>}<button type="button" aria-pressed={view !== "blueprint"} onClick={() => setView("informativa")} className="rounded-lg border border-line px-3 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">Vista informativa</button></div>
       <nav className="flex flex-wrap gap-2" aria-label="Áreas de práctica">{areas.map((a) => <button key={a.areaId} type="button" aria-pressed={area?.areaId === a.areaId} onClick={() => { setSelected(a.areaId); setKataPage(0); }} className="rounded-xl border border-line px-4 py-2 text-sm aria-pressed:border-accent aria-pressed:bg-accent-soft">{a.label}</button>)}</nav>
       {area && <><AreaPracticeBlock planId={plan.id} area={area} mark={practice.mark} showDates={false} />
       <section className="rounded-2xl border border-line bg-card p-4" aria-label={`Proyectos de ${area.label}`} data-testid="daily-informative-projects">
@@ -266,6 +266,16 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
             <h2 className="font-semibold">Proyectos y aportaciones de {area.label}</h2>
             <p className="text-sm text-dim">Consulta los proyectos y las piezas de esta área.</p>
           </div>
+          {(plan.subplans?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              data-testid="daily-projects-open-canvas-btn"
+              onClick={() => setView("blueprint")}
+              className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+            >
+              Ver en Canvas (Mapa) →
+            </button>
+          )}
           <button type="button" onClick={onProjects} className="rounded-lg border border-line px-3 py-2 text-sm">Abrir proyectos</button>
           {plan.end && (
             <button type="button" onClick={() => void handleAddMonth()} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-dim hover:text-text hover:bg-hover">
