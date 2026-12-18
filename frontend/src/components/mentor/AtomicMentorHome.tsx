@@ -33,11 +33,11 @@ import {
 } from "../../lib/atomicPrompt";
 import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
-import { Modal, PrimaryButton, GhostButton } from "../common/forms";
 import { cn } from "../ui";
 import { AtomicLessonView } from "../practice/AtomicLessonView";
 import { AddAtomicTopicDialog, type AddAtomicTab } from "./AddAtomicTopicDialog";
 import { AtomicPhaseExamModal, type AtomicPhaseExamTarget } from "./AtomicPhaseExamModal";
+import { AtomicWebPasteModal } from "./AtomicWebPasteModal";
 
 type TopicFilter = "all" | "mastered" | "in_progress" | "ungenerated" | "locked";
 
@@ -401,7 +401,12 @@ export function AtomicMentorHome({
   const [engine, setEngine] = useState<AtomicAutoEngineStatus>({ ready: false, reason: "", label: "" });
   const [autoJob, setAutoJob] = useState<AtomicAutoJob | null>(null);
   const lastCreatedCountRef = useRef(0);
-  const [promptModal, setPromptModal] = useState<{ open: boolean; title: string; prompt: string }>({
+  const [promptModal, setPromptModal] = useState<{
+    open: boolean;
+    title: string;
+    prompt: string;
+    target?: AtomicTopicPromptTarget;
+  }>({
     open: false,
     title: "",
     prompt: "",
@@ -607,6 +612,7 @@ export function AtomicMentorHome({
             ? `Generate Atomic Topic: ${targets[0]!.title}`
             : `Generate ${targets.length} Selected Atomic Topics`,
         prompt,
+        target: targets.length === 1 ? targets[0] : undefined,
       });
       return;
     }
@@ -667,17 +673,13 @@ export function AtomicMentorHome({
       open: true,
       title: `Generate ${selectedTargets.length} Selected Atomic Topic${selectedTargets.length === 1 ? "" : "s"}`,
       prompt,
+      target: selectedTargets.length === 1 ? selectedTargets[0] : undefined,
     });
   };
 
   const cancelAutoJob = async () => {
     if (!autoJob || autoJob.done) return;
     await api.atomicAutoCancel(autoJob.id);
-  };
-
-  const copyPromptNow = async () => {
-    await copyText(promptModal.prompt);
-    toast("info", "Atomic generation prompt copied to clipboard.");
   };
 
   const isAutoGenerating = Boolean(autoJob && !autoJob.done);
@@ -2551,33 +2553,17 @@ export function AtomicMentorHome({
         );
       })()}
 
-      {/* Atomic Generation Prompt Modal (Fallback when in-app AI is not configured or manual prompt requested) */}
+      {/* Atomic Generation Modal: Web Chat (Copy/Paste Theory + N Exercises) & Coding Agent */}
       {promptModal.open && (
-        <Modal title={promptModal.title} onClose={() => setPromptModal((m) => ({ ...m, open: false }))} width={720}>
-          <div className="flex flex-col gap-3">
-            {!engine.ready && engine.reason && (
-              <div className="rounded-xl border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-[12.5px] text-text">
-                {engine.reason}
-              </div>
-            )}
-            <p className="text-[12.5px] text-dim">
-              Copy and paste this prompt into an AI coding agent with vault access, or configure an AI provider in Settings for one-click in-app generation. It follows <code className="font-mono text-text">atomic_skill.md</code> and <code className="font-mono text-text">atomic_practice_skill.md</code> and writes strictly inside <code className="font-mono text-text">{space}/_atomic/</code>.
-            </p>
-            <textarea
-              readOnly
-              value={promptModal.prompt}
-              rows={16}
-              data-testid="atomic-prompt-textarea"
-              className="w-full rounded-xl border border-line bg-panel p-3.5 font-mono text-[12px] text-text focus:outline-none"
-            />
-            <div className="flex justify-end gap-2 border-t border-line pt-3">
-              <GhostButton onClick={() => setPromptModal((m) => ({ ...m, open: false }))}>Close</GhostButton>
-              <PrimaryButton onClick={() => void copyPromptNow()}>
-                Copy Prompt
-              </PrimaryButton>
-            </div>
-          </div>
-        </Modal>
+        <AtomicWebPasteModal
+          title={promptModal.title}
+          space={space}
+          agentPrompt={promptModal.prompt}
+          target={promptModal.target}
+          engineReason={!engine.ready ? engine.reason : undefined}
+          onClose={() => setPromptModal((m) => ({ ...m, open: false }))}
+          onSaved={reload}
+        />
       )}
 
       {phaseExamTarget && (
