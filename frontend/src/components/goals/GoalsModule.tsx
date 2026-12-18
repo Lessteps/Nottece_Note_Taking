@@ -65,8 +65,42 @@ export function GoalsModule() {
   const toast = useApp((s) => s.toast);
 
   useEffect(() => {
-    void loadAll();
-    if (useGoals.getState().openId) void useGoals.getState().reload();
+    const syncAndLoad = async () => {
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const [todayRes, gymRes] = await Promise.all([
+          api.goalsToday(today).catch(() => ({ date: today, rows: [] })),
+          api.skillGymEventsRead?.().catch(() => ({ events: [] })),
+        ]);
+        const gymPassedToday = (gymRes?.events ?? []).some(
+          (ev) =>
+            ev.at.slice(0, 10) === today &&
+            ((ev.type === "attempt_recorded" && Boolean(ev.payload?.deterministicPassed)) ||
+              ev.type === "review_completed"),
+        );
+        if (gymPassedToday) {
+          for (const row of todayRes.rows ?? []) {
+            if (!row.done && /skill gym|gimnasio de habilidades/i.test(row.item.name)) {
+              await api.goalSetDone(row.goal.id, row.item.id, today, true).catch(() => {});
+            }
+          }
+        }
+      } catch {
+        // ignore auto-sync errors
+      }
+      await loadAll();
+      if (useGoals.getState().openId) await useGoals.getState().reload();
+    };
+    void syncAndLoad();
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void syncAndLoad();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
   }, [loadAll]);
 
   const board = view === "tablero" && !openId;

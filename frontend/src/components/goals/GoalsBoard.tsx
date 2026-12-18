@@ -3,10 +3,10 @@
 // next actionable step visible from the board, and 1-click Mentor Plan linking.
 
 import { ArrowRight, GraduationCap, LayoutGrid, List, Plus, Search, Target } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { shortDate, todayIso } from "../../lib/tasks";
-import type { GoalCard } from "../../lib/types";
+import type { GoalCard, GoalTreeNode } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { pct, useGoals } from "../../store/goals";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
@@ -45,6 +45,25 @@ export function GoalsBoard() {
   const [layout, setLayout] = useState<"board" | "list">("board");
   const [query, setQuery] = useState("");
   const [linkOpen, setLinkOpen] = useState(false);
+  const [topSubmetasByGoal, setTopSubmetasByGoal] = useState<Record<string, GoalTreeNode[]>>({});
+
+  useEffect(() => {
+    let alive = true;
+    void api
+      .goalsTree()
+      .then((trees) => {
+        if (!alive) return;
+        const map: Record<string, GoalTreeNode[]> = {};
+        for (const t of trees ?? []) {
+          map[t.goal.id] = t.items ?? [];
+        }
+        setTopSubmetasByGoal(map);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [cards]);
 
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -236,6 +255,34 @@ export function GoalsBoard() {
                       />
                     </div>
                   </div>
+
+                  {/* Per-area / top submeta progress preview directly from the overview board */}
+                  {(topSubmetasByGoal[g.id]?.length ?? 0) > 0 && (
+                    <div className="space-y-1.5 rounded-lg border border-line/60 bg-panel/60 p-2.5">
+                      {topSubmetasByGoal[g.id]!.slice(0, 5).map((sub) => {
+                        const subPct = Math.round((sub.progress || 0) * 100);
+                        return (
+                          <div key={sub.id} className="space-y-0.5">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="truncate text-dim">{sub.name}</span>
+                              <span className="shrink-0 font-mono text-[10.5px] text-text">{subPct}%</span>
+                            </div>
+                            <div className="h-1 w-full overflow-hidden rounded-full bg-bg">
+                              <div
+                                className="h-full rounded-full bg-accent/80 transition-all"
+                                style={{ width: `${subPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {(topSubmetasByGoal[g.id]?.length ?? 0) > 5 && (
+                        <div className="text-[10.5px] text-faint">
+                          +{topSubmetasByGoal[g.id]!.length - 5} áreas/submetas más…
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Footer: Next actionable step + arrow */}
                   <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2.5 text-[11.5px] text-dim">

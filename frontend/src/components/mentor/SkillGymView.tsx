@@ -66,9 +66,14 @@ import {
   SQL_VERTICAL_SLICE_BANK,
 } from "../../lib/sqlGymBank";
 import { ALL_AREAS_STARTER_BANK } from "../../lib/allAreasGymBank";
-import { runPatternExerciseDeterministic } from "../../lib/allAreasGymRunner";
+import {
+  buildV3NonSqlGeneratePrompt,
+  parseCustomNonSqlExerciseJson,
+  runPatternContentGate,
+  runPatternExerciseDeterministic,
+} from "../../lib/allAreasGymRunner";
 import { LOGIC_R0_BANK } from "../../lib/logicGymBank";
-import { runLogicExerciseDeterministic } from "../../lib/logicGymRunner";
+import { runLogicContentGate, runLogicExerciseDeterministic } from "../../lib/logicGymRunner";
 import {
   buildV3SqlGeneratePrompt,
   parseCustomSqlExerciseJson,
@@ -441,21 +446,42 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     return skillOptions[0];
   }, [skillId, skillOptions]);
 
-  const handleCopyGenPrompt = async (channel: "agent" | "web") => {
-    if (!targetGenSkill) return;
+  const buildPromptForActiveCategory = (channel: "agent" | "web" | "api") => {
+    if (!targetGenSkill) return "";
     const m = projected.masteryBySkill[targetGenSkill.id] ?? defaultSkillMastery(targetGenSkill.id);
-    const promptText = buildV3SqlGeneratePrompt({
+    const existingTitles = allBankExercises
+      .filter((e) => e.skillIds.includes(targetGenSkill.id))
+      .map((e) => e.title);
+    if (categoryId === "databases") {
+      return buildV3SqlGeneratePrompt({
+        skillId: targetGenSkill.id,
+        skillName: targetGenSkill.label,
+        subcategoryId: targetGenSkill.subcategoryId,
+        rank: m.rank,
+        sublevel: m.sublevel,
+        existingTitles,
+        channel,
+      });
+    }
+    return buildV3NonSqlGeneratePrompt({
+      categoryId,
       skillId: targetGenSkill.id,
       skillName: targetGenSkill.label,
       subcategoryId: targetGenSkill.subcategoryId,
+      engine: engineId,
       rank: m.rank,
       sublevel: m.sublevel,
-      existingTitles: allBankExercises.filter((e) => e.skillIds.includes(targetGenSkill.id)).map((e) => e.title),
+      existingTitles,
       channel,
     });
+  };
+
+  const handleCopyGenPrompt = async (channel: "agent" | "web") => {
+    if (!targetGenSkill) return;
+    const promptText = buildPromptForActiveCategory(channel);
     try {
       await navigator.clipboard.writeText(promptText);
-      toast("info", `Prompt (${channel === "agent" ? "Agente" : "Chat Web"}) copiado. Pega el JSON abajo para validarlo en PGlite.`);
+      toast("info", `Prompt (${channel === "agent" ? "Agente" : "Chat Web"}) copiado para ${targetGenSkill.label}. Pega el JSON abajo para validarlo.`);
     } catch {
       setGenStatus({ ok: false, text: "No se pudo copiar al portapapeles." });
     }
@@ -467,22 +493,38 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     setGenStatus(null);
     try {
       const m = projected.masteryBySkill[targetGenSkill.id] ?? defaultSkillMastery(targetGenSkill.id);
-      const parsed = parseCustomSqlExerciseJson({
-        raw: rawJson,
-        skillId: targetGenSkill.id,
-        subcategoryId: targetGenSkill.subcategoryId,
-        rank: m.rank,
-        sublevel: m.sublevel,
-      });
+      const parsed =
+        categoryId === "databases"
+          ? parseCustomSqlExerciseJson({
+              raw: rawJson,
+              skillId: targetGenSkill.id,
+              subcategoryId: targetGenSkill.subcategoryId,
+              rank: m.rank,
+              sublevel: m.sublevel,
+            })
+          : parseCustomNonSqlExerciseJson({
+              raw: rawJson,
+              categoryId,
+              skillId: targetGenSkill.id,
+              subcategoryId: targetGenSkill.subcategoryId,
+              engine: engineId,
+              rank: m.rank,
+              sublevel: m.sublevel,
+            });
       if (!parsed.exercise) {
         setGenStatus({ ok: false, text: parsed.error ?? "JSON inválido." });
         return;
       }
-      const gate = await runSqlContentGate(parsed.exercise);
+      const gate =
+        categoryId === "databases"
+          ? await runSqlContentGate(parsed.exercise)
+          : categoryId === "logic"
+            ? await runLogicContentGate(parsed.exercise)
+            : await runPatternContentGate(parsed.exercise);
       if (!gate.passed) {
         setGenStatus({
           ok: false,
-          text: `Rechazado por Compuerta PGlite: ${gate.errorLog ?? "falló referencia, buggyVariant o anti-hardcoding."}`,
+          text: `Rechazado por Compuerta determinista: ${gate.errorLog ?? "falló referencia, buggyVariant o anti-hardcoding."}`,
         });
         return;
       }
@@ -490,8 +532,8 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
       setCustomExercises((prev) => [approved, ...prev]);
       void api.skillGymCustomBankAdd?.(approved)?.catch(() => {});
       setGenJson("");
-      setGenStatus({ ok: true, text: `✓ Aprobado por Compuerta PGlite (${gate.datasetsChecked} datasets) y añadido al banco.` });
-      toast("info", `Reto "${approved.title}" aprobado en PGlite.`);
+      setGenStatus({ ok: true, text: `✓ Aprobado por Compuerta (${gate.datasetsChecked} datasets) y añadido al banco.` });
+      toast("info", `Reto "${approved.title}" aprobado.`);
       openExercise(approved, false);
     } finally {
       setGenBusy(false);
@@ -503,16 +545,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
     setGenBusy(true);
     setGenStatus(null);
     try {
-      const m = projected.masteryBySkill[targetGenSkill.id] ?? defaultSkillMastery(targetGenSkill.id);
-      const promptText = buildV3SqlGeneratePrompt({
-        skillId: targetGenSkill.id,
-        skillName: targetGenSkill.label,
-        subcategoryId: targetGenSkill.subcategoryId,
-        rank: m.rank,
-        sublevel: m.sublevel,
-        existingTitles: allBankExercises.filter((e) => e.skillIds.includes(targetGenSkill.id)).map((e) => e.title),
-        channel: "api",
-      });
+      const promptText = buildPromptForActiveCategory("api");
       const res = await api.skillGymGenerate?.(promptText);
       const raw = res?.raw ?? "";
       if (!raw) {

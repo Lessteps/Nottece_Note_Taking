@@ -1,12 +1,12 @@
 // The event / task editor that every calendar view opens.
 
-import { Clock, MapPin, Palette, Repeat, Text, Trash2, X, Bell, BookOpen } from "lucide-react";
+import { Clock, MapPin, Palette, Repeat, Target, Text, Trash2, X, Bell, BookOpen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { fmtDuration, GCAL_COLOURS, MONTHS_ES, REMINDERS, toHm, toMin, WEEKDAYS_ES } from "../../lib/calendar";
 import { parseIso } from "../../lib/habits";
 import { formatRepeat, parseRepeat, WEEKDAYS } from "../../lib/tasks";
-import type { CalPayload } from "../../lib/types";
+import type { CalPayload, GoalsTodayRow } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
 import { cn, confirmAction, IconButton } from "../ui";
@@ -61,6 +61,8 @@ export function EventEditor() {
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dailyGoals, setDailyGoals] = useState<GoalsTodayRow[]>([]);
+  const [linkedGoalKey, setLinkedGoalKey] = useState(""); // `${goalId}::${itemId}`
 
   useEffect(() => {
     if (!editor) return;
@@ -81,6 +83,11 @@ export function EventEditor() {
     setLocation(it.location);
     setDescription(it.description);
     setSubject(it.subject);
+    setLinkedGoalKey("");
+    void api
+      .goalsToday(it.date)
+      .then((res) => setDailyGoals(res?.rows ?? []))
+      .catch(() => setDailyGoals([]));
     window.setTimeout(() => titleRef.current?.focus(), 0);
   }, [editor]);
 
@@ -113,6 +120,19 @@ export function EventEditor() {
     };
     setBusy(true);
     try {
+      if (linkedGoalKey) {
+        const [gid, iid] = linkedGoalKey.split("::");
+        if (gid && iid) {
+          await api.goalItemUpdate(gid, iid, {
+            due_time: allDay ? "" : start,
+            duration_min: allDay ? null : endMin - startMin,
+          });
+          toast("info", "Bloque de tiempo asignado a la meta diaria.");
+          close();
+          await load();
+          return;
+        }
+      }
       const res = await api.calSave(payload);
       toast("info", res.message);
       close();
@@ -192,7 +212,35 @@ export function EventEditor() {
           <Row icon={<Clock />}>
             <div className="flex flex-wrap items-center gap-2">
               <input type="date" aria-label="Fecha" value={day} onChange={(e) => setDay(e.target.value)} className={cn(base, "w-[150px]")} />
-              {!allDay && (
+              {editor.mode === "create" && dailyGoals.length > 0 && (
+            <Row icon={<Target />}>
+              <select
+                aria-label="Vincular a meta diaria"
+                data-testid="calendar-link-daily-goal-select"
+                value={linkedGoalKey}
+                onChange={(e) => {
+                  const key = e.target.value;
+                  setLinkedGoalKey(key);
+                  if (!key) return;
+                  const [gid, iid] = key.split("::");
+                  const found = dailyGoals.find((r) => r.goal.id === gid && r.item.id === iid);
+                  if (found) {
+                    setTitle(`${found.goal.icon || "🎯"} ${found.item.name}`);
+                    if (found.goal.colour) setColour(found.goal.colour);
+                  }
+                }}
+                className={field}
+              >
+                <option value="">Asignar a una meta diaria (opcional)…</option>
+                {dailyGoals.map((r) => (
+                  <option key={`${r.goal.id}::${r.item.id}`} value={`${r.goal.id}::${r.item.id}`}>
+                    {r.goal.name} · {r.item.name}
+                  </option>
+                ))}
+              </select>
+            </Row>
+          )}
+          {!allDay && (
                 <>
                   <input type="time" aria-label="Inicio" value={start} onChange={(e) => setStart(e.target.value)} className={cn(base, "w-[110px]")} />
                   {!isTask && (
@@ -273,6 +321,34 @@ export function EventEditor() {
               </div>
             )}
           </Row>
+          {editor.mode === "create" && dailyGoals.length > 0 && (
+            <Row icon={<Target />}>
+              <select
+                aria-label="Vincular a meta diaria"
+                data-testid="calendar-link-daily-goal-select"
+                value={linkedGoalKey}
+                onChange={(e) => {
+                  const key = e.target.value;
+                  setLinkedGoalKey(key);
+                  if (!key) return;
+                  const [gid, iid] = key.split("::");
+                  const found = dailyGoals.find((r) => r.goal.id === gid && r.item.id === iid);
+                  if (found) {
+                    setTitle(`${found.goal.icon || "🎯"} ${found.item.name}`);
+                    if (found.goal.colour) setColour(found.goal.colour);
+                  }
+                }}
+                className={field}
+              >
+                <option value="">Asignar a una meta diaria (opcional)…</option>
+                {dailyGoals.map((r) => (
+                  <option key={`${r.goal.id}::${r.item.id}`} value={`${r.goal.id}::${r.item.id}`}>
+                    {r.goal.name} · {r.item.name}
+                  </option>
+                ))}
+              </select>
+            </Row>
+          )}
           {!allDay && (
             <Row icon={<Bell />}>
               <select aria-label="Notificación" value={reminder === null ? "" : String(reminder)}
