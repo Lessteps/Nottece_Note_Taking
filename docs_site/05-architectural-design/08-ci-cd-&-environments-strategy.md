@@ -2,7 +2,7 @@
 
 **Fase:** 05 — Diseño Arquitectónico  
 **Entregable:** 08  
-**Proyecto:** NoteVault (PC, Mac, Android, iPhone)
+**Proyecto:** NoteVault (Electron Desktop: Windows, Linux, macOS)
 
 ---
 
@@ -11,23 +11,22 @@
 ```mermaid
 flowchart TD
     subgraph Pipeline de Integración Continua (CI)
-        TRIGGER["Git Push a rama main / PR"] --> LINT["1. Typecheck & Linter<br/>npm run typecheck && flutter analyze"]
-        LINT --> TEST["2. Suites de Pruebas Unitarias<br/>npx vitest run && flutter test"]
-        TEST --> CONF["3. Pruebas de Conformidad Binaria<br/>flutter test test/conformance_test.dart"]
+        TRIGGER["Git Push / PR a rama main"] --> LINT["1. Typecheck (App y Main)<br/>npm run typecheck"]
+        LINT --> TEST["2. Suites de Pruebas Unitarias e Integración<br/>npx vitest run"]
+        TEST --> BUILD["3. Empaquetado Vite (Renderer + Electron)<br/>npm run build"]
     end
 
     subgraph Pipeline de Despliegue (CD)
-        CONF --> BUILD_WIN["Compilar Windows (.exe NSIS)"]
-        CONF --> BUILD_MAC["Compilar macOS (.dmg Universal)"]
-        CONF --> BUILD_ANDR["Compilar Android (.apk / .aab)"]
-        CONF --> BUILD_IOS["Compilar iOS (.ipa Archive)"]
+        BUILD --> BUILD_WIN["Compilar Windows<br/>NSIS (.exe) y Portable (.exe)"]
+        BUILD --> BUILD_LIN["Compilar Linux<br/>AppImage y Debian (.deb)"]
+        BUILD --> BUILD_MAC["Compilar macOS<br/>Desde fuente (electron-builder)"]
     end
 ```
 
 ### Ambientes Operativos
-- **Local Dev:** Servidor Vite con HMR para React y hot-reload de Flutter en emuladores.
-- **CI Runner:** Contenedores aislados sin estado donde se validan suites de pruebas unitarias y cobertura.
-- **Release:** Binarios firmados y empaquetados distribuidos directamente a los usuarios o a través de tiendas de aplicaciones.
+- **Local Dev:** Servidor Vite con HMR para React y recarga del proceso principal Electron (`npm run electron:dev`, requiere Node.js 22.22+).
+- **CI Runner:** Runners de GitHub Actions (Ubuntu / Windows) donde se validan tipos TypeScript (`tsc --noEmit`), suites de pruebas Vitest y empaquetado de producción.
+- **Release:** Binarios empaquetados con `electron-builder` publicados en GitHub Releases tras superar las compuertas de pruebas.
 
 ---
 

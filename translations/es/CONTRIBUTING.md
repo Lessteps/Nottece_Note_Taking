@@ -10,7 +10,7 @@ Gracias por querer ayudar. Esta guía explica cómo hacerlo sin perder tiempo.
 
 ## Entorno
 
-Requisitos: Node.js 20+ y npm 10+.
+Requisitos: Node.js 22.22+ y npm 10+.
 
 ```bash
 git clone https://github.com/Lessteps/NoteVault.git
