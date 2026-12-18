@@ -197,8 +197,12 @@ export function mentorExecuteApi(app: AppState, hooks: MentorExecuteHooks = {}) 
     options: HandoffOptions & { ladder: boolean };
     packages: HandoffPackage[];
   }
-  const MASTER_DOC = "C:\\PROGRAMMING\\PROJECTS\\NoteVault\\docs\\ANTIGRAVITY_PLAN_CONTENT_GENERATION.md";
-  const TOOLS_DIR = "C:\\PROGRAMMING\\PROJECTS\\NoteVault\\frontend";
+  const MASTER_DOC = fs.existsSync(path.join(app.root, "PROJECTS", "NoteVault", "docs", "ANTIGRAVITY_PLAN_CONTENT_GENERATION.md"))
+    ? path.join(app.root, "PROJECTS", "NoteVault", "docs", "ANTIGRAVITY_PLAN_CONTENT_GENERATION.md")
+    : "";
+  const TOOLS_DIR = fs.existsSync(path.join(app.root, "PROJECTS", "NoteVault", "frontend", "tools", "programming_kb", "status.mjs"))
+    ? path.join(app.root, "PROJECTS", "NoteVault", "frontend")
+    : "";
   const handoffFile = (planId: string): string => path.join(app.root, ".notevault", "mentor", "handoff", `${planId}.json`);
   const loadHandoff = (planId: string): HandoffScheme | null => {
     const raw = store.loadJson<HandoffScheme>(handoffFile(planId), null);

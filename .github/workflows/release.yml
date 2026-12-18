@@ -7,7 +7,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 # One release build per tag; never cancel a build that is already publishing installers.
 concurrency:
@@ -15,17 +15,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vitest run --pool=forks --maxWorkers=2
+
   build:
+    needs: test
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             args: --win nsis portable
-            files: "release/*.exe"
           - os: ubuntu-latest
             args: --linux AppImage deb
-            files: "release/*.AppImage release/*.deb"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -60,6 +76,8 @@ jobs:
 
   release:
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
