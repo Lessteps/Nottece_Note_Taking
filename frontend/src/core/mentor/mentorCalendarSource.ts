@@ -3,6 +3,7 @@
  * Integra las sesiones de estudio y temas del plan activo en el módulo global de Calendario.
  */
 
+import * as fs from "node:fs";
 import * as path from "node:path";
 import { Occurrence } from "../scheduleManager.js";
 import { todayIso } from "../dates.js";
@@ -35,6 +36,26 @@ export class MentorCalendarSource {
 
   occurrences(first: Date, last: Date): Record<string, Occurrence[]> {
     const out: Record<string, Occurrence[]> = {};
+    // If the user already has explicit per-area Mentor routines configured in agenda/routines.json,
+    // do not inject duplicate synthetic 09:00 integrated_block occurrences that overlap them.
+    try {
+      const routinesPath = path.join(this.vaultRoot, ".notevault", "agenda", "routines.json");
+      if (fs.existsSync(routinesPath)) {
+        const raw = JSON.parse(fs.readFileSync(routinesPath, "utf-8"));
+        if (
+          Array.isArray(raw) &&
+          raw.some(
+            (r: Record<string, unknown>) =>
+              String(r?.id ?? "").startsWith("rt_area_") ||
+              String(r?.title ?? "").toLowerCase().includes("· mentor"),
+          )
+        ) {
+          return out;
+        }
+      }
+    } catch {
+      // fall through
+    }
     const st = new PlanStore(this.vaultRoot);
     const plans = st.list();
     const activePlan = plans.find((p) => !p.archived && !p.proposed);
