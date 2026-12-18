@@ -97,11 +97,79 @@ export function CalendarModule() {
         });
       }
 
+      // If no daily goals exist yet, generate separate per-area blocks directly from the active Mentor Plan
+      let createdAreaBlocks = 0;
+      if (todayRows.length === 0) {
+        const plans = await api.mentorPlanList().catch(() => []);
+        const activePlanRow = plans.find((p) => !p.archived);
+        if (activePlanRow) {
+          const res = await api.mentorPlanGet(activePlanRow.id);
+          const plan = ("plan" in res && res.plan ? res.plan : res) as import("../../lib/types").MentorPlan;
+          const areaPalette = ["#8e24aa", "#039be5", "#33b679", "#f4511e", "#f6bf26"];
+          const syntheticRows: import("../../lib/types").GoalsTodayRow[] = [
+            ...(plan.subplans ?? []).map((sp, i) => ({
+              goal: { id: plan.id, name: plan.name || "Full-Stack", icon: "📘", colour: areaPalette[i % areaPalette.length]!, area: sp.area },
+              item: {
+                id: `area_${sp.id}`,
+                name: sp.area,
+                priority: 3,
+                due: targetDate,
+                due_time: "",
+                repeating: true,
+                measurable: false,
+                target: null,
+                unit: "",
+                duration_min: 60,
+              } as import("../../lib/types").GoalsTodayRow["item"],
+              done: false,
+              value: null,
+              late: false,
+              streak: 0,
+            })),
+            {
+              goal: { id: plan.id, name: "Práctica", icon: "🗺️", colour: "#33b679", area: "Práctica" },
+              item: { id: "practice_daily", name: "Práctica diaria · Mapa de Proyectos", priority: 2, due: targetDate, due_time: "", repeating: true, measurable: false, target: null, unit: "", duration_min: 60 } as import("../../lib/types").GoalsTodayRow["item"],
+              done: false, value: null, late: false, streak: 0,
+            },
+            {
+              goal: { id: plan.id, name: "Skill Gym", icon: "🏋️", colour: "#f4511e", area: "Skill Gym" },
+              item: { id: "gym_daily", name: "Gimnasio de Habilidades (Skill Gym)", priority: 2, due: targetDate, due_time: "", repeating: true, measurable: false, target: null, unit: "", duration_min: 45 } as import("../../lib/types").GoalsTodayRow["item"],
+              done: gymPassedToday, value: null, late: false, streak: 0,
+            },
+          ];
+          const areaBlocks = autoScheduleDailyGoals({
+            date: targetDate,
+            dailyGoals: syntheticRows,
+            existingItems: days[targetDate] ?? [],
+          });
+          for (const ab of areaBlocks) {
+            await api.calSave({
+              mode: "create",
+              kind: "event",
+              orig: {},
+              title: ab.title,
+              date: ab.date,
+              start: ab.start,
+              duration: ab.duration_min,
+              repeat: "",
+              until: null,
+              location: "Biblioteca",
+              description: "Bloque de estudio por área generado automáticamente desde tu plan de Mentor.",
+              subject: "",
+              reminder_min: 10,
+              colour: ab.colour,
+            });
+            createdAreaBlocks += 1;
+          }
+        }
+      }
+
       await load();
-      if (blocks.length > 0 || autoChecked > 0) {
+      const totalScheduled = blocks.length + createdAreaBlocks;
+      if (totalScheduled > 0 || autoChecked > 0) {
         toast(
           "info",
-          `✓ ${blocks.length} meta(s) diaria(s) asignada(s) en tu horario de biblioteca${autoChecked ? ` · ${autoChecked} autocompletada(s)` : ""}.`,
+          `✓ ${totalScheduled} bloque(s) por área/submeta asignado(s) en el Calendario${autoChecked ? ` · ${autoChecked} autocompletada(s)` : ""}.`,
         );
       } else {
         toast("info", "Todas tus metas diarias de hoy ya tienen horario o están completadas.");

@@ -172,26 +172,31 @@ export function buildRepresentativePlanGoal(
             : undefined,
       })),
       {
-        name: "Metas diarias de ejecución (Mentor · Práctica · Gimnasio)",
+        name: "Metas diarias por área (Mentor · Práctica · Gimnasio)",
         category: "Diarias",
         topic_links: [],
-        notes: "Submetas recurrentes diarias vinculables al Calendario con detección automática de avance.",
+        notes: "Submetas recurrentes diarias por cada área del plan, conectadas al Calendario con detección automática.",
         children: [
-          {
-            name: "Temas diarios de Mentor (Áreas del plan)",
-            category: "Mentor",
-            topic_links: [],
-            repeat: "daily",
-            due_time: "08:00",
-            duration_min: 120,
-            notes: "[auto:mentor_daily] Se completa automáticamente al terminar los temas diarios de Mentor.",
-          },
+          ...areas.map((area, idx) => {
+            const startMin = 8 * 60 + idx * 65;
+            const hh = String(Math.floor(startMin / 60)).padStart(2, "0");
+            const mm = String(startMin % 60).padStart(2, "0");
+            return {
+              name: `${area.areaName} · Estudio diario`,
+              category: area.areaName,
+              topic_links: [],
+              repeat: "daily",
+              due_time: startMin < 12 * 60 ? `${hh}:${mm}` : undefined,
+              duration_min: 60,
+              notes: `[auto:mentor_area:${area.subplanId}] Bloque diario de ${area.areaName} (Mentor).`,
+            };
+          }),
           {
             name: "Práctica diaria / Mapa de Proyectos (SDD)",
             category: "Práctica",
             topic_links: [],
             repeat: "daily",
-            due_time: "10:15",
+            due_time: "13:00",
             duration_min: 90,
             notes: "[auto:practice_daily] Se completa automáticamente al avanzar en el entregable diario del Mapa de Proyectos.",
           },
@@ -200,7 +205,7 @@ export function buildRepresentativePlanGoal(
             category: "Skill Gym",
             topic_links: [],
             repeat: "daily",
-            due_time: "13:30",
+            due_time: "14:40",
             duration_min: 45,
             notes: "[auto:skill_gym_daily] Se completa automáticamente al aprobar ≥ 1 reto determinista hoy en Skill Gym.",
           },

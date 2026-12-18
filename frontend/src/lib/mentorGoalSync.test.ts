@@ -63,8 +63,10 @@ describe("mentorGoalSync", () => {
     // Single-phase area links directly on the area submeta
     expect(draft.items[1]!.name).toBe("Databases");
     expect(draft.items[1]!.topic_links).toEqual(["Programacion/DB/SQL"]);
-    // Daily execution group includes Mentor daily, Practice daily, and Skill Gym
-    expect(draft.items[2]!.children).toHaveLength(3);
+    // Daily execution group includes 1 daily goal per area (2) + Practice daily + Skill Gym = 4
+    expect(draft.items[2]!.children).toHaveLength(4);
+    expect(draft.items[2]!.children![0]!.name).toBe("Frontend · Estudio diario");
+    expect(draft.items[2]!.children![1]!.name).toBe("Databases · Estudio diario");
     expect(draft.items[2]!.children!.every((c) => c.repeat === "daily")).toBe(true);
   });
 
