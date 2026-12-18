@@ -183,6 +183,19 @@ export function CalendarModule() {
 
   useEffect(() => {
     void load();
+    const refreshIfIdle = () => {
+      if (document.visibilityState === "visible" && !useCalendar.getState().editor && !useCalendar.getState().routinesOpen) {
+        void load();
+      }
+    };
+    window.addEventListener("focus", refreshIfIdle);
+    document.addEventListener("visibilitychange", refreshIfIdle);
+    const timer = window.setInterval(refreshIfIdle, 4000);
+    return () => {
+      window.removeEventListener("focus", refreshIfIdle);
+      document.removeEventListener("visibilitychange", refreshIfIdle);
+      window.clearInterval(timer);
+    };
   }, [load]);
 
   // Google Calendar keys: T today, J/N next, K/P previous, D/W/M/A views, C create.

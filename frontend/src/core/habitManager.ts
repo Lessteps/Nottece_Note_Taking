@@ -278,6 +278,7 @@ export class HabitManager {
   habitsDir: string;
   _configPath: string;
   _habits: HabitConfig[] | null = null;
+  _configMtime = -1;
   _dayCache: Map<string, HabitDay> = new Map();
 
   constructor(vaultRoot: string) {
@@ -287,8 +288,15 @@ export class HabitManager {
   }
 
   habits(): HabitConfig[] {
-    if (this._habits === null) {
+    let mtime = 0;
+    try {
+      mtime = fs.statSync(this._configPath).mtimeMs;
+    } catch {
+      mtime = 0;
+    }
+    if (this._habits === null || mtime !== this._configMtime) {
       this._habits = this._loadConfig();
+      this._configMtime = mtime;
     }
     return this._habits;
   }

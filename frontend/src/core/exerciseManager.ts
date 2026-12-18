@@ -76,6 +76,7 @@ export class ExerciseManager {
   _profilePath: string;
   videosDir: string;
   private _exercises: Record<string, any>[] | null = null;
+  private _exercisesMtime = -1;
   private _logCache: Map<string, ExerciseLog> = new Map();
 
   constructor(vaultRoot: string) {
@@ -148,8 +149,15 @@ export class ExerciseManager {
   }
 
   exercises(): Record<string, any>[] {
-    if (this._exercises === null) {
+    let mtime = 0;
+    try {
+      mtime = fs.statSync(this._configPath).mtimeMs;
+    } catch {
+      mtime = 0;
+    }
+    if (this._exercises === null || mtime !== this._exercisesMtime) {
       this._exercises = this._loadExercises();
+      this._exercisesMtime = mtime;
     }
     return this._exercises;
   }
