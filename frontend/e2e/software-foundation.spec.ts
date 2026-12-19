@@ -33,7 +33,8 @@ test("la práctica diaria requiere fundamentos y un repositorio, sin bloquear ej
   try {
     const win = await app.firstWindow();
     const invoke = async (method: string, ...args: unknown[]) => win.evaluate(({ method, args }) => (window as unknown as { nv?: { invoke(method: string, args: unknown[]): Promise<unknown> } }).nv!.invoke(method, args), { method, args });
-    await win.locator("#sidebarLinks").getByRole("button", { name: /^Mentor/ }).click({ timeout: 30_000 });
+    await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
+    await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Mentor", exact: true }).click({ timeout: 30_000 });
     await expect(win.getByText("Ruta de prueba").first()).toBeVisible({ timeout: 30_000 });
     await win.getByTestId("nav-ej:ruta-general").click();
     await expect(win.getByTestId("interactive-route")).toContainText("Software Engineering");
@@ -54,6 +55,10 @@ test("la práctica diaria requiere fundamentos y un repositorio, sin bloquear ej
     await win.getByRole("button", { name: "Asistente de Nottece" }).click();
     await expect(win.getByRole("button", { name: "Empezar entrevista" })).toBeVisible();
     const repo = join(env.NV_E2E_HOME, "project"); mkdirSync(repo);
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [target] })) as typeof dialog.showOpenDialog;
+    }, repo);
+    await invoke("projects_pick_folder");
     await invoke("mentor_daily_repository_prepare", { id, folder: repo });
     const opened = await invoke("mentor_area_kata_open", { id, areaId: "backend", date: "2026-10-06" }) as { projectRepo: string };
     expect(opened.projectRepo).toBeTruthy();

@@ -46,12 +46,12 @@ async function resetBoard() {
   await side().getByRole("button", { name: "Tablero" }).click();
   // Regex: el filtro ("Todas"/"Todas 1"), no el área "◎ Todas".
   await side().getByRole("button", { name: /^Todas( \d+)?$/ }).click();
-  await expect(win.getByRole("heading", { name: "🎯 Metas" })).toBeVisible({ timeout: 15_000 });
+  await expect(win.getByRole("heading", { name: "Metas", exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 async function createGoal(name: string) {
   await resetBoard();
-  await win.locator("main").getByRole("button", { name: "Nueva meta" }).click();
+  await win.locator("main").getByRole("button", { name: "Nueva meta" }).first().click();
   const dialog = win.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByPlaceholder("p. ej. Ser desarrollador backend").fill(name);
@@ -63,7 +63,7 @@ async function createGoal(name: string) {
 async function openGoal(name: string) {
   await resetBoard();
   await win.locator("main").getByRole("button", { name }).click();
-  await expect(win.getByRole("tab", { name: "Submetas" })).toBeVisible({ timeout: 15_000 });
+  await expect(win.getByRole("tab", { name: "Plan y Submetas" })).toBeVisible({ timeout: 15_000 });
 }
 
 test.beforeAll(async () => {
@@ -96,7 +96,7 @@ test("NV-M-002 crear submeta y verificar items en disco", async () => {
   const name = `E2E Meta Submetas ${Date.now()}`;
   await createGoal(name);
   await openGoal(name);
-  await win.getByRole("button", { name: "Nueva submeta" }).click();
+  await win.getByRole("button", { name: "Submeta", exact: true }).click();
   // Crear abre el detalle de la submeta con su nombre en el editor.
   await expect(win.getByLabel("Nombre de la submeta")).toHaveValue("Nueva submeta", { timeout: 15_000 });
   await expect.poll(() => filesWithText("Nueva submeta")).not.toEqual([]);
@@ -109,12 +109,12 @@ test("NV-M-003 pestañas Submetas Hoy Historial Notas cambian la vista", async (
   await createGoal(name);
   await openGoal(name);
 
-  for (const tab of ["Hoy", "Historial", "Notas"]) {
+  for (const tab of ["Estadísticas", "Notas"]) {
     await win.getByRole("tab", { name: tab }).click();
     await expect(win.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
   }
-  await win.getByRole("tab", { name: "Submetas" }).click();
-  await expect(win.getByRole("tab", { name: "Submetas" })).toHaveAttribute("aria-selected", "true");
+  await win.getByRole("tab", { name: "Plan y Submetas" }).click();
+  await expect(win.getByRole("tab", { name: "Plan y Submetas" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("NV-M-004 filtro Completadas esconde la meta activa", async () => {
@@ -123,7 +123,7 @@ test("NV-M-004 filtro Completadas esconde la meta activa", async () => {
 
   await resetBoard();
   await side().getByRole("button", { name: "Completadas" }).click();
-  await expect(win.getByText("No hay metas aquí todavía.")).toBeVisible({ timeout: 15_000 });
+  await expect(win.getByText("No hay metas todavía")).toBeVisible({ timeout: 15_000 });
   await expect(win.locator("main").getByRole("button", { name })).toHaveCount(0);
 
   await side().getByRole("button", { name: "Activas" }).click();
