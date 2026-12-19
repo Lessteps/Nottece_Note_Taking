@@ -72,7 +72,7 @@ export function AccountDialog() {
     setIcon(acc.icon || ACCOUNT_TYPE_ICONS[acc.type]);
     setColour(acc.colour || "#38bdf8");
     setInitialCents(Math.abs(acc.initial_balance_cents));
-    setInitialNegative(acc.initial_balance_cents < 0);
+    setInitialNegative(acc.type === "tarjeta_credito" ? acc.initial_balance_cents <= 0 : acc.initial_balance_cents < 0);
     setLimitCents(acc.credit_limit_cents || null);
     setCutoffDay(acc.cutoff_day ? String(acc.cutoff_day) : "");
     setDueDay(acc.due_day ? String(acc.due_day) : "");

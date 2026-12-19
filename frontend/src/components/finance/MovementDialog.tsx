@@ -182,7 +182,7 @@ export function MovementDialog() {
       category: canSplit && !splitMode ? category : "",
       goal: kind === "ahorro" || kind === "retiro" ? goal : "",
       tags: finalTags,
-      ...(canSplit && splitMode && cleanSplits ? { splits: cleanSplits } : {}),
+      splits: canSplit && splitMode && cleanSplits ? cleanSplits : [],
     };
     try {
       if (e.movement) await api.finUpdate(e.movement.date, e.movement.id, fields, day);

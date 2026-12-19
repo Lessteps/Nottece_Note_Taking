@@ -129,5 +129,32 @@ describe("financeApi — Phase 1 accounts, transfers, splits, tags", () => {
     expect(ctx.netWorth?.liabilities_cents).toBe(10000);
     expect(ctx.categories.find((c) => c.name === "Comida")?.spent_cents).toBe(6000);
     expect(ctx.categories.find((c) => c.name === "Hogar")?.spent_cents).toBe(4000);
+
+    // Regression S3: clearing splits via fin_update and changing split movement type to ahorro
+    const created = api.fin_search("", "", "", 0, acc.id, "").movements[0]!;
+    const cleared = api.fin_update(today, String(created.id), {
+      type: "gasto",
+      amount_cents: 8000,
+      category: food.id,
+      splits: [],
+    });
+    expect("splits" in cleared).toBe(false);
+
+    // Re-add splits then convert to ahorro without passing splits
+    api.fin_update(today, String(created.id), {
+      type: "gasto",
+      amount_cents: 8000,
+      splits: [
+        { category: food.id, amount_cents: 5000 },
+        { category: home.id, amount_cents: 3000 },
+      ],
+    });
+    const converted = api.fin_update(today, String(created.id), {
+      type: "ahorro",
+      amount_cents: 8000,
+      goal: "",
+    });
+    expect(converted.type).toBe("ahorro");
+    expect("splits" in converted).toBe(false);
   });
 });

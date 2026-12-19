@@ -165,6 +165,7 @@ export function financeApi(app: AppState) {
         throw new ApiError("La cuenta de origen y destino no pueden ser la misma.");
       }
       out.to_account_id = toAccId;
+      out.splits = [];
     } else if (kind === GASTO || kind === INGRESO) {
       const catMap = fm.categoryMap();
       const cat = String(f.category || "");
@@ -184,6 +185,8 @@ export function financeApi(app: AppState) {
           throw new ApiError("La suma de las divisiones debe coincidir con el monto total.");
         }
         out.splits = splits;
+      } else if (f.splits !== undefined) {
+        out.splits = [];
       }
     } else {
       const goal = String(f.goal || "");
@@ -194,6 +197,7 @@ export function financeApi(app: AppState) {
       if (Array.isArray(f.splits) && f.splits.length > 0) {
         throw new ApiError("Solo los gastos e ingresos pueden dividirse en categorías.");
       }
+      out.splits = [];
     }
     if (f.tags !== undefined) {
       const tags = sanitizeTags(f.tags);

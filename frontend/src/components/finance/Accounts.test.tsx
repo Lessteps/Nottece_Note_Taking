@@ -6,13 +6,14 @@ import type { FinMeta } from "../../lib/types";
 
 const finAccounts = vi.fn();
 const finAccountMovements = vi.fn();
+const finAccountSave = vi.fn(() => Promise.resolve({}));
 
 vi.mock("../../lib/bridge", () => ({
   api: {
     finAccounts: () => finAccounts(),
     finAccountMovements: (id: string, limit?: number) => finAccountMovements(id, limit),
     finAccountReconcile: vi.fn(),
-    finAccountSave: vi.fn(),
+    finAccountSave: (id: string, fields: unknown) => finAccountSave(id, fields),
     finAccountDelete: vi.fn(),
     finNewId: vi.fn(() => Promise.resolve({ id: "mv20260914-abcdef" })),
     finAdd: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("../../lib/bridge", () => ({
 }));
 
 import { useFinance } from "../../store/finance";
+import { AccountDialog } from "./AccountDialog";
 import { Accounts } from "./Accounts";
 import { MovementTable } from "./parts";
 
@@ -219,5 +221,33 @@ describe("Accounts UI & MovementTable enhancements", () => {
     expect(host!.textContent).toContain("#casa");
     expect(host!.textContent).toContain("Frutas");
     expect(host!.textContent).toContain("Limpieza");
+  });
+
+  it("saves negative debt when editing a credit card whose initial balance was 0", async () => {
+    const zeroCard = { ...META.accounts[1]!, id: "card0", initial_balance_cents: 0 };
+    useFinance.setState({
+      meta: { ...META, accounts: [META.accounts[0]!, zeroCard] },
+      accountEditing: "card0",
+    });
+    await renderEl(<AccountDialog />);
+
+    const input = host!.querySelector('input[aria-label="Deuda inicial"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input, "500");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const saveBtn = [...host!.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "Guardar");
+    expect(saveBtn).toBeTruthy();
+    await act(async () => {
+      saveBtn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(finAccountSave).toHaveBeenCalledWith(
+      "card0",
+      expect.objectContaining({ type: "tarjeta_credito", initial_balance_cents: -50000 }),
+    );
   });
 });
