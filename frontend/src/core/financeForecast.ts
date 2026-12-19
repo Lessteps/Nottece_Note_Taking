@@ -429,6 +429,7 @@ export function computeCashFlowForecast(
 
   const { accounts } = fm.accountBalances(false);
   const liquidAccounts = accounts.filter((a) => a.type !== "tarjeta_credito");
+  const liquidIds = new Set(liquidAccounts.map((a) => String(a.id)));
   const recurrents = fm.recurrents().filter((r) => !r.archived);
 
   // Build parsed rules once so both main timeline and per-account summaries reuse them
@@ -455,7 +456,9 @@ export function computeCashFlowForecast(
       };
     });
 
-  const targetAccount = filterId ? accounts.find((a) => a.id === filterId) : undefined;
+  const targetAccount = filterId
+    ? (accounts.find((a) => a.id === filterId) ?? fm.accountBalances(true).accounts.find((a) => a.id === filterId))
+    : undefined;
   const starting_balance_cents = filterId
     ? cleanInt(targetAccount?.balance_cents ?? 0)
     : liquidAccounts.reduce((acc, a) => acc + cleanInt(a.balance_cents), 0);
@@ -479,7 +482,11 @@ export function computeCashFlowForecast(
     let dayOut = 0;
 
     for (const rec of parsedRecs) {
-      if (filterId && rec.account_id !== filterId) continue;
+      if (filterId) {
+        if (rec.account_id !== filterId) continue;
+      } else if (rec.account_id && !liquidIds.has(rec.account_id)) {
+        continue;
+      }
       if (!rec.amount) continue;
       if (iso < rec.startStr) continue;
       if (rec.endStr && iso > rec.endStr) continue;

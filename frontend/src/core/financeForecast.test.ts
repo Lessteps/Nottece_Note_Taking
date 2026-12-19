@@ -133,7 +133,8 @@ describe("financeForecast", () => {
   it("projects 30/90-day cash flow strictly after today with account filtering and negative alert", () => {
     const bank = fm.createAccount("Banco", "banco", { initial_balance_cents: 50000 });
     const wallet = fm.createAccount("Efectivo", "efectivo", { initial_balance_cents: 10000 });
-    fm.createAccount("Visa", "tarjeta_credito", { initial_balance_cents: -20000 });
+    const visa = fm.createAccount("Visa", "tarjeta_credito", { initial_balance_cents: -20000 });
+    const oldAcc = fm.createAccount("Vieja", "banco", { initial_balance_cents: 9000, archived: true });
 
     // Rule due TODAY should NOT be counted in future cash flow
     fm.saveRecurrent({
@@ -143,6 +144,23 @@ describe("financeForecast", () => {
       rule: "monthly:1",
       start: "2026-01-01",
       account_id: bank.id,
+    });
+    // Recurring rules on a credit card or archived account must NOT affect consolidated liquid cash flow
+    fm.saveRecurrent({
+      type: "gasto",
+      amount_cents: 2500,
+      what: "Netflix TC",
+      rule: "monthly:8",
+      start: "2026-01-01",
+      account_id: visa.id,
+    });
+    fm.saveRecurrent({
+      type: "gasto",
+      amount_cents: 4000,
+      what: "Cargo cuenta archivada",
+      rule: "monthly:9",
+      start: "2026-01-01",
+      account_id: oldAcc.id,
     });
     // Rent due on the 10th pushes consolidated balance negative (-20000 on 2026-05-10)
     fm.saveRecurrent({
@@ -168,9 +186,15 @@ describe("financeForecast", () => {
     expect(cf30.goes_negative).toBe(true);
     expect(cf30.first_negative_date).toBe("2026-05-10");
     expect(cf30.lowest_balance_cents).toBe(-20000);
-    expect(cf30.ending_balance_cents).toBe(100000); // 60k - 80k + 120k
+    expect(cf30.ending_balance_cents).toBe(100000); // 60k - 80k + 120k (excludes card & archived rules)
     expect(cf30.events.some((e) => e.date === "2026-05-01")).toBe(false);
+    expect(cf30.events.some((e) => e.title === "Netflix TC")).toBe(false);
+    expect(cf30.events.some((e) => e.title === "Cargo cuenta archivada")).toBe(false);
     expect(cf30.per_account).toHaveLength(2);
+
+    const cfArchived = computeCashFlowForecast(fm, "2026-05-01", 30, oldAcc.id);
+    expect(cfArchived.starting_balance_cents).toBe(9000);
+    expect(cfArchived.ending_balance_cents).toBe(5000);
 
     const cfWallet = computeCashFlowForecast(fm, "2026-05-01", 30, wallet.id);
     expect(cfWallet.starting_balance_cents).toBe(10000);

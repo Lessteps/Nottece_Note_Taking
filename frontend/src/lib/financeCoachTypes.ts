@@ -74,5 +74,6 @@ export interface FinanceContextData {
     avalanche_months: number;
     avalanche_interest_cents: number;
     interest_saved_cents: number;
+    unpayable?: boolean;
   };
 }

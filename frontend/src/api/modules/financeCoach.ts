@@ -228,6 +228,7 @@ export function financeCoachApi(app: AppState) {
               avalanche_months: forecast.debt_plan.avalanche.months_to_free,
               avalanche_interest_cents: forecast.debt_plan.avalanche.total_interest_cents,
               interest_saved_cents: forecast.debt_plan.interest_saved_cents,
+              ...(forecast.debt_plan.avalanche.unpayable ? { unpayable: true } : {}),
             },
           }
         : {}),

@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "../../core/errors.js";
+import { buildFinanceCoachPrompt } from "../../core/financeCoachPrompt.js";
 import { AppState } from "../appState.js";
 import { financeApi } from "./finance.js";
 import { financeCoachApi } from "./financeCoach.js";
@@ -95,5 +96,21 @@ describe("financeApi — Phase 4 wealth forecast, account APR/min, and Coach con
     const ctx = coach.fin_coach_context();
     expect(ctx.cashFlow30d).toBeDefined();
     expect(ctx.debtSummary?.total_debt_cents).toBe(400000);
+  });
+
+  it("flags unpayable debt in Coach context and prompt instead of reporting 1 month", () => {
+    api.fin_account_save("", {
+      name: "Trap Card",
+      type: "tarjeta_credito",
+      initial_balance_cents: -1000000,
+      apr_bps: 3600,
+      min_payment_cents: 1000,
+    });
+
+    const ctx = coach.fin_coach_context();
+    expect(ctx.debtSummary?.unpayable).toBe(true);
+    const prompt = buildFinanceCoachPrompt(ctx);
+    expect(prompt).toContain("impagable");
+    expect(prompt).not.toContain("Avalancha: 1 meses");
   });
 });

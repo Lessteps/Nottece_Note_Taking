@@ -117,8 +117,7 @@ export function AccountDialog() {
         credit_limit_cents: isCard ? (limitCents ?? 0) : 0,
         cutoff_day: isCard ? Math.max(0, Math.min(31, parseInt(cutoffDay || "0", 10) || 0)) : 0,
         due_day: isCard ? Math.max(0, Math.min(31, parseInt(dueDay || "0", 10) || 0)) : 0,
-        apr_bps,
-        min_payment_cents,
+        ...(isCard ? { apr_bps, min_payment_cents } : {}),
         include_in_net_worth: includeNetWorth,
         notes: notes.trim(),
       });

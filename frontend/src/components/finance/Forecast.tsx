@@ -207,9 +207,10 @@ export function Forecast() {
     return Array.from({ length: maxLen }, (_, i) => src[i]?.date ?? `M${i}`);
   })();
 
-  const padSchedule = (sched: Array<{ remaining_cents: number }>, targetLen: number) => {
+  const padSchedule = (sched: Array<{ remaining_cents: number }>, targetLen: number, unpayable = false) => {
     const out = sched.map((s) => s.remaining_cents);
-    while (out.length < targetLen) out.push(0);
+    const fill = unpayable ? (out[out.length - 1] ?? 0) : 0;
+    while (out.length < targetLen) out.push(fill);
     return out;
   };
 
@@ -567,12 +568,12 @@ export function Forecast() {
                   series={[
                     {
                       name: "Avalancha",
-                      values: padSchedule(dp.avalanche.schedule, debtLabels.length),
+                      values: padSchedule(dp.avalanche.schedule, debtLabels.length, dp.avalanche.unpayable),
                       colour: "var(--nv-mint)",
                     },
                     {
                       name: "Bola de nieve",
-                      values: padSchedule(dp.snowball.schedule, debtLabels.length),
+                      values: padSchedule(dp.snowball.schedule, debtLabels.length, dp.snowball.unpayable),
                       colour: "#38bdf8",
                       dashed: true,
                     },
