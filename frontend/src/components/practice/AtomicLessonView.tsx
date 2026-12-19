@@ -133,6 +133,7 @@ export function AtomicLessonView({
   const startedAt = useRef<number>(Date.now());
   const editorAnchorRef = useRef<HTMLDivElement>(null);
   const lessonScrollRef = useRef<HTMLDivElement>(null);
+  const scrollSaveTimer = useRef<number | null>(null);
   const draftsByRelRef = useRef<Record<string, string>>({});
   const saveDraftTimerRef = useRef<number | null>(null);
 
@@ -239,6 +240,10 @@ export function AtomicLessonView({
     window.addEventListener("nv:before-relaunch", flush);
     window.addEventListener("beforeunload", flush);
     return () => {
+      if (scrollSaveTimer.current !== null) {
+        window.clearTimeout(scrollSaveTimer.current);
+        scrollSaveTimer.current = null;
+      }
       window.removeEventListener("nv:before-relaunch", flush);
       window.removeEventListener("beforeunload", flush);
     };
@@ -590,11 +595,17 @@ export function AtomicLessonView({
       <div
         ref={lessonScrollRef}
         onScroll={(e) => {
-          try {
-            localStorage.setItem(lessonScrollStorageKey(atom.folder), String(Math.round(e.currentTarget.scrollTop)));
-          } catch {
-            // ignore
-          }
+          const top = Math.round(e.currentTarget.scrollTop);
+          const key = lessonScrollStorageKey(atom.folder);
+          if (scrollSaveTimer.current !== null) window.clearTimeout(scrollSaveTimer.current);
+          scrollSaveTimer.current = window.setTimeout(() => {
+            scrollSaveTimer.current = null;
+            try {
+              localStorage.setItem(key, String(top));
+            } catch {
+              // ignore
+            }
+          }, 300);
         }}
         className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6"
       >

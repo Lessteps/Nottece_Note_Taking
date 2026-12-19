@@ -16,7 +16,7 @@ import { useConceptMap } from "../canvas/ConceptMapDialog";
 import { useStudyFolders } from "../study/StudyFoldersDialog";
 import { useProperties } from "./PropertiesDialog";
 import { useSettingsDialog } from "../settings/SettingsDialog";
-import { activeEditor, insertAtCursor } from "./SourceEditor";
+import { activeEditor, insertAtCursor } from "./editorRegistry";
 
 interface Item {
   id: string;

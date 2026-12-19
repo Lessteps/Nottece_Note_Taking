@@ -490,9 +490,13 @@ export function EditorArea() {
           </ErrorBoundary>
         )}
         {inkDraft && (
-          <section aria-label="Dibujo LaTeX" className="flex w-1/2 min-w-0 flex-none flex-col border-l border-line-strong">
-            <InkPad folder={inkDraft.folder} />
-          </section>
+          <ErrorBoundary key={`ink:${inkDraft.folder}`} path={inkDraft.folder} what="El panel de dibujo LaTeX">
+            <section aria-label="Dibujo LaTeX" className="flex w-1/2 min-w-0 flex-none flex-col border-l border-line-strong">
+              <Suspense fallback={<div className="grid flex-1 place-items-center text-[12px] text-faint">Cargando…</div>}>
+                <InkPad folder={inkDraft.folder} />
+              </Suspense>
+            </section>
+          </ErrorBoundary>
         )}
       </div>
     </main>
@@ -520,7 +524,13 @@ function SidePane({ note }: { note: OpenNote }) {
         <IconButton title="Hacerla la nota principal" onClick={() => useApp.getState().setActive(note.path)}><ArrowLeftRight size={14} /></IconButton>
         <IconButton title="Cerrar panel derecho" onClick={() => void useApp.getState().openSide(null)}><X size={14} /></IconButton>
       </div>
-      <div className="min-h-0 flex-1">{editing ? <Editor note={note} /> : isViewFile(note, "dibujo") ? <InkPad note={note} /> : <ReadView note={note} />}</div>
+      <div className="min-h-0 flex-1">
+        {editing ? <Editor note={note} /> : isViewFile(note, "dibujo") ? (
+          <Suspense fallback={<div className="grid h-full place-items-center text-[12px] text-faint">Cargando…</div>}>
+            <InkPad note={note} />
+          </Suspense>
+        ) : <ReadView note={note} />}
+      </div>
     </section>
   );
 }

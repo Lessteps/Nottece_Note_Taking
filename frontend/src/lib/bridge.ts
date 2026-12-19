@@ -114,6 +114,7 @@ function getTransport(): Promise<Transport> {
     setTimeout(() => {
       if (!settled) {
         settled = true;
+        transport = null;
         reject(new Error("NoteVault: no hay conexión con Python."));
       }
     }, 15000);

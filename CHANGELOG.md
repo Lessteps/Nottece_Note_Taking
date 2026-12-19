@@ -8,14 +8,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ### Added
 - Mentor: an always-current **master syllabus** for AIs and people — `00 Master syllabus.md` and its JSON twin in each study space. One file with every route (plan) → area → subject → topic → piece, with number, time, plan week and state (theory, map, practice, exercises, done), plus the library of topics not in any plan. It is rewritten by the app every time the plan syncs (only when its content changed) and can be regenerated with `mentor_master_syllabus`.
+- Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
 
 ### Fixed
 - Editor: typing no longer lags in big vaults. In a vault of ~10,000 notes every autosave froze the app for 2–3 s (the main process re-read plans, topics and statistics because it took the app's own save for an outside change). The app now recognizes its own saves, skips the tree refresh for them, and the topic snapshot is computed in a single pass instead of once per topic × exercise × note. Measured on a 10,000-note vault: 129–190 ms per keystroke → 30 ms (the same as an empty vault).
 - Mentor: the plan sync now detects the new pieces of **language** areas (`2.1 Python`, `2.2 JavaScript`, `2.3 TypeScript`) and of any area already in the plan, and adds them next to their siblings (same subplan and group as their chapter). Before, the “coarse chapters” notice never went away after breaking a language into pieces.
 - Mentor: the sync no longer marks as “offered” the topics that did not fit in its 400-per-pass cap, so the rest are added on the next pass instead of being lost.
-
-### Added
-- Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
 
 ## [0.1.0] - 2026-11-01
 

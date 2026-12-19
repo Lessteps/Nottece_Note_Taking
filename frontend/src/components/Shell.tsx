@@ -7,7 +7,7 @@ import {
   Search,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney } from "../lib/money";
 import { habitsTodayBadge } from "../lib/habitBadge";
 import { todayIso } from "../lib/tasks";
@@ -234,7 +234,8 @@ function TabStrip() {
       {/* New note button */}
       <button
         type="button"
-        title="Nueva nota (Ctrl+P)"
+        title="Nueva nota"
+        aria-label="Nueva nota"
         onClick={() => void newNoteIn("")}
         className="mb-1 ml-1 grid h-6 w-6 flex-none place-items-center rounded text-faint hover:bg-hover hover:text-text"
       >
@@ -584,17 +585,16 @@ export const IconRail = memo(function IconRail() {
 
         {/* Footer */}
         <div className="flex shrink-0 items-center justify-between border-t border-line bg-surface p-3 text-xs text-dim">
-          <div
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
             onClick={() => setModule("home")}
-            className="flex items-center space-x-2 cursor-pointer hover:text-text transition"
+            className="flex items-center space-x-2 cursor-pointer hover:text-text transition text-left"
           >
             <div className="flex h-6 w-6 items-center justify-center rounded-full border border-line-strong bg-elevated font-mono text-[10px] font-bold text-accent">
               PH
             </div>
             <span className="font-medium text-text">Personal Hub</span>
-          </div>
+          </button>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -635,7 +635,7 @@ export const IconRail = memo(function IconRail() {
       <button
         type="button"
         onClick={() => useApp.getState().setSwitcher(true)}
-        title="Buscar en Vault (Ctrl+K)"
+        title="Buscar en Vault (Ctrl+P)"
         aria-label="Buscar en Vault"
         className="grid h-8 w-8 place-items-center rounded-lg text-accent hover:bg-accent-soft transition cursor-pointer"
       >
@@ -694,8 +694,8 @@ export const StatusBar = memo(function StatusBar() {
   const info = useApp((s) => s.info);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
-  const rawText = note?.raw;
-  const words = useMemo(() => (rawText ? (rawText.match(/\S+/g)?.length ?? 0) : 0), [rawText]);
+  const deferredRaw = useDeferredValue(note?.raw);
+  const words = useMemo(() => (deferredRaw ? (deferredRaw.match(/\S+/g)?.length ?? 0) : 0), [deferredRaw]);
   return (
     <footer className="flex h-7 flex-none items-center gap-3 border-t border-line bg-bg px-3 font-mono text-[10.5px] text-faint">
       {/* The vault switcher lives here: the top bar only carries tabs. */}
@@ -734,10 +734,11 @@ export function Toasts() {
   const toasts = useApp((s) => s.toasts);
   const dismiss = useApp((s) => s.dismiss);
   return (
-    <div className="pointer-events-none fixed bottom-10 right-4 z-50 flex flex-col gap-2">
+    <div role="region" aria-label="Notificaciones" aria-live="polite" className="pointer-events-none fixed bottom-10 right-4 z-50 flex flex-col gap-2">
       {toasts.map((t) => (
         <div
           key={t.id}
+          role={t.kind === "error" ? "alert" : "status"}
           className={cn(
             "pointer-events-auto flex max-w-[380px] items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px] shadow-xl",
             t.kind === "error"
@@ -747,7 +748,7 @@ export function Toasts() {
         >
           {t.kind === "error" && <CircleAlert size={15} className="mt-px flex-none text-danger" />}
           <span className="flex-1">{t.text}</span>
-          <button type="button" onClick={() => dismiss(t.id)} className="text-faint hover:text-text">
+          <button type="button" aria-label="Cerrar notificación" onClick={() => dismiss(t.id)} className="text-faint hover:text-text">
             <X size={13} />
           </button>
         </div>

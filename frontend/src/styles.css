@@ -93,16 +93,16 @@
   --color-info-soft: var(--nv-info-soft);
   --color-code: var(--nv-code-bg);
 
-  --color-accent-subtle: #1F2133;
-  --color-border-subtle: #242838;
-  --color-border-strong: #32374E;
-  --color-warning: #E5A93C;
-  --color-success: #4EBA86;
-  --color-dark-surface: #0F1117;
-  --color-dark-on-surface: #E6E8EE;
-  --color-dark-surface-variant: #161922;
-  --color-dark-on-surface-variant: #8E95A8;
-  --color-dark-outline: #282C3D;
+  --color-accent-subtle: var(--nv-accent-soft);
+  --color-border-subtle: var(--nv-line);
+  --color-border-strong: var(--nv-line-strong);
+  --color-warning: var(--nv-warn);
+  --color-success: var(--nv-mint);
+  --color-dark-surface: var(--nv-bg);
+  --color-dark-on-surface: var(--nv-text);
+  --color-dark-surface-variant: var(--nv-panel);
+  --color-dark-on-surface-variant: var(--nv-dim);
+  --color-dark-outline: var(--nv-line-strong);
 
   --font-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
@@ -218,9 +218,9 @@ body {
   font-size: 13px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .nv-a11y *,
-  .nv-a11y *::before,
-  .nv-a11y *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

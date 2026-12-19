@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (window as unknown as { nv: unknown }).nv = { invoke: async () => ({}), onWatchEvent: () => () => undefined };
@@ -139,12 +139,16 @@ describe("Space moves the view", () => {
     expect(translate()).toEqual([0, 0]);
   });
 
-  it("Space does not type into a card that is being edited", () => {
+  it("Space does not type into a card that is being edited", async () => {
     act(() => { el("a").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); });
-    const input = container.querySelector("textarea, input, .cm-content");
+    const input = await vi.waitFor(() => {
+      const found = container.querySelector("textarea, input, .cm-content");
+      if (!found) throw new Error("editor not mounted yet");
+      return found;
+    });
     expect(input).toBeTruthy();
     const ev = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: " " });
-    act(() => { input!.dispatchEvent(ev); });
+    act(() => { input.dispatchEvent(ev); });
     expect(ev.defaultPrevented).toBe(false); // the space reaches the text
   });
 

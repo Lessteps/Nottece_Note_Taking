@@ -8,7 +8,7 @@ import { actionPrompt, WORKSPACE_ACTIONS } from "../../lib/studyActions";
 import { useApp, type OpenNote } from "../../store/app";
 import { actionContext, useAssistant } from "../../store/assistant";
 import { openMenu } from "../ui";
-import { editorSelection } from "./SourceEditor";
+import { editorSelection } from "./editorRegistry";
 import { useProperties } from "./PropertiesDialog";
 import { useEnglishAudio } from "./EnglishAudio";
 

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { matchOption } from "../../lib/planBuild";
 import { periodLabel } from "../../lib/planTime";
+import { useResizableWidth } from "../../lib/useResizableWidth";
 import type { MentorChatTurn } from "../../lib/types";
 import { useAssistant } from "../../store/assistant";
 import { planViewId, useMentor } from "../../store/mentor";
@@ -312,34 +313,12 @@ export function MentorAssistant() {
     void loadBuildsList();
   }, [loadBuildsList]);
   const [query, setQuery] = useState("");
-  const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem(WIDTH_KEY));
-    return stored >= MIN_WIDTH ? stored : 340;
-  });
-  const drag = useRef<{ x: number; w: number } | null>(null);
+  const { width, onResizeStart } = useResizableWidth(WIDTH_KEY, { defaultWidth: 340, min: MIN_WIDTH, max: MAX_WIDTH });
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!chatLoaded) void loadChat();
   }, [chatLoaded, loadChat]);
-
-  useEffect(() => {
-    const move = (e: MouseEvent) => {
-      if (!drag.current) return;
-      setWidth(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, drag.current.w + drag.current.x - e.clientX)));
-    };
-    const up = () => {
-      if (drag.current) localStorage.setItem(WIDTH_KEY, String(width));
-      drag.current = null;
-      document.body.style.cursor = "";
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-    return () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-    };
-  }, [width]);
 
   useEffect(() => {
     const el = list.current;
@@ -358,10 +337,7 @@ export function MentorAssistant() {
         role="separator"
         aria-label="Redimensionar el asistente"
         className="absolute -left-[3px] top-0 z-10 h-full w-[5px] cursor-col-resize hover:bg-accent/40"
-        onMouseDown={(e) => {
-          drag.current = { x: e.clientX, w: width };
-          document.body.style.cursor = "col-resize";
-        }}
+        onMouseDown={onResizeStart}
       />
       <div className="flex h-9 flex-none items-center gap-0.5 border-b border-line px-2">
         <Target size={14} className="flex-none text-accent-text" />

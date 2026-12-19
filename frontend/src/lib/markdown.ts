@@ -328,9 +328,12 @@ const cache = new Map<string, string>();
 const CACHE_MAX = 64;
 
 /** Render a note body (frontmatter already removed) to sanitized HTML. */
-export function renderMarkdown(body: string): string {
-  const hit = cache.get(body);
-  if (hit !== undefined) return hit;
+export function renderMarkdown(body: string, opts?: { noCache?: boolean }): string {
+  const useCache = !opts?.noCache;
+  if (useCache) {
+    const hit = cache.get(body);
+    if (hit !== undefined) return hit;
+  }
   let html: string;
   try {
     html = String(DOMPurify.sanitize(md.render(body), PURIFY));
@@ -340,8 +343,10 @@ export function renderMarkdown(body: string): string {
     console.warn("[NoteVault] renderMarkdown falló; se muestra en texto plano:", e);
     html = `<pre class="nv-render-fallback">${escapeHtml(body)}</pre>`;
   }
-  cache.set(body, html);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+  if (useCache) {
+    cache.set(body, html);
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+  }
   return html;
 }
 

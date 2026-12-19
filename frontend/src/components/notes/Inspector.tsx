@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
+import { useResizableWidth } from "../../lib/useResizableWidth";
 import { bodyOf, useApp } from "../../store/app";
 import { cn } from "../ui";
 import { useProperties } from "./PropertiesDialog";
@@ -49,32 +50,7 @@ export function Inspector() {
   const active = useApp((s) => s.active);
   const toggleInspector = useApp((s) => s.toggleInspector);
 
-  const [width, setWidth] = useState(() => {
-    const saved = Number(localStorage.getItem("nv.inspector.width"));
-    return saved && saved >= 280 ? saved : 300;
-  });
-  const drag = useRef<{ x: number; w: number } | null>(null);
-
-  useEffect(() => {
-    const move = (e: MouseEvent) => {
-      if (!drag.current) return;
-      const newW = Math.min(900, Math.max(280, drag.current.w + (drag.current.x - e.clientX)));
-      setWidth(newW);
-    };
-    const up = () => {
-      if (drag.current) {
-        localStorage.setItem("nv.inspector.width", String(width));
-      }
-      drag.current = null;
-      document.body.style.cursor = "";
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-    return () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-    };
-  }, [width]);
+  const { width, onResizeStart } = useResizableWidth("nv.inspector.width", { defaultWidth: 300, min: 280, max: 900 });
 
   const tabs: Array<[InspectorTab, string, React.ReactNode]> = [];
   if (active) tabs.push(["note", "Nota", null]);
@@ -85,10 +61,7 @@ export function Inspector() {
     <div className="relative flex flex-none h-full">
       <div
         className="w-[5px] flex-none cursor-col-resize hover:bg-accent/40 z-10 -mr-[3px]"
-        onMouseDown={(e) => {
-          drag.current = { x: e.clientX, w: width };
-          document.body.style.cursor = "col-resize";
-        }}
+        onMouseDown={onResizeStart}
       />
       <aside
         className="flex flex-none flex-col border-l border-line bg-panel overflow-hidden"

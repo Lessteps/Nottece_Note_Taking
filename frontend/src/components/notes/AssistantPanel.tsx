@@ -7,8 +7,9 @@ import {
   Folder, FolderPlus, GitCompare, Hammer, Loader2, GraduationCap, History, Layers, Mic, MoreHorizontal, Paperclip, Pencil, Plus, Settings2, Sparkles,
   Square, ThumbsDown, ThumbsUp, Wand2, X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { api } from "../../lib/bridge";
+import { useResizableWidth } from "../../lib/useResizableWidth";
 import { copyText, readClipboard } from "../../lib/clipboard";
 import { splitAction, vaultMode, VAULT_MODES } from "../../lib/assistantModes";
 import { renderMarkdown } from "../../lib/markdown";
@@ -30,7 +31,7 @@ import { ActionCard } from "./ActionCard";
 import { ChatHandoffs, ChatTopicDialog } from "./ChatTopicHost";
 import { AskCard, SkillsCard } from "./ChatCards";
 import { ConversationHistory } from "./ConversationHistory";
-import { editorSelection, insertAtCursor } from "./SourceEditor";
+import { editorSelection, insertAtCursor } from "./editorRegistry";
 
 const WIDTH_KEY = "nv.assistant.width";
 const MIN_WIDTH = 320;
@@ -122,7 +123,7 @@ function AssistantBody({ m }: { m: ChatMessage }) {
   const ref = useRef<HTMLDivElement>(null);
   // The `nv-action` block is not shown as text: it becomes a card once complete.
   const { text, action, ask, skills } = useMemo(() => splitAction(m.content), [m.content]);
-  const html = useMemo(() => renderMarkdown(text), [text]);
+  const html = useMemo(() => renderMarkdown(text, { noCache: m.streaming }), [text, m.streaming]);
   useCodeCopy(ref);
   return (
     <>
@@ -145,7 +146,7 @@ function useElapsed(active: boolean, from: number): number {
   return Math.max(0, Math.round((now - from) / 1000));
 }
 
-function Message({ m, live }: { m: ChatMessage; live: boolean }) {
+const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boolean }) {
   const toast = useApp((s) => s.toast);
   const vote = useAssistant((s) => s.vote);
   // null = "decide for me": open while the reasoning is the only progress the
@@ -269,7 +270,7 @@ function Message({ m, live }: { m: ChatMessage; live: boolean }) {
       )}
     </div>
   );
-}
+});
 
 function ModelSelector() {
   const model = useAssistant((s) => s.model);
@@ -637,35 +638,13 @@ function NotesAssistantPanel() {
   const renameConversation = useAssistant((s) => s.renameConversation);
   // Projects and daily katas belong to the programming_practice area only.
   const inPractice = useApp((s) => isPracticePath(s.active));
-  const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem(WIDTH_KEY));
-    return stored >= MIN_WIDTH ? stored : 340;
-  });
-  const drag = useRef<{ x: number; w: number } | null>(null);
+  const { width, onResizeStart } = useResizableWidth(WIDTH_KEY, { defaultWidth: 340, min: MIN_WIDTH, max: MAX_WIDTH });
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
   useEffect(() => {
     void loadModels(true);
   }, [loadModels]);
-
-  useEffect(() => {
-    const move = (e: MouseEvent) => {
-      if (!drag.current) return;
-      setWidth(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, drag.current.w + drag.current.x - e.clientX)));
-    };
-    const up = () => {
-      if (drag.current) localStorage.setItem(WIDTH_KEY, String(width));
-      drag.current = null;
-      document.body.style.cursor = "";
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-    return () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-    };
-  }, [width]);
 
   // Follow the tail of the conversation, but never fight the user: scrolling up
   // unpins the list until they come back down (or send again).
@@ -697,10 +676,7 @@ function NotesAssistantPanel() {
         role="separator"
         aria-label="Redimensionar el asistente"
         className="absolute -left-[3px] top-0 z-10 h-full w-[5px] cursor-col-resize hover:bg-accent/40"
-        onMouseDown={(e) => {
-          drag.current = { x: e.clientX, w: width };
-          document.body.style.cursor = "col-resize";
-        }}
+        onMouseDown={onResizeStart}
       />
       <div className="flex h-9 flex-none items-center gap-0.5 border-b border-line px-2">
         <Sparkles size={14} className="flex-none text-accent-text" />

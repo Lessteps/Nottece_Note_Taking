@@ -64,7 +64,7 @@ Todo va incluido: **no necesitas instalar nada más**. Descarga desde [Releases]
 - **Linux:** `.deb` (Ubuntu/Debian) o `.AppImage`.
 - **macOS:** por ahora, desde el código fuente (abajo).
 
-**Desde el código fuente (Windows, Linux, macOS):** requiere Node.js 20+ y npm 10+.
+**Desde el código fuente (Windows, Linux, macOS):** requiere Node.js 22.22+ y npm 10+.
 
 ```bash
 git clone https://github.com/Lessteps/NoteVault.git

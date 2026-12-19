@@ -12,7 +12,7 @@ Thanks for wanting to help. This guide explains how to do it without wasting tim
 
 ## Environment
 
-Requirements: Node.js 20+ and npm 10+.
+Requirements: Node.js 22.22+ and npm 10+.
 
 ```bash
 git clone https://github.com/Lessteps/NoteVault.git

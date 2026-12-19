@@ -106,15 +106,17 @@ export function resolveRelative(notePath: string, href: string): string {
 }
 
 /** Fill <img data-embed> and ![[note]] embeds once the HTML is in place. */
-function hydrate(root: HTMLElement, notePath: string, depth: number) {
+function hydrate(root: HTMLElement, notePath: string, depth: number, isAlive: () => boolean = () => true) {
   root.querySelectorAll<HTMLImageElement>("img[data-embed]").forEach((img) => {
     const name = img.dataset.embed!;
     img.removeAttribute("data-embed");
     api.readAttachment(notePath, name)
       .then(({ data_url }) => {
+        if (!isAlive()) return;
         img.src = data_url;
       })
       .catch(() => {
+        if (!isAlive()) return;
         const miss = document.createElement("span");
         miss.className = "embed-missing";
         miss.textContent = `Imagen no encontrada: ${name}`;
@@ -133,12 +135,14 @@ function hydrate(root: HTMLElement, notePath: string, depth: number) {
     api.resolveLink(target)
       .then(({ path }) => (path ? api.readNote(path) : Promise.reject(new Error("missing"))))
       .then((n) => {
+        if (!isAlive()) return;
         box.innerHTML =
           `<div class="callout-title"><span>${escapeHtml(n.title)}</span></div>` +
           `<div class="callout-body">${renderMarkdown(n.body)}</div>`;
-        hydrate(box, n.path, depth + 1);
+        hydrate(box, n.path, depth + 1, isAlive);
       })
       .catch(() => {
+        if (!isAlive()) return;
         box.className = "embed-missing";
         box.textContent = `Nota incrustada no encontrada: ${target}`;
       });
@@ -164,7 +168,11 @@ export function ReadView({ note }: { note: OpenNote }) {
   const clearReveal = useApp((s) => s.clearReveal);
 
   useEffect(() => {
-    if (ref.current) hydrate(ref.current, note.path, 0);
+    let alive = true;
+    if (ref.current) hydrate(ref.current, note.path, 0, () => alive);
+    return () => {
+      alive = false;
+    };
   }, [html, note.path]);
 
   // Scroll to a line asked for by search / backlinks (1-based raw line).

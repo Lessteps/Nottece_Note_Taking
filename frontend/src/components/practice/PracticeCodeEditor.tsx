@@ -112,7 +112,17 @@ export function PracticeCodeEditor({
     }
     const overlay = el.parentElement?.querySelector("pre");
     if (overlay) { overlay.scrollTop = el.scrollTop; overlay.scrollLeft = el.scrollLeft; }
+    if (activeLineBarRef.current) {
+      activeLineBarRef.current.style.transform = `translateY(${-el.scrollTop}px)`;
+    }
   }, []);
+
+  const activeLineBarRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (activeLineBarRef.current) {
+      activeLineBarRef.current.style.transform = `translateY(${-(textareaRef.current?.scrollTop ?? 0)}px)`;
+    }
+  }, [activeLine]);
 
   const handleChange = (el: HTMLTextAreaElement, nextValue: string, inputType: string) => {
     const inserted = inputType ? inputType.startsWith("insert") : nextValue.length > value.length;
@@ -697,9 +707,10 @@ export function PracticeCodeEditor({
         </div>
 
         {/* Text Area */}
-        <div className="relative min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1 overflow-hidden">
           {/* Active line highlight bar */}
           <div
+            ref={activeLineBarRef}
             aria-hidden="true"
             className="pointer-events-none absolute left-0 right-0 bg-accent-soft/25"
             style={{
@@ -740,6 +751,9 @@ export function PracticeCodeEditor({
               handleScroll(e);
               const pre = e.currentTarget.previousElementSibling as HTMLElement | null;
               if (pre) { pre.scrollTop = e.currentTarget.scrollTop; pre.scrollLeft = e.currentTarget.scrollLeft; }
+              if (activeLineBarRef.current) {
+                activeLineBarRef.current.style.transform = `translateY(${-e.currentTarget.scrollTop}px)`;
+              }
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}

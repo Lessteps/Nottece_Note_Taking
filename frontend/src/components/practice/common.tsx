@@ -30,11 +30,19 @@ export const scoreColour = (s: number) => (s >= 75 ? "text-mint" : s >= 40 ? "te
 export function beep() {
   try {
     const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    o.frequency.value = 880;
-    o.connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.18);
+    try {
+      const o = ctx.createOscillator();
+      o.frequency.value = 880;
+      o.connect(ctx.destination);
+      o.onended = () => {
+        void ctx.close().catch(() => {});
+      };
+      o.start();
+      o.stop(ctx.currentTime + 0.18);
+    } catch (err) {
+      void ctx.close().catch(() => {});
+      throw err;
+    }
   } catch {
     /* no audio: the status line still says it */
   }
