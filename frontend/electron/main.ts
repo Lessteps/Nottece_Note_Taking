@@ -85,7 +85,7 @@ import { killAllChecks } from "../src/core/ppractice/checks";
 import { createVaultChangeNotifier } from "../src/core/vaultChange";
 import { isMentorPlanPath } from "../src/core/vaultFormat";
 import { invalidateVaultCaches } from "../src/api/vaultInvalidate";
-import { isOwnSaveEcho, isOwnWriteEcho } from "../src/core/ownWrites";
+import { isOwnSaveEcho } from "../src/core/ownWrites";
 
 let win: BrowserWindow | null = null;
 let fileWatcher: FileWatcherService | null = null;
@@ -112,7 +112,7 @@ export function restartFileWatcher(root?: string) {
     });
     const watcher = new FileWatcherService(target, (event: WatchEvent) => {
       if (isMentorPlanPath(event.relPath)) {
-        if (isOwnWriteEcho(event.fullPath)) return;
+        if (isOwnSaveEcho(event.eventType, event.fullPath, fs.existsSync)) return;
         notify(event.relPath);
         return;
       }

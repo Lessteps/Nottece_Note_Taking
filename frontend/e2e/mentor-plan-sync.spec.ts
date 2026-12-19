@@ -19,7 +19,8 @@ test("Mentor refleja cambios en los planes mientras sigue abierto", async () => 
 
   try {
     const win = await app.firstWindow();
-    await win.locator("#sidebarLinks").getByRole("button", { name: /^Mentor/ }).click({ timeout: 30_000 });
+    await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
+    await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Mentor", exact: true }).click({ timeout: 30_000 });
     const selector = win.getByTestId("mentor-plan-selector-btn");
     await expect(selector).toContainText(initial.name);
     await selector.click();
@@ -42,10 +43,12 @@ test("Mentor refleja cambios en los planes mientras sigue abierto", async () => 
     await expect(selector).toContainText(renamed);
 
     const internal = { id: created.id, name: "Editado desde Electron" };
-    await win.evaluate(async (edit) => {
-      const bridge = (window as unknown as { nv: { invoke(method: string, args: unknown[]): Promise<unknown> } }).nv;
-      await bridge.invoke("mentor_plan_rename", [edit]);
-    }, internal);
+    await win.getByTestId("mentor-mode-planeacion").click();
+    await win.getByTestId("plan-menu").locator("summary").click();
+    await win.getByTestId("plan-action-rename").click();
+    const dialog = win.getByRole("dialog");
+    await dialog.getByRole("textbox").fill(internal.name);
+    await dialog.getByRole("button", { name: "Guardar" }).click();
     await expect(header).toContainText(internal.name);
     await expect(selector).toContainText(internal.name);
 
