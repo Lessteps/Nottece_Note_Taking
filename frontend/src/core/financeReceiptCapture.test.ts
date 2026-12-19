@@ -103,6 +103,31 @@ describe("ReceiptCaptureServer (ephemeral local LAN QR capture)", () => {
     expect(srv.poll(info.sessionId).status).toBe("expired");
   });
 
+  it("accepts valid PDF uploads and serves mobile PDF chooser", async () => {
+    srv = new ReceiptCaptureServer();
+    const info = await srv.start({ host: "127.0.0.1", ttlMs: 30_000 });
+    const token = info.url.split("/c/")[1]!;
+
+    const html = await (await fetch(info.url)).text();
+    expect(html).toContain('accept="image/*,application/pdf,.pdf"');
+
+    const fakePdf = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n", "latin1");
+    const res = await fetch(`http://127.0.0.1:${info.port}/u/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dataUrl: `data:application/pdf;base64,${fakePdf.toString("base64")}`,
+        filename: "recibo-luz.pdf",
+      }),
+    });
+    expect(res.status).toBe(200);
+
+    const got = srv.poll(info.sessionId);
+    expect(got.status).toBe("received");
+    expect(got.dataUrl?.startsWith("data:application/pdf;base64,")).toBe(true);
+    expect(got.filename).toBe("recibo-luz.pdf");
+  });
+
   it("expires cleanly after TTL", async () => {
     srv = new ReceiptCaptureServer();
     const info = await srv.start({ host: "127.0.0.1", ttlMs: 40 });

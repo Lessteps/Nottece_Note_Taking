@@ -807,6 +807,21 @@ export interface ReceiptCapturePollResult {
   expiresAt?: number;
 }
 
+export interface FinReceiptEntry {
+  ref: string;
+  filename: string;
+  kind: "image" | "pdf";
+  movement_id: string;
+  date: string;
+  type: MovementType;
+  amount_cents: number;
+  currency: string;
+  what: string;
+  category: string;
+  account_id: string;
+  tags: string[];
+}
+
 // ── Ejercicio ──────────────────────────────────────────────────────────────
 
 export interface Exercise {

@@ -7,6 +7,7 @@ import { AppState } from "../appState.js";
 
 const mockSupportsImageInput = vi.fn((_cfg: unknown) => true);
 const mockSendMultimodalChat = vi.fn();
+const mockSendChat = vi.fn();
 
 vi.mock("../../core/aiClient.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../core/aiClient.js")>();
@@ -16,9 +17,12 @@ vi.mock("../../core/aiClient.js", async (importOriginal) => {
       mockSupportsImageInput(...args),
     sendMultimodalChat: (...args: Parameters<typeof actual.sendMultimodalChat>) =>
       mockSendMultimodalChat(...args),
+    sendChat: (...args: Parameters<typeof actual.sendChat>) =>
+      mockSendChat(...args),
   };
 });
 
+import { storeFile } from "../../core/moduleAttachments.js";
 import { financeApi } from "./finance.js";
 import { financeReceiptApi } from "./financeReceipt.js";
 
@@ -88,5 +92,80 @@ describe("financeReceiptApi", () => {
     expect(api.fin_receipt_capture_poll(session.sessionId).status).toBe("waiting");
     expect(api.fin_receipt_capture_stop(session.sessionId)).toEqual({ ok: true });
     expect(api.fin_receipt_capture_poll(session.sessionId).status).toBe("expired");
+  });
+
+  it("extracts text from PDF receipts via sendChat even when vision is unsupported, and rejects scanned empty PDFs", async () => {
+    const food = finApi.fin_category_save("", { name: "Servicios", kind: "gasto", icon: "💡", colour: "#eab308" })!;
+    mockSupportsImageInput.mockReturnValue(false);
+    mockSendChat.mockResolvedValue(
+      JSON.stringify({
+        merchant: "Empresa Electrica",
+        date: "2026-12-10",
+        time: "",
+        total: 68.5,
+        currency: "USD",
+        type: "gasto",
+        suggested_category_id: food.id,
+        suggested_account_id: "",
+        tags: ["luz"],
+        items: [],
+        confidence: "high",
+      }),
+    );
+
+    const stream = "BT\n/F1 12 Tf\n(Empresa Electrica Factura 123 Total 68.50 USD) Tj\nET";
+    const pdfBuf = Buffer.from(
+      `%PDF-1.4\n1 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n%%EOF\n`,
+      "latin1",
+    );
+    const pdfUrl = `data:application/pdf;base64,${pdfBuf.toString("base64")}`;
+
+    const res = await api.fin_receipt_scan(pdfUrl);
+    expect(res.merchant).toBe("Empresa Electrica");
+    expect(res.total_cents).toBe(6850);
+    expect(res.suggested_category_id).toBe(food.id);
+    expect(mockSendChat).toHaveBeenCalledTimes(1);
+
+    const emptyPdf = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n", "latin1");
+    await expect(
+      api.fin_receipt_scan(`data:application/pdf;base64,${emptyPdf.toString("base64")}`),
+    ).rejects.toThrow(/imagen escaneada/i);
+
+    await expect(
+      api.fin_receipt_scan(`data:application/pdf;base64,${Buffer.from("notpdf").toString("base64")}`),
+    ).rejects.toThrow(ApiError);
+  });
+
+  it("lists receipts newest-first and safely deletes only owned attachments", () => {
+    const tmpPdf = path.join(tmpDir, "factura.pdf");
+    fs.writeFileSync(tmpPdf, "%PDF-1.4\n%%EOF\n");
+    const ref = storeFile(tmpDir, "finanzas", "mv20261219-aaaaaa", tmpPdf, "2026-12-19");
+
+    const mov = finApi.fin_add("2026-12-19", {
+      id: "mv20261219-aaaaaa",
+      type: "gasto",
+      amount_cents: 5000,
+      what: "Factura Luz",
+      attachments: [ref],
+    });
+
+    const list = api.fin_receipts();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      ref,
+      kind: "pdf",
+      movement_id: mov.id,
+      date: "2026-12-19",
+      amount_cents: 5000,
+      what: "Factura Luz",
+    });
+
+    // Rejects mismatched attachment ref
+    expect(() =>
+      api.fin_receipt_delete("2026-12-19", String(mov.id), "finanzas/adjuntos/2026/12/other-1.pdf"),
+    ).toThrow(ApiError);
+
+    expect(api.fin_receipt_delete("2026-12-19", String(mov.id), ref)).toEqual({ ok: true });
+    expect(api.fin_receipts()).toHaveLength(0);
   });
 });

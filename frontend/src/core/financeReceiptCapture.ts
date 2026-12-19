@@ -5,6 +5,7 @@
 import * as crypto from "node:crypto";
 import * as http from "node:http";
 import * as os from "node:os";
+import { detectPdfMagic } from "./financePdf.js";
 import { renderQrSvg } from "./financeQr.js";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -93,6 +94,17 @@ export function detectImageMagic(buf: Buffer): { mime: string; ext: string } | n
   return null;
 }
 
+export function detectReceiptFileMagic(
+  buf: Buffer,
+): { mime: string; ext: string; kind: "image" | "pdf" } | null {
+  const img = detectImageMagic(buf);
+  if (img) return { ...img, kind: "image" };
+  if (detectPdfMagic(buf)) {
+    return { mime: "application/pdf", ext: ".pdf", kind: "pdf" };
+  }
+  return null;
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -114,9 +126,11 @@ function mobileCaptureHtml(uploadPath: string): string {
   .card{width:100%;max-width:400px;background:#171a24;border:1px solid #2b3042;border-radius:16px;padding:24px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.4)}
   h1{margin:0 0 8px;font-size:19px}
   p{margin:0 0 18px;font-size:13.5px;color:#9ca3af;line-height:1.4}
-  .pick{display:block;width:100%;padding:14px;border-radius:12px;background:#6366f1;color:#fff;font-weight:600;font-size:15px;cursor:pointer;box-sizing:border-box}
+  .pick{display:block;width:100%;padding:14px;border-radius:12px;background:#6366f1;color:#fff;font-weight:600;font-size:15px;cursor:pointer;box-sizing:border-box;margin-bottom:10px}
+  .pick2{display:block;width:100%;padding:12px;border-radius:12px;background:#232838;border:1px solid #353c52;color:#e5e7eb;font-weight:600;font-size:14px;cursor:pointer;box-sizing:border-box}
   input[type=file]{display:none}
   img{max-width:100%;max-height:300px;border-radius:10px;margin:14px auto;display:none;border:1px solid #2b3042}
+  .pdf-badge{display:none;margin:14px auto;padding:12px 16px;border-radius:10px;background:#1e2433;border:1px solid #353c52;font-size:13px;color:#e5e7eb}
   button{width:100%;padding:13px;border:none;border-radius:12px;background:#22c55e;color:#052e16;font-weight:700;font-size:15px;cursor:pointer;display:none}
   button:disabled{opacity:.6}
   .msg{margin-top:14px;font-size:13px;color:#9ca3af;min-height:18px}
@@ -127,22 +141,35 @@ function mobileCaptureHtml(uploadPath: string): string {
 <body>
 <div class="card">
   <h1>Enviar factura a NoteVault</h1>
-  <p>Toma una foto clara del recibo o elige una imagen de tu galería.</p>
+  <p>Toma una foto del recibo o elige una imagen o PDF desde tu celular.</p>
   <label class="pick">
-    📷 Tomar foto / Elegir imagen
-    <input id="file" type="file" accept="image/*" capture="environment" />
+    📷 Tomar foto
+    <input id="cam" type="file" accept="image/*" capture="environment" />
+  </label>
+  <label class="pick2">
+    📄 Elegir imagen o PDF
+    <input id="file" type="file" accept="image/*,application/pdf,.pdf" />
   </label>
   <img id="preview" alt="Vista previa" />
+  <div id="pdfBadge" class="pdf-badge"></div>
   <button id="send" type="button">Enviar a mi PC</button>
   <div id="msg" class="msg"></div>
 </div>
 <script>
-const fileEl=document.getElementById("file"),prev=document.getElementById("preview"),sendBtn=document.getElementById("send"),msg=document.getElementById("msg");
+const camEl=document.getElementById("cam"),fileEl=document.getElementById("file"),prev=document.getElementById("preview"),pdfBadge=document.getElementById("pdfBadge"),sendBtn=document.getElementById("send"),msg=document.getElementById("msg");
 let payload=null;
-fileEl.addEventListener("change",async()=>{
-  const f=fileEl.files&&fileEl.files[0];if(!f)return;
-  msg.className="msg";msg.textContent="Preparando imagen…";
+async function onPicked(f){
+  if(!f)return;
+  prev.style.display="none";pdfBadge.style.display="none";sendBtn.style.display="none";payload=null;
+  const isPdf=f.type==="application/pdf"||/\\.pdf$/i.test(f.name||"");
+  msg.className="msg";msg.textContent=isPdf?"Preparando PDF…":"Preparando imagen…";
   try{
+    if(isPdf){
+      const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result||""));r.onerror=()=>rej(new Error("No se pudo leer el PDF"));r.readAsDataURL(f)});
+      payload={dataUrl,filename:(f.name||"factura.pdf").replace(/\\.[^.]+$/,"")+".pdf"};
+      pdfBadge.textContent="📄 "+payload.filename;pdfBadge.style.display="block";sendBtn.style.display="block";msg.textContent="PDF listo para enviar.";
+      return;
+    }
     const img=await new Promise((res,rej)=>{const u=URL.createObjectURL(f);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("No se pudo leer"))};i.src=u});
     const max=1600,scale=Math.min(1,max/Math.max(img.width,img.height));
     const c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
@@ -150,8 +177,10 @@ fileEl.addEventListener("change",async()=>{
     const dataUrl=c.toDataURL("image/jpeg",0.85);
     payload={dataUrl,filename:(f.name||"factura.jpg").replace(/\\.[^.]+$/,"")+".jpg"};
     prev.src=dataUrl;prev.style.display="block";sendBtn.style.display="block";msg.textContent="Lista para enviar.";
-  }catch(e){msg.className="msg err";msg.textContent=String(e&&e.message||"Error leyendo la imagen.");}
-});
+  }catch(e){msg.className="msg err";msg.textContent=String(e&&e.message||"Error leyendo el archivo.");}
+}
+camEl.addEventListener("change",()=>onPicked(camEl.files&&camEl.files[0]));
+fileEl.addEventListener("change",()=>onPicked(fileEl.files&&fileEl.files[0]));
 sendBtn.addEventListener("click",async()=>{
   if(!payload)return;sendBtn.disabled=true;msg.className="msg";msg.textContent="Enviando…";
   try{
@@ -325,7 +354,7 @@ export class ReceiptCaptureServer {
           try {
             const json = JSON.parse(body.toString("utf-8")) as Record<string, unknown>;
             const dataUrl = String(json.dataUrl || "");
-            const match = dataUrl.match(/^data:image\/(?:png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i);
+            const match = dataUrl.match(/^data:(?:image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,([A-Za-z0-9+/=\s]+)$/i);
             if (match && match[1]) {
               imgBuf = Buffer.from(match[1].replace(/\s+/g, ""), "base64");
               rawFilename = json.filename || "factura";
@@ -337,10 +366,10 @@ export class ReceiptCaptureServer {
           imgBuf = body;
         }
 
-        const magic = imgBuf ? detectImageMagic(imgBuf) : null;
+        const magic = imgBuf ? detectReceiptFileMagic(imgBuf) : null;
         if (!imgBuf || !magic) {
           res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Formato de imagen inválido (usa PNG, JPEG o WebP)." }));
+          res.end(JSON.stringify({ error: "Formato inválido (usa PNG, JPEG, WebP o PDF)." }));
           return;
         }
 

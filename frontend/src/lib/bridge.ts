@@ -644,6 +644,10 @@ export const api = {
     call<import("./types").ReceiptCapturePollResult>("fin_receipt_capture_poll", sessionId),
   finReceiptCaptureStop: (sessionId = "") =>
     call<{ ok: boolean }>("fin_receipt_capture_stop", sessionId),
+  finReceipts: () =>
+    call<import("./types").FinReceiptEntry[]>("fin_receipts"),
+  finReceiptDelete: (day: string, id: string, ref: string) =>
+    call<{ ok: boolean }>("fin_receipt_delete", day, id, ref),
   finSearch: (query: string, kind = "", category = "", offset = 0, accountId = "", tag = "") =>
     call<{ total: number; movements: Array<import("./types").Movement> }>(
       "fin_search", query, kind, category, offset, accountId, tag),
