@@ -1,8 +1,10 @@
-import { CalendarRange, Repeat, Sun, Tag, Target } from "lucide-react";
+import { CalendarRange, Repeat, Sun, Tag, Target, Wallet } from "lucide-react";
 import { useEffect } from "react";
 import { formatMoney } from "../../lib/money";
 import { useFinance, type FinView } from "../../store/finance";
 import { ModuleSidebar } from "../ModuleSidebar";
+import { AccountDialog } from "./AccountDialog";
+import { Accounts } from "./Accounts";
 import { Categories, CategoryDialog } from "./Categories";
 import { CsvImportDialog } from "./CsvImportDialog";
 import { Diario } from "./Diario";
@@ -36,12 +38,29 @@ export function FinanceModule() {
         items={[
           { id: "diario", label: "Diario", icon: <Sun />, badge: sidebar?.pending || "" },
           { id: "periodo", label: "Periodo", icon: <CalendarRange /> },
+          { id: "cuentas", label: "Cuentas", icon: <Wallet /> },
           { id: "recurrentes", label: "Recurrentes", icon: <Repeat /> },
           { id: "metas", label: "Metas financieras", icon: <Target /> },
           { id: "categorias", label: "Categorías", icon: <Tag /> },
         ]}>
         {m && (
           <div className="space-y-4 px-4 pt-4">
+            {sidebar?.accounts_summary && sidebar.accounts_summary.account_count > 0 && (
+              <div>
+                <div className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">Patrimonio neto</div>
+                <button
+                  type="button"
+                  onClick={() => setView("cuentas")}
+                  className="text-[18px] font-semibold hover:opacity-80"
+                  style={{ color: sidebar.accounts_summary.net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}
+                >
+                  {formatMoney(sidebar.accounts_summary.net_worth_cents, undefined, true)}
+                </button>
+                <div className="text-[11px] text-faint">
+                  {sidebar.accounts_summary.account_count} {sidebar.accounts_summary.account_count === 1 ? "cuenta" : "cuentas"}
+                </div>
+              </div>
+            )}
             <div>
               <div className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">Ahorro total</div>
               <div className="text-[18px] font-semibold text-text">{formatMoney(sidebar!.total_saved)}</div>
@@ -59,10 +78,12 @@ export function FinanceModule() {
         {!loaded ? <div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando finanzas…</div>
           : view === "diario" ? <Diario />
             : view === "periodo" ? <Sheet />
+              : view === "cuentas" ? <Accounts />
               : view === "recurrentes" ? <Recurrents />
               : view === "metas" ? <FinGoals /> : <Categories />}
       </main>
       <MovementDialog />
+      <AccountDialog />
       <FinGoalDialog />
       <CategoryDialog />
       <RecurringDialog />

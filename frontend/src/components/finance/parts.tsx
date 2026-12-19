@@ -5,13 +5,25 @@ import { useEffect, useState } from "react";
 import { formatMoney, parseMoney } from "../../lib/money";
 import { todayIso } from "../../lib/tasks";
 import type { FinTotals, Movement } from "../../lib/types";
-import { categoryOf, goalOf, useFinance } from "../../store/finance";
+import { categoryOf, goalOf, accountOf, useFinance } from "../../store/finance";
 import { StatTile } from "../common/StatTile";
 import { cn } from "../ui";
 import { inputBase } from "../common/forms";
 
-export const TYPE_COLOURS = { gasto: "#f2555a", ingreso: "#4ade80", ahorro: "#eab308", retiro: "#ff9632" } as const;
-export const TYPE_LABELS = { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro" } as const;
+export const TYPE_COLOURS = {
+  gasto: "#f2555a",
+  ingreso: "#4ade80",
+  ahorro: "#eab308",
+  retiro: "#ff9632",
+  transferencia: "#38bdf8",
+} as const;
+export const TYPE_LABELS = {
+  gasto: "Gasto",
+  ingreso: "Ingreso",
+  ahorro: "Ahorro",
+  retiro: "Retiro",
+  transferencia: "Transferencia",
+} as const;
 
 /** Amount field: accepts 12.500, 12500 or 12,5k and shows $ 12.500. */
 export function MoneyInput({ value, onChange, className, placeholder = "$ 0", autoFocus, onEnter, label }: {
@@ -87,7 +99,16 @@ export function Tiles({ t, daily, only }: { t: FinTotals; daily?: boolean; only?
 }
 
 export function totals(ms: Movement[]): FinTotals {
-  const t: FinTotals = { gasto: 0, ingreso: 0, ahorro: 0, retiro: 0, balance: 0, neto: 0, disponible: 0 };
+  const t: FinTotals = {
+    gasto: 0,
+    ingreso: 0,
+    ahorro: 0,
+    retiro: 0,
+    transferencia: 0,
+    balance: 0,
+    neto: 0,
+    disponible: 0,
+  };
   for (const m of ms) t[m.type] += m.amount_cents;
   t.neto = t.ingreso - t.gasto;
   t.disponible = t.neto - t.ahorro + t.retiro;
@@ -96,11 +117,20 @@ export function totals(ms: Movement[]): FinTotals {
 }
 
 export function signed(m: Movement): number {
+  if (m.type === "transferencia") return 0;
   return m.type === "gasto" || m.type === "ahorro" ? -m.amount_cents : m.amount_cents;
 }
 
 export function categoryText(m: Movement): string {
   const meta = useFinance.getState().meta;
+  if (m.type === "transferencia") {
+    const from = accountOf(meta, m.account_id);
+    const to = accountOf(meta, m.to_account_id);
+    return `${from?.name ?? "Origen"} → ${to?.name ?? "Destino"}`;
+  }
+  if (m.splits && m.splits.length > 0) {
+    return `Dividido (${m.splits.length})`;
+  }
   if (m.goal) {
     const g = goalOf(meta, m.goal);
     return g ? `${g.icon} ${g.name}` : "Meta";
@@ -150,7 +180,9 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
               {withDate && <span className="text-[11.5px] text-faint">{m.date.slice(5)}</span>}
               <span className="truncate text-text"><span className="sr-only">{TYPE_LABELS[m.type]} </span>{detail || "—"}</span>
               <span className="truncate text-dim">{categoryText(m)}</span>
-              <span className="text-right font-mono" style={{ color: TYPE_COLOURS[m.type] }}>{formatMoney(signed(m), curr, true)}</span>
+              <span className="text-right font-mono" style={{ color: TYPE_COLOURS[m.type] }}>
+                {m.type === "transferencia" ? formatMoney(m.amount_cents, curr) : formatMoney(signed(m), curr, true)}
+              </span>
               <span className="text-faint">{m.attachments.length ? <span className="flex items-center gap-0.5 text-[11px]"><Paperclip size={11} />{m.attachments.length}</span> : ""}</span>
               <span className="flex items-center justify-end text-faint">
                 {open ? (
@@ -165,11 +197,44 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
             </button>
             {open && (
               <div className="space-y-1.5 px-3 pb-2.5 pt-0.5 text-[12px]">
-                <div className="flex items-center gap-3 text-dim">
+                <div className="flex flex-wrap items-center gap-2 text-dim">
                   <span style={{ color: TYPE_COLOURS[m.type] }}>{TYPE_LABELS[m.type]}</span>
                   {m.time && <span className="font-mono">{m.time}</span>}
+                  {m.account_id && m.type !== "transferencia" && (() => {
+                    const acc = accountOf(meta, m.account_id);
+                    return acc ? (
+                      <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] text-dim">
+                        {acc.icon ? `${acc.icon} ` : ""}{acc.name}
+                      </span>
+                    ) : null;
+                  })()}
                   {m.reason && m.what && <span className="truncate text-faint">{m.what}</span>}
                 </div>
+                {m.splits && m.splits.length > 0 && (
+                  <div className="space-y-0.5 rounded-lg border border-line/60 bg-surface/60 px-2.5 py-1.5 text-[11px] text-dim">
+                    {m.splits.map((s, idx) => {
+                      const c = categoryOf(meta, s.category);
+                      return (
+                        <div key={idx} className="flex items-center justify-between gap-2">
+                          <span className="truncate">
+                            {c ? `${c.icon} ${c.name}` : "Sin categoría"}
+                            {s.note ? ` · ${s.note}` : ""}
+                          </span>
+                          <span className="font-mono text-text">{formatMoney(s.amount_cents, curr)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {m.tags && m.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {m.tags.map((tag) => (
+                      <span key={tag} className="rounded-full border border-line bg-elevated/70 px-2 py-0.5 font-mono text-[10.5px] text-dim">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="flex gap-1.5">
                   <button type="button" onClick={() => edit({ day: m.date, kind: m.type, movement: m })}
                     className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text">
@@ -180,7 +245,8 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                       day: todayIso(), kind: m.type,
                       preset: {
                         type: m.type, amount_cents: m.amount_cents, what: m.what, category: m.category,
-                        goal: m.goal, reason: m.reason, time: m.time,
+                        goal: m.goal, account_id: m.account_id, to_account_id: m.to_account_id,
+                        tags: m.tags, splits: m.splits, reason: m.reason, time: m.time,
                       },
                     })}
                     className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text">

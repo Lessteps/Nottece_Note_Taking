@@ -71,9 +71,22 @@ export function CategoryMatrix({ list, columns, keyOf, cats }: {
   const curr = useFinance((s) => s.meta?.currency);
   const rows = new Map<string, { type: string; category: string; cells: Record<string, number> }>();
   for (const m of list) {
+    if (m.type === "transferencia") continue;
+    const sign = m.type === "gasto" || m.type === "ahorro" ? -1 : 1;
+    if (m.splits && m.splits.length > 0) {
+      for (const s of m.splits) {
+        const k = `${m.type}:${s.category ?? ""}`;
+        const r = rows.get(k) ?? { type: m.type, category: s.category ?? "", cells: {} };
+        const v = sign * s.amount_cents;
+        r.cells[keyOf(m)] = (r.cells[keyOf(m)] ?? 0) + v;
+        r.cells._total = (r.cells._total ?? 0) + v;
+        rows.set(k, r);
+      }
+      continue;
+    }
     const k = `${m.type}:${m.category ?? ""}`;
     const r = rows.get(k) ?? { type: m.type, category: m.category ?? "", cells: {} };
-    const v = (m.type === "gasto" || m.type === "ahorro" ? -1 : 1) * m.amount_cents;
+    const v = sign * m.amount_cents;
     r.cells[keyOf(m)] = (r.cells[keyOf(m)] ?? 0) + v;
     r.cells._total = (r.cells._total ?? 0) + v;
     rows.set(k, r);
@@ -127,7 +140,17 @@ function MonthExtras({ first, list, cats, onSelectCat }: {
   const days = daysBetween(first, monthBounds(d.getFullYear(), d.getMonth())[1]);
   const spent = days.map((day) => list.filter((m) => m.date === day && m.type === "gasto").reduce((a, m) => a + m.amount_cents, 0));
   const byCat = new Map<string, number>();
-  for (const m of list) if (m.type === "gasto") byCat.set(m.category ?? "", (byCat.get(m.category ?? "") ?? 0) + m.amount_cents);
+  for (const m of list) {
+    if (m.type === "gasto") {
+      if (m.splits && m.splits.length > 0) {
+        for (const s of m.splits) {
+          byCat.set(s.category || "", (byCat.get(s.category || "") ?? 0) + s.amount_cents);
+        }
+      } else {
+        byCat.set(m.category ?? "", (byCat.get(m.category ?? "") ?? 0) + m.amount_cents);
+      }
+    }
+  }
   const parts = [...byCat.entries()].sort((a, b) => b[1] - a[1]).map(([cid, v]) => {
     const c = cats.find((x) => x.id === cid);
     return { id: cid, name: `${c ? c.name : "Sin categoría"}: ${formatMoney(v)}`, value: v, colour: c?.colour ?? "#616161" };
@@ -525,12 +548,17 @@ export function Sheet() {
   const [all, setAll] = useState<Movement[]>([]);
   const [fKind, setFKind] = useState("");
   const [fCat, setFCat] = useState("");
+  const [fAcc, setFAcc] = useState("");
+  const [fTag, setFTag] = useState("");
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<"mov" | "cat">("mov");
   const [history, setHistory] = useState(false);
   const [found, setFound] = useState<{ total: number; movements: Movement[] } | null>(null);
   const [first, last] = bounds(kind, anchor);
   const cats = meta?.categories ?? [];
+  const accounts = meta?.accounts ?? [];
+  const tags = meta?.tags ?? [];
+  const hasHistoryQuery = Boolean(q.trim() || fAcc || fTag);
 
   useEffect(() => {
     api.finRange(first, last).then(setAll).catch((e) => toast("error", (e as Error).message));
@@ -538,27 +566,39 @@ export function Sheet() {
 
   // Búsqueda global: el filtro local solo ve el rango cargado.
   useEffect(() => {
-    if (!history || !q.trim()) {
+    if (!history || !hasHistoryQuery) {
       setFound(null);
       return;
     }
-    api.finSearch(q.trim(), fKind, fCat, 0)
+    api.finSearch(q.trim(), fKind, fCat, 0, fAcc, fTag)
       .then(setFound)
       .catch((e) => {
         toast("error", (e as Error).message);
         setFound(null);
       });
-  }, [history, q, fKind, fCat, version, toast]);
+  }, [history, hasHistoryQuery, q, fKind, fCat, fAcc, fTag, version, toast]);
 
   const moreResults = () => {
     if (!found || found.movements.length >= found.total) return;
-    api.finSearch(q.trim(), fKind, fCat, found.movements.length)
+    api.finSearch(q.trim(), fKind, fCat, found.movements.length, fAcc, fTag)
       .then((r) => setFound((prev) => prev ? { total: r.total, movements: [...prev.movements, ...r.movements] } : r))
       .catch((e) => toast("error", (e as Error).message));
   };
 
-  const list = useMemo(() => all.filter((m) => (!fKind || m.type === fKind) && (!fCat || m.category === fCat)
-    && (!q || `${m.what ?? ""} ${m.reason ?? ""}`.toLowerCase().includes(q.toLowerCase()))), [all, fKind, fCat, q]);
+  const list = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return all.filter((m) => {
+      if (fKind && m.type !== fKind) return false;
+      if (fCat && m.category !== fCat && !(m.splits?.some((s) => s.category === fCat))) return false;
+      if (fAcc && m.account_id !== fAcc && m.to_account_id !== fAcc) return false;
+      if (fTag && !(m.tags?.includes(fTag))) return false;
+      if (query) {
+        const text = `${m.what ?? ""} ${m.reason ?? ""} ${(m.tags ?? []).join(" ")} ${(m.splits ?? []).map((s) => s.note ?? "").join(" ")}`.toLowerCase();
+        if (!text.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [all, fKind, fCat, fAcc, fTag, q]);
   const t = totals(list);
   const sel = cn(inputBase, "py-1 text-[12px]");
 
@@ -597,7 +637,19 @@ export function Sheet() {
         <select aria-label="Filtro categoría" className={sel} value={fCat} onChange={(e) => setFCat(e.target.value)}>
           <option value="">Categoría: todas</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>
-        <input className={cn(sel, "w-60")} placeholder="🔎 Buscar en qué o razón…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {accounts.length > 0 && (
+          <select aria-label="Filtro cuenta" className={sel} value={fAcc} onChange={(e) => setFAcc(e.target.value)}>
+            <option value="">Cuenta: todas</option>
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+          </select>
+        )}
+        {tags.length > 0 && (
+          <select aria-label="Filtro etiqueta" className={sel} value={fTag} onChange={(e) => setFTag(e.target.value)}>
+            <option value="">Etiqueta: todas</option>
+            {tags.map((tag) => <option key={tag} value={tag}>#{tag}</option>)}
+          </select>
+        )}
+        <input className={cn(sel, "w-60")} placeholder="🔎 Buscar en qué, razón o #etiqueta…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" aria-pressed={history} title="Buscar en todo el historial, no solo este periodo"
           onClick={() => setHistory((v) => !v)}
           className={cn("rounded-lg border px-2.5 py-1 text-[12px]",
@@ -609,7 +661,7 @@ export function Sheet() {
           Exportar / Reporte
         </GhostButton>
       </div>
-      {history && q.trim() ? (
+      {history && hasHistoryQuery ? (
         <>
           <p className="text-[12.5px] text-dim">
             {found ? <><b className="font-mono text-text">{found.total}</b> resultados en todo el historial · mostrando {found.movements.length}</> : "Buscando…"}

@@ -35,11 +35,15 @@ export function Diario() {
   const setImportOpen = useFinance((s) => s.setImportOpen);
   const setExportOpen = useFinance((s) => s.setExportOpen);
   const changed = useFinance((s) => s.changed);
+  const lastAccountId = useFinance((s) => s.lastAccountId);
+  const setLastAccountId = useFinance((s) => s.setLastAccountId);
   const toast = useApp((s) => s.toast);
   const [day, setDay] = useState(todayIso());
   const [list, setList] = useState<Movement[]>([]);
   const [checks, setChecks] = useState<FinCheck[]>([]);
-  const [q, setQ] = useState<{ type: MovementType; amount: number | null; what: string; category: string }>({ type: "gasto", amount: null, what: "", category: "" });
+  const [q, setQ] = useState<{ type: MovementType; amount: number | null; what: string; category: string; account_id: string }>({
+    type: "gasto", amount: null, what: "", category: "", account_id: "",
+  });
   const [hint, setHint] = useState("Escribe el importe, en qué y Enter");
   const [month, setMonth] = useState<{ spent: number; budget: number; label: string } | null>(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
@@ -79,6 +83,9 @@ export function Diario() {
     setQ({ ...q, what: val, category: nextCat });
   };
 
+  const activeAccounts = (meta?.accounts ?? []).filter((a) => !a.archived);
+  const selectedAccountId = q.account_id || (activeAccounts.some((a) => a.id === lastAccountId) ? lastAccountId : "");
+
   const quickSave = async () => {
     if (!q.amount) {
       setHint("Escribe un importe: 12.500, 12500 o 12,5k");
@@ -90,12 +97,14 @@ export function Diario() {
         amount_cents: q.amount,
         what: q.what.trim(),
         category: q.type === "gasto" || q.type === "ingreso" ? q.category : "",
+        ...(selectedAccountId ? { account_id: selectedAccountId } : {}),
         reason: "",
       });
+      if (selectedAccountId) setLastAccountId(selectedAccountId);
       const savedMsg = `${TYPE_LABELS[q.type] || "Movimiento"} registrado: ${formatMoney(q.amount)}${q.what.trim() ? ` · ${q.what.trim()}` : ""}`;
       setHint(`✓ ${savedMsg}`);
       toast("info", savedMsg);
-      setQ({ type: q.type, amount: null, what: "", category: q.category });
+      setQ({ type: q.type, amount: null, what: "", category: q.category, account_id: q.account_id });
       await changed();
     } catch (e) {
       setHint((e as Error).message);
@@ -261,9 +270,22 @@ export function Diario() {
               </GhostButton>
             </div>
           )}
+          {activeAccounts.length > 0 && (
+            <select
+              aria-label="Cuenta rápida"
+              className={cn(sel, "max-w-[140px]")}
+              value={selectedAccountId}
+              onChange={(e) => setQ({ ...q, account_id: e.target.value })}
+            >
+              <option value="">Sin cuenta</option>
+              {activeAccounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>
+              ))}
+            </select>
+          )}
           <GhostButton title="Abrir el formulario completo para adjuntar la factura"
-            onClick={() => edit({ day, kind: q.type, preset: { type: q.type, amount_cents: q.amount ?? undefined, what: q.what, category: q.category },
-              onSaved: () => setQ({ type: q.type, amount: null, what: "", category: q.category }) })}><Paperclip size={13} /></GhostButton>
+            onClick={() => edit({ day, kind: q.type, preset: { type: q.type, amount_cents: q.amount ?? undefined, what: q.what, category: q.category, account_id: selectedAccountId || undefined },
+              onSaved: () => setQ({ type: q.type, amount: null, what: "", category: q.category, account_id: q.account_id }) })}><Paperclip size={13} /></GhostButton>
           <PrimaryButton className="py-1 px-3 text-[12.5px]" onClick={() => void quickSave()}>Guardar ↵</PrimaryButton>
         </div>
 
