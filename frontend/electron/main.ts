@@ -15,6 +15,7 @@ import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { installZoom } from "./zoom";
+import { isAllowedCameraCheck, isAllowedCameraRequest } from "./mediaPermission";
 
 // The E2E vault is isolated by appConfig; Chromium storage, sessions and logs
 // must use the same sandbox rather than the user's real Electron profile.
@@ -217,9 +218,16 @@ if (!gotInstanceLock) {
 
 app.whenReady().then(async () => {
   if (!gotInstanceLock) return;
-  // Deny browser permissions (camera, mic, geolocation, notifications) by default on the app session.
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  // Deny browser permissions by default on the app session; allow ONLY video-only camera
+  // requests from the main application window (never audio/mic, geolocation, or foreign views).
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+    const mediaTypes = (details as { mediaTypes?: readonly string[] } | undefined)?.mediaTypes;
+    cb(isAllowedCameraRequest(Boolean(win && !win.isDestroyed() && wc === win.webContents), permission, mediaTypes));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
+    const mediaType = (details as { mediaType?: string } | undefined)?.mediaType;
+    return isAllowedCameraCheck(Boolean(win && !win.isDestroyed() && wc === win.webContents), permission, mediaType);
+  });
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
   // Exercise remains bundled by default. Only isolated QA can boot without it.

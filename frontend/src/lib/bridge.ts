@@ -636,6 +636,14 @@ export const api = {
   finAccountMovements: (id: string, limit = 100) =>
     call<Movement[]>("fin_account_movements", id, limit),
   finTags: () => call<string[]>("fin_tags"),
+  finReceiptScan: (dataUrl: string) =>
+    call<import("./types").ScannedReceipt>("fin_receipt_scan", dataUrl),
+  finReceiptCaptureStart: () =>
+    call<import("./types").ReceiptCaptureSession>("fin_receipt_capture_start"),
+  finReceiptCapturePoll: (sessionId: string) =>
+    call<import("./types").ReceiptCapturePollResult>("fin_receipt_capture_poll", sessionId),
+  finReceiptCaptureStop: (sessionId = "") =>
+    call<{ ok: boolean }>("fin_receipt_capture_stop", sessionId),
   finSearch: (query: string, kind = "", category = "", offset = 0, accountId = "", tag = "") =>
     call<{ total: number; movements: Array<import("./types").Movement> }>(
       "fin_search", query, kind, category, offset, accountId, tag),
