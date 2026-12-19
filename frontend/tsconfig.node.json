@@ -37,7 +37,6 @@
     "src/lib/planCoverage.ts",
     "src/lib/planCurriculum.ts",
     "src/lib/planDayFocus.ts",
-    "src/lib/planFocus.ts",
     "src/lib/planLanguages.ts",
     "src/lib/planMonths.ts",
     "src/lib/planPace.ts",
