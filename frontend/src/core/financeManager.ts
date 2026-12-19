@@ -159,6 +159,10 @@ export function sanitizeAccount(
   const order = r.order;
   const cutoff = cleanInt(r.cutoff_day);
   const due = cleanInt(r.due_day);
+  const rawApr = cleanInt(r.apr_bps);
+  const apr_bps = rawApr > 0 ? Math.min(50000, rawApr) : 0;
+  const rawMin = cleanInt(r.min_payment_cents);
+  const min_payment_cents = rawMin > 0 ? rawMin : 0;
   return {
     id: String(r.id || fallbackId),
     name: String(r.name || "Cuenta").trim() || "Cuenta",
@@ -170,6 +174,8 @@ export function sanitizeAccount(
     credit_limit_cents: Math.abs(cleanInt(r.credit_limit_cents)),
     cutoff_day: cutoff >= 1 && cutoff <= 31 ? cutoff : 0,
     due_day: due >= 1 && due <= 31 ? due : 0,
+    ...(apr_bps > 0 ? { apr_bps } : {}),
+    ...(min_payment_cents > 0 ? { min_payment_cents } : {}),
     include_in_net_worth: r.include_in_net_worth !== false,
     order: typeof order === "number" && !Number.isNaN(order) ? order : 0,
     archived: Boolean(r.archived),
