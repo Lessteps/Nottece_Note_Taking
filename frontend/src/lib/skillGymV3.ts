@@ -738,7 +738,7 @@ export function computeDeterministicXp(opts: {
 export function addDaysIso(dateIso: string, days: number): string {
   const d = new Date(`${dateIso.slice(0, 10)}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  return `${String(d.getUTCFullYear()).padStart(4, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
 export function daysBetweenIso(fromIso: string, toIso: string): number {

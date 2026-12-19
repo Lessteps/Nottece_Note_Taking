@@ -8,6 +8,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { todayIso } from "../dates.js";
 import { PracticeAttemptStore } from "../practice/attempts.js";
 import type { AtomicScanResult, AtomicUnit } from "./atomicTypes.js";
 import { slugId } from "./atomicScaffold.js";
@@ -204,7 +205,7 @@ function collectSafeProjects(vaultRoot: string): PortfolioProjectShowcase[] {
           title: sanitizePublicText(ent.name),
           area: defaultArea,
           summary: sanitizePublicText(firstPara || body.slice(0, 220)).slice(0, 260),
-          updatedAt: stat.mtime.toISOString().slice(0, 10),
+          updatedAt: todayIso(stat.mtime),
         });
       } catch {
         // skip unreadable project

@@ -3,12 +3,14 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { DailyAreaPractice } from "./DailyAreaPractice";
+import { useNavState } from "../../store/navState";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const statusState = vi.hoisted(() => ({ value: "en_curso" }));
 vi.mock("./AreaPracticeBlock", () => ({ AreaPracticeBlock: ({ area }: any) => <div>Retos: {area.label}</div> }));
+vi.mock("./ProjectBlueprintMap", () => ({ ProjectBlueprintMap: ({ onClassicList }: any) => <div data-testid="project-map-navbar"><button type="button" onClick={onClassicList}>Lista clásica</button></div> }));
 vi.mock("../../lib/areaPracticeSystem", () => ({ areaKataDates: () => ["2026-11-14", "2026-11-15"], kataForDay: (_a: string, n: number) => ({ title: `Kata ${n}` }) }));
 vi.mock("../../lib/planChain", () => ({ chainSignalsOf: () => ({}), planChain: () => ({ months: [{ id: "m1", status: statusState.value, n: 1, start: "2026-11-01", end: "2026-11-30", title: "API mensual", goal: "Construir API", pct: 50, weeks: [{ id: "w1", week: 1, start: "2026-11-10", end: "2026-11-16", title: "API semanal", slice: "Primera parte", pct: 50, pieces: [{ id: "p1", areaIds: ["backend"], title: "Crear endpoint", date: "2026-11-14", done: true, slice: "Primer paso" }] }] }, { id: "m2", n: 2, status: "pendiente", title: "Proyecto siguiente", weeks: [] }] }) }));
-afterEach(() => { document.body.innerHTML = ""; });
+afterEach(() => { document.body.innerHTML = ""; useNavState.getState().clear(); });
 it("separa la vista informativa del mapa de prácticas y conserva el área elegida", async () => {
  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
  const practice = { data: { areas: [{ areaId: "backend", label: "Backend", folderReady: true, level: 1, kata: { consumed: [], completedIndices: [1] } }, { areaId: "frontend", label: "Frontend", folderReady: true, level: 1, kata: { consumed: [], completedIndices: [] } }] }, loading: false, error: "", reload: vi.fn(), mark: vi.fn() };
@@ -17,7 +19,7 @@ it("separa la vista informativa del mapa de prácticas y conserva el área elegi
  expect(host.textContent).toContain("Retos: Backend"); expect(host.querySelector('[data-testid="daily-practice-map"]')).toBeNull();
  expect(host.querySelector('[data-testid="daily-informative-projects"]')?.textContent).toContain("API mensual");
  await act(async () => button("Frontend").click()); expect(host.textContent).toContain("Retos: Frontend");
- await act(async () => button("Vista interactiva").click());
+ await act(async () => { useNavState.getState().set("mentor.dailyPracticeView.p", "interactiva"); });
  expect(host.querySelector('[data-testid="daily-practice-map"]')).toBeTruthy(); expect(host.textContent).not.toContain("Retos: Frontend");
  expect(host.querySelectorAll('[data-testid="daily-map-node"]')).toHaveLength(4);
  expect(host.querySelectorAll('[data-testid="daily-map-project"]')).toHaveLength(1);
@@ -79,7 +81,7 @@ it("genera los meses a partir de las fechas reales del plan e incluye meses adic
   const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim().includes(text));
 
   // Cambiar a vista interactiva
-  await act(async () => button("Vista interactiva")?.click());
+  await act(async () => { useNavState.getState().set("mentor.dailyPracticeView.p-3m", "interactiva"); });
 
   // Debe tener los 3 meses reales del plan
   const nav = host.querySelector('nav[aria-label="Elegir mes del proyecto"]');
@@ -123,8 +125,7 @@ it("garantiza que todas las prácticas diarias tienen proyecto vinculado sin cua
       />
     );
   });
-  const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(text))!;
-  await act(async () => button("Vista interactiva").click());
+  await act(async () => { useNavState.getState().set("mentor.dailyPracticeView.p-all-linked", "interactiva"); });
 
   // En ningún caso debe existir "Prácticas sin proyecto vinculado" ni el mensaje de error de desvinculación
   expect(host.textContent).not.toContain("Prácticas sin proyecto vinculado");
@@ -147,5 +148,27 @@ it("garantiza que todas las prácticas diarias tienen proyecto vinculado sin cua
   await act(async () => toggleBtn.click());
   expect(host.querySelector('[data-testid="daily-map-linked-project"]')).toBeTruthy();
 
+  act(() => root.unmount());
+});
+
+it("abre el mapa de proyectos en Canvas desde la vista informativa", async () => {
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+  const practice = { data: { areas: [{ areaId: "backend", label: "Backend", folderReady: true, level: 1, kata: { consumed: [], completedIndices: [] } }] }, loading: false, error: "", reload: vi.fn(), mark: vi.fn() };
+  useNavState.getState().set("mentor.dailyPracticeView.p-canvas", "informativa");
+  await act(async () => {
+    root.render(
+      <DailyAreaPractice
+        plan={{ id: "p-canvas", subplans: [{ id: "s1", area: "Backend" }] } as never}
+        data={{} as never}
+        m={{ schedule: { byDate: new Map() }, today: "2026-11-14" } as never}
+        practice={practice as never}
+        onProjects={vi.fn()}
+      />
+    );
+  });
+  const openCanvasBtn = host.querySelector('[data-testid="daily-projects-open-canvas-btn"]') as HTMLButtonElement;
+  expect(openCanvasBtn).toBeTruthy();
+  await act(async () => openCanvasBtn.click());
+  expect(host.querySelector('[data-testid="project-map-navbar"]')).toBeTruthy();
   act(() => root.unmount());
 });

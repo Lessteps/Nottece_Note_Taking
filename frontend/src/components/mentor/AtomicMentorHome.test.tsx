@@ -346,10 +346,16 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(inlineDetails.textContent).toContain("22.1 Software engineering");
     expect(inlineDetails.textContent).toContain("Not Generated");
 
-    // Click single missing topic's Generate button inline beside the circle -> opens prompt modal fallback
+    // Click single missing topic's Generate button inline beside the circle -> opens Web Chat / Agent modal
     const firstGenerateBtn = [...inlineDetails.querySelectorAll("button")].find((b) => b.textContent === "Generate") as HTMLButtonElement;
     await act(async () => {
       firstGenerateBtn.click();
+    });
+    expect(host.querySelector('[data-testid="atomic-web-paste-modal"]')).not.toBeNull();
+    const agentTab = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Agente de código")) as HTMLButtonElement;
+    expect(agentTab).toBeTruthy();
+    await act(async () => {
+      agentTab.click();
     });
     const ta = host.querySelector('[data-testid="atomic-prompt-textarea"]') as HTMLTextAreaElement;
     expect(ta).not.toBeNull();
@@ -357,7 +363,7 @@ describe("AtomicMentorHome & AtomicLessonView", () => {
     expect(ta.value).toContain("atomic_practice_skill");
 
     // Close modal, multi-select all 3 missing topics (2 topics + Phase Capstone) -> open batch prompt
-    const closeBtn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Close") as HTMLButtonElement;
+    const closeBtn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Cerrar") as HTMLButtonElement;
     await act(async () => {
       closeBtn.click();
     });

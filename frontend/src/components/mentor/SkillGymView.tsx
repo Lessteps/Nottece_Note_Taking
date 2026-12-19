@@ -81,6 +81,7 @@ import {
   runSqlExerciseDeterministic,
   type DeterministicRunResult,
 } from "../../lib/sqlGymRunner";
+import { todayIso as localTodayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
 import { cn } from "../ui";
@@ -245,7 +246,7 @@ type GymScreenMode = "lobby" | "exercise" | "placement" | "phase_exam";
 export function SkillGymView({ space: _space = "Programación" }: { space?: string }) {
   const toast = useApp((s) => s.toast);
   const testingMode = useMentorTesting((s) => s.enabled);
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => localTodayIso(), []);
 
   // Append-only JSONL event state & persistent custom bank
   const [events, setEvents] = useState<GymEvent[]>([]);

@@ -194,7 +194,7 @@ describe("Mentor: espacio de paneles", () => {
     expect(g.textContent).toContain("Backend con Python");
     expect(host.textContent).toContain("Estudio");
     expect(g.textContent).toContain("25 %");
-    expect(g.textContent).toContain("faltan 91 días");
+    expect(g.textContent).toContain("faltan 91d");
     expect(g.textContent).toContain("1/4 submetas");
     expect(g.querySelectorAll("[data-testid=goal-item]")).toHaveLength(0);
     expect(g.querySelector("button[aria-expanded]")!.getAttribute("aria-expanded")).toBe("false");
