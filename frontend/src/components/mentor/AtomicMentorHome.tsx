@@ -142,7 +142,23 @@ export function AtomicMentorHome({
   const [gamificationOpen, setGamificationOpen] = useState(false);
   const [streakHoverOpen, setStreakHoverOpen] = useState(false);
   const streakHoverTimerRef = useRef<number | null>(null);
+  const mapScrollSaveTimerRef = useRef<number | null>(null);
   const [penalties, setPenalties] = useState<Record<string, AtomicPenaltyRecord>>(() => loadPenalties());
+  const penaltiesRef = useRef(penalties);
+  penaltiesRef.current = penalties;
+
+  useEffect(() => {
+    return () => {
+      if (streakHoverTimerRef.current) {
+        window.clearTimeout(streakHoverTimerRef.current);
+        streakHoverTimerRef.current = null;
+      }
+      if (mapScrollSaveTimerRef.current) {
+        window.clearTimeout(mapScrollSaveTimerRef.current);
+        mapScrollSaveTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const openStreakHover = () => {
     if (streakHoverTimerRef.current) {
@@ -189,24 +205,32 @@ export function AtomicMentorHome({
 
   const recordMasteryPassForPenalty = useCallback(
     (atomFolder: string) => {
+      const cur = penaltiesRef.current[atomFolder];
+      if (!cur) return;
+      const nextPasses = cur.passesCompleted + 1;
+      const cleared = nextPasses >= cur.requiredPasses;
       setPenalties((prev) => {
-        const cur = prev[atomFolder];
-        if (!cur) return prev;
-        const nextPasses = cur.passesCompleted + 1;
+        const current = prev[atomFolder];
+        if (!current) return prev;
+        const passes = current.passesCompleted + 1;
         const next = { ...prev };
-        if (nextPasses >= cur.requiredPasses) {
+        if (passes >= current.requiredPasses) {
           delete next[atomFolder];
-          toast("info", "Red Penalty cleared! Your streak is safe again.");
         } else {
-          next[atomFolder] = { ...cur, passesCompleted: nextPasses };
-          toast(
-            "info",
-            `Recovery pass ${nextPasses}/${cur.requiredPasses} complete — finish ${cur.requiredPasses - nextPasses} more pass or Error Practice N.1 to clear Red Penalty.`,
-          );
+          next[atomFolder] = { ...current, passesCompleted: passes };
         }
+        penaltiesRef.current = next;
         savePenalties(next);
         return next;
       });
+      if (cleared) {
+        toast("info", "Red Penalty cleared! Your streak is safe again.");
+      } else {
+        toast(
+          "info",
+          `Recovery pass ${nextPasses}/${cur.requiredPasses} complete — finish ${cur.requiredPasses - nextPasses} more pass or Error Practice N.1 to clear Red Penalty.`,
+        );
+      }
     },
     [toast],
   );
@@ -276,16 +300,14 @@ export function AtomicMentorHome({
   };
 
   const toggleAutoSyncGithub = () => {
-    setAutoSyncGithub((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("nv.atomic.autoSyncGithub", String(next));
-      } catch {
-        // ignore
-      }
-      toast("info", next ? "Auto-Sync to GitHub enabled on 100/100 mastery." : "Auto-Sync to GitHub paused.");
-      return next;
-    });
+    const next = !autoSyncGithub;
+    setAutoSyncGithub(next);
+    try {
+      localStorage.setItem("nv.atomic.autoSyncGithub", String(next));
+    } catch {
+      // ignore
+    }
+    toast("info", next ? "Auto-Sync to GitHub enabled on 100/100 mastery." : "Auto-Sync to GitHub paused.");
   };
 
   const runPortfolioSync = async (push: boolean, copyPromptOnly = false) => {
@@ -450,12 +472,14 @@ export function AtomicMentorHome({
   }, []);
 
   // Poll running in-app automated generation job and live-reload vault as atoms finish
+  const autoJobId = autoJob?.id ?? null;
+  const autoJobDone = autoJob?.done ?? true;
   useEffect(() => {
-    if (!autoJob || autoJob.done) return;
+    if (!autoJobId || autoJobDone) return;
     let alive = true;
     const timer = window.setInterval(() => {
       void api
-        .atomicAutoStatus(autoJob.id)
+        .atomicAutoStatus(autoJobId)
         .then((next) => {
           if (!alive) return;
           setAutoJob(next);
@@ -484,7 +508,7 @@ export function AtomicMentorHome({
       alive = false;
       window.clearInterval(timer);
     };
-  }, [autoJob, reload, toast]);
+  }, [autoJobId, autoJobDone, reload, toast]);
 
   const effectiveNav = onSelectNav ? navSelection : (localNavOverride ?? navSelection);
   const selectNav = (id: string) => {
@@ -756,11 +780,18 @@ export function AtomicMentorHome({
       <div
         ref={mapScrollRef}
         onScroll={(e) => {
-          try {
-            localStorage.setItem(mapScrollStorageKey, String(Math.round(e.currentTarget.scrollTop)));
-          } catch {
-            // ignore
+          const scrollTop = Math.round(e.currentTarget.scrollTop);
+          if (mapScrollSaveTimerRef.current) {
+            window.clearTimeout(mapScrollSaveTimerRef.current);
           }
+          mapScrollSaveTimerRef.current = window.setTimeout(() => {
+            mapScrollSaveTimerRef.current = null;
+            try {
+              localStorage.setItem(mapScrollStorageKey, String(scrollTop));
+            } catch {
+              // ignore
+            }
+          }, 300);
         }}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         style={{

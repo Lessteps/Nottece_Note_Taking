@@ -349,15 +349,18 @@ export function calendarApi(app: AppState) {
       };
 
       if (!p.repeat) {
-        if (origKind === "routine") {
-          sm.removeRoutine(orig.id);
+        if (p.mode === "edit" && origKind === "routine") {
           sm.addEvent(p.date, fields);
-        } else if (origKind === "event") {
+          sm.removeRoutine(orig.id);
+        } else if (p.mode === "edit" && origKind === "event") {
           if (isoDate(p.date) !== isoDate(orig.date)) {
-            const event = findEvent(orig.date, orig.id) || {};
+            const event = findEvent(orig.date, orig.id);
+            if (!event) {
+              throw new ApiError("Ese evento ya no existe.");
+            }
+            const nextEvent = { ...event, ...fields };
+            sm.addEvent(p.date, nextEvent);
             sm.removeEvent(orig.date, orig.id);
-            Object.assign(event, fields);
-            sm.addEvent(p.date, event);
           } else {
             sm.updateEvent(orig.date, orig.id, fields);
           }
@@ -402,7 +405,8 @@ export function calendarApi(app: AppState) {
           sm.removeRoutine(oid);
         }
       } else if (kind === "task") {
-        tasksApi(app).tasks_delete(oid);
+        const tid = oid.startsWith("task_") ? oid.slice("task_".length) : oid;
+        tasksApi(app).tasks_delete(tid);
       } else {
         throw new ApiError("Este bloque se borra desde su propio módulo.");
       }
@@ -430,10 +434,9 @@ export function calendarApi(app: AppState) {
           if (!event) {
             throw new ApiError("Ese evento ya no existe.");
           }
+          const nextEvent = { ...event, start: startT, duration_min: dur };
+          sm.addEvent(nextDate, nextEvent);
           sm.removeEvent(old, oid);
-          event.start = startT;
-          event.duration_min = dur;
-          sm.addEvent(nextDate, event);
         } else {
           sm.updateEvent(old, oid, { start: startT, duration_min: dur });
         }

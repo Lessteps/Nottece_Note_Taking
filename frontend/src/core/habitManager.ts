@@ -28,6 +28,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { addDays, parseIsoDate, todayIso, weekday } from "./dates";
 import { Recurrence } from "./recurrence";
+import { writeText } from "./store";
 import { HABIT_OPTIONAL_KEYS, LAYOUT } from "./vaultFormat";
 
 export const CONFIG_VERSION = 3;
@@ -339,6 +340,11 @@ export class HabitManager {
         raw = JSON.parse(fs.readFileSync(this._configPath, "utf-8"));
       } catch {
         raw = null;
+        try {
+          fs.copyFileSync(this._configPath, `${this._configPath}.corrupt-${Date.now()}`);
+        } catch {
+          // ignore backup errors
+        }
       }
     }
 
@@ -387,11 +393,14 @@ export class HabitManager {
   saveConfig(): void {
     fs.mkdirSync(this.habitsDir, { recursive: true });
     const payload = { version: CONFIG_VERSION, habits: this._habits || [] };
-    fs.writeFileSync(this._configPath, JSON.stringify(payload, null, 2), "utf-8");
+    writeText(this._configPath, JSON.stringify(payload, null, 2));
   }
 
   private _dayPath(d: Date | string): string {
     const dStr = typeof d === "string" ? d : todayIso(d);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+      throw new Error(`Invalid habit date: ${dStr}`);
+    }
     const [year, month] = dStr.split("-");
     return path.join(this.habitsDir, year!, month!, `${dStr}.md`);
   }
@@ -429,7 +438,7 @@ export class HabitManager {
       const val = day.completed[h.id] ? "true" : "false";
       lines.push(`  ${h.id}: ${val}`);
     }
-    lines.push(`notes: "${day.notes}"`);
+    lines.push(`notes: ${JSON.stringify(String(day.notes ?? "").replace(/[\r\n]+/g, " "))}`);
     if (day.subtasks && Object.keys(day.subtasks).length > 0) {
       lines.push("subtasks: " + pyJsonDumps(day.subtasks));
     }
@@ -439,7 +448,7 @@ export class HabitManager {
       lines.push("");
       lines.push(body);
     }
-    fs.writeFileSync(p, lines.join("\n") + "\n", "utf-8");
+    writeText(p, lines.join("\n") + "\n");
   }
 
   private _parse(filePath: string, d: Date | string): HabitDay {

@@ -862,10 +862,16 @@ export const useApp = create<State>((setState, get) => {
       const data = await api.readNote(path);
       const cur = get().notes[path];
       if (cur?.dirty) {
-        set((st) => ({ notes: { ...st.notes, [path]: { ...st.notes[path]!, conflict: true } } }));
+        set((st) => {
+          if (!st.notes[path]) return st;
+          return { notes: { ...st.notes, [path]: { ...st.notes[path]!, conflict: true } } };
+        });
         return;
       }
-      set((st) => ({ notes: { ...st.notes, [path]: fromData(data) } }));
+      set((st) => {
+        if (!st.notes[path]) return st;
+        return { notes: { ...st.notes, [path]: fromData(data) } };
+      });
     } catch (e) {
       get().toast("error", (e as Error).message);
     }

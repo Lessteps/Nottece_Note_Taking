@@ -23,6 +23,7 @@ const GUARDED_PREFIXES = [
   "ladder_",
   "projects_file_",
   "projects_folder_",
+  "projects_note_",
   "projects_notes_",
   "study_topic_regenerate",
   "study_curriculum_",
@@ -85,20 +86,19 @@ const READ_ONLY_METHODS = new Set([
   "projects_file_read",
   "projects_file_open",
   "projects_file_data",
+  "projects_note_read",
+  "projects_notes_list",
   "projects_notes_legacy",
   // Study regeneration / curriculum reads
   "study_topic_regenerate_status",
   "study_regen_engines",
   "study_topic_regenerate_handoff_status",
   "study_topic_regenerate_handoff_list",
-  "study_topic_regenerate_validate",
   "study_curriculum_auto_engine",
   "study_curriculum_auto_status",
   "study_curriculum_handoff_batches",
   "study_curriculum_handoff_status",
   "study_curriculum_handoff_list",
-  "study_curriculum_handoff_validate",
-  "study_curriculum_handoff_validate_all",
 ]);
 
 const SILENT_NOOP_METHODS = new Set([

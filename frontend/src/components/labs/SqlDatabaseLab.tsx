@@ -72,24 +72,42 @@ export function SqlDatabaseLab({
   const [tables, setTables] = useState<string[]>([]);
   const [result, setResult] = useState<QueryResultState | null>(null);
   const dbRef = useRef<{ query: (q: string) => Promise<{ rows: Record<string, unknown>[]; fields: Array<{ name: string }> }>; exec: (q: string) => Promise<unknown>; close: () => Promise<void> } | null>(null);
+  const mountedRef = useRef(true);
+  const bootSeqRef = useRef(0);
 
   const bootDb = useCallback(async () => {
+    const seq = ++bootSeqRef.current;
     setReady(false);
     setResult(null);
     try {
       if (dbRef.current) {
-        await dbRef.current.close().catch(() => {});
+        const prev = dbRef.current;
         dbRef.current = null;
+        await prev.close().catch(() => {});
       }
       const db = await createPglite();
+      if (!mountedRef.current || seq !== bootSeqRef.current) {
+        void db.close().catch(() => {});
+        return;
+      }
       await db.exec(seedSql?.trim() || SEED_SQL);
+      if (!mountedRef.current || seq !== bootSeqRef.current) {
+        void db.close().catch(() => {});
+        return;
+      }
       dbRef.current = db as unknown as typeof dbRef.current;
       const tbls = await db.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;",
       );
+      if (!mountedRef.current || seq !== bootSeqRef.current) {
+        if (dbRef.current === (db as unknown as typeof dbRef.current)) dbRef.current = null;
+        void db.close().catch(() => {});
+        return;
+      }
       setTables(tbls.rows.map((r) => r.table_name));
       setReady(true);
     } catch (e) {
+      if (!mountedRef.current || seq !== bootSeqRef.current) return;
       setResult({
         columns: [],
         rows: [],
@@ -100,9 +118,16 @@ export function SqlDatabaseLab({
   }, [seedSql]);
 
   useEffect(() => {
+    mountedRef.current = true;
     void bootDb();
     return () => {
-      if (dbRef.current) void dbRef.current.close().catch(() => {});
+      mountedRef.current = false;
+      bootSeqRef.current += 1;
+      if (dbRef.current) {
+        const cur = dbRef.current;
+        dbRef.current = null;
+        void cur.close().catch(() => {});
+      }
     };
   }, [bootDb]);
 

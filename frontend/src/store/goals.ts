@@ -49,6 +49,8 @@ function fail(e: unknown) {
   useApp.getState().toast("error", (e as Error).message);
 }
 
+let loadSeq = 0;
+
 export const useGoals = create<GoalsState>((set, get) => ({
   view: "tablero",
   area: "*",
@@ -80,12 +82,15 @@ export const useGoals = create<GoalsState>((set, get) => ({
   },
 
   loadAll: async () => {
+    const seq = ++loadSeq;
     try {
       const [cards, sidebar, areas, meta] = await Promise.all([
         api.goalsList(get().filter, get().area), api.goalsSidebar(), api.areasList(),
         get().meta ? Promise.resolve(get().meta!) : api.goalsMeta()]);
+      if (seq !== loadSeq) return;
       set((s) => ({ cards, sidebar, areas, meta, loaded: true, version: s.version + 1 }));
     } catch (e) {
+      if (seq !== loadSeq) return;
       fail(e);
     }
   },
@@ -111,7 +116,9 @@ export const useGoals = create<GoalsState>((set, get) => ({
         set((s) => ({ detail, itemId: has(s.itemId), submetaId: has(s.submetaId), version: s.version + 1 }));
       }
     } catch (e) {
-      set({ openId: null, detail: null });
+      if (get().openId === gid) {
+        set({ openId: null, detail: null });
+      }
       fail(e);
     }
   },

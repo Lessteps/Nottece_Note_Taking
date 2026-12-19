@@ -607,6 +607,11 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
           hintsUsed: hintsRevealed,
           weeklyRepeatsOfPattern: weeklyRepeats,
         });
+        // Resolve any open deterministic error on this skill before recording the passing attempt
+        for (const eid of curMastery.openErrorIds) {
+          appendEvent("error_resolved", { skillId: primarySkill, errorId: eid });
+          void api.skillGymResolveError?.(eid)?.catch(() => {});
+        }
         appendEvent("attempt_recorded", {
           skillId: primarySkill,
           exerciseId: activeExercise.id,
@@ -618,11 +623,6 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
         if (isReviewDrill) {
           appendEvent("review_completed", { skillId: primarySkill, exerciseId: activeExercise.id });
           setIsReviewDrill(false);
-        }
-        // Resolve any open deterministic error on this skill upon passing
-        for (const eid of curMastery.openErrorIds) {
-          appendEvent("error_resolved", { skillId: primarySkill, errorId: eid });
-          void api.skillGymResolveError?.(eid)?.catch(() => {});
         }
         toast("info", `✓ Verificación determinista aprobada (${res.passedCount}/${res.totalCount} datasets · +${xpAwarded} XP).`);
       } else {
@@ -640,7 +640,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
         void api
           .skillGymRecordError?.({
             category: "implementation",
-            discipline: "databases",
+            discipline: activeExercise.categoryId,
             skill: primarySkill,
             topic: activeExercise.title,
             wrongAnswer: code.slice(0, 400),
@@ -1366,9 +1366,9 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
           )}
 
           {/* Catalog Grid */}
-          {categoryId !== "databases" ? (
+          {filteredExercises.length === 0 ? (
             <div className="rounded-xl border border-line bg-panel p-6 text-center text-[13px] text-dim">
-              Corte vertical v1 activo en <strong className="text-text">Databases · SQL (R0–R2)</strong> con motor PGlite real (99 ejercicios aprobados). Las demás categorías se activan en Fase 4 tras calibrar con uso real.
+              No hay ejercicios disponibles para los filtros seleccionados todavía.
             </div>
           ) : (
             <div data-testid="gym-catalog-grid" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

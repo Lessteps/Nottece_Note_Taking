@@ -602,11 +602,13 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                   // AND immediately reflect the resolution in this same scan so the node turns Blue without a second reload!
                   if (remAllMastered && remParsed.sourceErrorIds?.length) {
                     const resolvedSet = new Set(remParsed.sourceErrorIds);
-                    for (const errId of resolvedSet) {
-                      try {
-                        errManager.markResolved(errId, true);
-                      } catch {
-                        // ignore already resolved / missing
+                    if (!AppConfig.get_mentor_testing_mode()) {
+                      for (const errId of resolvedSet) {
+                        try {
+                          errManager.markResolved(errId, true);
+                        } catch {
+                          // ignore already resolved / missing
+                        }
                       }
                     }
                     // Prune newly resolved errors from in-memory maps for this scan pass
@@ -687,7 +689,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
                 const justCompletedPurple = mExStatuses.length > 0 && mMasteredCount === mExStatuses.length;
                 // Permanent Purple Mastery: once achieved, stays true even if new extensive exercises are added later
                 purpleMastered = Boolean(mParsed.purpleMasteredFlag || justCompletedPurple);
-                if (justCompletedPurple && !mParsed.purpleMasteredFlag) {
+                if (justCompletedPurple && !mParsed.purpleMasteredFlag && !AppConfig.get_mentor_testing_mode()) {
                   try {
                     const updated = mRaw.replace(/^---\r?\n/, "---\npurple_mastered: true\n");
                     if (updated !== mRaw) writeAtomicFile(masteryFileAbs, updated);
