@@ -5,6 +5,7 @@
 
 import { Database, Play, RotateCcw, Table2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPglite } from "../../lib/pgliteFactory";
 
 const SEED_SQL = `
 CREATE TABLE IF NOT EXISTS customers (
@@ -80,8 +81,7 @@ export function SqlDatabaseLab({
         await dbRef.current.close().catch(() => {});
         dbRef.current = null;
       }
-      const mod = await import("@electric-sql/pglite");
-      const db = new mod.PGlite();
+      const db = await createPglite();
       await db.exec(seedSql?.trim() || SEED_SQL);
       dbRef.current = db as unknown as typeof dbRef.current;
       const tbls = await db.query<{ table_name: string }>(

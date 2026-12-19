@@ -259,7 +259,7 @@ function ladderFinish(
 export function ladderApi(app: AppState) {
   const aiCfg = () => AIConfig.fromDict(AppConfig.get_ai_config());
 
-  return {
+  const apiObj = {
     ladder_load(rel: string) {
       const [p, proof] = getProof(app, rel);
       const [state, atts] = getLadderState(app.root, proof);
@@ -603,8 +603,9 @@ export function ladderApi(app: AppState) {
         clampInt(seconds, 0, 10_000_000, 0),
         true,
       );
-      out.proof = this.ladder_proof(rel).proof;
+      out.proof = apiObj.ladder_proof(rel).proof;
       return out;
     },
   };
+  return apiObj;
 }

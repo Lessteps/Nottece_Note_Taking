@@ -6,6 +6,10 @@
  * - `skill_gym_events_read` / `skill_gym_event_append`: Append-only JSONL persistence in `.notevault/estudio/skill_gym_events.jsonl` (no-op in Testing Mode).
  */
 
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import { AIConfig, sendChat } from "../../core/aiClient.js";
 import { ApiError } from "../../core/errors.js";
 import { SkillGymCustomBankStore, SkillGymEventStore, type RawGymEvent } from "../../core/skillGymStore.js";
@@ -15,6 +19,96 @@ import type { AppState } from "../appState.js";
 
 const PROGRAMMING_SUBJECTS = new Set(["programacion", "programación", "programming", "code", "databases", "sql", "frontend", "backend"]);
 const NON_PROGRAMMING_RE = /^(math|matem|english|ingl|general|physics|history)/i;
+const VALID_LOGIC_FN_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const MAX_LOGIC_CODE_BYTES = 65_536;
+const LOGIC_TIMEOUT_MS = 2_000;
+const LOGIC_WORKER_HARD_TIMEOUT_MS = 2_500;
+
+const LOGIC_WORKER_SOURCE = `
+"use strict";
+const vm = require("node:vm");
+const { parentPort, workerData } = require("node:worker_threads");
+
+const { userCode, fnName, args, timeoutMs } = workerData;
+const sandbox = Object.create(null);
+sandbox.Math = Math;
+sandbox.JSON = JSON;
+sandbox.Array = Array;
+sandbox.Object = Object;
+sandbox.Map = Map;
+sandbox.Set = Set;
+sandbox.RegExp = RegExp;
+sandbox.Date = Date;
+sandbox.Number = Number;
+sandbox.String = String;
+sandbox.Boolean = Boolean;
+sandbox.Error = Error;
+sandbox.TypeError = TypeError;
+sandbox.RangeError = RangeError;
+sandbox.parseInt = parseInt;
+sandbox.parseFloat = parseFloat;
+sandbox.isNaN = isNaN;
+sandbox.isFinite = isFinite;
+sandbox.Symbol = Symbol;
+sandbox.BigInt = BigInt;
+sandbox.__nv_args = args;
+
+try {
+  const ctx = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } });
+  const script = new vm.Script(
+    '"use strict";\\n' + userCode + '\\n;if (typeof ' + fnName + ' !== "function") { throw new Error("MISSING_FN"); } ' + fnName + '(...__nv_args);',
+    { filename: "logic-gym.js" },
+  );
+  const raw = script.runInContext(ctx, { timeout: timeoutMs });
+  let value = raw;
+  try {
+    value = raw === undefined ? undefined : JSON.parse(JSON.stringify(raw));
+  } catch {
+    value = String(raw);
+  }
+  parentPort.postMessage({ ok: true, value });
+} catch (err) {
+  const msg = err && err.message === "MISSING_FN"
+    ? "Required function \`" + fnName + "(...)\` was not found."
+    : (err && err.message ? String(err.message) : String(err));
+  parentPort.postMessage({ ok: false, error: msg });
+}
+`;
+
+function resolvePgliteAssetDir(): string | null {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(here, "../dist/assets"),
+    path.resolve(here, "../node_modules/@electric-sql/pglite/dist"),
+    path.resolve(process.cwd(), "node_modules/@electric-sql/pglite/dist"),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+        const files = fs.readdirSync(dir);
+        if (
+          files.some((f) => /^pglite(?:-[^/\\]+)?\.wasm$/.test(f)) &&
+          files.some((f) => /^initdb(?:-[^/\\]+)?\.wasm$/.test(f)) &&
+          files.some((f) => /^pglite(?:-[^/\\]+)?\.data$/.test(f))
+        ) {
+          return dir;
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+function readMatchingAsset(dir: string, pattern: RegExp): Uint8Array {
+  const match = fs.readdirSync(dir).find((f) => pattern.test(f));
+  if (!match) {
+    throw new ApiError(`Missing PGlite asset matching ${pattern.source}.`);
+  }
+  const buf = fs.readFileSync(path.join(dir, match));
+  return new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+}
 
 async function runAiPrompt(_app: AppState, system: string, prompt: string): Promise<{ raw: string }> {
   const cfg = AIConfig.fromDict(AppConfig.get_ai_config());
@@ -167,6 +261,86 @@ export function skillGymApi(app: AppState) {
       const store = new SkillGymCustomBankStore(app.root);
       store.add(exercise);
       return { ok: true };
+    },
+
+    skill_gym_pglite_assets(): { pgliteWasm: Uint8Array; initdbWasm: Uint8Array; fsBundle: Uint8Array } {
+      const dir = resolvePgliteAssetDir();
+      if (!dir) {
+        throw new ApiError("Could not locate bundled PGlite WASM/data assets.");
+      }
+      return {
+        pgliteWasm: readMatchingAsset(dir, /^pglite(?:-[^/\\]+)?\.wasm$/),
+        initdbWasm: readMatchingAsset(dir, /^initdb(?:-[^/\\]+)?\.wasm$/),
+        fsBundle: readMatchingAsset(dir, /^pglite(?:-[^/\\]+)?\.data$/),
+      };
+    },
+
+    async skill_gym_logic_run(input: {
+      userCode: string;
+      fnName: string;
+      args: unknown[];
+    }): Promise<{ ok: boolean; value?: unknown; error?: string }> {
+      if (!input || typeof input !== "object") {
+        return { ok: false, error: "Invalid execution payload." };
+      }
+      const userCode = typeof input.userCode === "string" ? input.userCode : "";
+      if (Buffer.byteLength(userCode, "utf-8") > MAX_LOGIC_CODE_BYTES) {
+        return { ok: false, error: "Code exceeds maximum allowed size (64 KB)." };
+      }
+      const fnName = typeof input.fnName === "string" ? input.fnName : "";
+      if (!VALID_LOGIC_FN_NAME.test(fnName)) {
+        return { ok: false, error: "Invalid function name." };
+      }
+      if (!Array.isArray(input.args)) {
+        return { ok: false, error: "Arguments must be an array." };
+      }
+
+      let safeArgs: unknown[];
+      try {
+        safeArgs = JSON.parse(JSON.stringify(input.args)) as unknown[];
+      } catch {
+        return { ok: false, error: "Arguments must be JSON-serializable." };
+      }
+
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (res: { ok: boolean; value?: unknown; error?: string }) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(res);
+        };
+
+        let worker: Worker;
+        try {
+          worker = new Worker(LOGIC_WORKER_SOURCE, {
+            eval: true,
+            workerData: { userCode, fnName, args: safeArgs, timeoutMs: LOGIC_TIMEOUT_MS },
+          });
+        } catch (err) {
+          finish({ ok: false, error: err instanceof Error ? err.message : String(err) });
+          return;
+        }
+
+        const timer = setTimeout(() => {
+          void worker.terminate().catch(() => {});
+          finish({ ok: false, error: "Execution timed out (possible infinite loop)." });
+        }, LOGIC_WORKER_HARD_TIMEOUT_MS);
+
+        worker.once("message", (msg: { ok: boolean; value?: unknown; error?: string }) => {
+          void worker.terminate().catch(() => {});
+          finish(msg && typeof msg === "object" && "ok" in msg ? msg : { ok: false, error: "Malformed worker response." });
+        });
+        worker.once("error", (err) => {
+          void worker.terminate().catch(() => {});
+          finish({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        });
+        worker.once("exit", (code) => {
+          if (!settled) {
+            finish({ ok: false, error: code === 0 ? "Worker exited without a result." : `Worker exited with code ${code}.` });
+          }
+        });
+      });
     },
   };
 }

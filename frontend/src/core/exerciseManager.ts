@@ -239,20 +239,32 @@ export class ExerciseManager {
 
   private _resolveOne(raw: string): string | null {
     if (!raw) return null;
-    const given = path.resolve(raw);
+    let realRoot: string;
+    try {
+      realRoot = fs.realpathSync(this.vaultRoot);
+    } catch {
+      return null;
+    }
+    const isInsideVault = (candidate: string): string | null => {
+      try {
+        if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) return null;
+        const realCandidate = fs.realpathSync(candidate);
+        const rel = path.relative(realRoot, realCandidate);
+        if (!rel || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) {
+          return null;
+        }
+        return realCandidate;
+      } catch {
+        return null;
+      }
+    };
     const candidates = [
-      raw,
-      path.join(this.vaultRoot, raw),
-      given,
+      path.resolve(this.vaultRoot, raw),
+      path.resolve(raw),
     ];
     for (const candidate of candidates) {
-      try {
-        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-          return candidate;
-        }
-      } catch {
-        continue;
-      }
+      const ok = isInsideVault(candidate);
+      if (ok) return ok;
     }
 
     const files = this.videoFiles();
