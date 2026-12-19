@@ -5,6 +5,10 @@ import {
   computeCategoryRollover,
 } from "../../core/financeBudget.js";
 import {
+  computeWealthForecast,
+  type DebtOverride,
+} from "../../core/financeForecast.js";
+import {
   FinanceManager,
   GASTO,
   INGRESO,
@@ -372,6 +376,12 @@ export function financeApi(app: AppState) {
       }
       if ("due_day" in f) {
         patch.due_day = clampInt(f.due_day, 0, 31, 0);
+      }
+      if ("apr_bps" in f) {
+        patch.apr_bps = clampInt(f.apr_bps, 0, 50000, 0);
+      }
+      if ("min_payment_cents" in f) {
+        patch.min_payment_cents = cents(f.min_payment_cents || 0, true);
       }
       if ("include_in_net_worth" in f) {
         patch.include_in_net_worth = Boolean(f.include_in_net_worth);
@@ -752,6 +762,54 @@ export function financeApi(app: AppState) {
       const fm = getFm();
       const d = day ? finDate(day) : new Date();
       return computeBudgetOverview(fm, todayIso(d));
+    },
+
+    fin_wealth_forecast(opts?: unknown) {
+      const fm = getFm();
+      const raw = opts && typeof opts === "object" && !Array.isArray(opts)
+        ? (opts as Record<string, unknown>)
+        : {};
+      const todayD = raw.today ? finDate(String(raw.today)) : new Date();
+      const months = clampInt(raw.months ?? 12, 2, 36, 12);
+      const horizon_days = clampInt(raw.horizon_days ?? 30, 7, 180, 30);
+      const account_id = String(raw.account_id || "").trim();
+      if (account_id && !fm.getAccount(account_id)) {
+        throw new ApiError("Esa cuenta no existe.");
+      }
+      const extra_debt_cents =
+        raw.extra_debt_cents !== undefined && raw.extra_debt_cents !== null && raw.extra_debt_cents !== ""
+          ? cents(raw.extra_debt_cents, true)
+          : 0;
+      const debt_overrides: Record<string, DebtOverride> = {};
+      if (raw.debt_overrides && typeof raw.debt_overrides === "object" && !Array.isArray(raw.debt_overrides)) {
+        for (const [k, v] of Object.entries(raw.debt_overrides as Record<string, unknown>)) {
+          if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+          const entry = v as Record<string, unknown>;
+          const ov: DebtOverride = {};
+          if ("apr_bps" in entry && entry.apr_bps !== undefined && entry.apr_bps !== null && entry.apr_bps !== "") {
+            ov.apr_bps = clampInt(entry.apr_bps, 0, 50000, 0);
+          }
+          if (
+            "min_payment_cents" in entry &&
+            entry.min_payment_cents !== undefined &&
+            entry.min_payment_cents !== null &&
+            entry.min_payment_cents !== ""
+          ) {
+            ov.min_payment_cents = cents(entry.min_payment_cents, true);
+          }
+          if (ov.apr_bps !== undefined || ov.min_payment_cents !== undefined) {
+            debt_overrides[String(k)] = ov;
+          }
+        }
+      }
+      return computeWealthForecast(fm, {
+        today: todayIso(todayD),
+        months,
+        horizon_days,
+        account_id,
+        extra_debt_cents,
+        debt_overrides,
+      });
     },
 
     /**

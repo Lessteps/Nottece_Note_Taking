@@ -633,6 +633,14 @@ export const api = {
   finBudgetSet: (cents: number) => call<{ month_budget_cents: number }>("fin_budget_set", cents),
   finBudgetOverview: (day = "") =>
     call<import("./types").FinBudgetOverview>("fin_budget_overview", day),
+  finWealthForecast: (opts?: {
+    today?: string;
+    months?: number;
+    horizon_days?: number;
+    account_id?: string;
+    extra_debt_cents?: number;
+    debt_overrides?: Record<string, { apr_bps?: number; min_payment_cents?: number }>;
+  }) => call<import("./types").FinWealthForecast>("fin_wealth_forecast", opts ?? {}),
   finAccounts: (includeArchived = false) =>
     call<{
       accounts: import("./types").FinAccountWithBalance[];
