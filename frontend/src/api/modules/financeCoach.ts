@@ -21,6 +21,7 @@ import {
 } from "../../core/conversations.js";
 import { todayIso } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
+import { computeBudgetOverview } from "../../core/financeBudget.js";
 import { FinanceManager } from "../../core/financeManager.js";
 import { buildFinanceCoachPrompt } from "../../core/financeCoachPrompt.js";
 import type { FinanceContextData } from "../../lib/financeCoachTypes.js";
@@ -170,6 +171,8 @@ export function financeCoachApi(app: AppState) {
       credit_limit_cents: Number(a.credit_limit_cents) || undefined,
     }));
 
+    const budgetOverview = computeBudgetOverview(fm, todayIso(today));
+
     return {
       currency: fm.currency() || "$",
       monthLabel,
@@ -197,6 +200,14 @@ export function financeCoachApi(app: AppState) {
         net_worth_cents: accBal.summary.net_worth_cents,
       },
       accounts,
+      safeToSpend: {
+        safe_today_cents: budgetOverview.safe_to_spend.safe_today_cents,
+        safe_month_cents: budgetOverview.safe_to_spend.safe_month_cents,
+        committed_upcoming_cents: budgetOverview.safe_to_spend.committed_upcoming_cents,
+        basis: budgetOverview.safe_to_spend.basis,
+        status: budgetOverview.safe_to_spend.status,
+      },
+      upcomingDueCount: budgetOverview.upcoming.length,
     };
   };
 

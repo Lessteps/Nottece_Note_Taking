@@ -590,8 +590,17 @@ export const api = {
   finSidebar: () => call<FinSidebar>("fin_sidebar"),
   finRange: (first: string, last: string) => call<Movement[]>("fin_range", first, last),
   finMonthExtras: (year: number, month: number) =>
-    call<{ budgets: Array<{ category: FinCategory; used: number; budget: number }>; this: FinTotals; prev: FinTotals }>(
-      "fin_month_extras", year, month),
+    call<{
+      budgets: Array<{
+        category: FinCategory;
+        used: number;
+        budget: number;
+        rollover_cents?: number;
+        effective_budget_cents?: number;
+      }>;
+      this: FinTotals;
+      prev: FinTotals;
+    }>("fin_month_extras", year, month),
   finDueChecks: (day: string) => call<FinCheck[]>("fin_due_checks", day),
   finDiarioBundle: (day: string) => call<{
     movements: Movement[]; checks: FinCheck[];
@@ -622,6 +631,8 @@ export const api = {
   finRecurringRun: (today: string) => call<{ created: number }>("fin_recurring_run", today),
   finBudgetGet: () => call<{ month_budget_cents: number }>("fin_budget_get"),
   finBudgetSet: (cents: number) => call<{ month_budget_cents: number }>("fin_budget_set", cents),
+  finBudgetOverview: (day = "") =>
+    call<import("./types").FinBudgetOverview>("fin_budget_overview", day),
   finAccounts: (includeArchived = false) =>
     call<{
       accounts: import("./types").FinAccountWithBalance[];

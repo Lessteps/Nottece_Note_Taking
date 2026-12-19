@@ -712,8 +712,9 @@ export class FinanceManager {
       budget_month_cents: budgetMonthCents,
       ...(rollover ? { rollover: true } : {}),
     });
-    this._saveCategory(cat);
-    return cat;
+    const clean = sanitizeCategory(cat);
+    this._saveCategory(clean);
+    return clean;
   }
   create_category(
     name: string,
@@ -733,8 +734,9 @@ export class FinanceManager {
         cat[k] = v;
       }
     }
-    this._saveCategory(cat);
-    return cat;
+    const clean = sanitizeCategory(cat);
+    this._saveCategory(clean);
+    return clean;
   }
   update_category(cid: string, fields: Record<string, any>): Record<string, any> | null {
     return this.updateCategory(cid, fields);
