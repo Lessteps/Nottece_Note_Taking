@@ -48,7 +48,7 @@ export function openSecondaryWindow(noteRel = ""): { ok: boolean } {
   win.on("maximize", () => win.webContents.send("nv-window-state", { maximized: true }));
   win.on("unmaximize", () => win.webContents.send("nv-window-state", { maximized: false }));
   installZoom(win);
-  hardenWindow(win, DEV_URL);
+  hardenWindow(win, DEV_URL, appIndexFileUrl());
   const query = noteRel ? { note: noteRel } : undefined;
   if (DEV_URL) {
     const url = noteRel ? `${DEV_URL}?note=${encodeURIComponent(noteRel)}` : DEV_URL;

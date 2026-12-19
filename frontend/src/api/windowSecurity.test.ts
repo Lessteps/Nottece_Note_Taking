@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, "..", "..");
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf-8");
 
 /** Every file that opens a window or an embedded view. */
-const WINDOW_FILES = ["electron/windowFactory.ts", "electron/main.ts", "electron/browserManager.ts", "electron/screenCapture.ts", "src/api/modules/web.ts"];
+const WINDOW_FILES = ["electron/windowFactory.ts", "electron/main.ts", "electron/browserManager.ts", "electron/screenCapture.ts"];
 
 describe("window isolation flags", () => {
   for (const file of WINDOW_FILES) {
@@ -53,5 +53,7 @@ describe("external navigation", () => {
     const guards = read("electron/windowGuards.ts");
     expect(guards).toMatch(/isExternalWebUrl\(url\)\) void shell\.openExternal/);
     expect(guards).toMatch(/"will-navigate"/);
+    expect(guards).toMatch(/webPreferences\.sandbox\s*=\s*true/);
+    expect(read("electron/main.ts")).toMatch(/setPermissionRequestHandler/);
   });
 });

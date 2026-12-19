@@ -33,6 +33,14 @@ let current: number | null = null;
 const windows = new Set<BrowserWindow>();
 const canvasZoomTargets = new WeakSet<Electron.WebContents>();
 ipcMain.on("nv-interactive-route-active", (event, active: unknown) => {
+  let trusted = false;
+  for (const w of windows) {
+    if (!w.isDestroyed() && w.webContents === event.sender) {
+      trusted = true;
+      break;
+    }
+  }
+  if (!trusted) return;
   if (active === true) canvasZoomTargets.add(event.sender);
   else canvasZoomTargets.delete(event.sender);
 });

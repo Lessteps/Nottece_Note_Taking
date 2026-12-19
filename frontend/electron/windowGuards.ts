@@ -6,13 +6,14 @@ import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl } from "./urlPolicy";
  * The defenses every app window needs: no Node or preload in the embedded <webview>, links go to the OS
  * browser only when they are http(s), and the window never navigates away from the app.
  */
-export function hardenWindow(win: BrowserWindow, devUrl: string | undefined): void {
+export function hardenWindow(win: BrowserWindow, devUrl: string | undefined, indexFileUrl?: string): void {
   // The <webview> is third-party content: never with Node, no preload of its own, only the browser partition.
   win.webContents.on("will-attach-webview", (_event, webPreferences, params) => {
     delete (webPreferences as { preload?: string }).preload;
     webPreferences.nodeIntegration = false;
     webPreferences.nodeIntegrationInSubFrames = false;
     webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
     webPreferences.webSecurity = true;
     webPreferences.allowRunningInsecureContent = false;
     // Fixed instead of blocked (blocking leaves the browser black): always the app partition, only web origins.
@@ -27,7 +28,7 @@ export function hardenWindow(win: BrowserWindow, devUrl: string | undefined): vo
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => {
-    if (isAppUrl(url, devUrl)) return;
+    if (isAppUrl(url, devUrl, indexFileUrl)) return;
     e.preventDefault();
     if (isExternalWebUrl(url)) void shell.openExternal(url);
   });

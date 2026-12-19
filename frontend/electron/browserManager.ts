@@ -4,6 +4,7 @@ import { getAppState } from "../src/api/registry.js";
 import { googleSignInDataUrl, isGoogleSignIn } from "../src/core/webAuth.js";
 import { cleanRequestHeaders, cleanUserAgent } from "../src/core/webUserAgent.js";
 import { zoomActionFor } from "../src/core/zoomLevel.js";
+import { escapeHtml, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
 import { applyZoomAction } from "./zoom.js";
 
 export interface BrowserBounds {
@@ -60,8 +61,8 @@ function errorPageHtml(url: string, errorDescription: string, errorCode: number)
   <div class="card">
     <h1>No se pudo abrir esta página</h1>
     <p>Verifica la dirección escrita o tu conexión a internet e inténtalo de nuevo.</p>
-    <p><code>${url}</code></p>
-    <p><code>${errorDescription || "ERR_FAILED"} (${errorCode})</code></p>
+    <p><code>${escapeHtml(url)}</code></p>
+    <p><code>${escapeHtml(errorDescription || "ERR_FAILED")} (${Number(errorCode)})</code></p>
   </div>
 </body>
 </html>`;
@@ -275,10 +276,8 @@ export class BrowserManager {
     });
 
     const checkNavigation = (e: Electron.Event, url: string) => {
-      if (!url.startsWith("http://") && !url.startsWith("https://")) {
-        if (url.startsWith("file:") || url.startsWith("chrome:")) {
-          e.preventDefault();
-        }
+      if (!isSafeHttpUrl(url) && url !== "about:blank") {
+        e.preventDefault();
         return;
       }
       // Google no deja iniciar sesión en un navegador integrado: se abre en el del sistema y aquí se explica
@@ -378,14 +377,26 @@ export class BrowserManager {
 
   /** Fetches the site's icon and keeps it as a small data URL. */
   private async loadFavicon(url: string): Promise<void> {
+    if (!isPublicHttpUrl(url)) return;
     try {
-      const res = await net.fetch(url);
+      const wc = this.activeWebContents();
+      const res = wc && !wc.isDestroyed()
+        ? await wc.session.fetch(url, { credentials: "omit" })
+        : await net.fetch(url, { credentials: "omit" });
       if (!res.ok) return;
-      const type = res.headers.get("content-type") ?? "image/png";
-      if (!type.startsWith("image/")) return;
+      const rawType = (res.headers.get("content-type") ?? "image/png").split(";")[0]!.trim().toLowerCase();
+      const allowedTypes = new Set([
+        "image/png",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+      ]);
+      if (!allowedTypes.has(rawType)) return;
       const buf = Buffer.from(await res.arrayBuffer());
       if (!buf.byteLength || buf.byteLength > 96 * 1024) return;
-      this.currentFavicon = `data:${type};base64,${buf.toString("base64")}`;
+      this.currentFavicon = `data:${rawType};base64,${buf.toString("base64")}`;
       this.notifyState();
     } catch {
       // Offline or a dead icon: the rail shows the monogram instead.
@@ -438,6 +449,12 @@ export class BrowserManager {
     this.currentUrl = url;
     const wc = this.activeWebContents();
     if (!wc) {
+      return this.getState();
+    }
+    if (!isSafeHttpUrl(url)) {
+      await wc
+        .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(errorPageHtml(rawUrl, "ERR_DISALLOWED_URL_SCHEME", -301))}`)
+        .catch(() => undefined);
       return this.getState();
     }
 

@@ -5,6 +5,7 @@
 // before they reach a manager, because several managers write them verbatim
 // into YAML frontmatter (a newline in a name would inject new keys).
 
+import * as path from "node:path";
 import { formatDate } from "../core/dates.js";
 import { parseDate, parseDt } from "../core/taskManager.js";
 import { ApiError } from "../core/errors.js";
@@ -57,6 +58,16 @@ export function isoDt(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return formatDate(value, "%Y-%m-%dT%H:%M");
   return String(value);
+}
+
+const UNSAFE_OPEN_EXTS = new Set([
+  ".exe", ".bat", ".cmd", ".ps1", ".sh", ".vbs", ".js", ".mjs", ".cjs",
+  ".lnk", ".desktop", ".msi", ".com", ".scr", ".svg", ".hta", ".jar", ".appimage",
+]);
+
+/** True when opening the file directly with the OS shell would execute code or scripts. */
+export function isUnsafeOpenExt(filePath: string): boolean {
+  return UNSAFE_OPEN_EXTS.has(path.extname(filePath).toLowerCase());
 }
 
 export function bodyText(value: unknown, maxBytes = 2 * 1024 * 1024): string {

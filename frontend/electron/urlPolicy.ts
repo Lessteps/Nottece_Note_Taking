@@ -1,13 +1,66 @@
 // Pure URL rules shared by every app window. No Electron import, so they are unit-testable.
 
+/** Escape text before interpolating into HTML templates. */
+export function escapeHtml(s: string): string {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Strict http(s) URL with non-empty hostname. */
+export function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return (u.protocol === "http:" || u.protocol === "https:") && Boolean(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** True for http(s) URLs targeting non-loopback, non-private, non-link-local hosts. */
+export function isPublicHttpUrl(raw: string): boolean {
+  if (!isSafeHttpUrl(raw)) return false;
+  try {
+    const host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (!host || host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0.0.0.0") {
+      return false;
+    }
+    if (/^(fc|fd)[0-9a-f]{2}:/i.test(host) || /^fe[89ab][0-9a-f]:/i.test(host)) return false;
+    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (ipv4) {
+      const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+      if (a === 10 || a === 127 || a === 0) return false;
+      if (a === 169 && b === 254) return false;
+      if (a === 172 && b >= 16 && b <= 31) return false;
+      if (a === 192 && b === 168) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Only plain web pages may be handed to the OS browser; never file:, custom protocols or javascript:. */
 export function isExternalWebUrl(url: string): boolean {
   return /^https?:/i.test(url);
 }
 
 /** True when `url` is the app itself (dev server or a local file), i.e. navigation that may stay in the window. */
-export function isAppUrl(url: string, devUrl: string | undefined): boolean {
-  return url.startsWith(devUrl ?? "file://");
+export function isAppUrl(url: string, devUrl: string | undefined, indexFileUrl?: string): boolean {
+  if (devUrl) {
+    try {
+      return new URL(url).origin === new URL(devUrl).origin;
+    } catch {
+      return false;
+    }
+  }
+  if (indexFileUrl) {
+    return url === indexFileUrl || (url.startsWith(indexFileUrl) && /^[?#]/.test(url.slice(indexFileUrl.length)));
+  }
+  return url.startsWith("file://");
 }
 
 /** The <webview> is third-party content: only web origins (or a blank page) may be its source. */

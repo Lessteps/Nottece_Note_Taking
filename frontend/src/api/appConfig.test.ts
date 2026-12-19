@@ -91,4 +91,10 @@ describe("AppConfig settings file safety", () => {
     expect(fs.readdirSync(tmpDir)).toEqual(["settings.json"]);
     expect(fs.readFileSync(tmpFile, "utf-8")).toBe("{broken");
   });
+
+  it.runIf(process.platform !== "win32")("writes settings.json with 0600 permissions", () => {
+    AppConfig.set_ai_config({ provider: "openai", api_key: "sk-secret" });
+    const mode = fs.statSync(tmpFile).mode & 0o777;
+    expect(mode).toBe(0o600);
+  });
 });

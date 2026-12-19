@@ -43,7 +43,23 @@ export function storedPath(root: string, p: string): string {
 
 /** The absolute path of a stored one. */
 export function absolutePath(root: string, stored: string): string {
-  return path.isAbsolute(stored) ? stored : path.join(root, ...stored.split("/"));
+  if (path.isAbsolute(stored)) return stored;
+  const resolvedRoot = path.resolve(root);
+  const abs = path.resolve(resolvedRoot, ...stored.split("/"));
+  if (!isInside(resolvedRoot, abs)) throw new Error("Invalid source path");
+  return abs;
+}
+
+const SAFE_SOURCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+function sourceFileOf(root: string, id: string): string | null {
+  const clean = String(id ?? "");
+  if (!SAFE_SOURCE_ID.test(clean)) return null;
+  const base = path.resolve(dirOf(root));
+  const file = path.resolve(base, `${clean}.json`);
+  const rel = path.relative(base, file);
+  if (!rel || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) return null;
+  return file;
 }
 
 const asKind = (v: unknown): SourceKind => ((SOURCE_KINDS as readonly string[]).includes(String(v)) ? (String(v) as SourceKind) : "podcast");
@@ -90,16 +106,18 @@ export function addSource(root: string, input: { kind: string; title: string; me
 
 /** Sets or replaces the transcript of a source (e.g. after the learner finds the subtitle file). */
 export function setTranscript(root: string, id: string, transcript: string): Source | null {
+  const file = sourceFileOf(root, id);
+  if (!file) return null;
   const found = getSource(root, id);
   if (!found) return null;
   const next = { ...found, transcript: transcript ? storedPath(root, transcript) : "" };
-  writeJson(path.join(dirOf(root), `${id}.json`), next);
+  writeJson(file, next);
   return next;
 }
 
 export function removeSource(root: string, id: string): boolean {
-  const file = path.join(dirOf(root), `${id}.json`);
-  if (!fs.existsSync(file)) return false;
+  const file = sourceFileOf(root, id);
+  if (!file || !fs.existsSync(file)) return false;
   fs.rmSync(file);
   return true;
 }

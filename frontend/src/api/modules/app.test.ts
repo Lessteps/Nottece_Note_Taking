@@ -80,4 +80,20 @@ describe("app-level api", () => {
   it("relaunch_app returns ok in non-electron test env", () => {
     expect(api.relaunch_app().ok).toBe(true);
   });
+
+  it.runIf(process.platform !== "win32")("reveal_path blocks .notevault and symlinks escaping the vault", () => {
+    fs.mkdirSync(path.join(dir, ".notevault"), { recursive: true });
+    expect(() => api.reveal_path(".notevault")).toThrow(ApiError);
+
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nv_app_out_"));
+    const target = path.join(outside, "secret.txt");
+    fs.writeFileSync(target, "secret", "utf-8");
+    const link = path.join(dir, "leak.txt");
+    fs.symlinkSync(target, link);
+    try {
+      expect(() => api.reveal_path("leak.txt")).toThrow(ApiError);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });
