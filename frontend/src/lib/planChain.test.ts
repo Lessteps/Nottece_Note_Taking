@@ -87,7 +87,6 @@ describe("planChain", () => {
   it("el avance de la cadena solo se mueve con las señales del estudiante", () => {
     const sch = buildSchedule(plan);
     const date1 = sch.days[0]!.date;
-    const date2 = sch.days[1]!.date;
     const areas = sch.days[0]!.focus?.areaIds ?? ["backend"];
 
     const signals1: ChainSignals = {

@@ -41,7 +41,7 @@ function meta(): FinMeta {
 }
 
 function sidebar(): FinSidebar {
-  return { pending: 0, month: { gasto: 0, ingreso: 0, ahorro: 0, retiro: 0, balance: 0 }, general: 0, goals: [], total_saved: 0 };
+  return { pending: 0, month: { gasto: 0, ingreso: 0, ahorro: 0, retiro: 0, balance: 0, neto: 0, disponible: 0 }, general: 0, goals: [], total_saved: 0 };
 }
 
 function reset() {

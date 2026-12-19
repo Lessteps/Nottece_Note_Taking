@@ -104,7 +104,8 @@ export function columnAt(line: string, col: number): number {
 export type TableOp =
   | "row-below" | "row-above" | "row-delete"
   | "col-right" | "col-left" | "col-delete"
-  | "align-left" | "align-center" | "align-right" | "align-none" | "format";
+  | "align-left" | "align-center" | "align-right" | "align-none" | "format"
+  | "delete";
 
 /** Apply an edit. `row` is the 0-based line inside the table, `col` the
  * column. Returns the new lines, or null when the table goes away. */
@@ -147,6 +148,8 @@ export function editTable(t: Table, op: TableOp, row: number, col: number): Tabl
       break;
     case "format":
       break;
+    case "delete":
+      return null;
   }
   return out;
 }

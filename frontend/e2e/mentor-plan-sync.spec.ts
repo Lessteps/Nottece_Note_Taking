@@ -43,7 +43,7 @@ test("Mentor refleja cambios en los planes mientras sigue abierto", async () => 
 
     const internal = { id: created.id, name: "Editado desde Electron" };
     await win.evaluate(async (edit) => {
-      const bridge = (window as Window & { nv: { invoke(method: string, args: unknown[]): Promise<unknown> } }).nv;
+      const bridge = (window as unknown as { nv: { invoke(method: string, args: unknown[]): Promise<unknown> } }).nv;
       await bridge.invoke("mentor_plan_rename", [edit]);
     }, internal);
     await expect(header).toContainText(internal.name);

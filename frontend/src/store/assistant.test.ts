@@ -37,7 +37,7 @@ const { apiMock, copyTextMock, streamSinks } = vi.hoisted(() => {
       conversationRename: vi.fn(),
       conversationDelete: vi.fn(async () => ({ ok: true })),
       /** Every turn subscribes once; the store keeps the listener for good. */
-      onAiStream: vi.fn((cb: (ev: never) => void) => {
+      onAiStream: vi.fn((cb: (ev: { id: string; type: string; text?: string; message?: string }) => void) => {
         streamSinks.push(cb);
         return () => undefined;
       }),

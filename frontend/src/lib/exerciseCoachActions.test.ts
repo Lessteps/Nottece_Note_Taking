@@ -37,9 +37,11 @@ describe("exerciseCoachActions", () => {
     const res = splitCoachAction(raw);
     expect(res.action).not.toBeNull();
     expect(res.action?.action).toBe("add_exercise");
-    expect(res.action?.day).toBe("viernes");
-    expect(res.action?.exercises.length).toBe(2);
-    expect(res.action?.exercises[0]?.name).toBe("Sentadilla búlgara");
+    if (res.action?.action === "add_exercise") {
+      expect(res.action.day).toBe("viernes");
+      expect(res.action.exercises.length).toBe(2);
+      expect(res.action.exercises[0]?.name).toBe("Sentadilla búlgara");
+    }
     // El texto resultante no contiene el bloque JSON crudo
     expect(res.text).toContain("Te preparé estos ejercicios para el viernes:");
     expect(res.text).toContain("¡A darle duro a esas piernas!");
@@ -123,7 +125,7 @@ Haz clic para confirmar el borrado.`;
     const res = splitCoachAction(raw);
     expect(res.action).not.toBeNull();
     expect(res.action?.action).toBe("remove_from_library");
-    if (res.action?.action === "remove_library" || res.action?.action === "remove_from_library") {
+    if (res.action?.action === "remove_from_library") {
       expect(res.action.exercise_name).toBe("Press Svend");
       expect(res.action.slug).toBe("mia-press-svend");
     }

@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { _electron as electron, type ElectronApplication } from "playwright";
 import { join, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readdirSync, readFileSync, appendFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, appendFileSync } from "node:fs";
 import { sandboxEnv } from "./helpers";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

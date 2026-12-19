@@ -6,5 +6,5 @@ import { join } from "node:path";
  *  No tocar HOME/USERPROFILE/APPDATA: rompen el loader de Playwright/Chromium. */
 export function sandboxEnv() {
   const home = mkdtempSync(join(tmpdir(), "nv-e2e-home-"));
-  return { ...process.env, NV_E2E_HOME: home } as Record<string, string>;
+  return { ...process.env, NV_E2E_HOME: home } as Record<string, string> & { NV_E2E_HOME: string };
 }
