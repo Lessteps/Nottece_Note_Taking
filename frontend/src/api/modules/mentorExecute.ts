@@ -199,10 +199,10 @@ export function mentorExecuteApi(app: AppState, hooks: MentorExecuteHooks = {}) 
   }
   const MASTER_DOC = fs.existsSync(path.join(app.root, "PROJECTS", "NoteVault", "docs", "ANTIGRAVITY_PLAN_CONTENT_GENERATION.md"))
     ? path.join(app.root, "PROJECTS", "NoteVault", "docs", "ANTIGRAVITY_PLAN_CONTENT_GENERATION.md")
-    : "";
+    : "docs/ANTIGRAVITY_PLAN_CONTENT_GENERATION.md";
   const TOOLS_DIR = fs.existsSync(path.join(app.root, "PROJECTS", "NoteVault", "frontend", "tools", "programming_kb", "status.mjs"))
     ? path.join(app.root, "PROJECTS", "NoteVault", "frontend")
-    : "";
+    : "frontend";
   const handoffFile = (planId: string): string => path.join(app.root, ".notevault", "mentor", "handoff", `${planId}.json`);
   const loadHandoff = (planId: string): HandoffScheme | null => {
     const raw = store.loadJson<HandoffScheme>(handoffFile(planId), null);

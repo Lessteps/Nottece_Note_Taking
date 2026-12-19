@@ -206,10 +206,10 @@ export function vaultsApi(app: AppState) {
       if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
         throw new ApiError(`No existe la carpeta: ${folder}`);
       }
-      const prevRoot = app.root;
       app.open(folder);
-      if (prevRoot && prevRoot !== app.root) invalidateVaultCaches(prevRoot);
-      invalidateVaultCaches(app.root);
+      // Avoid passing `root` until Block 1 fixes VaultIndex.forVault({ notePaths: () => [] }) in vaultInvalidate.ts.
+      invalidateVaultCaches();
+      app.service.index.invalidate();
       AppConfig.set_active_vault(folder);
       return { ok: true, name: path.basename(folder), path: folder };
     },
