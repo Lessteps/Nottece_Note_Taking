@@ -55,7 +55,7 @@ export function GoalsBoard() {
         if (!alive) return;
         const map: Record<string, GoalTreeNode[]> = {};
         for (const t of trees ?? []) {
-          map[t.goal.id] = t.items ?? [];
+          if (t?.goal?.id) map[t.goal.id] = Array.isArray(t.items) ? t.items : [];
         }
         setTopSubmetasByGoal(map);
       })
@@ -68,7 +68,11 @@ export function GoalsBoard() {
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q
-      ? cards.filter((g) => g.name.toLowerCase().includes(q) || g.description.toLowerCase().includes(q))
+      ? cards.filter(
+          (g) =>
+            (g.name ?? "").toLowerCase().includes(q) ||
+            (g.description ?? "").toLowerCase().includes(q),
+        )
       : cards;
     return [...list].sort((a, b) => {
       if (sort === "end") return (a.end ?? "9999").localeCompare(b.end ?? "9999");
@@ -198,8 +202,9 @@ export function GoalsBoard() {
             {filteredCards.map((g) => {
               const progressPct = Math.round((g.progress || 0) * 100);
               const areaObj = areas.find((a) => a.id === g.area);
-              const isMentorLinked = g.description.includes("Mentor") || g.icon === "🎓";
-              const pending = Math.max(0, g.counts[1] - g.counts[0]);
+              const isMentorLinked = (g.description ?? "").includes("Mentor") || g.icon === "🎓";
+              const counts = Array.isArray(g.counts) ? g.counts : [0, 0];
+              const pending = Math.max(0, (counts[1] ?? 0) - (counts[0] ?? 0));
               return (
                 <button
                   key={g.id}

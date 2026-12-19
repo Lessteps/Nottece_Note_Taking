@@ -65,7 +65,11 @@ export function GoalsModule() {
   const toast = useApp((s) => s.toast);
 
   useEffect(() => {
+    let lastSyncAt = 0;
     const syncAndLoad = async () => {
+      const now = Date.now();
+      if (now - lastSyncAt < 30_000) return;
+      lastSyncAt = now;
       try {
         const today = new Date().toISOString().slice(0, 10);
         const [todayRes, gymRes] = await Promise.all([
