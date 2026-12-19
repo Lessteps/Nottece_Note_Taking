@@ -2,6 +2,7 @@ import { app, BrowserWindow, globalShortcut, Menu, session } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
+import { officialDeliveries } from "./exerciseDelivery";
 import { startReviewNotifier } from "./reviewNotifier";
 import { getAppState, initRegistry, warmStudyIndex } from "../src/api/registry";
 import { shutdownAllMediaServers } from "../src/api/media";
@@ -214,15 +215,19 @@ if (!gotInstanceLock) {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!gotInstanceLock) return;
   // Deny browser permissions (camera, mic, geolocation, notifications) by default on the app session.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
-  const state = initRegistry();
+  // Exercise remains bundled by default. Only isolated QA can boot without it.
+  const state = initRegistry(undefined, {
+    exerciseEnabled: !(process.env.NV_E2E_HOME && process.env.NV_E2E_WITHOUT_EXERCISE === "1"),
+  });
   state.onVaultOpened = restartFileWatcher;
+  for (const delivery of Object.values(officialDeliveries)) await delivery.init();
   registerIpc();
   createWindow();
   startReviewNotifier();

@@ -6,7 +6,7 @@
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (window as unknown as { nv: unknown }).nv = { invoke: async () => ({}) };
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useAssistant } from "../../store/assistant";
@@ -52,7 +52,7 @@ describe("AssistantPanel", () => {
     await act(async () => {
       root.render(<AssistantPanel />);
     });
-    expect(host.textContent).toContain("Asesor Financiero");
+    await vi.waitFor(() => expect(host.textContent).toContain("Asesor Financiero"));
     expect(host.textContent).not.toContain("Pregunta sobre la nota abierta");
   });
 
@@ -61,7 +61,7 @@ describe("AssistantPanel", () => {
     await act(async () => {
       root.render(<AssistantPanel />);
     });
-    expect(host.textContent).toContain("Asesor Nutricional");
+    await vi.waitFor(() => expect(host.textContent).toContain("Asesor Nutricional"));
     expect(host.textContent).not.toContain("Pregunta sobre la nota abierta");
   });
 });

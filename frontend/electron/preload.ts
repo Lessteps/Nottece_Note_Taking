@@ -3,6 +3,11 @@ import { contextBridge, ipcRenderer } from "electron";
 // The ONLY thing exposed to the renderer. Mirrors window.pywebview.api's shape.
 contextBridge.exposeInMainWorld("nv", {
   invoke: (method: string, args: unknown[]) => ipcRenderer.invoke("nv", method, args),
+  onModuleAvailability: (cb: (id: string, active: boolean) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, id: string, active: boolean) => cb(id, active);
+    ipcRenderer.on("nv-module-availability", handler);
+    return () => ipcRenderer.removeListener("nv-module-availability", handler);
+  },
   setInteractiveRouteActive: (active: boolean) => ipcRenderer.send("nv-interactive-route-active", active),
   onInteractiveRouteZoom: (cb: (action: "in" | "out") => void) => {
     const handler = (_event: Electron.IpcRendererEvent, action: "in" | "out") => cb(action);

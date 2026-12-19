@@ -25,6 +25,13 @@ export interface AppInfo {
   api_version: number;
   vault_name: string;
   vault_path: string;
+  /** Rutas relativas de las entradas que la migración dejó en su sitio. */
+  vault_migration_conflicts?: string[];
+  exercise_available?: boolean;
+  finance_available?: boolean;
+  nutrition_available?: boolean;
+  projects_available?: boolean;
+  player_available?: boolean;
   theme: "dark" | "light";
   rendering?: RenderingSettings;
   /** HOME aislado (pruebas y capturas): la app no enseña avisos de apoyo. */
@@ -784,13 +791,13 @@ export type { ExerciseGoal, WeightRecord, BodyProfile } from "./exerciseTypes";
 export interface HomeOverview {
   today: string;
   habits: Array<{ id: string; name: string; icon: string; done: boolean; subs: [number, number] }>;
-  exercise: { day: string; rows: Array<{ id: string; name: string; series_reps: string; how_to: string; entry: ExerciseEntry }> };
+  exercise: { day: string; rows: Array<{ id: string; name: string; series_reps: string; how_to: string; entry: ExerciseEntry }> } | null;
   tasks: { today: HomeTask[]; overdue: HomeTask[] };
   projects: {
     issues: Array<{ project: { id: string; name: string; colour: string; done_column: string; first_column: string }; id: string; key: string; title: string; due: string; done: boolean }>;
     active: Array<{ id: string; name: string; icon: string; colour: string; progress: number }>;
   };
-  finance: { day: FinTotals; month: FinTotals; prev: FinTotals; checks: Array<{ goal: { id: string; name: string; icon: string; colour: string; suggested_cents: number }; checked: boolean }> };
+  finance: { day: FinTotals; month: FinTotals; prev: FinTotals; checks: Array<{ goal: { id: string; name: string; icon: string; colour: string; suggested_cents: number }; checked: boolean }> } | null;
   goals: {
     list: Array<{ id: string; name: string; icon: string; colour: string; progress: number }>;
     items: Array<{ goal: { id: string; name: string; icon: string; colour: string }; item: { id: string; name: string; priority: number; due_time: string; measurable: boolean; target: number | null; unit: string }; done: boolean }>;

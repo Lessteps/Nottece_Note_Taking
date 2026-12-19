@@ -43,6 +43,7 @@ export function MiniPlayer() {
     el.defaultPlaybackRate = speed;
     el.playbackRate = speed;
     void el.play().catch(() => setError("Pulsa reproducir para empezar."));
+    return () => el.pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [media]);
 

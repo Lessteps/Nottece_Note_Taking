@@ -100,23 +100,38 @@ describe("HomeModule", () => {
     document.body.removeChild(container);
   });
 
+  async function mountHome() {
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(<HomeModule />);
+    });
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => {
+        await vi.dynamicImportSettled();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    }
+    return root;
+  }
+
   it("shows real review count and no sample streak when there is no activity", async () => {
     vi.spyOn(api, "habitsStats").mockResolvedValue({
       today: "2026-09-26", day: 0, week: 0, month: 0, year: 0, streak: 0, habits: {},
     });
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
-    expect(container.textContent).not.toContain("Días de Racha activa");
-    expect(container.textContent).toContain("1 revisiones");
+    const root = await mountHome();
+    try {
+      expect(container.textContent).not.toContain("Días de Racha activa");
+      expect(container.textContent).toContain("1 revisiones");
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+    }
   });
 
   it("renders header, focus engine banner, stat cards, and panels", async () => {
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
+    const root = await mountHome();
 
     // Verify Title & Subtitle
     expect(container.textContent).toContain("Vista General");
@@ -148,10 +163,7 @@ describe("HomeModule", () => {
 
   it("toggles habit completion optimistically", async () => {
     const habitsSetDoneSpy = vi.spyOn(api, "habitsSetDone").mockResolvedValue({ ok: true, pct: 100 });
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
+    const root = await mountHome();
 
     // Find the button for "Tomar un vaso de agua"
     const habitButton = container.querySelector('button[aria-label="Tomar un vaso de agua"]') as HTMLButtonElement;
@@ -170,10 +182,7 @@ describe("HomeModule", () => {
 
   it("toggles exercise completion optimistically (A2)", async () => {
     const exMarkSpy = vi.spyOn(api, "exMark").mockResolvedValue({ ok: true, pct: 100 });
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
+    const root = await mountHome();
 
     const exButton = container.querySelector('button[aria-label="Towel / Barbell Hang"]') as HTMLButtonElement;
     expect(exButton).not.toBeNull();
@@ -190,10 +199,7 @@ describe("HomeModule", () => {
   });
 
   it("toggles collapsible sections like agenda and habits", async () => {
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
+    const root = await mountHome();
 
     // Check Agenda section title
     expect(container.textContent).toContain("Agenda Diaria • Rutina");
@@ -264,10 +270,7 @@ describe("HomeModule", () => {
       { title: "Nota de Arquitectura Backend", path: "Backend/Arquitectura.md" } as any,
     ]);
 
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
+    const root = await mountHome();
 
     // Find Search button in top bar or sidebar
     const searchBtn = Array.from(container.querySelectorAll("button")).find(
@@ -300,10 +303,7 @@ describe("HomeModule", () => {
   });
 
   it("opens food search modal and displays presets", async () => {
-    const root = createRoot(container);
-    await act(async () => {
-      root.render(<HomeModule />);
-    });
+    const root = await mountHome();
 
     const addFoodBtns = Array.from(container.querySelectorAll("button")).filter(
       (b) => b.textContent?.includes("Añadir alimento")

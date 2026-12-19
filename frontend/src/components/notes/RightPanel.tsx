@@ -53,6 +53,7 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
   const reviewOpen = useReviewPanel((s) => s.open);
   const sourcesOpen = useSourcesPanel((s) => s.open);
   const recordingsOpen = useRecordingsPanel((s) => s.open);
+  const playerAvailable = useApp((s) => s.info?.player_available !== false);
   const codeOpen = useCodePanel((s) => s.open);
   const skillsOpen = useSkillsPanel((s) => s.open);
   const muscleOpen = useApp((s) => s.muscleOpen);
@@ -83,10 +84,10 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
   } else if (reviewOpen && module === "notas") {
     faceKey = "review";
     face = <ReviewPanel />;
-  } else if (sourcesOpen && module === "notas") {
+  } else if (playerAvailable && sourcesOpen && module === "notas") {
     faceKey = "sources";
     face = <SourcesPanel />;
-  } else if (recordingsOpen && module === "notas") {
+  } else if (playerAvailable && recordingsOpen && module === "notas") {
     faceKey = "recordings";
     face = <RecordingsPanel />;
   } else if (codeOpen && module === "notas") {

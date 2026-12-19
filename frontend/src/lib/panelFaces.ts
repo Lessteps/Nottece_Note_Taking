@@ -53,6 +53,7 @@ const ALL: Face[] = ["assistant", "pages", "review", "inspector", "muscle", "ink
 
 /** Opens `face` (closing every other one), or closes it when it is already open. */
 export function toggleFace(face: Face): void {
+  if ((face === "sources" || face === "recordings") && useApp.getState().info?.player_available === false) return;
   if (isFaceOpen(face)) {
     closeFace(face);
     return;
