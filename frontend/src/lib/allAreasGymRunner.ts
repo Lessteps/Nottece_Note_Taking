@@ -38,11 +38,23 @@ export async function runPatternExerciseDeterministic(
 
     const failures: string[] = [];
     for (const req of spec.required ?? []) {
-      const re = new RegExp(req.pattern, req.flags ?? "i");
+      let re: RegExp;
+      try {
+        re = new RegExp(req.pattern, req.flags ?? "i");
+      } catch (err) {
+        failures.push(`Patrón inválido (${req.label}): ${(err as Error).message}`);
+        continue;
+      }
       if (!re.test(trimmed)) failures.push(`Falta: ${req.label}`);
     }
     for (const forb of spec.forbidden ?? []) {
-      const re = new RegExp(forb.pattern, forb.flags ?? "i");
+      let re: RegExp;
+      try {
+        re = new RegExp(forb.pattern, forb.flags ?? "i");
+      } catch (err) {
+        failures.push(`Patrón inválido (${forb.label}): ${(err as Error).message}`);
+        continue;
+      }
       if (re.test(trimmed)) failures.push(`Evitar: ${forb.label}`);
     }
 

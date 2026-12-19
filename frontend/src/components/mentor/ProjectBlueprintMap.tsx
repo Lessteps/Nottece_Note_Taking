@@ -63,6 +63,7 @@ import {
 import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
+import { useModuleVisible } from "../ModuleHost";
 import { useSettingsDialog } from "../settings/SettingsDialog";
 import { cn } from "../ui";
 
@@ -173,6 +174,7 @@ export function ProjectBlueprintMap({
   const toast = useApp((s) => s.toast);
   const testingMode = useMentorTesting((s) => s.enabled);
   const openSettings = useSettingsDialog((s) => s.set);
+  const visible = useModuleVisible();
 
   const graph = useMemo(() => buildProjectGraph(plan, areas), [plan, areas]);
   const nodeMap = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
@@ -688,14 +690,16 @@ export function ProjectBlueprintMap({
 
   // Keyboard shortcuts (Esc to close modal, Space to center map, + / - / 0 for zoom)
   useEffect(() => {
+    if (!visible) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && detailOpen) {
         e.preventDefault();
         setDetailOpen(false);
         return;
       }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as Element | null;
+      if (t?.closest?.("input, textarea, select, [contenteditable=true], .cm-editor")) return;
       if ((e.code === "Space" || e.key === " ") && !detailOpen) {
         e.preventDefault();
         handleFitAll(true);
@@ -719,7 +723,7 @@ export function ProjectBlueprintMap({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [applyZoom, commitCamera, detailOpen, handleFitAll]);
+  }, [applyZoom, commitCamera, detailOpen, handleFitAll, visible]);
 
   const handleSelectArea = (areaId: string) => {
     setIsolateChain(false);

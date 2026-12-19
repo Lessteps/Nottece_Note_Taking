@@ -1,10 +1,12 @@
 import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Plus, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
+import { localDateFromIso } from "../../lib/skillGymV3";
 import { todayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { GhostButton, PrimaryButton } from "../common/forms";
+import { useModuleVisible } from "../ModuleHost";
 import { cn, openMenu } from "../ui";
 import { AreaDialog, ChecklistDialog, GoalDialog } from "./GoalDialogs";
 import { GoalsBoard } from "./GoalsBoard";
@@ -64,8 +66,10 @@ export function GoalsModule() {
   const setEditing = useGoals((s) => s.setEditing);
   const setAreaEditing = useGoals((s) => s.setAreaEditing);
   const toast = useApp((s) => s.toast);
+  const visible = useModuleVisible();
 
   useEffect(() => {
+    if (!visible) return;
     let lastSyncAt = 0;
     const syncAndLoad = async () => {
       const now = Date.now();
@@ -79,7 +83,7 @@ export function GoalsModule() {
         ]);
         const gymPassedToday = (gymRes?.events ?? []).some(
           (ev) =>
-            ev.at.slice(0, 10) === today &&
+            localDateFromIso(ev.at) === today &&
             ((ev.type === "attempt_recorded" && Boolean(ev.payload?.deterministicPassed)) ||
               ev.type === "review_completed"),
         );
@@ -106,7 +110,7 @@ export function GoalsModule() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [loadAll]);
+  }, [loadAll, visible]);
 
   const board = view === "tablero" && !openId;
   return (

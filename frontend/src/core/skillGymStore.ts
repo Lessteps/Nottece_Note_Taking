@@ -6,6 +6,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { writeText } from "./store";
 
 export interface RawGymEvent {
   id: string;
@@ -86,10 +87,27 @@ export class SkillGymCustomBankStore {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const cur = this.readAll();
+    let cur: Record<string, unknown>[] = [];
+    if (fs.existsSync(this.filePath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf-8"));
+        if (Array.isArray(parsed)) {
+          cur = parsed as Record<string, unknown>[];
+        } else {
+          throw new Error("Custom bank is not an array");
+        }
+      } catch {
+        try {
+          fs.copyFileSync(this.filePath, `${this.filePath}.corrupt-${Date.now()}`);
+        } catch {
+          // ignore backup errors
+        }
+        cur = [];
+      }
+    }
     const id = String(exercise.id ?? "");
     const next = cur.some((e) => String(e.id ?? "") === id) ? cur : [exercise, ...cur];
-    fs.writeFileSync(this.filePath, JSON.stringify(next, null, 2), "utf-8");
+    writeText(this.filePath, JSON.stringify(next, null, 2));
     return next;
   }
 }

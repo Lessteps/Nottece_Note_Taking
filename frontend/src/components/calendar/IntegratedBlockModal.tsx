@@ -26,7 +26,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { buildSchedule, progressPlan } from "../../lib/planSchedule";
 import { dayByArea } from "../../lib/planTopicsByArea";
-import { computeUnifiedStreak, projectGymEvents } from "../../lib/skillGymV3";
+import { computeUnifiedStreak, localDateFromIso, projectGymEvents } from "../../lib/skillGymV3";
 import { todayIso } from "../../lib/tasks";
 import type { MentorPlan, MentorPlannedTopic, MentorSubplan } from "../../lib/types";
 import { useApp } from "../../store/app";
@@ -104,7 +104,7 @@ export function IntegratedBlockModal() {
           });
           const doneToday = evs.some(
             (e) =>
-              e.at.slice(0, 10) === todayKey &&
+              localDateFromIso(e.at) === todayKey &&
               ((e.type === "attempt_recorded" && Boolean(e.payload?.deterministicPassed)) ||
                 e.type === "review_completed"),
           );

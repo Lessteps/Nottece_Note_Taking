@@ -4,6 +4,7 @@ import { api } from "../../lib/bridge";
 import { KIND_FILTERS, MONTHS_ES } from "../../lib/calendar";
 import { autoScheduleDailyGoals } from "../../lib/calendarAutoSchedule";
 import { addDays, parseIso, weekStart } from "../../lib/habits";
+import { localDateFromIso } from "../../lib/skillGymV3";
 import { todayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useCalendar, type CalView } from "../../store/calendar";
@@ -54,8 +55,10 @@ export function CalendarModule() {
   const days = useCalendar((s) => s.days);
   const toast = useApp((s) => s.toast);
   const [autoBusy, setAutoBusy] = useState(false);
+  const autoBusyRef = useRef(false);
 
   const handleAutoPlanDailyGoals = async () => {
+    autoBusyRef.current = true;
     setAutoBusy(true);
     const targetDate = view === "dia" ? day : todayIso();
     try {
@@ -68,7 +71,7 @@ export function CalendarModule() {
       // Auto-detect Skill Gym deterministic completion today
       const gymPassedToday = (gymRes?.events ?? []).some(
         (ev) =>
-          ev.at.slice(0, 10) === targetDate &&
+          localDateFromIso(ev.at) === targetDate &&
           ((ev.type === "attempt_recorded" && Boolean(ev.payload?.deterministicPassed)) ||
             ev.type === "review_completed"),
       );
@@ -179,14 +182,23 @@ export function CalendarModule() {
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "No se pudo auto-planificar las metas.");
     } finally {
+      autoBusyRef.current = false;
       setAutoBusy(false);
     }
   };
 
   useEffect(() => {
+    if (!visible) return;
     void load();
     const refreshIfIdle = () => {
-      if (document.visibilityState === "visible" && !useCalendar.getState().editor && !useCalendar.getState().routinesOpen) {
+      const cal = useCalendar.getState();
+      if (
+        document.visibilityState === "visible" &&
+        !cal.editor &&
+        !cal.routinesOpen &&
+        !cal.integratedBlockOcc &&
+        !autoBusyRef.current
+      ) {
         void load();
       }
     };
@@ -198,7 +210,7 @@ export function CalendarModule() {
       document.removeEventListener("visibilitychange", refreshIfIdle);
       window.clearInterval(timer);
     };
-  }, [load]);
+  }, [load, visible]);
 
   const create = (kind: "event" | "task") => {
     const start = Math.min(23 * 60, (new Date().getHours() + 1) * 60);
@@ -209,7 +221,8 @@ export function CalendarModule() {
   // Google Calendar keys: T today, J/N next, K/P previous, D/W/M/A views, C create.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   onKeyRef.current = (e: KeyboardEvent) => {
-    if (editorOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    const cal = useCalendar.getState();
+    if (editorOpen || cal.integratedBlockOcc !== null || cal.routinesOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as Element | null;
     if (t?.closest?.("input, textarea, select, [contenteditable=true], .cm-editor")) return;
     const k = e.key.toLowerCase();

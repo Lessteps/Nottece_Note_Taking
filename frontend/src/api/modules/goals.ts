@@ -517,11 +517,16 @@ export function goalsApi(app: AppState) {
 
     goals_create(fields: unknown, submetas?: unknown[]) {
       const f = goalFields(fields);
+      const extra = f.extra;
       delete f.extra;
       const name = (f.name as string) || "Nueva meta";
       delete f.name;
       const m = gm();
       const g = m.createGoal(name, f);
+      if (extra && Object.keys(extra).length > 0) {
+        g.extra = { ...(g.extra || {}), ...extra };
+        m.saveGoal(g);
+      }
       for (const line of (submetas || []).slice(0, 200)) {
         const text = oneLine(line, 200);
         if (text) {
@@ -563,11 +568,16 @@ export function goalsApi(app: AppState) {
         app.mgrs().habits.habits().map((h) => h.id)
       );
       const f = itemFields(fields || {}, knownHabits);
+      const extra = f.extra;
       delete f.name;
       delete f.extra;
       const cleanName = oneLine(name, 200) || "Nueva submeta";
       const m = gm();
       const item = m.createItem(g.id, cleanName, parent || "", f);
+      if (extra && Object.keys(extra).length > 0) {
+        item.extra = { ...(item.extra || {}), ...extra };
+        m.saveItem(item);
+      }
       for (const line of (subtasks || []).slice(0, 200)) {
         const text = oneLine(line, 200);
         if (text) {

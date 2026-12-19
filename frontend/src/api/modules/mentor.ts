@@ -1724,7 +1724,9 @@ export function mentorApi(app: AppState, send?: SendFn) {
       }
 
       const refreshed = refreshPlanProgress(plan, lookup, today);
-      if (refreshed.changed) plan = st.save(refreshed.plan);
+      if (refreshed.changed) {
+        plan = AppConfig.get_mentor_testing_mode() ? refreshed.plan : st.save(refreshed.plan);
+      }
       const practice = practiceStatusOf(app, plan, today, sl, sharedPractice);
       const derivedKey = `${app.root}::${plan.id}`;
       // updatedAt alone misses edits made outside the app; the file revision catches them

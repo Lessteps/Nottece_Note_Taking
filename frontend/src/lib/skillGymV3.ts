@@ -735,6 +735,20 @@ export function computeDeterministicXp(opts: {
   return Math.round(base * hintFactor * rankAntiFarm * repeatFactor);
 }
 
+/**
+ * Convert an ISO timestamp to the user's local `YYYY-MM-DD` date key.
+ * Date-only strings (`YYYY-MM-DD`) are returned verbatim to avoid UTC shift.
+ */
+export function localDateFromIso(raw: string): string {
+  const s = String(raw || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    return `${String(d.getFullYear()).padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  return s.slice(0, 10);
+}
+
 export function addDaysIso(dateIso: string, days: number): string {
   const d = new Date(`${dateIso.slice(0, 10)}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -861,7 +875,7 @@ export function projectGymEvents(events: readonly GymEvent[]): GymProjectedState
   let totalXp = 0;
 
   for (const ev of events) {
-    const dayKey = ev.at.slice(0, 10);
+    const dayKey = localDateFromIso(ev.at);
     const p = ev.payload;
 
     if (ev.type === "placement_completed") {
@@ -961,6 +975,10 @@ export function projectGymEvents(events: readonly GymEvent[]): GymProjectedState
       const m = masteryBySkill[skillId];
       if (m && errId) {
         m.openErrorIds = m.openErrorIds.filter((id) => id !== errId);
+        while (m.sublevel < 3 && m.xp >= m.xpForNextSublevel && m.openErrorIds.length === 0) {
+          m.xp -= m.xpForNextSublevel;
+          m.sublevel = (m.sublevel + 1) as GymSublevel;
+        }
       }
     } else if (ev.type === "phase_exam_completed") {
       const targetId = String(p.targetId ?? "");

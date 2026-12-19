@@ -175,11 +175,16 @@ export class ExerciseManager {
       try {
         const text = fs.readFileSync(this._configPath, "utf-8");
         const data = JSON.parse(text);
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           return data;
         }
       } catch {
-        // Fichero ilegible: se empieza de cero en vez de romper el arranque.
+        // Unreadable file: back it up before resetting so user data is never silently lost.
+        try {
+          fs.copyFileSync(this._configPath, `${this._configPath}.corrupt-${Date.now()}`);
+        } catch {
+          // ignore backup errors
+        }
       }
     }
     // El programa nace vacío a propósito. Antes se sembraban aquí 50
@@ -197,11 +202,7 @@ export class ExerciseManager {
 
   saveExercises(): void {
     fs.mkdirSync(this.ejercicioDir, { recursive: true });
-    fs.writeFileSync(
-      this._configPath,
-      JSON.stringify(this._exercises || [], null, 2),
-      "utf-8",
-    );
+    writeText(this._configPath, JSON.stringify(this._exercises || [], null, 2));
   }
 
   static _videoKey(name: unknown): string {
@@ -435,6 +436,9 @@ export class ExerciseManager {
 
   private _logPath(d: Date | string): string {
     const dStr = typeof d === "string" ? d : todayIso(d);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+      throw new Error(`Invalid exercise date: ${dStr}`);
+    }
     const [year, month] = dStr.split("-");
     return path.join(this.ejercicioDir, year!, month!, `${dStr}.json`);
   }
@@ -495,7 +499,7 @@ export class ExerciseManager {
     let json = JSON.stringify(log.entries, null, 2);
     // Python outputs 60.0 instead of 60 for floats
     json = json.replace(/"weight": (\d+)(?=[,\n])/g, '"weight": $1.0');
-    fs.writeFileSync(p, json, "utf-8");
+    writeText(p, json);
   }
   save_log(log: ExerciseLog): void {
     this.saveLog(log);

@@ -103,9 +103,35 @@ function collectExplainNodeTypes(plan: unknown, acc: Set<string>): void {
   if (obj.Plan) collectExplainNodeTypes(obj.Plan, acc);
 }
 
+async function resetDatabase(db: PgLike): Promise<void> {
+  try {
+    await db.exec("ROLLBACK;");
+  } catch {
+    // ignore when not inside a transaction
+  }
+  try {
+    await db.exec("RESET ALL;");
+  } catch {
+    // ignore reset errors on fresh/aborted sessions
+  }
+  await db.exec("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;");
+}
+
+async function ensureFreshDb(current: PgLike): Promise<PgLike> {
+  try {
+    await resetDatabase(current);
+    return current;
+  } catch {
+    sharedDbPromise = null;
+    const fresh = await getSharedPglite();
+    await resetDatabase(fresh);
+    return fresh;
+  }
+}
+
 async function runSingleDataset(db: PgLike, dataset: DeterministicDataset, userSql: string): Promise<DatasetRunResult> {
   try {
-    await db.exec("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;");
+    db = await ensureFreshDb(db);
 
     if (dataset.mustRejectError) {
       const [setupSql, probeSql] = dataset.seedSql.split("-- PROBE:");
@@ -216,9 +242,9 @@ export async function runSqlExerciseDeterministic(
 
   return enqueueDb(async () => {
     const t0 = performance.now();
-    const db = await getSharedPglite();
     const results: DatasetRunResult[] = [];
     for (const ds of exercise.datasets) {
+      const db = await getSharedPglite();
       results.push(await runSingleDataset(db, ds, trimmed));
     }
     const passedCount = results.filter((r) => r.passed).length;
