@@ -11,6 +11,7 @@ import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { RepeatPicker } from "../common/RepeatPicker";
+import { StatTile } from "../common/StatTile";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput, TYPE_COLOURS, TYPE_LABELS } from "./parts";
 import { monthlySigned } from "./Sheets";
@@ -95,12 +96,15 @@ export function RecurringDialog() {
   const set = (p: Partial<FinRecurring>) => setF((x) => ({ ...x, ...p }));
   const kind = (f.type ?? "gasto") as MovementType;
   const cats = (meta?.categories ?? []).filter((c) => c.kind === (kind === "ingreso" ? "ingreso" : "gasto") && !c.archived);
+  const activeAccounts = (meta?.accounts ?? []).filter((a) => !a.archived);
   const save = async () => {
     if (!f.amount_cents) return toast("error", "Escribe un importe mayor que cero.");
     try {
       await api.finRecurringSave(editing.id, {
         type: kind, amount_cents: f.amount_cents, what: f.what ?? "", category: kind === "gasto" || kind === "ingreso" ? f.category ?? "" : "",
-        goal: kind === "ahorro" || kind === "retiro" ? f.goal ?? "" : "", rule: f.rule ?? "daily",
+        goal: kind === "ahorro" || kind === "retiro" ? f.goal ?? "" : "",
+        ...(f.account_id ? { account_id: f.account_id } : { account_id: "" }),
+        rule: f.rule ?? "daily",
         start: f.start ?? todayIso(), end: f.end ?? "", archived: Boolean(f.archived),
       });
       setEditing(null);
@@ -150,6 +154,16 @@ export function RecurringDialog() {
           </select>
         </Field>
       )}
+      {activeAccounts.length > 0 && (
+        <Field label="Cuenta (opcional)">
+          <select className={input} value={f.account_id ?? ""} onChange={(e) => set({ account_id: e.target.value })}>
+            <option value="">Sin cuenta</option>
+            {activeAccounts.map((a) => (
+              <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label="Se repite"><RepeatPicker value={f.rule ?? "daily"} onChange={(rule) => set({ rule: rule || "daily" })} /></Field>
       {(() => {
         const upcoming = nextDates(f.rule ?? "daily", f.start || todayIso());
@@ -184,9 +198,15 @@ export function Recurrents() {
     api.finRecurringList().then(setList).catch((e) => toast("error", (e as Error).message));
   }, [version, toast]);
   const today = todayIso();
-  const netMonth = (list ?? [])
-    .filter((r) => !r.archived && (!r.end || r.end >= today))
-    .reduce((a, r) => a + monthlySigned(r.rule, r.type, r.amount_cents), 0);
+  const activeList = (list ?? []).filter((r) => !r.archived && (!r.end || r.end >= today));
+  const netMonth = activeList.reduce((a, r) => a + monthlySigned(r.rule, r.type, r.amount_cents), 0);
+  const monthlyExpense = activeList
+    .filter((r) => r.type === "gasto")
+    .reduce((a, r) => a + Math.abs(monthlySigned(r.rule, r.type, r.amount_cents)), 0);
+  const annualExpense = monthlyExpense * 12;
+  const monthlyIncome = activeList
+    .filter((r) => r.type === "ingreso")
+    .reduce((a, r) => a + Math.abs(monthlySigned(r.rule, r.type, r.amount_cents)), 0);
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
       <div className="flex items-center gap-3">
@@ -196,7 +216,14 @@ export function Recurrents() {
       </div>
       <p className="text-[12px] text-faint">Arriendo, salario, suscripciones: se materializan solos al abrir Finanzas.</p>
       {(list?.length ?? 0) > 0 && (
-        <p className="text-[13px] text-text">Fijos al mes: <b className="font-mono">{formatMoney(netMonth, meta?.currency, true)}</b></p>
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatTile value={formatMoney(monthlyExpense, meta?.currency)} label="Gasto fijo / mes" colour={monthlyExpense > 0 ? TYPE_COLOURS.gasto : undefined} />
+            <StatTile value={formatMoney(annualExpense, meta?.currency)} label="Costo anualizado" colour={annualExpense > 0 ? TYPE_COLOURS.gasto : undefined} />
+            <StatTile value={formatMoney(monthlyIncome, meta?.currency)} label="Ingreso fijo / mes" colour={monthlyIncome > 0 ? TYPE_COLOURS.ingreso : undefined} />
+          </div>
+          <p className="text-[13px] text-text">Fijos al mes: <b className="font-mono">{formatMoney(netMonth, meta?.currency, true)}</b></p>
+        </div>
       )}
       {!list?.length && <p className="py-10 text-center text-[13px] text-faint">Nada que se repita. Crea el arriendo, por ejemplo.</p>}
       <div className="divide-y divide-line rounded-xl border border-line bg-card">

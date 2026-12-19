@@ -18,7 +18,7 @@ import { MONTHS_ES } from "../../lib/calendar";
 import { addDays } from "../../lib/habits";
 import { formatMoney } from "../../lib/money";
 import { shortDate, todayIso } from "../../lib/tasks";
-import type { FinCategory, FinCheck, Movement, MovementType } from "../../lib/types";
+import type { FinCategory, FinCheck, FinSafeToSpend, Movement, MovementType } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { BlockProgress } from "../common/charts";
@@ -32,6 +32,7 @@ export function Diario() {
   const meta = useFinance((s) => s.meta);
   const version = useFinance((s) => s.version);
   const edit = useFinance((s) => s.edit);
+  const setView = useFinance((s) => s.setView);
   const setCategoryEditing = useFinance((s) => s.setCategoryEditing);
   const setImportOpen = useFinance((s) => s.setImportOpen);
   const setExportOpen = useFinance((s) => s.setExportOpen);
@@ -52,10 +53,13 @@ export function Diario() {
   const [budgetDraft, setBudgetDraft] = useState<number | null>(null);
   const [categoryBudgets, setCategoryBudgets] = useState<Array<{ category: FinCategory; used: number; budget: number }>>([]);
   const [showCategoryBudgets, setShowCategoryBudgets] = useState(false);
+  const [safeToday, setSafeToday] = useState<FinSafeToSpend | null>(null);
 
   useEffect(() => {
+    let active = true;
     api.finDiarioBundle(day)
       .then((b) => {
+        if (!active) return;
         setList(b.movements);
         setChecks(b.checks);
         setCategoryBudgets(b.budgets ?? []);
@@ -67,9 +71,25 @@ export function Diario() {
         });
       })
       .catch((e) => {
+        if (!active) return;
         toast("error", (e as Error).message);
         setMonth(null);
       });
+    const ovPromise = api.finBudgetOverview?.(day);
+    if (ovPromise) {
+      ovPromise
+        .then((ov) => {
+          if (active) setSafeToday(ov.safe_to_spend);
+        })
+        .catch(() => {
+          if (active) setSafeToday(null);
+        });
+    } else {
+      setSafeToday(null);
+    }
+    return () => {
+      active = false;
+    };
   }, [day, version, toast]);
 
   const handleWhatChange = (val: string) => {
@@ -235,6 +255,34 @@ export function Diario() {
           <GhostButton onClick={() => void saveBudget()}>Guardar</GhostButton>
           <GhostButton onClick={() => setBudgetOpen(false)}>Cancelar</GhostButton>
         </div>
+      )}
+      {safeToday && safeToday.basis !== "none" && (
+        <button
+          type="button"
+          onClick={() => setView("presupuesto")}
+          className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-card px-3.5 py-2 text-left text-[12px] text-dim transition-colors hover:border-line-strong hover:text-text"
+        >
+          <span>
+            Libre hoy:{" "}
+            <b
+              className="font-mono"
+              style={{
+                color: safeToday.status === "over"
+                  ? "var(--nv-danger)"
+                  : safeToday.status === "tight"
+                    ? "#ff9632"
+                    : "var(--nv-mint)",
+              }}
+            >
+              {formatMoney(safeToday.safe_today_cents, meta?.currency, safeToday.safe_today_cents < 0)}
+            </b>
+          </span>
+          <span className="text-faint">·</span>
+          <span>
+            Fijos pendientes: <b className="font-mono text-text">{formatMoney(safeToday.committed_upcoming_cents, meta?.currency)}</b>
+          </span>
+          <span className="ml-auto text-[11.5px] font-medium text-accent">Ver presupuesto →</span>
+        </button>
       )}
       <div className="flex flex-wrap items-center gap-2.5">
         <button type="button" onClick={() => edit({ day, kind: q.type })}

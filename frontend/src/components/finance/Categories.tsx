@@ -25,7 +25,7 @@ export function CategoryDialog() {
   useEffect(() => {
     if (!editing) return;
     const c = editing.id ? meta?.categories.find((x) => x.id === editing.id) : undefined;
-    setF(c ? { ...c } : { name: "", icon: "", colour: COLOURS[0], kind: editing.kind, budget_month_cents: 0 });
+    setF(c ? { ...c } : { name: "", icon: "", colour: COLOURS[0], kind: editing.kind, budget_month_cents: 0, rollover: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
   if (!editing) return null;
@@ -78,7 +78,17 @@ export function CategoryDialog() {
         </Field>
       )}
       {f.kind === "gasto" && (
-        <Field label="Presupuesto mensual"><MoneyInput label="Presupuesto mensual" value={f.budget_month_cents || null} onChange={(c) => setF({ ...f, budget_month_cents: c ?? 0 })} className="w-full" placeholder="Sin presupuesto" /></Field>
+        <>
+          <Field label="Presupuesto mensual"><MoneyInput label="Presupuesto mensual" value={f.budget_month_cents || null} onChange={(c) => setF({ ...f, budget_month_cents: c ?? 0 })} className="w-full" placeholder="Sin presupuesto" /></Field>
+          <label className="flex items-center gap-2 text-[12.5px] text-dim">
+            <input
+              type="checkbox"
+              checked={Boolean(f.rollover)}
+              onChange={(e) => setF({ ...f, rollover: e.target.checked })}
+            />
+            Arrastrar saldo no gastado al mes siguiente (Rollover)
+          </label>
+        </>
       )}
     </Modal>
   );
@@ -145,7 +155,14 @@ export function Categories() {
                       <ChevronDown size={12} />
                     </button>
                   </span>
-                  <span className="w-48 truncate text-[13px] font-semibold" style={{ color: c.colour, opacity: c.archived ? 0.5 : 1 }}>{c.icon} {c.name}{c.archived ? " (archivada)" : ""}</span>
+                  <span className="flex w-48 min-w-0 items-center gap-1.5 text-[13px] font-semibold" style={{ color: c.colour, opacity: c.archived ? 0.5 : 1 }}>
+                    <span className="truncate">{c.icon} {c.name}{c.archived ? " (archivada)" : ""}</span>
+                    {c.rollover && (
+                      <span className="flex-none rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-emerald-400">
+                        Rollover
+                      </span>
+                    )}
+                  </span>
                   {c.budget_month_cents ? (
                     <>
                       <BlockProgress value={Math.min(1, u / c.budget_month_cents)} colour={u > c.budget_month_cents ? "var(--nv-danger)" : c.colour} />
