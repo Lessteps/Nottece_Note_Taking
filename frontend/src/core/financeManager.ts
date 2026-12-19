@@ -23,6 +23,8 @@ import { loadJson, MtimeCache, newId, parseDay, slug, toTrash, writeJson } from 
 import {
   CATEGORY_KEYS,
   DEFAULT_CURRENCY,
+  FINANCE_ACCOUNT_KEYS,
+  FINANCE_ACCOUNT_TYPES,
   FINANCE_GOAL_KEYS,
   FINANCE_GOAL_STATUSES,
   isSyncConflict,
@@ -31,7 +33,7 @@ import {
   MOVEMENT_TYPES,
 } from "./vaultFormat";
 
-export const [GASTO, INGRESO, AHORRO, RETIRO] = MOVEMENT_TYPES;
+export const [GASTO, INGRESO, AHORRO, RETIRO, TRANSFERENCIA] = MOVEMENT_TYPES;
 export const [G_ACTIVE, G_PAUSED, G_DONE] = FINANCE_GOAL_STATUSES;
 
 export const TYPE_LABELS: Record<string, string> = {
@@ -39,6 +41,7 @@ export const TYPE_LABELS: Record<string, string> = {
   [INGRESO]: "Ingreso",
   [AHORRO]: "Ahorro",
   [RETIRO]: "Retiro",
+  [TRANSFERENCIA]: "Transferencia",
 };
 
 export const TYPE_COLOURS: Record<string, string> = {
@@ -46,6 +49,7 @@ export const TYPE_COLOURS: Record<string, string> = {
   [INGRESO]: "#4ade80",
   [AHORRO]: "#eab308",
   [RETIRO]: "#ff9632",
+  [TRANSFERENCIA]: "#38bdf8",
 };
 
 /**
@@ -64,6 +68,7 @@ export interface FinanceTotals {
   ingreso: number;
   ahorro: number;
   retiro: number;
+  transferencia: number;
   balance: number;
   neto: number;
   disponible: number;
@@ -71,7 +76,16 @@ export interface FinanceTotals {
 }
 
 export function emptyTotals(): FinanceTotals {
-  return { [GASTO]: 0, [INGRESO]: 0, [AHORRO]: 0, [RETIRO]: 0, balance: 0, neto: 0, disponible: 0 };
+  return {
+    [GASTO]: 0,
+    [INGRESO]: 0,
+    [AHORRO]: 0,
+    [RETIRO]: 0,
+    [TRANSFERENCIA]: 0,
+    balance: 0,
+    neto: 0,
+    disponible: 0,
+  };
 }
 export const empty_totals = emptyTotals;
 
@@ -95,6 +109,107 @@ function cleanInt(v: unknown, defaultValue = 0): number {
   return Number.isFinite(n) ? n : defaultValue;
 }
 
+export function sanitizeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const cleaned = String(item ?? "")
+      .trim()
+      .replace(/^#+/, "")
+      .trim()
+      .toLowerCase()
+      .slice(0, 40);
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export function sanitizeSplits(
+  raw: unknown,
+): Array<{ category: string; amount_cents: number; note?: string }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ category: string; amount_cents: number; note?: string }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const s = item as Record<string, unknown>;
+    const amount_cents = Math.abs(cleanInt(s.amount_cents));
+    if (amount_cents <= 0) continue;
+    const entry: { category: string; amount_cents: number; note?: string } = {
+      category: String(s.category ?? "").trim(),
+      amount_cents,
+    };
+    const note = s.note !== null && s.note !== undefined ? String(s.note).trim() : "";
+    if (note) entry.note = note;
+    out.push(entry);
+  }
+  return out;
+}
+
+export function sanitizeAccount(
+  raw: Record<string, any>,
+  fallbackId = "",
+): Record<string, any> {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const rawType = String(r.type || "banco");
+  const type = (FINANCE_ACCOUNT_TYPES as readonly string[]).includes(rawType) ? rawType : "banco";
+  const order = r.order;
+  const cutoff = cleanInt(r.cutoff_day);
+  const due = cleanInt(r.due_day);
+  return {
+    id: String(r.id || fallbackId),
+    name: String(r.name || "Cuenta").trim() || "Cuenta",
+    type,
+    icon: String(r.icon || ""),
+    colour: String(r.colour || "#38bdf8"),
+    currency: String(r.currency || DEFAULT_CURRENCY).toUpperCase().trim() || DEFAULT_CURRENCY,
+    initial_balance_cents: cleanInt(r.initial_balance_cents),
+    credit_limit_cents: Math.abs(cleanInt(r.credit_limit_cents)),
+    cutoff_day: cutoff >= 1 && cutoff <= 31 ? cutoff : 0,
+    due_day: due >= 1 && due <= 31 ? due : 0,
+    include_in_net_worth: r.include_in_net_worth !== false,
+    order: typeof order === "number" && !Number.isNaN(order) ? order : 0,
+    archived: Boolean(r.archived),
+    notes: String(r.notes || ""),
+    created: String(r.created || ""),
+  };
+}
+
+function validateMovementInvariants(mov: Record<string, any>): void {
+  const type = mov.type;
+  if (type === TRANSFERENCIA) {
+    const fromId = String(mov.account_id || "").trim();
+    const toId = String(mov.to_account_id || "").trim();
+    if (!fromId || !toId) {
+      throw new Error("Una transferencia requiere cuenta de origen y cuenta de destino.");
+    }
+    if (fromId === toId) {
+      throw new Error("La cuenta de origen y destino no pueden ser la misma.");
+    }
+    delete mov.category;
+    delete mov.goal;
+    delete mov.splits;
+  } else {
+    delete mov.to_account_id;
+  }
+
+  if (Array.isArray(mov.splits) && mov.splits.length > 0) {
+    if (type !== GASTO && type !== INGRESO) {
+      throw new Error("Solo los gastos e ingresos pueden dividirse en categorías.");
+    }
+    const sum = mov.splits.reduce(
+      (acc: number, s: { amount_cents?: number }) => acc + Math.abs(cleanInt(s.amount_cents)),
+      0,
+    );
+    if (sum !== mov.amount_cents) {
+      throw new Error("La suma de las divisiones debe coincidir con el monto total.");
+    }
+  }
+}
+
 export function sanitizeMovement(raw: Record<string, any>): Record<string, any> {
   const r = raw && typeof raw === "object" ? raw : {};
   const out: Record<string, any> = {
@@ -103,11 +218,19 @@ export function sanitizeMovement(raw: Record<string, any>): Record<string, any> 
     amount_cents: Math.abs(cleanInt(r.amount_cents)),
     currency: String(r.currency || DEFAULT_CURRENCY),
   };
-  for (const key of ["category", "goal", "what", "reason", "time"]) {
+  for (const key of ["category", "goal", "account_id", "to_account_id", "what", "reason", "time"]) {
     const value = r[key];
     if (value !== null && value !== undefined && value !== "") {
       out[key] = String(value);
     }
+  }
+  const tags = sanitizeTags(r.tags);
+  if (tags.length > 0) {
+    out.tags = tags;
+  }
+  const splits = sanitizeSplits(r.splits);
+  if (splits.length > 0) {
+    out.splits = splits;
   }
   const atts = Array.isArray(r.attachments) ? r.attachments : [];
   out.attachments = atts.filter(Boolean).map(String);
@@ -230,6 +353,257 @@ export class FinanceManager {
   }
   goal_path(gid: string): string {
     return this.goalPath(gid);
+  }
+
+  accountPath(aid: string): string {
+    return path.join(this.vaultRoot, LAYOUT.finance_account.replace("{id}", aid));
+  }
+
+  // ── Accounts ──────────────────────────────────────────────────────────
+
+  accounts(includeArchived = false): Record<string, any>[] {
+    const folder = path.dirname(this.accountPath("x"));
+    const out: Record<string, any>[] = [];
+    if (fs.existsSync(folder) && fs.statSync(folder).isDirectory()) {
+      const files = fs.readdirSync(folder).filter((f) => f.endsWith(".json")).sort();
+      for (const name of files) {
+        if (isSyncConflict(name)) continue;
+        const p = path.join(folder, name);
+        const data = loadJson<Record<string, any>>(p);
+        if (data && typeof data === "object") {
+          out.push(sanitizeAccount(data, path.parse(name).name));
+        }
+      }
+    }
+    const filtered = out.filter((a) => includeArchived || !a.archived);
+    filtered.sort((a, b) => {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+    });
+    return filtered;
+  }
+
+  accountMap(): Record<string, Record<string, any>> {
+    const map: Record<string, Record<string, any>> = {};
+    for (const a of this.accounts(true)) {
+      map[a.id] = a;
+    }
+    return map;
+  }
+
+  getAccount(aid: string): Record<string, any> | null {
+    const data = loadJson<Record<string, any>>(this.accountPath(aid));
+    return data && typeof data === "object" ? sanitizeAccount(data, aid) : null;
+  }
+
+  _saveAccount(acc: Record<string, any>): void {
+    writeJson(this.accountPath(acc.id), sanitizeAccount(acc));
+  }
+
+  createAccount(
+    name: string,
+    type = "banco",
+    fields: Record<string, any> = {},
+  ): Record<string, any> {
+    const existing = new Set(this.accounts(true).map((a) => a.id));
+    const base = slug(name) || "cuenta";
+    let aid = base;
+    let n = 2;
+    while (existing.has(aid)) {
+      aid = `${base}-${n}`;
+      n += 1;
+    }
+    const all = this.accounts(true);
+    const maxOrder = all.length > 0 ? Math.max(...all.map((a) => a.order)) : 0;
+    const acc = sanitizeAccount({
+      ...fields,
+      id: aid,
+      name: name.trim() || "Cuenta",
+      type,
+      currency: fields.currency || this.currency(),
+      order: typeof fields.order === "number" ? fields.order : maxOrder + 1,
+      created: fields.created || todayIso(),
+    });
+    this._saveAccount(acc);
+    return acc;
+  }
+
+  updateAccount(aid: string, fields: Record<string, any>): Record<string, any> | null {
+    const acc = this.getAccount(aid);
+    if (!acc) return null;
+    for (const [k, v] of Object.entries(fields)) {
+      if ((FINANCE_ACCOUNT_KEYS as readonly string[]).includes(k) && k !== "id") {
+        acc[k] = v;
+      }
+    }
+    this._saveAccount(acc);
+    return this.getAccount(aid);
+  }
+
+  archiveAccount(aid: string, archived = true): Record<string, any> | null {
+    return this.updateAccount(aid, { archived });
+  }
+
+  isAccountReferenced(aid: string): boolean {
+    const id = String(aid);
+    for (const d of this.allDays()) {
+      for (const m of this.day(d)) {
+        if (m.account_id === id || m.to_account_id === id) {
+          return true;
+        }
+      }
+    }
+    for (const r of this.recurrents()) {
+      if (r.account_id === id || r.to_account_id === id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  deleteAccount(aid: string): { action: "archived" | "deleted" | "missing" } {
+    const id = String(aid);
+    if (!this.getAccount(id)) {
+      return { action: "missing" };
+    }
+    if (this.isAccountReferenced(id)) {
+      this.archiveAccount(id, true);
+      return { action: "archived" };
+    }
+    const moved = toTrash(this.vaultRoot, this.accountPath(id), "finanzas-cuentas");
+    return { action: moved !== null ? "deleted" : "missing" };
+  }
+
+  accountBalances(includeArchived = false): {
+    accounts: Array<Record<string, any>>;
+    summary: {
+      assets_cents: number;
+      liabilities_cents: number;
+      net_worth_cents: number;
+      account_count: number;
+    };
+  } {
+    const allAccounts = this.accounts(true);
+    const balances = new Map<string, number>();
+    for (const acc of allAccounts) {
+      balances.set(acc.id, cleanInt(acc.initial_balance_cents));
+    }
+
+    for (const d of this.allDays()) {
+      for (const m of this.day(d)) {
+        const amt = Math.abs(cleanInt(m.amount_cents));
+        if (!amt) continue;
+        if (m.type === TRANSFERENCIA) {
+          if (m.account_id && balances.has(m.account_id)) {
+            balances.set(m.account_id, balances.get(m.account_id)! - amt);
+          }
+          if (m.to_account_id && balances.has(m.to_account_id)) {
+            balances.set(m.to_account_id, balances.get(m.to_account_id)! + amt);
+          }
+        } else if (m.account_id && balances.has(m.account_id)) {
+          if (m.type === INGRESO || m.type === RETIRO) {
+            balances.set(m.account_id, balances.get(m.account_id)! + amt);
+          } else if (m.type === GASTO || m.type === AHORRO) {
+            balances.set(m.account_id, balances.get(m.account_id)! - amt);
+          }
+        }
+      }
+    }
+
+    const enriched: Array<Record<string, any>> = allAccounts
+      .filter((acc) => includeArchived || !acc.archived)
+      .map((acc) => {
+        const balance_cents = balances.get(acc.id) ?? 0;
+        const isCard = acc.type === "tarjeta_credito";
+        const debt_cents = isCard ? Math.max(0, -balance_cents) : 0;
+        const limit = Math.abs(cleanInt(acc.credit_limit_cents));
+        const available_credit_cents = isCard && limit > 0 ? Math.max(0, limit - debt_cents) : 0;
+        const utilization = isCard && limit > 0 ? Math.round((debt_cents / limit) * 1000) / 1000 : 0;
+        return {
+          ...acc,
+          balance_cents,
+          debt_cents,
+          available_credit_cents,
+          utilization,
+        };
+      });
+
+    let assets_cents = 0;
+    let liabilities_cents = 0;
+    for (const acc of enriched) {
+      if (acc.archived || !acc.include_in_net_worth) continue;
+      if (acc.balance_cents >= 0) {
+        assets_cents += acc.balance_cents;
+      } else {
+        liabilities_cents += -acc.balance_cents;
+      }
+    }
+
+    return {
+      accounts: enriched,
+      summary: {
+        assets_cents,
+        liabilities_cents,
+        net_worth_cents: assets_cents - liabilities_cents,
+        account_count: enriched.filter((a) => !a.archived).length,
+      },
+    };
+  }
+
+  reconcileAccount(
+    aid: string,
+    actualBalanceCents: number,
+    day: Date | string = todayIso(),
+  ): Record<string, any> | null {
+    const { accounts } = this.accountBalances(true);
+    const acc = accounts.find((a) => a.id === String(aid));
+    if (!acc) {
+      throw new Error("Cuenta no encontrada.");
+    }
+    const target = cleanInt(actualBalanceCents);
+    const delta = target - acc.balance_cents;
+    if (delta === 0) return null;
+    const type = delta > 0 ? INGRESO : GASTO;
+    return this.add(day, type, Math.abs(delta), {
+      account_id: acc.id,
+      currency: acc.currency || this.currency(),
+      what: "Ajuste de conciliación",
+      reason: `Conciliación de ${acc.name}`,
+      tags: ["conciliacion"],
+    });
+  }
+
+  accountMovements(aid: string, limit = 100): Array<Record<string, any>> {
+    const id = String(aid);
+    const out: Array<Record<string, any>> = [];
+    for (const d of this.allDays()) {
+      const dStr = todayIso(d);
+      for (const m of this.day(d)) {
+        if (m.account_id === id || m.to_account_id === id) {
+          out.push({ ...m, date: dStr });
+        }
+      }
+    }
+    out.sort((a, b) => {
+      const dc = String(b.date || "").localeCompare(String(a.date || ""));
+      if (dc !== 0) return dc;
+      return String(b.created || b.id).localeCompare(String(a.created || a.id));
+    });
+    return limit > 0 ? out.slice(0, limit) : out;
+  }
+
+  allTags(): string[] {
+    const set = new Set<string>();
+    for (const d of this.allDays()) {
+      for (const m of this.day(d)) {
+        if (Array.isArray(m.tags)) {
+          for (const t of m.tags) {
+            if (t) set.add(String(t));
+          }
+        }
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
   }
 
   // ── Categories ────────────────────────────────────────────────────────
@@ -430,6 +804,8 @@ export class FinanceManager {
     return list.map((m) => ({
       ...m,
       attachments: [...(m.attachments || [])],
+      ...(Array.isArray(m.tags) ? { tags: [...m.tags] } : {}),
+      ...(Array.isArray(m.splits) ? { splits: m.splits.map((s: Record<string, any>) => ({ ...s })) } : {}),
     }));
   }
 
@@ -463,6 +839,7 @@ export class FinanceManager {
       amount_cents: amountCents,
       created: fields.created || `${nowStr}T${new Date().toTimeString().slice(0, 5)}`,
     });
+    validateMovementInvariants(mov);
     const movements = this.day(d);
     movements.push(mov);
     this._saveDay(d, movements);
@@ -503,6 +880,7 @@ export class FinanceManager {
           amount_cents: it.amountCents,
           created: it.fields?.created || `${nowStr}T${new Date().toTimeString().slice(0, 5)}`,
         });
+        validateMovementInvariants(mov);
         movements.push(mov);
         createdMovements.push({ ...mov, date: dStr });
         if (mov.goal) {
@@ -545,12 +923,20 @@ export class FinanceManager {
       if (m.id === mid) {
         const { id: _ignored, ...cleanFields } = fields;
         Object.assign(m, cleanFields);
-        for (const key of ["category", "goal", "what", "reason", "time"]) {
+        for (const key of ["category", "goal", "account_id", "to_account_id", "what", "reason", "time"]) {
           if (m[key] === null || m[key] === undefined || m[key] === "") {
             delete m[key];
           }
         }
-        movements[i] = sanitizeMovement(m);
+        if (m.tags !== undefined && (!Array.isArray(m.tags) || m.tags.length === 0)) {
+          delete m.tags;
+        }
+        if (m.splits !== undefined && (!Array.isArray(m.splits) || m.splits.length === 0)) {
+          delete m.splits;
+        }
+        const sanitized = sanitizeMovement(m);
+        validateMovementInvariants(sanitized);
+        movements[i] = sanitized;
         this._saveDay(d, movements);
         const goalsToRefresh = new Set([fields.goal, m.goal].filter(Boolean));
         for (const gid of goalsToRefresh) {
@@ -691,8 +1077,15 @@ export class FinanceManager {
     const out: Record<string, number> = {};
     for (const [, m] of pairs) {
       if (m.type === kind) {
-        const key = m.category || "";
-        out[key] = (out[key] || 0) + (m.amount_cents || 0);
+        if (Array.isArray(m.splits) && m.splits.length > 0) {
+          for (const s of m.splits) {
+            const key = s.category || "";
+            out[key] = (out[key] || 0) + Math.abs(cleanInt(s.amount_cents));
+          }
+        } else {
+          const key = m.category || "";
+          out[key] = (out[key] || 0) + (m.amount_cents || 0);
+        }
       }
     }
     return out;
@@ -1239,14 +1632,32 @@ export class FinanceManager {
     query = "",
     kind = "",
     category = "",
+    accountId = "",
+    tag = "",
   ): [Date, Record<string, any>][] {
     const q = (query || "").trim().toLowerCase();
+    const normTag = (tag || "").trim().replace(/^#+/, "").trim().toLowerCase();
+    const accId = (accountId || "").trim();
     const out: [Date, Record<string, any>][] = [];
     for (const [d, m] of pairs) {
       if (kind && m.type !== kind) continue;
-      if (category && (m.category || "") !== category) continue;
+      if (category) {
+        const matchesDirect = (m.category || "") === category;
+        const matchesSplit =
+          Array.isArray(m.splits) && m.splits.some((s: any) => (s.category || "") === category);
+        if (!matchesDirect && !matchesSplit) continue;
+      }
+      if (accId && m.account_id !== accId && m.to_account_id !== accId) continue;
+      if (normTag) {
+        const tags = Array.isArray(m.tags) ? m.tags : [];
+        if (!tags.includes(normTag)) continue;
+      }
       if (q) {
-        const text = `${m.what || ""} ${m.reason || ""}`.toLowerCase();
+        const tagsText = Array.isArray(m.tags) ? m.tags.join(" ") : "";
+        const splitsText = Array.isArray(m.splits)
+          ? m.splits.map((s: any) => s.note || "").join(" ")
+          : "";
+        const text = `${m.what || ""} ${m.reason || ""} ${tagsText} ${splitsText}`.toLowerCase();
         if (!text.includes(q)) continue;
       }
       out.push([d, m]);

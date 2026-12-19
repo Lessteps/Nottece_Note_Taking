@@ -622,8 +622,23 @@ export const api = {
   finRecurringRun: (today: string) => call<{ created: number }>("fin_recurring_run", today),
   finBudgetGet: () => call<{ month_budget_cents: number }>("fin_budget_get"),
   finBudgetSet: (cents: number) => call<{ month_budget_cents: number }>("fin_budget_set", cents),
-  finSearch: (query: string, kind = "", category = "", offset = 0) =>
-    call<{ total: number; movements: Array<import("./types").Movement> }>("fin_search", query, kind, category, offset),
+  finAccounts: (includeArchived = false) =>
+    call<{
+      accounts: import("./types").FinAccountWithBalance[];
+      summary: import("./types").FinAccountsSummary;
+    }>("fin_accounts", includeArchived),
+  finAccountSave: (id: string, fields: Partial<import("./types").FinAccount>) =>
+    call<import("./types").FinAccount>("fin_account_save", id, fields),
+  finAccountDelete: (id: string) =>
+    call<{ action: "archived" | "deleted" }>("fin_account_delete", id),
+  finAccountReconcile: (id: string, actualBalanceCents: number, day = "") =>
+    call<{ movement: Movement | null }>("fin_account_reconcile", id, actualBalanceCents, day),
+  finAccountMovements: (id: string, limit = 100) =>
+    call<Movement[]>("fin_account_movements", id, limit),
+  finTags: () => call<string[]>("fin_tags"),
+  finSearch: (query: string, kind = "", category = "", offset = 0, accountId = "", tag = "") =>
+    call<{ total: number; movements: Array<import("./types").Movement> }>(
+      "fin_search", query, kind, category, offset, accountId, tag),
   finImportBatch: (items: import("./types").FinImportItem[]) =>
     call<{ imported: number; movements: Array<import("./types").Movement> }>("fin_import_batch", items),
   finExportAll: () =>

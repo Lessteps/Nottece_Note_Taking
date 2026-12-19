@@ -32,16 +32,17 @@ function goal(over: Partial<FinGoal> = {}): FinGoal {
 
 function meta(): FinMeta {
   return {
-    types: ["gasto", "ingreso", "ahorro", "retiro"],
-    type_labels: { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro" },
-    type_colours: { gasto: "#f4511e", ingreso: "#33b679", ahorro: "#039be5", retiro: "#e67c73" },
+    types: ["gasto", "ingreso", "ahorro", "retiro", "transferencia"],
+    type_labels: { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro", transferencia: "Transferencia" },
+    type_colours: { gasto: "#f4511e", ingreso: "#33b679", ahorro: "#039be5", retiro: "#e67c73", transferencia: "#38bdf8" },
     goal_statuses: ["Activa"], currency: "USD",
     categories: [category()], goals: [goal()],
+    accounts: [], account_types: [], tags: [],
   };
 }
 
 function sidebar(): FinSidebar {
-  return { pending: 0, month: { gasto: 0, ingreso: 0, ahorro: 0, retiro: 0, balance: 0, neto: 0, disponible: 0 }, general: 0, goals: [], total_saved: 0 };
+  return { pending: 0, month: { gasto: 0, ingreso: 0, ahorro: 0, retiro: 0, transferencia: 0, balance: 0, neto: 0, disponible: 0 }, general: 0, goals: [], total_saved: 0 };
 }
 
 function reset() {

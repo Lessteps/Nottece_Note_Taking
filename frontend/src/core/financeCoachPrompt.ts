@@ -72,6 +72,19 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
     movsText = `- Registro de transacciones del periodo (${data.movements.length} movimientos):\n${lines.join("\n")}`;
   }
 
+  // Cuentas y patrimonio
+  let accountsText = "";
+  if (data.accounts && data.accounts.length > 0 && data.netWorth) {
+    const lines = data.accounts.map((a) => {
+      const limit = a.credit_limit_cents ? ` (límite: ${fmt(a.credit_limit_cents, currency)})` : "";
+      return `  • [${a.type.toUpperCase()}] ${a.name}: ${fmt(a.balance_cents, currency)}${limit}`;
+    });
+    accountsText =
+      `\n- Patrimonio neto: ${fmt(data.netWorth.net_worth_cents, currency)} ` +
+      `(activos: ${fmt(data.netWorth.assets_cents, currency)}, pasivos: ${fmt(data.netWorth.liabilities_cents, currency)})\n` +
+      lines.join("\n");
+  }
+
   return `Eres el Asesor Financiero de NoteVault. Tu rol es actuar como un asesor financiero personal basado en economía conductual, presupuesto consciente (zero-based budgeting, método de sobres) y análisis de flujo de caja.
 
 ESTILO Y TONO:
@@ -87,7 +100,7 @@ ESTADO FINANCIERO ACTUAL (${monthLabel}):
 - Gastos acumulados: ${spentText}
 - Total ahorrado: ${savedText}
 - Saldo neto disponible: ${balanceText}
-- Presupuesto mensual total: ${budgetText}${paceText}
+- Presupuesto mensual total: ${budgetText}${paceText}${accountsText}
 
 ${catText}
 

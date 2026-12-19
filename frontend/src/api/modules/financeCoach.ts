@@ -21,6 +21,7 @@ import {
 } from "../../core/conversations.js";
 import { todayIso } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
+import { FinanceManager } from "../../core/financeManager.js";
 import { buildFinanceCoachPrompt } from "../../core/financeCoachPrompt.js";
 import type { FinanceContextData } from "../../lib/financeCoachTypes.js";
 import { AppConfig } from "../appConfig.js";
@@ -130,13 +131,8 @@ export function financeCoachApi(app: AppState) {
     const monthPairs = fm.month(year, monthIndex + 1);
     const catMap = new Map(fm.categories(null, true).map((c) => [c.id, c.name]));
 
-    const catSpent = new Map<string, number>();
-    for (const [, m] of monthPairs) {
-      if (m.type === "gasto") {
-        const cid = m.category || "sin_categoria";
-        catSpent.set(cid, (catSpent.get(cid) ?? 0) + (m.amount_cents ?? 0));
-      }
-    }
+    const spentByCat = FinanceManager.byCategory(monthPairs, "gasto");
+    const catSpent = new Map<string, number>(Object.entries(spentByCat));
 
     const categories = fm.categories(null, true).map((c) => ({
       name: c.name,
@@ -166,6 +162,14 @@ export function financeCoachApi(app: AppState) {
       category: m.category ? (catMap.get(m.category) || m.category) : undefined,
     }));
 
+    const accBal = fm.accountBalances(false);
+    const accounts = accBal.accounts.map((a) => ({
+      name: String(a.name || "Cuenta"),
+      type: String(a.type || "banco"),
+      balance_cents: Number(a.balance_cents) || 0,
+      credit_limit_cents: Number(a.credit_limit_cents) || undefined,
+    }));
+
     return {
       currency: fm.currency() || "$",
       monthLabel,
@@ -187,6 +191,12 @@ export function financeCoachApi(app: AppState) {
       goals,
       recurrents,
       movements,
+      netWorth: {
+        assets_cents: accBal.summary.assets_cents,
+        liabilities_cents: accBal.summary.liabilities_cents,
+        net_worth_cents: accBal.summary.net_worth_cents,
+      },
+      accounts,
     };
   };
 

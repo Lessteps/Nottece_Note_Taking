@@ -44,4 +44,15 @@ export interface FinanceContextData {
     frequency: string;
   }>;
   movements?: FinanceMovementSummary[];
+  netWorth?: {
+    assets_cents: number;
+    liabilities_cents: number;
+    net_worth_cents: number;
+  };
+  accounts?: Array<{
+    name: string;
+    type: string;
+    balance_cents: number;
+    credit_limit_cents?: number;
+  }>;
 }

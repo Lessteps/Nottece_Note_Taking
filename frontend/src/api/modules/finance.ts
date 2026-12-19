@@ -4,12 +4,16 @@ import {
   FinanceManager,
   GASTO,
   INGRESO,
+  sanitizeSplits,
+  sanitizeTags,
+  TRANSFERENCIA,
   TYPE_COLOURS,
   TYPE_LABELS,
 } from "../../core/financeManager.js";
 import { Recurrence } from "../../core/recurrence.js";
 import { newId } from "../../core/store.js";
 import {
+  FINANCE_ACCOUNT_TYPES,
   FINANCE_GOAL_STATUSES,
   MOVEMENT_TYPES,
 } from "../../core/vaultFormat.js";
@@ -39,6 +43,24 @@ function cents(value: unknown, allowZero = false): number {
     throw new ApiError("Importe inválido.");
   }
   if (!Number.isFinite(v) || v < 0 || v > MAX_CENTS || (v === 0 && !allowZero)) {
+    throw new ApiError("Importe inválido.");
+  }
+  return v;
+}
+
+function signedCents(value: unknown): number {
+  if (
+    typeof value === "boolean" ||
+    (typeof value !== "number" && typeof value !== "string")
+  ) {
+    throw new ApiError("Importe inválido.");
+  }
+  const s = String(value).trim();
+  if (!/^-?\d+$/.test(s)) {
+    throw new ApiError("Importe inválido.");
+  }
+  const v = parseInt(s, 10);
+  if (!Number.isFinite(v) || Math.abs(v) > MAX_CENTS) {
     throw new ApiError("Importe inválido.");
   }
   return v;
@@ -121,19 +143,65 @@ export function financeApi(app: AppState) {
       time: optTime(f.time) || "",
       category: "",
       goal: "",
+      account_id: "",
+      to_account_id: "",
     };
-    if (kind === GASTO || kind === INGRESO) {
+    const accId = String(f.account_id || "").trim();
+    if (accId) {
+      if (fm.getAccount(accId) === null) {
+        throw new ApiError("Esa cuenta no existe.");
+      }
+      out.account_id = accId;
+    }
+    if (kind === TRANSFERENCIA) {
+      const toAccId = String(f.to_account_id || "").trim();
+      if (!out.account_id || !toAccId) {
+        throw new ApiError("Una transferencia requiere cuenta de origen y cuenta de destino.");
+      }
+      if (fm.getAccount(toAccId) === null) {
+        throw new ApiError("La cuenta de destino no existe.");
+      }
+      if (out.account_id === toAccId) {
+        throw new ApiError("La cuenta de origen y destino no pueden ser la misma.");
+      }
+      out.to_account_id = toAccId;
+      out.splits = [];
+    } else if (kind === GASTO || kind === INGRESO) {
+      const catMap = fm.categoryMap();
       const cat = String(f.category || "");
-      if (cat && !(cat in fm.categoryMap())) {
+      if (cat && !(cat in catMap)) {
         throw new ApiError("Esa categoría no existe.");
       }
       out.category = cat;
+      if (Array.isArray(f.splits) && f.splits.length > 0) {
+        const splits = sanitizeSplits(f.splits);
+        for (const s of splits) {
+          if (s.category && !(s.category in catMap)) {
+            throw new ApiError("Una categoría dividida no existe.");
+          }
+        }
+        const sum = splits.reduce((acc, s) => acc + s.amount_cents, 0);
+        if (sum !== out.amount_cents) {
+          throw new ApiError("La suma de las divisiones debe coincidir con el monto total.");
+        }
+        out.splits = splits;
+      } else if (f.splits !== undefined) {
+        out.splits = [];
+      }
     } else {
       const goal = String(f.goal || "");
       if (goal && fm.getGoal(goal) === null) {
         throw new ApiError("Esa meta de ahorro no existe.");
       }
       out.goal = goal;
+      if (Array.isArray(f.splits) && f.splits.length > 0) {
+        throw new ApiError("Solo los gastos e ingresos pueden dividirse en categorías.");
+      }
+      out.splits = [];
+    }
+    if (f.tags !== undefined) {
+      const tags = sanitizeTags(f.tags);
+      out.tags = tags;
     }
     const refs = f.attachments || [];
     if (!Array.isArray(refs)) {
@@ -216,6 +284,9 @@ export function financeApi(app: AppState) {
         currency: fm.currency(),
         categories: fm.categories(null, true),
         goals: fm.goals(),
+        accounts: fm.accounts(true),
+        account_types: [...FINANCE_ACCOUNT_TYPES],
+        tags: fm.allTags(),
       };
     },
 
@@ -241,7 +312,114 @@ export function financeApi(app: AppState) {
         general,
         goals,
         total_saved: general + goals.reduce((acc, g) => acc + g.saved, 0),
+        accounts_summary: fm.accountBalances().summary,
       };
+    },
+
+    fin_accounts(includeArchived = false) {
+      return getFm().accountBalances(Boolean(includeArchived));
+    },
+
+    fin_account_save(aid: string, fields: unknown) {
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+        throw new ApiError("Datos de cuenta inválidos.");
+      }
+      const f = fields as Record<string, any>;
+      const fm = getFm();
+      const id = String(aid || "").trim();
+      const patch: Record<string, any> = {};
+
+      if ("name" in f) {
+        const name = oneLine(f.name, 80);
+        if (!name) throw new ApiError("La cuenta necesita un nombre.");
+        patch.name = name;
+      }
+      if ("type" in f) {
+        const t = String(f.type || "");
+        if (!(FINANCE_ACCOUNT_TYPES as readonly string[]).includes(t)) {
+          throw new ApiError("Tipo de cuenta inválido.");
+        }
+        patch.type = t;
+      }
+      if ("icon" in f) patch.icon = oneLine(f.icon, 8);
+      if ("colour" in f) {
+        const colour = String(f.colour || "#38bdf8");
+        if (!HEX_RE.test(colour)) throw new ApiError("Color inválido.");
+        patch.colour = colour;
+      }
+      if ("currency" in f) {
+        patch.currency = oneLine(f.currency, 8).toUpperCase() || fm.currency();
+      }
+      if ("initial_balance_cents" in f) {
+        patch.initial_balance_cents = signedCents(f.initial_balance_cents);
+      }
+      if ("credit_limit_cents" in f) {
+        patch.credit_limit_cents = cents(f.credit_limit_cents || 0, true);
+      }
+      if ("cutoff_day" in f) {
+        patch.cutoff_day = clampInt(f.cutoff_day, 0, 31, 0);
+      }
+      if ("due_day" in f) {
+        patch.due_day = clampInt(f.due_day, 0, 31, 0);
+      }
+      if ("include_in_net_worth" in f) {
+        patch.include_in_net_worth = Boolean(f.include_in_net_worth);
+      }
+      if ("archived" in f) {
+        patch.archived = Boolean(f.archived);
+      }
+      if ("notes" in f) {
+        patch.notes = String(f.notes || "").slice(0, 2000);
+      }
+
+      if (!id) {
+        if (!patch.name) throw new ApiError("La cuenta necesita un nombre.");
+        const type = patch.type || "banco";
+        const name = patch.name;
+        delete patch.name;
+        delete patch.type;
+        return fm.createAccount(name, type, patch);
+      }
+
+      if (!fm.getAccount(id)) {
+        throw new ApiError("Esa cuenta ya no existe.");
+      }
+      return fm.updateAccount(id, patch);
+    },
+
+    fin_account_delete(aid: string) {
+      const id = String(aid || "").trim();
+      if (!id) throw new ApiError("Cuenta inválida.");
+      const res = getFm().deleteAccount(id);
+      if (res.action === "missing") {
+        throw new ApiError("Esa cuenta ya no existe.");
+      }
+      return res;
+    },
+
+    fin_account_reconcile(aid: string, actualBalanceCents: unknown, day = "") {
+      const id = String(aid || "").trim();
+      const fm = getFm();
+      if (!id || !fm.getAccount(id)) {
+        throw new ApiError("Esa cuenta ya no existe.");
+      }
+      const target = signedCents(actualBalanceCents);
+      const d = day ? finDate(day) : todayIso();
+      const movement = fm.reconcileAccount(id, target, d);
+      return { movement };
+    },
+
+    fin_account_movements(aid: string, limit = 100) {
+      const id = String(aid || "").trim();
+      const fm = getFm();
+      if (!id || !fm.getAccount(id)) {
+        throw new ApiError("Esa cuenta ya no existe.");
+      }
+      return fm.accountMovements(id, clampInt(limit, 1, 500, 100));
+    },
+
+    fin_tags() {
+      return getFm().allTags();
     },
 
     fin_range(first: string, last: string) {
@@ -555,19 +733,23 @@ export function financeApi(app: AppState) {
      * Búsqueda en todo el historial (el buscador de Periodo solo ve el rango
      * cargado). Página de 100 + total para corte explícito.
      */
-    fin_search(query: string, kind = "", category = "", offset = 0) {
+    fin_search(query: string, kind = "", category = "", offset = 0, accountId = "", tag = "") {
       const fm = getFm();
       const q = String(query ?? "").trim();
       const k = String(kind || "");
+      const acc = String(accountId || "").trim();
+      const tg = String(tag || "").trim();
       if (k && !(MOVEMENT_TYPES as readonly string[]).includes(k)) {
         throw new ApiError("Tipo inválido.");
       }
-      if (!q && !k && !category) return { total: 0, movements: [] as Array<Record<string, unknown>> };
+      if (!q && !k && !category && !acc && !tg) {
+        return { total: 0, movements: [] as Array<Record<string, unknown>> };
+      }
       const all: Array<[Date, Record<string, any>]> = [];
       for (const d of fm.allDays()) {
         for (const m of fm.day(d)) all.push([d, m]);
       }
-      const found = fm.search(all, q, k, String(category || ""));
+      const found = fm.search(all, q, k, String(category || ""), acc, tg);
       const start = Math.max(0, Math.floor(Number(offset) || 0));
       return { total: found.length, movements: pairs(found.slice(start, start + 100)) };
     },
@@ -602,6 +784,10 @@ export function financeApi(app: AppState) {
         const what = oneLine(r.what, 140);
         const category = String(r.category || "");
         const goal = String(r.goal || "");
+        const accountId = String(r.account_id || "").trim();
+        const toAccountId = String(r.to_account_id || "").trim();
+        const tags = sanitizeTags(r.tags);
+        const splits = sanitizeSplits(r.splits);
         const reason = oneLine(r.reason, 140);
         const time = optTime(r.time);
         const currency = String(r.currency || "");
@@ -614,6 +800,10 @@ export function financeApi(app: AppState) {
             what,
             ...(category ? { category } : {}),
             ...(goal ? { goal } : {}),
+            ...(accountId ? { account_id: accountId } : {}),
+            ...(toAccountId ? { to_account_id: toAccountId } : {}),
+            ...(tags.length > 0 ? { tags } : {}),
+            ...(splits.length > 0 ? { splits } : {}),
             ...(reason ? { reason } : {}),
             ...(time ? { time } : {}),
             ...(currency ? { currency } : {}),
@@ -637,10 +827,12 @@ export function financeApi(app: AppState) {
       const movements = fm.allMovements();
       const categories = fm.categories(null, true);
       const goals = fm.goals();
+      const accounts = fm.accounts(true);
       return {
         movements,
         categories,
         goals,
+        accounts,
         currency: fm.currency() || "USD",
         total_count: movements.length,
       };
