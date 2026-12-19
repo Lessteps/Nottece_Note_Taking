@@ -3,10 +3,10 @@
 import { create } from "zustand";
 import { persistField } from "./navState";
 import { api } from "../lib/bridge";
-import type { FinCategory, FinGoal, FinMeta, FinSidebar, Movement, MovementType } from "../lib/types";
+import type { FinAccount, FinCategory, FinGoal, FinMeta, FinSidebar, Movement, MovementType } from "../lib/types";
 import { useApp } from "./app";
 
-export type FinView = "diario" | "periodo" | "metas" | "categorias" | "recurrentes";
+export type FinView = "diario" | "periodo" | "cuentas" | "metas" | "categorias" | "recurrentes";
 
 /** Vistas 2A: semanal/mensual/anual se fundieron en "periodo". */
 const LEGACY_VIEWS = new Set(["semanal", "mensual", "anual"]);
@@ -30,6 +30,9 @@ interface FinState {
   editing: MovementEdit | null;
   goalId: string | null;
   goalEditing: string | null;    // "" = new
+  accountEditing: string | null; // "" = new
+  reconcilingAccountId: string | null;
+  lastAccountId: string;
   categoryEditing: { id: string; kind: "gasto" | "ingreso" } | null;
   recurringEditing: { id: string } | null;    // {} = new
   importOpen: boolean;
@@ -42,6 +45,9 @@ interface FinState {
   edit: (e: MovementEdit | null) => void;
   openGoal: (id: string | null) => void;
   setGoalEditing: (id: string | null) => void;
+  setAccountEditing: (id: string | null) => void;
+  setReconcilingAccountId: (id: string | null) => void;
+  setLastAccountId: (id: string) => void;
   setCategoryEditing: (c: FinState["categoryEditing"]) => void;
   setRecurringEditing: (r: FinState["recurringEditing"]) => void;
   setImportOpen: (open: boolean) => void;
@@ -57,6 +63,9 @@ export const useFinance = create<FinState>((set, get) => ({
   editing: null,
   goalId: null,
   goalEditing: null,
+  accountEditing: null,
+  reconcilingAccountId: null,
+  lastAccountId: "",
   categoryEditing: null,
   recurringEditing: null,
   importOpen: false,
@@ -90,6 +99,9 @@ export const useFinance = create<FinState>((set, get) => ({
   edit: (editing) => set({ editing }),
   openGoal: (goalId) => set({ goalId, view: "metas" }),
   setGoalEditing: (goalEditing) => set({ goalEditing }),
+  setAccountEditing: (accountEditing) => set({ accountEditing }),
+  setReconcilingAccountId: (reconcilingAccountId) => set({ reconcilingAccountId }),
+  setLastAccountId: (lastAccountId) => set({ lastAccountId }),
   setCategoryEditing: (categoryEditing) => set({ categoryEditing }),
   setRecurringEditing: (recurringEditing) => set({ recurringEditing }),
   setImportOpen: (importOpen) => set({ importOpen }),
@@ -104,5 +116,10 @@ export function goalOf(meta: FinMeta | null, id: string | undefined): FinGoal | 
   return id ? meta?.goals.find((g) => g.id === id) : undefined;
 }
 
+export function accountOf(meta: FinMeta | null, id: string | undefined): FinAccount | undefined {
+  return id ? meta?.accounts?.find((a) => a.id === id) : undefined;
+}
+
 // La vista interna del módulo se recuerda entre reinicios.
 persistField(useFinance, "view", "finance.view");
+persistField(useFinance, "lastAccountId", "finance.lastAccountId");
