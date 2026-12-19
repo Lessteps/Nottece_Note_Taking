@@ -206,7 +206,7 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
     </section>;
   }
 
-  if (view === "blueprint" && (plan.subplans?.length ?? 0) > 0) {
+  if (view === "blueprint" && areas.length > 0 && (plan.subplans?.length ?? 0) > 0) {
     return (
       <ProjectBlueprintMap
         plan={plan}

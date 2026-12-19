@@ -55,7 +55,9 @@ function normalizeCell(val: unknown): string {
   if (val === null || val === undefined) return "NULL";
   if (typeof val === "number") return Number.isFinite(val) ? String(Number(val.toFixed(4))) : String(val);
   if (typeof val === "boolean") return val ? "true" : "false";
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  if (val instanceof Date) {
+    return `${String(val.getUTCFullYear()).padStart(4, "0")}-${String(val.getUTCMonth() + 1).padStart(2, "0")}-${String(val.getUTCDate()).padStart(2, "0")}`;
+  }
   const s = String(val).trim();
   if (/^-?\d+(\.\d+)?$/.test(s)) {
     return String(Number(Number(s).toFixed(4)));

@@ -27,6 +27,7 @@ import { api } from "../../lib/bridge";
 import { buildSchedule, progressPlan } from "../../lib/planSchedule";
 import { dayByArea } from "../../lib/planTopicsByArea";
 import { computeUnifiedStreak, projectGymEvents } from "../../lib/skillGymV3";
+import { todayIso } from "../../lib/tasks";
 import type { MentorPlan, MentorPlannedTopic, MentorSubplan } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
@@ -95,7 +96,7 @@ export function IntegratedBlockModal() {
         if (!cancel) {
           const evs = gymRes?.events ?? [];
           const projected = projectGymEvents(evs);
-          const todayKey = occ.date || new Date().toISOString().slice(0, 10);
+          const todayKey = occ.date || todayIso();
           const streak = computeUnifiedStreak({
             gymActiveDates: projected.activeDates,
             gymDailyXpByDate: projected.dailyXpByDate,

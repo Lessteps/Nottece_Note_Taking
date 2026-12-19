@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Plus, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
+import { todayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { GhostButton, PrimaryButton } from "../common/forms";
@@ -71,7 +72,7 @@ export function GoalsModule() {
       if (now - lastSyncAt < 30_000) return;
       lastSyncAt = now;
       try {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayIso();
         const [todayRes, gymRes] = await Promise.all([
           api.goalsToday(today).catch(() => ({ date: today, rows: [] })),
           api.skillGymEventsRead?.().catch(() => ({ events: [] })),
