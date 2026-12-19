@@ -1,5 +1,5 @@
 import { CalendarDays, CalendarRange, ChevronDown, List, Loader2, Plus, Settings2, Sparkles, Sun, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { KIND_FILTERS, MONTHS_ES } from "../../lib/calendar";
 import { autoScheduleDailyGoals } from "../../lib/calendarAutoSchedule";
@@ -7,6 +7,7 @@ import { addDays, parseIso, weekStart } from "../../lib/habits";
 import { todayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useCalendar, type CalView } from "../../store/calendar";
+import { useModuleVisible } from "../ModuleHost";
 import { ModuleSidebar } from "../ModuleSidebar";
 import { openMenu } from "../ui";
 import { AgendaView } from "./AgendaView";
@@ -34,6 +35,7 @@ function title(view: CalView, day: string): string {
 }
 
 export function CalendarModule() {
+  const visible = useModuleVisible();
   const view = useCalendar((s) => s.view);
   const day = useCalendar((s) => s.day);
   const setView = useCalendar((s) => s.setView);
@@ -198,33 +200,37 @@ export function CalendarModule() {
     };
   }, [load]);
 
-  // Google Calendar keys: T today, J/N next, K/P previous, D/W/M/A views, C create.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (editorOpen || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable=true], .cm-editor")) return;
-      const k = e.key.toLowerCase();
-      if (k === "t") setDay(todayIso());
-      else if (k === "j" || k === "n") step(1);
-      else if (k === "k" || k === "p") step(-1);
-      else if (k === "d") setView("dia");
-      else if (k === "w") setView("semana");
-      else if (k === "m") setView("mes");
-      else if (k === "a") setView("agenda");
-      else if (k === "c") create("event");
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
   const create = (kind: "event" | "task") => {
     const start = Math.min(23 * 60, (new Date().getHours() + 1) * 60);
     const target = view === "semana" && !weekDays(day).includes(todayIso()) ? weekDays(day)[0]! : view === "dia" ? day : todayIso();
     openCreate(target, start, start + 60, kind);
   };
+
+  // Google Calendar keys: T today, J/N next, K/P previous, D/W/M/A views, C create.
+  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKeyRef.current = (e: KeyboardEvent) => {
+    if (editorOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as Element | null;
+    if (t?.closest?.("input, textarea, select, [contenteditable=true], .cm-editor")) return;
+    const k = e.key.toLowerCase();
+    if (k === "t") setDay(todayIso());
+    else if (k === "j" || k === "n") step(1);
+    else if (k === "k" || k === "p") step(-1);
+    else if (k === "d") setView("dia");
+    else if (k === "w") setView("semana");
+    else if (k === "m") setView("mes");
+    else if (k === "a") setView("agenda");
+    else if (k === "c") create("event");
+    else return;
+    e.preventDefault();
+  };
+
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible]);
 
   const navBtn = "grid h-8 w-8 place-items-center rounded-full text-[18px] text-dim hover:bg-hover hover:text-text";
 

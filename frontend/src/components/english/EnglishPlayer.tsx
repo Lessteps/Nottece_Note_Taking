@@ -14,12 +14,14 @@ import { useApp } from "../../store/app";
 import { usePersistedNav } from "../../store/navState";
 import { usePlayer } from "../../store/player";
 import { Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
+import { useModuleVisible } from "../ModuleHost";
 import { cn } from "../ui";
 
 
 const HINT = "Espacio reproducir · A/D frase anterior/siguiente · S repetir · ←/→ 5 s · L bucle A-B · [ ] velocidad · E/T subtítulos · H sombra · R grabar · O original · V mi voz · Enter continuar · M minar";
 
 export function EnglishPlayer() {
+  const visible = useModuleVisible();
   const media = usePlayer((s) => s.media);
   const toast = useApp((s) => s.toast);
   const video = useRef<HTMLVideoElement>(null);
@@ -256,6 +258,7 @@ export function EnglishPlayer() {
   const keys = useRef(actions);
   keys.current = actions;
   useEffect(() => {
+    if (!visible) return;
     const map: Record<string, string> = {
       " ": "toggle", a: "prev", d: "next", s: "repeat", ArrowLeft: "back", ArrowRight: "fwd", l: "loop",
       "[": "slower", "]": "faster", e: "en", t: "es", h: "shadow", r: "record", o: "original", v: "voice",
@@ -263,7 +266,7 @@ export function EnglishPlayer() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as Element | null)?.closest?.("input, textarea, select, [role=dialog]")) return;
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, [role=dialog], [contenteditable=true], .cm-editor")) return;
       const name = map[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (!name) return;
       e.preventDefault();
@@ -271,7 +274,7 @@ export function EnglishPlayer() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [visible]);
 
   // Keep the current sentence in view.
   useEffect(() => {

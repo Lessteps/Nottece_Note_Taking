@@ -79,6 +79,8 @@ function EditorShell({ initial, revision, readOnly, onMarkdown, onSave }: {
 }) {
   /** Nothing is written back until the user actually touches the document. */
   const touched = useRef(false);
+  const onMarkdownRef = useRef(onMarkdown);
+  onMarkdownRef.current = onMarkdown;
   // Two ways to reach the live editor: the instance the provider creates (from the
   // factory) and the context handed over on mount. Commands go through the context,
   // which is the editor's own, so no toolbar ever talks to a stale instance.
@@ -86,6 +88,7 @@ function EditorShell({ initial, revision, readOnly, onMarkdown, onSave }: {
   const ctxRef = useRef<unknown>(null);
 
   const { get } = useEditor((root) => {
+    touched.current = false;
     const editor = Editor.make()
       .config((ctx) => {
         ctx.set(rootCtx, root);
@@ -95,7 +98,7 @@ function EditorShell({ initial, revision, readOnly, onMarkdown, onSave }: {
           .mounted((inner) => { ctxRef.current = inner; })
           .destroy(() => { ctxRef.current = null; })
           .markdownUpdated((_inner, markdown) => {
-            if (touched.current) onMarkdown(markdown);
+            if (touched.current) onMarkdownRef.current(markdown);
           });
       })
       .use(commonmark)

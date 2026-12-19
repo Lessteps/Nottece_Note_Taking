@@ -506,7 +506,45 @@ it("cerrar una nota que guarda lentamente no cambia la pestaña elegida durante 
   const closing = app().closeTab("note:a.md");
   app().setActiveTab("note:b.md");
   finish(); await closing;
-  expect(app().activeTabId).toBe("note:b.md");
+  expect(app().activeTabId).toBe("module:b.md".replace("module:", "note:"));
   expect(app().openTabs.map((t) => t.tabId)).toEqual(["note:b.md", "module:mentor"]);
   useApp.setState({ save: oldSave });
+});
+
+describe("session restore & splitTab", () => {
+  it("restores persisted canvas tabs as canvas tabs rather than markdown notes", async () => {
+    const vaultKey = "C:/vault-a";
+    localStorage.setItem(
+      `nv.sessionTabs:${vaultKey}`,
+      JSON.stringify({
+        openTabs: [
+          { kind: "module", id: "home", tabId: "module:home" },
+          { kind: "canvas", path: "diagrama.canvas", tabId: "canvas:diagrama.canvas" },
+        ],
+        activeTabId: "canvas:diagrama.canvas",
+      }),
+    );
+    invoke.mockImplementation(async (method: string) => {
+      if (method === "app_info") return { vault_path: vaultKey, theme: "dark", ai_configured: false };
+      return { ok: true };
+    });
+
+    await app().init();
+
+    expect(invoke).not.toHaveBeenCalledWith("read_note", ["diagrama.canvas"]);
+    expect(app().openTabs.map((t) => t.tabId)).toEqual(["module:home", "canvas:diagrama.canvas"]);
+    expect(app().activeTabId).toBe("canvas:diagrama.canvas");
+    expect(app().module).toBe("notas");
+  });
+
+  it("never sets both module and sideModule to the same non-notes module on left split", () => {
+    app().openTab({ kind: "note", path: "principal.md" });
+    app().openTab({ kind: "module", id: "ejercicio" });
+    app().setActiveTab("note:principal.md");
+
+    app().splitTab("module:ejercicio", "note:principal.md", "left");
+
+    expect(useApp.getState().sideModule).toBe("ejercicio");
+    expect(useApp.getState().module).not.toBe("ejercicio");
+  });
 });

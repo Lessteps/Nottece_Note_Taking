@@ -12,6 +12,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { LAYOUT } from "./vaultFormat";
+import { writeText } from "./store";
 // El tipo vive en lib/types y no aquí: `lib/` es el renderer, y este fichero es
 // el proceso de Electron. Si el tipo estuviera aquí, `lib/exerciseLibrary.ts`
 // acabaría importando `node:fs` para el navegador.
@@ -70,11 +71,9 @@ export class LibraryStore {
 
   save(entries: LibraryUserEntry[]): void {
     this._entries = entries;
-    fs.mkdirSync(path.dirname(this._configPath), { recursive: true });
-    fs.writeFileSync(
+    writeText(
       this._configPath,
       JSON.stringify({ entries: entries ?? [] }, null, 2),
-      "utf-8",
     );
   }
 
@@ -101,11 +100,9 @@ export class LibraryStore {
     if (on) next.add(s);
     else next.delete(s);
     this._favorites = [...next].sort();
-    fs.mkdirSync(path.dirname(this._favoritesPath), { recursive: true });
-    fs.writeFileSync(
+    writeText(
       this._favoritesPath,
       JSON.stringify({ favorites: this._favorites }, null, 2),
-      "utf-8",
     );
     return on;
   }

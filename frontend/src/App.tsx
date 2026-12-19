@@ -6,6 +6,7 @@ import { shouldRefreshTree } from "./lib/watchFlush";
 import { MiniPlayer } from "./components/english/MiniPlayer";
 import { ComingSoon, IconRail, MODULES as MODULE_LABELS, StatusBar, Toasts, TopBar, TAB_MIME } from "./components/Shell";
 import { ModuleHost } from "./components/ModuleHost";
+import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { useTabDrag } from "./store/tabDrag";
 import { X } from "lucide-react";
 import { RightPanel } from "./components/notes/RightPanel";
@@ -332,7 +333,9 @@ export function App() {
                 <X size={13} />
               </button>
             </header>
-            <div className="flex min-h-0 flex-1">{renderModule(sideModule)}</div>
+            <div className="flex min-h-0 flex-1">
+              <ErrorBoundary what="Panel derecho">{renderModule(sideModule)}</ErrorBoundary>
+            </div>
           </section>
         )}
         {/* Una sola columna derecha en toda la app: la tira de lanzadores o la

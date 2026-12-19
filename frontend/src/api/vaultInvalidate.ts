@@ -17,6 +17,6 @@ export function invalidateVaultCaches(root?: string): void {
   // Nota: NO se llama a `clearExerciseIndexCache()` porque su caché por archivo ya valida `[mtimeMs, size]`;
   // vaciarla obligaba a releer del disco las >12 000 notas sin cambios cada vez que se tocaba un solo archivo.
   if (root) {
-    VaultIndex.forVault({ vaultRoot: root, notePaths: () => [] }).invalidate();
+    VaultIndex.invalidateVault(root);
   }
 }

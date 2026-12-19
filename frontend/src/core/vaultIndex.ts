@@ -53,6 +53,11 @@ export class VaultIndex {
     return index;
   }
 
+  static invalidateVault(vaultRoot: string): void {
+    const root = toPosix(path.resolve(vaultRoot));
+    VaultIndex.shared.get(root)?.invalidate();
+  }
+
   vault: VaultIndexTarget;
   private entries = new Map<string, [[number, number], IndexedNote]>();
   private walked = 0;
