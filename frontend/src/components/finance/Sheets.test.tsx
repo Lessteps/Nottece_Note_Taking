@@ -249,15 +249,18 @@ describe("CategoryTrend", () => {
   it("al filtrar por categoría en Periodo muestra la evolución de esa categoría", async () => {
     useFinance.setState({
       meta: {
-        types: ["gasto", "ingreso", "ahorro", "retiro"],
-        type_labels: { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro" },
-        type_colours: { gasto: "#f2555a", ingreso: "#4ade80", ahorro: "#eab308", retiro: "#ff9632" },
+        types: ["gasto", "ingreso", "ahorro", "retiro", "transferencia"],
+        type_labels: { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro", transferencia: "Transferencia" },
+        type_colours: { gasto: "#f2555a", ingreso: "#4ade80", ahorro: "#eab308", retiro: "#ff9632", transferencia: "#38bdf8" },
         goal_statuses: ["Activa"],
         currency: "USD",
         categories: [
           { id: "c1", name: "Alimentación", icon: "🍎", colour: "#4ade80", kind: "gasto", budget_month_cents: 0, order: 0, archived: false },
         ],
         goals: [],
+        accounts: [],
+        account_types: [],
+        tags: [],
       },
     });
     await mount();

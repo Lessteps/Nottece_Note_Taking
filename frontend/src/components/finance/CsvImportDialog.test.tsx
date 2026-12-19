@@ -46,11 +46,14 @@ describe("CsvImportDialog", () => {
           { id: "sueldo", name: "Sueldo", kind: "ingreso", icon: "💰", colour: "#4ade80", budget_month_cents: 0, order: 0, archived: false },
         ],
         goals: [],
-        types: ["gasto", "ingreso", "ahorro", "retiro"],
-        type_labels: { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro" },
-        type_colours: { gasto: "#f2555a", ingreso: "#4ade80", ahorro: "#eab308", retiro: "#ff9632" },
+        types: ["gasto", "ingreso", "ahorro", "retiro", "transferencia"],
+        type_labels: { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro", transferencia: "Transferencia" },
+        type_colours: { gasto: "#f2555a", ingreso: "#4ade80", ahorro: "#eab308", retiro: "#ff9632", transferencia: "#38bdf8" },
         goal_statuses: [],
         currency: "USD",
+        accounts: [],
+        account_types: [],
+        tags: [],
       },
     });
   });

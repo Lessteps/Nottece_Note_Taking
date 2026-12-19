@@ -510,7 +510,7 @@ export class FinanceManager {
       }
     }
 
-    const enriched = allAccounts
+    const enriched: Array<Record<string, any>> = allAccounts
       .filter((acc) => includeArchived || !acc.archived)
       .map((acc) => {
         const balance_cents = balances.get(acc.id) ?? 0;
