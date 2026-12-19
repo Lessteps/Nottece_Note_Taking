@@ -5,7 +5,7 @@
  */
 
 import { lazy, Suspense, useState } from "react";
-import type { GymLabKind } from "../../lib/skillGym";
+export type GymLabKind = "code" | "live_ui" | "figcraft" | "sql" | "nosql" | "http_arch" | "git";
 
 const SqlDatabaseLab = lazy(() => import("./SqlDatabaseLab").then((m) => ({ default: m.SqlDatabaseLab })));
 const NoSqlDocumentLab = lazy(() => import("./NoSqlDocumentLab").then((m) => ({ default: m.NoSqlDocumentLab })));

@@ -2,24 +2,18 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { StudyDailyQueueManager } from "./studyDailyQueue.js";
 import { ERROR_CATEGORIES, StudyErrorManager } from "./studyErrorManager.js";
-import { StudyExerciseManager } from "./studyExerciseManager.js";
 import { StudySRSManager } from "./studySrsManager.js";
 
-describe("StudySRSManager, StudyErrorManager and StudyDailyQueue", () => {
+describe("StudySRSManager and StudyErrorManager", () => {
   let vaultDir: string;
   let srsMgr: StudySRSManager;
   let errMgr: StudyErrorManager;
-  let exMgr: StudyExerciseManager;
-  let queueMgr: StudyDailyQueueManager;
 
   beforeEach(() => {
     vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_srs_err_"));
     srsMgr = new StudySRSManager(vaultDir);
     errMgr = new StudyErrorManager(vaultDir);
-    exMgr = new StudyExerciseManager(vaultDir);
-    queueMgr = new StudyDailyQueueManager(vaultDir);
   });
 
   afterEach(() => {
@@ -85,24 +79,5 @@ describe("StudySRSManager, StudyErrorManager and StudyDailyQueue", () => {
     expect(resolved!.resolved).toBe(true);
     const unresolved = errMgr.errors(null, null, true);
     expect(unresolved.length).toBe(10);
-  });
-
-  it("builds daily queue and interleaves tasks across subjects", () => {
-    // Register items in Math, Prog, and English
-    srsMgr.registerItem("pythagoras", "formula", "mathematics");
-    srsMgr.registerItem("react_hooks", "concept", "programming");
-    srsMgr.registerItem("phrasal_look_for", "vocabulary", "english");
-
-    exMgr.create("coding", "programming", "loops", "Implement loop");
-    errMgr.recordError("calculation", "mathematics", "fractions", "1/2+1/2=2/4");
-
-    const queue = queueMgr.getQueue();
-    expect(queue.total_tasks).toBeGreaterThanOrEqual(4);
-
-    // Verify interleaving: subjects alternate in the interleaved list
-    const subjectsSeq = queue.interleaved.map((t) => t.subject);
-    expect(subjectsSeq).toContain("mathematics");
-    expect(subjectsSeq).toContain("programming");
-    expect(subjectsSeq).toContain("english");
   });
 });

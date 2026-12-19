@@ -6,7 +6,7 @@
 // with a per-run token. Both reject with an Error carrying Python's message.
 
 import type {
-  AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
+  AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
@@ -271,14 +271,6 @@ export const api = {
   issueMove: (pid: string, xid: string, status: string, index: number) =>
     call<{ ok: boolean }>("projects_issue_move", pid, xid, status, index),
   issueDelete: (pid: string, xid: string) => call<{ ok: boolean }>("projects_issue_delete", pid, xid),
-  projectNotesList: (pid: string) => call<ProjectNoteEntry[]>("projects_notes_list", pid),
-  projectNoteRead: (pid: string, rel: string) =>
-    call<{ path: string; raw: string; modified: number }>("projects_note_read", pid, rel),
-  projectNoteWrite: (pid: string, rel: string, raw: string) =>
-    call<{ ok: boolean; modified: number }>("projects_note_write", pid, rel, raw),
-  projectNoteCreate: (pid: string, folder: string, name: string, isFolder = false) =>
-    call<{ path: string }>("projects_note_create", pid, folder, name, isFolder),
-  projectNoteDelete: (pid: string, rel: string) => call<{ ok: boolean }>("projects_note_delete", pid, rel),
 
   // Proyectos · carpetas vinculadas (Notas)
   pickFolder: () => call<{ path: string | null }>("projects_pick_folder"),
@@ -309,7 +301,6 @@ export const api = {
     call<{ data_url: string; mime: string; size: number }>("projects_file_data", pid, folderId, rel),
   projectNotesMigrate: (pid: string, folderId: string) =>
     call<{ moved: string[]; skipped: string[] }>("projects_notes_migrate", pid, folderId),
-  projectNotesLegacy: (pid: string) => call<{ dir: string; files: string[] }>("projects_notes_legacy", pid),
 
   // Metas
   goalsMeta: () => call<GoalsMeta>("goals_meta"),
@@ -341,17 +332,6 @@ export const api = {
     call<{ ok: boolean }>("goals_set_done", gid, iid, day, done, value),
 
   // Mentor
-  mentorBrief: (opts: { maxChars?: number; only?: string[]; exclude?: string[] } = {}) =>
-    call<import("./types").MentorBriefResult>("mentor_brief", opts),
-  mentorCandidates: (opts: { availableMinutes: number; maxSubjects?: number; objective?: import("./types").MentorSessionObjective }) =>
-    call<import("./types").MentorCandidatesResult>("mentor_candidates", opts),
-  mentorSessionSave: (record: import("./types").MentorSessionRecord) =>
-    call<import("./types").MentorSessionRecord>("mentor_session_save", record),
-  mentorSessionLoad: (date: string) => call<import("./types").MentorSessionRecord | null>("mentor_session_load", date),
-  mentorSessionRecent: (n = 14) => call<import("./types").MentorSessionRecord[]>("mentor_session_recent", n),
-  mentorSessionMarkBlock: (date: string, candidateId: string, status: import("./types").MentorBlockStatus, note?: string) =>
-    call<import("./types").MentorSessionRecord | null>("mentor_session_mark_block", date, candidateId, status, note),
-  mentorAdherence: (n = 30) => call<import("./types").MentorAdherence>("mentor_adherence", n),
   mentorOverview: () => call<import("./types").MentorOverview>("mentor_overview"),
   mentorPlanPropose: (opts: import("./types").MentorPlanRequest) =>
     call<import("./types").MentorProposeResult>("mentor_plan_propose", opts),
@@ -360,7 +340,6 @@ export const api = {
   mentorBlockStatus: (date: string, candidateId: string, status: import("./types").MentorBlockStatus, note?: string) =>
     call<import("./types").MentorSessionRecord>("mentor_block_status", date, candidateId, status, note),
   mentorChatLoad: () => call<import("./types").MentorChatState>("mentor_chat_load"),
-  mentorChatClear: () => call<import("./types").MentorChatState>("mentor_chat_clear"),
   mentorChat: (message: string, chatId?: string, mode?: "plan") => call<import("./types").MentorChatResult>("mentor_chat", { message, chatId, mode }),
   mentorPlanList: () => call<import("./types").MentorPlanListRow[]>("mentor_plan_list"),
   mentorScopeReview: (opts: { planId: string; subplanId: string; groupId?: string; methodology?: string; planReview?: string; applyPlanReview?: boolean }) => call<{ methodology?: string; updatedAt?: string; planReview?: string; planUpdatedAt?: string; plan?: import("./types").MentorPlan; applied?: { changed: boolean; reordered: number; added: string[]; total: number } }>("mentor_scope_review", opts),
@@ -372,8 +351,6 @@ export const api = {
     call<import("./types").MentorPlanGet>("mentor_plan_get", opts?.skipItems ? { id, skipItems: true } : { id }),
   mentorPlanOptions: () => call<import("./types").MentorPlanOptions>("mentor_plan_options"),
   mentorPlanGenerate: (preconditions: import("./planTime").PlanPreconditions) => call<import("./types").MentorPlanGenerateResult>("mentor_plan_generate", { preconditions }),
-  /** Compatibilidad: genera un BORRADOR en el chat (sin crear el plan). */
-  mentorPlanGenerateDraft: (preconditions: import("./planTime").PlanPreconditions) => call<import("./types").MentorPlanGenerateResult>("mentor_plan_generate_draft", { preconditions }),
   /** «Generar plan»: crea YA el plan propuesto (`noAi` = plan automático sin IA). */
   mentorPlanGenerateNow: (preconditions: import("./planTime").PlanPreconditions, noAi = false) => call<import("./types").MentorPlanGenerateResult>("mentor_plan_generate", { preconditions, ...(noAi ? { noAi: true } : {}) }),
   mentorPlanKeep: (id: string) => call<import("./types").MentorPlan>("mentor_plan_keep", { id }),
@@ -424,8 +401,6 @@ export const api = {
   /** La evaluación obligatoria al acabar un bloque de foco. */
   mentorTimeLogAssess: (opts: { id: string; areaKey: string; date: string; minutes: number; topics: string[]; understanding: number; focus: number; outcomes: Array<{ title: string; status: "done" | "partial" | "none" }>; practiced: boolean; learned: string; doubt: string; errors: string; work?: import("./timeLog").WorkKind }) => call<{ assessments: import("./timeLog").Assessment[]; assessment: import("./timeLog").Assessment }>("mentor_timelog_assess", opts),
   mentorTimeLogAdd: (opts: { id: string; areaKey: string; date: string; minutes: number; kind?: "pomodoro" | "manual"; note?: string; work?: import("./timeLog").WorkKind; topics?: string[] }) => call<{ entries: import("./timeLog").TimeEntry[]; entry: import("./timeLog").TimeEntry }>("mentor_timelog_add", opts),
-  /** Tiempo REAL registrado (nunca estimado) por área y tipo de trabajo, en un rango de fechas. */
-  mentorTimeLogSummary: (id: string, opts: { from?: string; to?: string; areaKey?: string } = {}) => call<import("./timeLog").TimeLogSummary>("mentor_timelog_summary", { id, ...opts }),
   mentorTimeLogDelete: (id: string, entryId: string) => call<{ entries: import("./timeLog").TimeEntry[] }>("mentor_timelog_delete", { id, entryId }),
   /** Registros de sesión: la sesión con su evidencia y su nota legible en `_registro/`. */
   mentorRecordSave: (opts: { id: string; areaKey: string; areaName?: string; date: string; startedAt: number; minutes: number; mode: string; assigned: Array<{ kind: string; folder: string; title: string; status: string }>; assessmentId?: string; assessment?: { understanding: number; focus: number; practiced: boolean; learned: string; doubt: string; errors: string } }) =>
@@ -436,8 +411,6 @@ export const api = {
   mentorProposalSet: (id: string, proposalId: string, status: "open" | "dismissed" | "applied") => call<{ proposals: import("./sessionRecords").ProposalView[] }>("mentor_proposal_set", { id, proposalId, status }),
   /** Crea la nota de refuerzo o la nota puente de una propuesta (nunca sobrescribe); con `preview` solo dice qué crearía. */
   mentorProposalApply: (id: string, proposalId: string, preview = false) => call<{ rel: string; created: boolean; source: "ai" | "rules"; aiCalls?: number }>("mentor_proposal_apply", { id, proposalId, ...(preview ? { preview: true } : {}) }),
-  /** Lo que hay en disco bajo la carpeta de la ruta: áreas → tipos → proyectos con su avance. */
-  mentorDeliverablesProgress: (id: string) => call<{ dailyProjectDone: Record<string, string[]> }>("mentor_deliverables_progress", { id }),
   mentorProjectsList: (id: string) => call<import("./projectTemplates").ProjectsListing>("mentor_projects_list", { id }),
   /** Crea la estructura de carpetas de proyectos de la ruta y, si se pasa un proyecto, su carpeta con la plantilla de archivos (nunca sobrescribe). */
   mentorProjectsScaffold: (opts: { id: string; areaKeys?: string[]; project?: Record<string, unknown> }) =>
@@ -452,7 +425,6 @@ export const api = {
   mentorDailyRepositoryPrepare: (id: string, folder: string) => call<{ ready: boolean; repo: string | null; reason: string }>("mentor_daily_repository_prepare", { id, folder }),
   mentorRepositoryConsult: (turns: { role: "user" | "assistant"; content: string }[]) =>
     call<{ reply: string }>("mentor_repository_consult", turns),
-  mentorAreaPracticeOn: (id: string, date: string) => call<{ items: Array<{ areaId: string; label: string; day: number; rel: string; title: string; skill: string; level: number; minutes: number }> }>("mentor_area_practice_on", { id, date }),
   /** Acceso directo al kata de un área: lo crea si falta (nunca sobrescribe) y devuelve su ruta en la vault. */
   mentorAreaKatasAhead: (id: string, area?: string) => call<{ katas: import("./types").MentorKataAhead[] }>("mentor_area_katas_ahead", { id, ...(area ? { area } : {}) }),
   mentorAreaKataOpen: (id: string, areaId: string, date?: string) => call<{ rel: string; created: boolean; date: string; projectRepo?: string | null; projectWarning?: string }>("mentor_area_kata_open", { id, areaId, ...(date ? { date } : {}) }),
@@ -462,7 +434,6 @@ export const api = {
   /** Cierre del día: el registro sin IA, la revisión al cerrar y la memoria del Mentor. */
   mentorDayRecord: (date?: string) => call<import("./types").MentorDayView>("mentor_day_record", date ? { date } : {}),
   mentorDayClose: (opts: { date?: string; mood?: number; feeling?: string; notes?: string; noAi?: boolean }) => call<import("./types").MentorDayView>("mentor_day_close", opts),
-  mentorMemory: () => call<{ memory: import("./types").MentorMemory }>("mentor_memory_get", {}),
   mentorCorrectionTask: (id: string) => call<{ memory: import("./types").MentorMemory; taskId: string }>("mentor_correction_task", { id }),
   mentorCorrectionSet: (id: string, status: "open" | "done" | "dismissed") => call<{ memory: import("./types").MentorMemory }>("mentor_correction_set", { id, status }),
   mentorPlanCoverageAccept: (id: string, areaKey: string, title: string, accepted = true) => call<{ review: import("./planCoverage").CoverageReview }>("mentor_plan_coverage_accept", { id, areaKey, title, accepted }),
@@ -490,10 +461,7 @@ export const api = {
   mentorPlanGroupRename: (opts: { planId: string; subplanId: string; groupId: string; title: string }) => call<{ plan: import("./types").MentorPlan; group: import("./planAreas").AreaGroup }>("mentor_plan_group_rename", opts),
   mentorPlanGroupDelete: (opts: { planId: string; subplanId: string; groupId: string; fallbackGroupId?: string }) => call<{ plan: import("./types").MentorPlan; moved: number }>("mentor_plan_group_delete", opts),
   mentorPlanTopicsMoveGroup: (opts: { planId: string; subplanId: string; folders: string[]; groupId?: string; newGroupTitle?: string }) => call<{ plan: import("./types").MentorPlan; changed: number; targetGroupId: string; targetGroupTitle: string }>("mentor_plan_topics_move_group", opts),
-  mentorFolderRolesGet: () => call<import("./folderRoles").FolderRolesFile>("mentor_folder_roles_get", {}),
   mentorFolderRoleSet: (opts: { folder: string; role: import("./folderRoles").FolderRoleKind; objective?: string }) => call<import("./folderRoles").FolderRolesFile>("mentor_folder_role_set", opts),
-  mentorFolderRoleClear: (opts: { folder: string }) => call<import("./folderRoles").FolderRolesFile>("mentor_folder_role_clear", opts),
-  mentorFolderAutoAddSet: (opts: { enabled: boolean }) => call<import("./folderRoles").FolderRolesFile>("mentor_folder_auto_add_set", opts),
   mentorMethodologyReview: (opts: { prompt: string }) => call<{ aiConfigured: boolean; text: string }>("mentor_methodology_review", opts),
   mentorPlanProjectLinks: (opts: { planId: string }) => call<{ links: Record<string, { projectId: string; name: string; issues: { total: number; done: number }; monthId: string }> }>("mentor_plan_project_links", opts),
   mentorPlanProjectCreate: (opts: { planId: string; monthId: string }) => call<{ link: { projectId: string; name: string; issues: { total: number; done: number }; monthId: string }; created: boolean }>("mentor_plan_project_create", opts),
@@ -510,15 +478,12 @@ export const api = {
   mentorPlanExternalPrompt: (preconditions: import("./planTime").PlanPreconditions) => call<{ loading: true } | { loading: false; rel: string; abs: string; answerRel: string; answerAbs: string; shortPrompt: string; chatPrompt: string; topics: number }>("mentor_plan_external_prompt", { preconditions }),
   mentorPlanExternalAccept: (preconditions: import("./planTime").PlanPreconditions, from: { reply?: string; answerRel?: string }) => call<{ loading: true } | Extract<import("./types").MentorPlanGenerateResult, { kind: "plan_created" }>>("mentor_plan_external_accept", { preconditions, ...from }),
   mentorPlanDossier: (opts: { id: string; question?: string }) => call<{ rel: string; abs: string; answerRel: string; answerAbs: string; shortPrompt: string; topics: number }>("mentor_plan_dossier", opts),
-  mentorMasterSyllabus: (opts?: { spaces?: string[] }) => call<{ spaces: Array<{ space: string; topics: number; changed: boolean; md: string; json: string }> }>("mentor_master_syllabus", opts ?? {}),
   mentorPlanSyncReference: (opts: { planId: string }) => call<{ loading: true } | { loading: false; added: string[]; message: string; tidied?: boolean; health?: Array<{ code: string; area: string; message: string; items?: string[] }>; plan?: import("./types").MentorPlan }>("mentor_plan_sync_reference", opts),
-  mentorPlanHealth: (opts: { planId: string }) => call<{ loading: true } | { loading: false; issues: Array<{ code: string; area: string; message: string; items?: string[] }> }>("mentor_plan_health", opts),
   mentorAreaTimesGet: (opts: { planId: string }) => call<{ times: import("./areaTimes").AreaTimes }>("mentor_area_times_get", opts),
   mentorAreaTimeSet: (opts: { planId: string; subplanId: string; start: string | null; durationMin?: number | null }) => call<{ times: import("./areaTimes").AreaTimes }>("mentor_area_time_set", opts),
   mentorPlanFolderCandidates: (opts: { planId: string }) => call<{ candidates: Array<{ folder: string; label: string; role?: import("./folderRoles").FolderRoleKind; objective?: string; topicCount: number; estMinutes: number }> }>("mentor_plan_folder_candidates", opts),
   mentorPlanFolderPreview: (opts: { planId: string; folder: string; mode: "area" | "subject"; subplanId?: string; name?: string; objective?: string }) => call<{ preview: { duplicates: import("./types").ReviewDuplicate[]; impact: import("./types").ReviewImpact; warnings: string[]; fits: boolean } }>("mentor_plan_folder_preview", opts),
   mentorPlanFolderAdd: (opts: { planId: string; folder: string; mode: "area" | "subject"; subplanId?: string; name?: string; objective?: string; source?: "manual" | "auto" }) => call<{ plan: import("./types").MentorPlan; review: import("./types").PlanReview }>("mentor_plan_folder_add", opts),
-  mentorPlanFolderSync: (opts: { planId: string }) => call<{ added: import("./types").PlanReview[]; candidates: Array<any> }>("mentor_plan_folder_sync", opts),
   mentorPlanReviewList: (opts: { planId: string }) => call<{ reviews: import("./types").PlanReview[] }>("mentor_plan_review_list", opts),
   mentorPlanReviewResolve: (opts: { planId: string; reviewId: string; action: "keep" | "remove"; objective?: string }) => call<{ resolved: boolean; plan?: import("./types").MentorPlan }>("mentor_plan_review_resolve", opts),
   /** La RUTA del plan activo (o de todos los activos, o la de `planId`): cada tema con su ruta (core · optional · skipped) y su semana objetivo. Solo lee; nunca borra notas. */
@@ -547,8 +512,6 @@ export const api = {
   mentorPlanDraftAnswer: (opts: { turnId: string; chatId?: string; subplanId?: string; answer: "yes" | "no" | "later"; questionId?: string }) =>
     call<{ turns: import("./types").MentorChatTurn[]; pending: string | null; planDraft: import("./types").MentorPlanDraft }>("mentor_plan_draft_answer", opts),
   mentorPlanDraftDiscard: (turnId: string) => call<import("./types").MentorChatState>("mentor_plan_draft_discard", turnId),
-  /** Mismo efecto que `mentorPlanDraftDiscard` (nombre corto del contrato). */
-  mentorPlanDiscard: (turnId: string) => call<import("./types").MentorChatState>("mentor_plan_discard", turnId),
   /** Cambia el estado de un entregable: el de un área (`subplanId`) o uno de la agenda (`deliverableId`: kata:<fecha>, wp:<semana>, mp:<semana>, area:<subplan>, x:<n>), con archivos opcionales. */
   mentorPlanUpdateDeliverable: (opts: { id: string; subplanId?: string; deliverableId?: string; status?: import("./types").MentorDeliverableStatus | import("./planAreas").PlanDeliverableStatus; projectId?: string | null; files?: Array<{ path?: string; note: string }> }) =>
     call<import("./types").MentorPlan>("mentor_plan_update_deliverable", opts),
@@ -569,7 +532,6 @@ export const api = {
   finMonthExtras: (year: number, month: number) =>
     call<{ budgets: Array<{ category: FinCategory; used: number; budget: number }>; this: FinTotals; prev: FinTotals }>(
       "fin_month_extras", year, month),
-  finDueChecks: (day: string) => call<FinCheck[]>("fin_due_checks", day),
   finDiarioBundle: (day: string) => call<{
     movements: Movement[]; checks: FinCheck[];
     month: import("./types").FinTotals; budget: number;
@@ -597,7 +559,6 @@ export const api = {
     call<import("./types").FinRecurring>("fin_recurring_save", id, fields),
   finRecurringDelete: (id: string) => call<{ ok: boolean }>("fin_recurring_delete", id),
   finRecurringRun: (today: string) => call<{ created: number }>("fin_recurring_run", today),
-  finBudgetGet: () => call<{ month_budget_cents: number }>("fin_budget_get"),
   finBudgetSet: (cents: number) => call<{ month_budget_cents: number }>("fin_budget_set", cents),
   finSearch: (query: string, kind = "", category = "", offset = 0) =>
     call<{ total: number; movements: Array<import("./types").Movement> }>("fin_search", query, kind, category, offset),
@@ -609,8 +570,6 @@ export const api = {
     call<{ rules: import("./types").FinRule[] }>("fin_rules_get"),
   finRulesSave: (fields: Partial<import("./types").FinRule>) =>
     call<import("./types").FinRule>("fin_rules_save", fields),
-  finRulesDelete: (id: string) =>
-    call<{ ok: boolean }>("fin_rules_delete", id),
   finFindDuplicates: (candidates: Array<{ date: string; amount_cents: number; what?: string; type?: string }>) =>
     call<{ duplicates: import("./types").FinDuplicateMatch[] }>("fin_find_duplicates", candidates),
   // Ejercicio
@@ -686,8 +645,6 @@ export const api = {
   aiModels: () => call<string[]>("ai_models"),
   aiTest: () => call<{ ok: boolean; reply: string }>("ai_test"),
   aiWorkspace: (rel: string) => call<{ id: string; name: string; icon: string }>("ai_workspace", rel),
-  aiChat: (history: Array<{ role: string; content: string }>, question: string, noteRel = "", selection = "") =>
-    call<{ reply?: string; bridge?: boolean; prompt?: string; url?: string; label?: string }>("ai_chat", history, question, noteRel, selection),
   /** Streamed chat: the answer arrives over onAiStream, the promise holds it whole. */
   aiChatStream: (id: string, history: Array<{ role: string; content: string }>, question: string, noteRel = "", selection = "", mode = "", folders: string[] = [], files: string[] = []) =>
     call<{ reply?: string; stopped?: boolean; bridge?: boolean; prompt?: string; url?: string; label?: string }>(
@@ -802,7 +759,6 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<{ ok: boolean; domain: string; branch: string | null; topicType: string | null; via: string | null; reason?: string; suggestion?: string | null }>("study_topic_classification", folder),
   /** Resolves an unclassified English topic explicitly by giving it a branch. */
   studyTopicClassify: (folder: string, branch: string) => call<{ ok: boolean; branch: string }>("study_topic_classify", folder, branch),
-  studyUnclassifiedList: () => call<Array<{ folder: string; name: string; suggestion: string | null; reason: string }>>("study_unclassified_list"),
   studyTopicReevaluate: (folder: string) =>
     call<{ ok: boolean; plan: import("./types").PracticePlan; path: string }>("study_topic_reevaluate", folder),
   /** The topic review notes: when each practised topic is due again. */
@@ -855,12 +811,7 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<import("./types").TopicRegenerateJob>("study_topic_regenerate_status", jobId),
   studySpaceList: () => call<string[]>("study_space_list"),
   studySpaceSubject: (rel: string) => call<string>("study_space_subject", rel),
-  studyTopicPlan: (folder: string) =>
-    call<{ plan: import("./types").PracticePlan | null }>("study_topic_plan", folder),
   studyTopicDashboard: (subject?: string) => call<import("./types").TopicDashboardData>("study_topic_dashboard", subject),
-  /** AI-drafts a subject's areas/topics and creates the folder tree + overviews. */
-  studyGenerateSyllabus: (subject: string) =>
-    call<{ ok: boolean; created: string[]; folders: string[]; plan: unknown }>("study_generate_syllabus", subject),
   /** A session drawn from every topic of an area (see `study_area_session_build`). */
   studyAreaSessionBuild: (
     folder: string,
@@ -887,14 +838,12 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<{ ok: boolean; path?: string; errors?: string[]; bridge?: boolean; prompt?: string; url?: string; label?: string }>(
       "map_generate", order, context, extra, template, folder, name),
   webOverview: (day = "") => call<import("./types").WebOverview>("web_overview", day),
-  webNormalize: (text: string) => call<{ url: string; host: string }>("web_normalize", text),
   webBookmarkAdd: (title: string, url: string) => call<{ id: string; title: string; url: string }>("web_bookmark_add", title, url),
   webBookmarkRemove: (url: string) => call<{ ok: boolean }>("web_bookmark_remove", url),
   webHistoryClear: () => call<{ ok: boolean }>("web_history_clear"),
   webRestrictionsSave: (data: import("./types").WebRules, phrase = "") =>
     call<{ ok: boolean; needs_phrase?: boolean; phrase?: string; restrictions?: import("./types").WebRules }>("web_restrictions_save", data, phrase),
   webPreset: (data: import("./types").WebRules, name: string) => call<import("./types").WebRules>("web_preset", data, name),
-  webOpen: (text: string) => call<{ ok: boolean; blocked?: boolean; reason?: string; system?: boolean }>("web_open", text),
   studyFolders: () => call<Array<{ id: string; name: string; icon: string; exists: boolean; index: string }>>("study_folders"),
   studyFolderCreate: (id: string, structure: boolean) => call<{ path: string; created: boolean; index: string }>("study_folder_create", id, structure),
   enPlayerPick: () => call<import("./types").PlayerMedia & { ok: boolean }>("en_player_pick"),
@@ -928,7 +877,6 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   // programming_practice: the weekly project pipeline (build → construct → defend → postmortem)
   ppStatus: () => call<import("./types").PpStatus>("pp_status"),
   ppInit: () => call<{ ok: boolean; area: string; created: string[] }>("pp_init"),
-  ppProfile: () => call<{ weaknesses: Array<{ label: string; layer: string; count: number; status: string }>; strengths: Array<{ label: string; count: number }>; style: string[]; summary: string; suggestedFocus: string | null }>("pp_profile"),
   ppIdeas: (opts: { focus?: string; client?: string; notes?: string } = {}) =>
     call<{ ideas: import("./types").PpIdea[]; focus: string | null; conversationId: string }>("pp_ideas", opts),
   ppBuild: (req: { idea?: Partial<import("./types").PpIdea>; focus?: string; client?: string; notes?: string; week?: number }) =>
@@ -1188,20 +1136,6 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   setMentorTestingMode: (enabled: boolean) => call<{ enabled: boolean }>("set_mentor_testing_mode", enabled),
   skillGymGenerate: (prompt: string) => call<{ raw: string }>("skill_gym_generate", prompt),
   skillGymGrade: (prompt: string) => call<{ raw: string }>("skill_gym_grade", prompt),
-  skillGymErrors: () =>
-    call<{
-      errors: Array<{
-        id: string;
-        category: string;
-        topic: string;
-        discipline: string;
-        skill: string;
-        explanation: string;
-        fix_en: string;
-        repeat_count: number;
-        last_seen: string;
-      }>;
-    }>("skill_gym_errors"),
   skillGymRecordError: (payload: {
     category?: string;
     discipline: string;
