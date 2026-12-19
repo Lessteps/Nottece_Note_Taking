@@ -3,20 +3,22 @@
 
 import { ChevronRight, CornerDownLeft, Search, Terminal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { create } from "zustand";
 import type { EditorView } from "@codemirror/view";
 import { api } from "../../lib/bridge";
 import * as ed from "../../lib/editorCommands";
 import type { TableOp } from "../../lib/mdTable";
 import { useApp } from "../../store/app";
+import { useSettingsDialog, useShortcutsDialog } from "../../store/panelToggles";
 import { MODULES } from "../Shell";
 import { askText, cn, Kbd } from "../ui";
-import { newCanvasIn, newNoteIn } from "./FileTree";
+import { newCanvasIn, newNoteIn } from "./noteActions";
+import { openDailyNote } from "./dailyNoteAction";
 import { useConceptMap } from "../canvas/ConceptMapDialog";
 import { useStudyFolders } from "../study/StudyFoldersDialog";
 import { useProperties } from "./PropertiesDialog";
-import { useSettingsDialog } from "../settings/SettingsDialog";
 import { activeEditor, insertAtCursor } from "./editorRegistry";
+
+export { openDailyNote, useShortcutsDialog };
 
 interface Item {
   id: string;
@@ -51,11 +53,6 @@ export const SHORTCUTS: Array<[string, string]> = [
   ["Tab / Shift+Tab", "Sangrar / quitar sangría"],
 ];
 
-export const useShortcutsDialog = create<{ open: boolean; set: (o: boolean) => void }>((set) => ({
-  open: false, set: (open) => set({ open }),
-}));
-
-/** Run an editor command, switching the note to edit mode first if needed. */
 function withEditor(fn: (v: EditorView) => boolean | void) {
   return () => {
     const s = useApp.getState();
@@ -76,18 +73,6 @@ function withEditor(fn: (v: EditorView) => boolean | void) {
     };
     requestAnimationFrame(retry);
   };
-}
-
-export async function openDailyNote() {
-  const s = useApp.getState();
-  try {
-    const { path } = await api.dailyNote();
-    s.refreshTree();
-    s.setModule("notas");
-    await s.openNote(path);
-  } catch (e) {
-    s.toast("error", (e as Error).message);
-  }
 }
 
 function templatePage(onPick: (name: string) => Promise<void>): Page {

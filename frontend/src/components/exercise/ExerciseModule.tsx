@@ -4,7 +4,7 @@
 // de estadísticas al pie de la barra lateral y los dashboards circulares en la
 // vista general.
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   CalendarRange,
   ChevronLeft,
@@ -22,13 +22,14 @@ import type { Exercise } from "../../lib/types";
 import { ModuleSidebar } from "../ModuleSidebar";
 import { useFail } from "./parts";
 
-import { Exercises } from "./Exercises";
 import { Overview } from "./Overview";
-import { Progress } from "./Progress";
 import { RestTimerBar } from "./RestTimerBar";
 import { SideStats } from "./parts";
 import { WorkoutTimerModal } from "./WorkoutTimerModal";
 import { WorkoutTimerBar } from "./WorkoutTimerBar";
+
+const Exercises = lazy(() => import("./Exercises").then((m) => ({ default: m.Exercises })));
+const Progress = lazy(() => import("./Progress").then((m) => ({ default: m.Progress })));
 
 /** El reproductor del módulo: el video se ajusta a la tarjeta, sin desbordar. */
 function VideoPlayer({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
@@ -163,9 +164,13 @@ const [storedView, setView] = usePersistedNav("ejercicio.view", "general");
         ) : view === "general" ? (
           <Overview date={date} onDate={setDate} onGoProgram={goProgram} onVideo={setVideo} />
         ) : view === "progreso" ? (
-          <Progress />
+          <Suspense fallback={<div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando…</div>}>
+            <Progress />
+          </Suspense>
         ) : (
-          <Exercises onGoToday={goToday} />
+          <Suspense fallback={<div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando…</div>}>
+            <Exercises onGoToday={goToday} />
+          </Suspense>
         )}
       </main>
       <RestTimerBar />

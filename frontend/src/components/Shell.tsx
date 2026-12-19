@@ -21,11 +21,10 @@ import { useTasks } from "../store/tasks";
 import { api, isElectron } from "../lib/bridge";
 import { useApp, type AppTab, type ModuleId } from "../store/app";
 import { cn, openMenu } from "./ui";
-import { useVaultDialog } from "./VaultDialog";
+import { useSettingsDialog, useVaultDialog } from "../store/panelToggles";
 import { useTabDrag } from "../store/tabDrag";
-import { useSettingsDialog } from "./settings/SettingsDialog";
 import { useRouteReview } from "../store/routeReview";
-import { newNoteIn } from "./notes/FileTree";
+import { newNoteIn } from "./notes/noteActions";
 import { TopBarPomodoro } from "./TopBarPomodoro";
 import { BUILD_STAMP } from "../buildInfo";
 

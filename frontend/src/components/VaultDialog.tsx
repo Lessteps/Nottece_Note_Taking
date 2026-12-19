@@ -2,18 +2,15 @@
 
 import { FolderOpen, FolderPlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { VaultInfo } from "../lib/types";
 import { flushAll, useApp } from "../store/app";
+import { useVaultDialog } from "../store/panelToggles";
 import { DEFAULT_VAULT_EMOJIS, useVaultEmojis } from "../lib/vaultEmoji";
 import { GhostButton, input, Modal, PrimaryButton } from "./common/forms";
 import { askText, cn, confirmAction } from "./ui";
 
-export const useVaultDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
-  open: false,
-  set: (open) => set({ open }),
-}));
+export { useVaultDialog };
 
 function describe(v: Partial<VaultInfo>): string {
   if (v.exists === false) return "la carpeta ya no existe";

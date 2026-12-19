@@ -1,34 +1,36 @@
 import { usePracticeHistory } from "../../store/practiceHistory";
-import { PracticeHistoryPanel } from "../practice/PracticeHistoryPanel";
 // El panel derecho, uno solo para toda la app.
 //
 // La tira de lanzadores está SIEMPRE en el borde derecho; junto a ella (a su izquierda)
 // se abre la cara que elijas: el asistente, las páginas del navegador, el esquema de la
 // nota, el repaso o el esquema muscular. Solo hay una cara a la vez (ver lib/panelFaces).
 
-import { memo } from "react";
+import { lazy, memo, Suspense } from "react";
 import { useApp } from "../../store/app";
 import { ErrorBoundary } from "../common/ErrorBoundary";
 import { useAssistant } from "../../store/assistant";
 import { useWebPages } from "../../store/webPages";
-import { MuscleSchemaPanel } from "./MuscleSchemaPanel";
 import { PanelLaunchers } from "./PanelLaunchers";
-import { Inspector } from "./Inspector";
-import { AssistantPanel } from "./AssistantPanel";
-import { WebRail } from "../web/WebRail";
-import { ReviewPanel, useReviewPanel } from "../study/ReviewPanel";
-import { SourcesPanel, useSourcesPanel } from "../english/SourcesPanel";
-import { RecordingsPanel, useRecordingsPanel } from "../english/RecordingsPanel";
-import { CodePanel } from "../programming/CodePanel";
 import { useCodePanel } from "../../store/codePanel";
 import { useSkillsPanel } from "../../store/skillsPanel";
-import { SkillsPanel } from "../skills/SkillsPanel";
 import { useRegenTasksPanel } from "../../store/regenTasksPanel";
+import { useRecordingsPanel, useReviewPanel, useSourcesPanel } from "../../store/panelToggles";
 import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { resolveRoute, useMentorMode } from "../mentor/mentorNav";
-import { ExternalTasks } from "../mentor/ExternalTasks";
 import { X } from "lucide-react";
+
+const PracticeHistoryPanel = lazy(() => import("../practice/PracticeHistoryPanel").then((m) => ({ default: m.PracticeHistoryPanel })));
+const ExternalTasks = lazy(() => import("../mentor/ExternalTasks").then((m) => ({ default: m.ExternalTasks })));
+const SkillsPanel = lazy(() => import("../skills/SkillsPanel").then((m) => ({ default: m.SkillsPanel })));
+const AssistantPanel = lazy(() => import("./AssistantPanel").then((m) => ({ default: m.AssistantPanel })));
+const WebRail = lazy(() => import("../web/WebRail").then((m) => ({ default: m.WebRail })));
+const ReviewPanel = lazy(() => import("../study/ReviewPanel").then((m) => ({ default: m.ReviewPanel })));
+const SourcesPanel = lazy(() => import("../english/SourcesPanel").then((m) => ({ default: m.SourcesPanel })));
+const RecordingsPanel = lazy(() => import("../english/RecordingsPanel").then((m) => ({ default: m.RecordingsPanel })));
+const CodePanel = lazy(() => import("../programming/CodePanel").then((m) => ({ default: m.CodePanel })));
+const MuscleSchemaPanel = lazy(() => import("./MuscleSchemaPanel").then((m) => ({ default: m.MuscleSchemaPanel })));
+const Inspector = lazy(() => import("./Inspector").then((m) => ({ default: m.Inspector })));
 
 function useIsMentorPlanning(isMentor: boolean): boolean {
   const plans = useMentor((s) => (isMentor ? s.plans : null));
@@ -100,7 +102,11 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
 
   return (
     <div className="flex min-h-0 flex-none">
-      {face && <ErrorBoundary key={faceKey} what="El panel derecho">{face}</ErrorBoundary>}
+      {face && (
+        <ErrorBoundary key={faceKey} what="El panel derecho">
+          <Suspense fallback={null}>{face}</Suspense>
+        </ErrorBoundary>
+      )}
       <PanelLaunchers module={module} planning={planning} />
     </div>
   );

@@ -16,7 +16,7 @@ import { parseRestSecs } from "../../lib/parseRest";
 import { parseRestSeconds, useRestTimer } from "../../store/restTimer";
 import { useWorkoutTimer } from "../../store/workoutTimer";
 import { useHabits } from "../../store/habits";
-import { exerciseFramesUrls, parseExerciseSteps } from "../../lib/exerciseLibrary";
+import { directExerciseFramesUrls, parseExerciseSteps } from "../../lib/exerciseFrames";
 
 /** Un pitido corto al terminar el descanso. Sin audio, la línea avisa igual. */
 function beep() {
@@ -65,7 +65,22 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
   const [lastSession, setLastSession] = useState<{ weight: number; reps: number; date: string } | null>(null);
-  const frames = useMemo(() => exerciseFramesUrls(ex), [ex.source, ex.name]);
+  const directFrames = useMemo(() => directExerciseFramesUrls(ex.source), [ex.source]);
+  const [fallbackFrames, setFallbackFrames] = useState<string[]>([]);
+  useEffect(() => {
+    if (directFrames.length > 0) {
+      setFallbackFrames([]);
+      return;
+    }
+    let alive = true;
+    void import("../../lib/exerciseLibrary").then((m) => {
+      if (alive) setFallbackFrames(m.exerciseFramesUrls(ex));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [directFrames.length, ex.source, ex.name]);
+  const frames = directFrames.length > 0 ? directFrames : fallbackFrames;
   const steps = useMemo(() => parseExerciseSteps(ex.how_to), [ex.how_to]);
   // The latest values, read by every save: a blur and a click can fire two
   // saves before React re-renders, and the second must not send stale fields.

@@ -10,20 +10,26 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { useTabDrag } from "./store/tabDrag";
 import { X } from "lucide-react";
 import { RightPanel } from "./components/notes/RightPanel";
-import { ReviewCalendar, useReviewCalendar } from "./components/study/ReviewCalendar";
-import { renameEntry } from "./components/notes/FileTree";
+import { renameEntry } from "./components/notes/noteActions";
+import { openDailyNote } from "./components/notes/dailyNoteAction";
 import { DialogHost, MenuHost } from "./components/ui";
 import { SupportNotice } from "./components/SupportNotice";
-import { VaultDialog } from "./components/VaultDialog";
-import { SettingsDialog } from "./components/settings/SettingsDialog";
-import { PomodoroTicker } from "./components/mentor/AreaSession";
-import { PomodoroAssessmentModal } from "./components/mentor/PomodoroAssessmentModal";
-import { AiSettingsDialog } from "./components/notes/AssistantPanel";
-import { QuickSwitcher } from "./components/notes/QuickSwitcher";
-import { CommandPalette, openDailyNote, ShortcutsDialog, useShortcutsDialog } from "./components/notes/CommandPalette";
+import { PomodoroTicker } from "./components/mentor/PomodoroTicker";
+import { useAssistant } from "./store/assistant";
+import { usePomodoro } from "./store/pomodoro";
+import { useReviewCalendar, useSettingsDialog, useShortcutsDialog, useVaultDialog } from "./store/panelToggles";
 import { useTasks } from "./store/tasks";
 import { useCanvas } from "./store/canvas";
 import type { ModuleId } from "./store/app";
+
+const QuickSwitcher = lazy(() => import("./components/notes/QuickSwitcher").then((m) => ({ default: m.QuickSwitcher })));
+const CommandPalette = lazy(() => import("./components/notes/CommandPalette").then((m) => ({ default: m.CommandPalette })));
+const ShortcutsDialog = lazy(() => import("./components/notes/CommandPalette").then((m) => ({ default: m.ShortcutsDialog })));
+const ReviewCalendar = lazy(() => import("./components/study/ReviewCalendar").then((m) => ({ default: m.ReviewCalendar })));
+const VaultDialog = lazy(() => import("./components/VaultDialog").then((m) => ({ default: m.VaultDialog })));
+const SettingsDialog = lazy(() => import("./components/settings/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
+const PomodoroAssessmentModal = lazy(() => import("./components/mentor/PomodoroAssessmentModal").then((m) => ({ default: m.PomodoroAssessmentModal })));
+const AiSettingsDialog = lazy(() => import("./components/notes/AiSettingsDialog").then((m) => ({ default: m.AiSettingsDialog })));
 
 // Modules load on first use: startup parses less code.
 function lazyModule(load: () => Promise<Record<string, unknown>>, name: string) {
@@ -270,6 +276,14 @@ export function App() {
   const module = useApp((s) => s.module);
   const sideModule = useApp((s) => s.sideModule);
   const rightPanelOpen = useApp((s) => s.rightPanelOpen);
+  const switcherOpen = useApp((s) => s.switcherOpen);
+  const paletteOpen = useApp((s) => s.paletteOpen);
+  const shortcutsOpen = useShortcutsDialog((s) => s.open);
+  const reviewCalOpen = useReviewCalendar((s) => s.open);
+  const vaultOpen = useVaultDialog((s) => s.open);
+  const settingsOpen = useSettingsDialog((s) => s.open);
+  const aiSettingsOpen = useAssistant((s) => s.settingsOpen);
+  const assessmentPending = usePomodoro((s) => s.p.pendingAssessment !== null);
 
   const draggingTabId = useTabDrag((s) => s.draggingTabId);
   const [dropReady, setDropReady] = useState(false);
@@ -346,15 +360,17 @@ export function App() {
         )}
       </div>
       <StatusBar />
-      <QuickSwitcher />
-      <CommandPalette />
-      <ShortcutsDialog />
-      <ReviewCalendar />
-      <VaultDialog />
-      <SettingsDialog />
+      <Suspense fallback={null}>
+        {switcherOpen && <QuickSwitcher />}
+        {paletteOpen && <CommandPalette />}
+        {shortcutsOpen && <ShortcutsDialog />}
+        {reviewCalOpen && <ReviewCalendar />}
+        {vaultOpen && <VaultDialog />}
+        {settingsOpen && <SettingsDialog />}
+        {assessmentPending && <PomodoroAssessmentModal />}
+        {aiSettingsOpen && <AiSettingsDialog />}
+      </Suspense>
       <PomodoroTicker />
-      <PomodoroAssessmentModal />
-      <AiSettingsDialog />
       <DialogHost />
       <MenuHost />
       <Toasts />

@@ -461,17 +461,8 @@ export function libraryFingerprint(e: {
   return (h >>> 0).toString(36);
 }
 
-/**
- * Divide el texto de instrucciones en pasos limpios numerados.
- */
-export function parseExerciseSteps(howTo: string): string[] {
-  if (!howTo || typeof howTo !== "string") return [];
-  return howTo
-    .split(/\r?\n+/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => line.replace(/^\d+[\.\-\)]\s*/, ""));
-}
+import { parseExerciseSteps } from "./exerciseFrames";
+export { parseExerciseSteps };
 
 /**
  * Resuelve las 3 imágenes de fases del ejercicio (`frame-1.png`, `frame-2.png`, `frame-3.png`).

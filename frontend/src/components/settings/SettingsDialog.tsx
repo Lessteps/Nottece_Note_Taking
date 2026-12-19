@@ -3,19 +3,16 @@
 
 import { AlertCircle, Check, Moon, RefreshCw, Sparkles, Sun, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
-import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import type { AngleBackend, GpuStatus, RenderingMode, RenderingSettings } from "../../lib/types";
 import { applyRenderingSettings, useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { useRouteReview } from "../../store/routeReview";
 import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 
-export const useSettingsDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
-  open: false,
-  set: (open) => set({ open }),
-}));
+export { useSettingsDialog };
 
 const ANGLE_OPTIONS: Array<{ value: AngleBackend; label: string }> = [
   { value: "default", label: "Automático (predeterminado)" },

@@ -63,7 +63,13 @@ const answerOf = (over: Partial<BuildAnswer> = {}): BuildAnswer => ({ questionId
 
 let host: HTMLDivElement;
 let root: Root;
-const flush = () => act(async () => { await Promise.resolve(); });
+const flush = async () => {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
 const mountEl = async (el: React.ReactNode) => { await act(async () => { root.render(el); }); await flush(); await flush(); };
 // «Mi plan» enseña una sub-vista a la vez: elige la que la prueba necesita
 const section = (id: string) => gotoSection(host, id, click);
