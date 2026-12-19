@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Area, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar } from "../lib/types";
+import type { GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar } from "../lib/types";
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -36,7 +36,7 @@ function item(over: Partial<GoalItem> = {}): GoalItem {
     created: null, notes: "", category: "", is_priority: false, children: [],
     is_leaf: true, measurable: false, schedule: "", progress: 0, counts: [0, 0],
     adherence7: null, adherence30: null, streak: 0, done_today: false,
-    value_today: null, late: false, linked_folder: "", linked_notes: [], ...over,
+    value_today: null, late: false, linked_folder: "", linked_notes: [], topic_links: [], topic_progress: null, practice_links: [], practice_progress: null, ...over,
   };
 }
 

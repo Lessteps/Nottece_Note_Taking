@@ -6,7 +6,7 @@ import { api } from "../../lib/bridge";
 import {
   activePlaneacionId, asMode, defaultModeOf, ejecucionLinks, hasBasesRoute, modeSubject, normalizeTab, openPlanAgenda, openPlanGeneral, openPlanTopic, planeacionLinks, resolvePlanPage, resolveRoute, selectEjecucion, selectPlaneacion, TOPIC_HIGHLIGHT_KEY,
 } from "./mentorNav";
-import { agendaAreaKey, agendaViewKey, pageTabKey, planSectionKey, planTabKey } from "./planShared";
+import { agendaAreaKey, pageTabKey, planSectionKey, planTabKey } from "./planShared";
 
 const plans = [
   { id: "a", status: "futuro" as const },

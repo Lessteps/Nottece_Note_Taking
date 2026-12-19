@@ -26,7 +26,7 @@ describe("exerciseLibrary (workout-guide)", () => {
   test("la búsqueda encuentra press de banca", () => {
     const rows = searchLibrary("bench press");
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0].slug).toBe("bench-press");
+    expect(rows[0]!.slug).toBe("bench-press");
   });
 
   test("filtrar por pectoral devuelve ejercicios", () => {
@@ -37,8 +37,8 @@ describe("exerciseLibrary (workout-guide)", () => {
 
   test("los frames son locales (offline, respetan el CSP)", () => {
     const rows = searchLibrary("bench press");
-    expect(rows[0].frame1).toContain("workout-guide-assets/bench-press/frame-1.png");
-    expect(rows[0].frame1).not.toContain("http");
+    expect(rows[0]!.frame1).toContain("workout-guide-assets/bench-press/frame-1.png");
+    expect(rows[0]!.frame1).not.toContain("http");
   });
 
   test("bench-press tiene instrucciones en español", () => {
@@ -290,7 +290,7 @@ describe("la biblioteca como capa editable", () => {
   // se cubría a través del componente, y es justo la función que puede mentir:
   // decir que algo está viejo cuando el origen ya no existe.
 
-  const fpOf = (over: Partial<LibraryUserEntry> = {}) =>
+  const fpOf = (over: Partial<Parameters<typeof libraryFingerprint>[0]> = {}) =>
     libraryFingerprint({
       slug: MIA.slug,
       name: MIA.name,
@@ -468,9 +468,9 @@ describe("la biblioteca como capa editable", () => {
       const entrada: LibraryUserEntry = {
         slug: "mia-vacia",
         name: "Mío sin nada",
-        how_toPropia: "",
-        localPrimary: [],
-        localSecondary: [],
+        equipment: "",
+        muscles: { primary: [], secondary: [] },
+        how_to: "",
       };
       const f = fieldsFromLibrary(
         {
@@ -482,7 +482,7 @@ describe("la biblioteca como capa editable", () => {
           guideSecondary: [],
           localPrimary: [],
           localSecondary: [],
-        } as Parameters<typeof fieldsFromLibrary>[0],
+        } as unknown as Parameters<typeof fieldsFromLibrary>[0],
         [entrada],
       );
       expect(f.how_to).toBe("");

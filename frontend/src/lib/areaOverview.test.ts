@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { TopicDashboardItem } from "./types";
-import { aggregateArea, folderInScope, groupTopics, missingOf, skillRings, topicPct } from "./areaOverview";
+import { aggregateArea, folderInScope, groupTopics, missingOf, skillRings } from "./areaOverview";
 
 function cell(difficulty: 1 | 2 | 3, attempts: number, passes: number) {
   return { skill: "solve", difficulty, attempts, passes, bestScore: passes ? 80 : null };

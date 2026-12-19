@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from "vitest";
-import { SmoothSparkline, Sparkline } from "./charts";
+import { SmoothSparkline } from "./charts";
 
 describe("SmoothSparkline", () => {
   it("renders an SVG with gradient and path", () => {

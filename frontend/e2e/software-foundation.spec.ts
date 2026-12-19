@@ -32,7 +32,7 @@ test("la práctica diaria requiere fundamentos y un repositorio, sin bloquear ej
   const app = await electron.launch({ args: [".", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(env.NV_E2E_HOME, "profile")}`], cwd: join(dirname(fileURLToPath(import.meta.url)), ".."), env });
   try {
     const win = await app.firstWindow();
-    const invoke = async (method: string, ...args: unknown[]) => win.evaluate(({ method, args }) => window.nv!.invoke(method, args), { method, args });
+    const invoke = async (method: string, ...args: unknown[]) => win.evaluate(({ method, args }) => (window as unknown as { nv?: { invoke(method: string, args: unknown[]): Promise<unknown> } }).nv!.invoke(method, args), { method, args });
     await win.locator("#sidebarLinks").getByRole("button", { name: /^Mentor/ }).click({ timeout: 30_000 });
     await expect(win.getByText("Ruta de prueba").first()).toBeVisible({ timeout: 30_000 });
     await win.getByTestId("nav-ej:ruta-general").click();

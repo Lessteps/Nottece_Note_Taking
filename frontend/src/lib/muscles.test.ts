@@ -83,7 +83,7 @@ describe("muscleMapData", () => {
 
   it("por músculo, primero los primarios", () => {
     const data = muscleMapData([ex("b", [], ["quads"]), ex("a", ["quads"])]);
-    expect(data.byMuscle.quads.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(data.byMuscle.quads!.map((e) => e.id)).toEqual(["a", "b"]);
   });
 
   it("cuenta activos por vista y elige la que más tiene", () => {

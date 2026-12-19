@@ -12,13 +12,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 let app: ElectronApplication;
 let win: Page;
-let home = "";
 
 const side = () => win.locator("aside[class*='w-[260px]']");
 
 test.beforeAll(async () => {
   const env = sandboxEnv();
-  home = env.NV_E2E_HOME;
   app = await electron.launch({
     args: [".", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
     cwd: join(HERE, ".."),

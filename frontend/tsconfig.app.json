@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "composite": true,
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
@@ -18,5 +17,5 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  "exclude": ["src/core", "src/api", "**/*.test.ts"]
+  "exclude": ["src/core", "src/api"]
 }

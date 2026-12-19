@@ -90,7 +90,7 @@ describe("atribución de temas: Agenda = Ejecución", () => {
     const day = sch.days.find((d) => dayBases(p, d).length > 0 && dayByArea(p, d).some((e) => e.areaId === "backend"))!;
     expect(day).toBeTruthy();
     const be = dayByArea(p, day).find((e) => e.areaId === "backend")!;
-    expect(be.topics).toBe(folders(be.blocks.flatMap((b) => b.items)).length);
+    expect(be.topics).toBe(folders(be.blocks!.flatMap((b) => b.items)).length);
   });
 });
 

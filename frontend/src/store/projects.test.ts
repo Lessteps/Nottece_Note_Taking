@@ -55,7 +55,7 @@ function detail(over: Partial<ProjectDetail> = {}, issues: Issue[] = [issue()]):
 }
 
 function meta(): ProjectsMeta {
-  return { statuses: ["Planeado", "En curso"], status_colours: {}, done_status: "Hecho" } as ProjectsMeta;
+  return { statuses: ["Planeado", "En curso"], status_colours: {}, done_status: "Hecho" } as unknown as ProjectsMeta;
 }
 
 function reset() {

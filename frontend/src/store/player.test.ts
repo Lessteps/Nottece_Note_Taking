@@ -21,7 +21,7 @@ import { useTabDrag } from "./tabDrag";
 import { useApp } from "./app";
 
 function media(over: Record<string, unknown> = {}) {
-  return { id: "m1", file: "cancion.mp3", name: "Canción", ok: true, ...over };
+  return { id: "m1", en_file: "cancion.mp3", url: "http://127.0.0.1/cancion.mp3", name: "Canción", seconds: 0, pairs: [], ok: true, ...over };
 }
 
 function reset() {
@@ -38,7 +38,7 @@ describe("abrir un medio", () => {
     apiMock.enPlayerOpen.mockResolvedValue(media());
     await usePlayer.getState().open("cancion.mp3");
     expect(apiMock.enPlayerOpen).toHaveBeenCalledWith("cancion.mp3", 0);
-    expect(usePlayer.getState().media?.file).toBe("cancion.mp3");
+    expect(usePlayer.getState().media?.en_file).toBe("cancion.mp3");
     // El enlace [[...]] abre el player desde una nota: el store tiene que
     // cambiar de modulo el mismo, sin depender de que este montado.
     expect(useApp.getState().module).toBe("player");
@@ -61,17 +61,17 @@ describe("abrir un medio", () => {
   it("volver a abrir cambia el medio en vez de acumularlos", async () => {
     apiMock.enPlayerOpen.mockResolvedValue(media());
     await usePlayer.getState().open("uno.mp3");
-    apiMock.enPlayerOpen.mockResolvedValue(media({ id: "m2", file: "dos.mp3" }));
+    apiMock.enPlayerOpen.mockResolvedValue(media({ id: "m2", en_file: "dos.mp3" }));
     await usePlayer.getState().open("dos.mp3");
-    expect(usePlayer.getState().media?.file).toBe("dos.mp3");
+    expect(usePlayer.getState().media?.en_file).toBe("dos.mp3");
   });
 });
 
 describe("elegir un fichero", () => {
   it("carga lo elegido", async () => {
-    apiMock.enPlayerPick.mockResolvedValue(media({ id: "m9", file: "elegido.mp3" }));
+    apiMock.enPlayerPick.mockResolvedValue(media({ id: "m9", en_file: "elegido.mp3" }));
     await usePlayer.getState().pick();
-    expect(usePlayer.getState().media?.file).toBe("elegido.mp3");
+    expect(usePlayer.getState().media?.en_file).toBe("elegido.mp3");
   });
 
   it("cancelar no cambia nada ni avisa", async () => {

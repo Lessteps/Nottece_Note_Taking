@@ -22,7 +22,7 @@ type ObservedWindow = Window & {
 
 let app: ElectronApplication | undefined;
 let win: Page | undefined;
-let env: Record<string, string>;
+let env: ReturnType<typeof sandboxEnv>;
 let home: string;
 let vaultA: string;
 let vaultB: string;

@@ -5,7 +5,6 @@ import { areaFiles } from "./areaPracticeSystem";
 import { buildExecutionReport, type ReportInput } from "./planExecution";
 import { buildHandoffMarkdown } from "./planHandoff";
 import { evaluateTopicDesign, type TopicDesign, type TopicDesignInput } from "./topicDesign";
-import type { CoverageReview } from "./planCoverage";
 
 const READING_OK = "---\ntopic_type: mixed\n---\n## Requires\n## Explanation\n### What it is\n### Mental model\n## Examples\n### Example 1\n### Example 2\n### Example 3\n## Common mistakes\n### Mistake 1\n### Mistake 2\n### Mistake 3\n### Mistake 4\n## Connections\n## Cards\n### 1 · a\n### 2 · a\n### 3 · a\n### 4 · a\n### 5 · a\n### 6 · a\n";
 const f = (n: string) => `Programación/4 Backend/${n}`;
