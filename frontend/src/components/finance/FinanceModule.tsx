@@ -1,10 +1,11 @@
-import { CalendarRange, Receipt, Repeat, Sun, Tag, Target, Wallet } from "lucide-react";
+import { CalendarRange, Gauge, Receipt, Repeat, Sun, Tag, Target, Wallet } from "lucide-react";
 import { useEffect } from "react";
 import { formatMoney } from "../../lib/money";
 import { useFinance, type FinView } from "../../store/finance";
 import { ModuleSidebar } from "../ModuleSidebar";
 import { AccountDialog } from "./AccountDialog";
 import { Accounts } from "./Accounts";
+import { Budget } from "./Budget";
 import { Categories, CategoryDialog } from "./Categories";
 import { CsvImportDialog } from "./CsvImportDialog";
 import { Diario } from "./Diario";
@@ -39,6 +40,7 @@ export function FinanceModule() {
       <ModuleSidebar title="Finanzas" active={view} onSelect={(id) => setView(id as FinView)}
         items={[
           { id: "diario", label: "Diario", icon: <Sun />, badge: sidebar?.pending || "" },
+          { id: "presupuesto", label: "Presupuesto", icon: <Gauge /> },
           { id: "periodo", label: "Periodo", icon: <CalendarRange /> },
           { id: "cuentas", label: "Cuentas", icon: <Wallet /> },
           { id: "facturas", label: "Facturas", icon: <Receipt /> },
@@ -80,6 +82,7 @@ export function FinanceModule() {
       <main className="flex min-w-0 flex-1 flex-col bg-surface">
         {!loaded ? <div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando finanzas…</div>
           : view === "diario" ? <Diario />
+            : view === "presupuesto" ? <Budget />
             : view === "periodo" ? <Sheet />
               : view === "cuentas" ? <Accounts />
               : view === "facturas" ? <Receipts />

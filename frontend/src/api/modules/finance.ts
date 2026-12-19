@@ -1,6 +1,10 @@
 import { todayIso } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
 import {
+  computeBudgetOverview,
+  computeCategoryRollover,
+} from "../../core/financeBudget.js";
+import {
   FinanceManager,
   GASTO,
   INGRESO,
@@ -75,11 +79,18 @@ function pairs(
 function monthExtrasFor(fm: FinanceManager, y: number, m: number) {
   const [thisMonth, prevMonth] = fm.compareMonth(y, m);
   return {
-    budgets: fm.budgetUsed(y, m).map(([c, used, budget]) => ({
-      category: c,
-      used,
-      budget,
-    })),
+    budgets: fm.budgetUsed(y, m).map(([c, used, budget]) => {
+      const rollover_cents = c.rollover
+        ? computeCategoryRollover(fm, String(c.id), Number(budget || 0), y, m)
+        : 0;
+      return {
+        category: c,
+        used,
+        budget,
+        rollover_cents,
+        effective_budget_cents: Number(budget || 0) + rollover_cents,
+      };
+    }),
     this: thisMonth,
     prev: prevMonth,
   };
@@ -541,7 +552,7 @@ export function financeApi(app: AppState) {
         if (!name) {
           throw new ApiError("La categoría necesita un nombre.");
         }
-        return fm.createCategory(name, kind, icon, colour, budget);
+        return fm.createCategory(name, kind, icon, colour, budget, Boolean(f.rollover));
       }
       if (!(String(cid) in fm.categoryMap())) {
         throw new ApiError("Esa categoría ya no existe.");
@@ -556,6 +567,9 @@ export function financeApi(app: AppState) {
       }
       if ("archived" in f) {
         patch.archived = Boolean(f.archived);
+      }
+      if ("rollover" in f) {
+        patch.rollover = Boolean(f.rollover);
       }
       return fm.updateCategory(String(cid), patch);
     },
@@ -695,6 +709,10 @@ export function financeApi(app: AppState) {
       if (!rule) throw new ApiError("Regla de repetición inválida.");
       const startD = optDate(f.start);
       const endD = optDate(f.end);
+      const accountId = String(f.account_id || "").trim();
+      if (accountId && !fm.getAccount(accountId)) {
+        throw new ApiError("Esa cuenta no existe.");
+      }
       const saved = fm.saveRecurrent({
         id: rid,
         type,
@@ -702,6 +720,7 @@ export function financeApi(app: AppState) {
         what: oneLine(f.what, 120),
         category: String(f.category || ""),
         goal: String(f.goal || ""),
+        ...("account_id" in f ? { account_id: accountId } : {}),
         rule,
         start: startD ? todayIso(startD) : todayIso(),
         end: endD ? todayIso(endD) : "",
@@ -727,6 +746,12 @@ export function financeApi(app: AppState) {
 
     fin_budget_set(amount: unknown) {
       return { month_budget_cents: getFm().setBudgetMonth(cents(amount, true)) };
+    },
+
+    fin_budget_overview(day = "") {
+      const fm = getFm();
+      const d = day ? finDate(day) : new Date();
+      return computeBudgetOverview(fm, todayIso(d));
     },
 
     /**

@@ -85,6 +85,19 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
       lines.join("\n");
   }
 
+  // Safe-to-Spend y vencimientos próximos
+  let safeText = "";
+  if (data.safeToSpend && data.safeToSpend.basis !== "none") {
+    safeText =
+      `\n- Margen libre hoy (Safe-to-Spend): ${fmt(data.safeToSpend.safe_today_cents, currency)}/día ` +
+      `(${fmt(data.safeToSpend.safe_month_cents, currency)} restante del mes, ` +
+      `fijos pendientes: ${fmt(data.safeToSpend.committed_upcoming_cents, currency)}, ` +
+      `estado: ${data.safeToSpend.status})`;
+  }
+  if (data.upcomingDueCount && data.upcomingDueCount > 0) {
+    safeText += `\n- Próximos cobros/vencimientos (30 días): ${data.upcomingDueCount}`;
+  }
+
   return `Eres el Asesor Financiero de NoteVault. Tu rol es actuar como un asesor financiero personal basado en economía conductual, presupuesto consciente (zero-based budgeting, método de sobres) y análisis de flujo de caja.
 
 ESTILO Y TONO:
@@ -100,7 +113,7 @@ ESTADO FINANCIERO ACTUAL (${monthLabel}):
 - Gastos acumulados: ${spentText}
 - Total ahorrado: ${savedText}
 - Saldo neto disponible: ${balanceText}
-- Presupuesto mensual total: ${budgetText}${paceText}${accountsText}
+- Presupuesto mensual total: ${budgetText}${paceText}${accountsText}${safeText}
 
 ${catText}
 

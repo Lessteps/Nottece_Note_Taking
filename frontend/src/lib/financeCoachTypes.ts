@@ -55,4 +55,12 @@ export interface FinanceContextData {
     balance_cents: number;
     credit_limit_cents?: number;
   }>;
+  safeToSpend?: {
+    safe_today_cents: number;
+    safe_month_cents: number;
+    committed_upcoming_cents: number;
+    basis: string;
+    status: string;
+  };
+  upcomingDueCount?: number;
 }

@@ -226,7 +226,7 @@ export const FINANCE_ACCOUNT_KEYS = [
 
 export const CATEGORY_KEYS = [
   "id", "name", "icon", "colour", "kind", "budget_month_cents",
-  "order", "archived",
+  "order", "archived", "rollover",
 ] as const;
 
 export const FINANCE_GOAL_KEYS = [

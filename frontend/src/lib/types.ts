@@ -653,6 +653,7 @@ export interface FinCategory {
   budget_month_cents: number;
   order: number;
   archived: boolean;
+  rollover?: boolean;
 }
 
 export interface FinGoal {
@@ -679,11 +680,66 @@ export interface FinRecurring {
   what: string;
   category: string;
   goal: string;
+  account_id?: string;
   rule: string;
   start: string;
   end: string;
   archived: boolean;
   last: string;
+}
+
+export interface FinEnvelope {
+  category: FinCategory;
+  budget_cents: number;
+  rollover_cents: number;
+  effective_budget_cents: number;
+  used_cents: number;
+  remaining_cents: number;
+  pct: number;
+}
+
+export interface FinSafeToSpend {
+  safe_today_cents: number;
+  safe_week_cents: number;
+  safe_month_cents: number;
+  ceiling_cents: number;
+  spent_so_far_cents: number;
+  committed_upcoming_cents: number;
+  pending_income_cents: number;
+  days_remaining: number;
+  basis: "month_budget" | "category_budgets" | "income" | "none";
+  status: "ok" | "tight" | "over" | "unconfigured";
+}
+
+export interface FinUpcomingItem {
+  id: string;
+  kind: "recurring" | "card_cutoff" | "card_due";
+  date: string;
+  days_until: number;
+  title: string;
+  amount_cents: number;
+  movement_type?: MovementType;
+  category_id?: string;
+  account_id?: string;
+  urgent?: boolean;
+}
+
+export interface FinFixedSummary {
+  monthly_expense_cents: number;
+  annual_expense_cents: number;
+  monthly_income_cents: number;
+  annual_income_cents: number;
+  monthly_savings_cents: number;
+  active_count: number;
+}
+
+export interface FinBudgetOverview {
+  today: string;
+  month_budget_cents: number;
+  safe_to_spend: FinSafeToSpend;
+  envelopes: FinEnvelope[];
+  upcoming: FinUpcomingItem[];
+  fixed_summary: FinFixedSummary;
 }
 
 export interface FinPace {  saved: number;
