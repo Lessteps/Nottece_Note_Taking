@@ -110,5 +110,9 @@ export function financeReceiptApi(app: AppState) {
       getReceiptCaptureServer().stop(sessionId ? String(sessionId) : undefined);
       return { ok: true };
     },
+
+    _shutdown_finance_receipt_capture(): void {
+      getReceiptCaptureServer().stop();
+    },
   };
 }

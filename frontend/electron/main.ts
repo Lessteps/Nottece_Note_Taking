@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
 import { officialDeliveries } from "./exerciseDelivery";
 import { startReviewNotifier } from "./reviewNotifier";
-import { getAppState, initRegistry, warmStudyIndex } from "../src/api/registry";
+import { getAppState, initRegistry, shutdownModuleBackgroundTasks, warmStudyIndex } from "../src/api/registry";
 import { shutdownAllMediaServers } from "../src/api/media";
 
 import fs from "node:fs";
@@ -219,14 +219,16 @@ if (!gotInstanceLock) {
 app.whenReady().then(async () => {
   if (!gotInstanceLock) return;
   // Deny browser permissions by default on the app session; allow ONLY video-only camera
-  // requests from the main application window (never audio/mic, geolocation, or foreign views).
+  // requests from the main application window's top-level frame (never audio/mic, geolocation, or foreign views).
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-    const mediaTypes = (details as { mediaTypes?: readonly string[] } | undefined)?.mediaTypes;
-    cb(isAllowedCameraRequest(Boolean(win && !win.isDestroyed() && wc === win.webContents), permission, mediaTypes));
+    const det = details as { mediaTypes?: readonly string[]; isMainFrame?: boolean } | undefined;
+    const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
+    cb(isAllowedCameraRequest(isMain, permission, det?.mediaTypes));
   });
   session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
-    const mediaType = (details as { mediaType?: string } | undefined)?.mediaType;
-    return isAllowedCameraCheck(Boolean(win && !win.isDestroyed() && wc === win.webContents), permission, mediaType);
+    const det = details as { mediaType?: string; isMainFrame?: boolean } | undefined;
+    const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
+    return isAllowedCameraCheck(isMain, permission, det?.mediaType);
   });
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
@@ -264,6 +266,7 @@ app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("before-quit", () => {
   killAllChecks();
+  shutdownModuleBackgroundTasks();
   shutdownAllMediaServers();
   browserManager.destroy();
   fileWatcher?.stop();

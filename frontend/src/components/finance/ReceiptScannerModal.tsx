@@ -110,6 +110,7 @@ export function ReceiptScannerModal() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const qrSessionRef = useRef<string>("");
+  const qrGenRef = useRef<number>(0);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [tab, setTab] = useState<CaptureTab>("upload");
@@ -151,6 +152,7 @@ export function ReceiptScannerModal() {
   }, []);
 
   const stopQr = useCallback(() => {
+    qrGenRef.current += 1;
     if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -301,16 +303,22 @@ export function ReceiptScannerModal() {
 
   const startQrSession = useCallback(async () => {
     stopQr();
+    const gen = qrGenRef.current;
     setQrError(null);
     try {
       const session = await api.finReceiptCaptureStart();
+      if (qrGenRef.current !== gen) {
+        void api.finReceiptCaptureStop(session.sessionId).catch(() => {});
+        return;
+      }
       qrSessionRef.current = session.sessionId;
       setQrSession(session);
       pollTimerRef.current = setInterval(() => {
         const sid = qrSessionRef.current;
-        if (!sid) return;
+        if (!sid || qrGenRef.current !== gen) return;
         api.finReceiptCapturePoll(sid)
           .then((res) => {
+            if (qrGenRef.current !== gen) return;
             if (res.status === "received" && res.dataUrl) {
               stopQr();
               void processImage(res.dataUrl, res.filename || "factura-celular.jpg");
@@ -322,7 +330,9 @@ export function ReceiptScannerModal() {
           .catch(() => {});
       }, 1500);
     } catch (err) {
-      setQrError((err as Error).message || "No se pudo iniciar la captura por QR.");
+      if (qrGenRef.current === gen) {
+        setQrError((err as Error).message || "No se pudo iniciar la captura por QR.");
+      }
     }
   }, [processImage, stopQr]);
 
@@ -338,9 +348,10 @@ export function ReceiptScannerModal() {
 
   if (!open) return null;
 
+  const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
   const handleFile = (file: File | undefined | null) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
       toast("error", "Selecciona una imagen válida (JPG, PNG o WebP).");
       return;
     }

@@ -48,6 +48,23 @@ describe("financeQr (pure-TS ISO/IEC 18004 Level L)", () => {
     // Long payload (version 10 = 57x57)
     const v10 = encodeQrMatrix("a".repeat(250));
     expect(v10.length).toBe(57);
+    // Verify V10 middle alignment pattern centers on row/col 6 are NOT skipped (center module is dark)
+    expect(v10[6]![28]).toBe(true);
+    expect(v10[28]![6]).toBe(true);
+    expect(v10[28]![28]).toBe(true);
+    // And ring at distance 1 around (6, 28) is light (5x5 alignment pattern overrides timing line)
+    expect(v10[6]![27]).toBe(false);
+    expect(v10[6]![29]).toBe(false);
+    expect(v10[27]![6]).toBe(false);
+    expect(v10[29]![6]).toBe(false);
+
+    // Verify V7 alignment pattern on row/col 6: center (6, 22) and (22, 6)
+    const v7 = encodeQrMatrix("b".repeat(145));
+    expect(v7.length).toBe(45);
+    expect(v7[6]![22]).toBe(true);
+    expect(v7[6]![21]).toBe(false);
+    expect(v7[22]![6]).toBe(true);
+    expect(v7[21]![6]).toBe(false);
 
     expect(() => encodeQrMatrix("x".repeat(280))).toThrow();
   });

@@ -223,6 +223,7 @@ export class ReceiptCaptureServer {
       server.once("error", reject);
       server.listen(0, "0.0.0.0", () => {
         server.off("error", reject);
+        server.unref?.();
         resolve();
       });
     });
@@ -309,6 +310,11 @@ export class ReceiptCaptureServer {
 
       req.on("end", () => {
         if (aborted) return;
+        if (session.status === "received") {
+          res.writeHead(409, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Ya se recibió una imagen." }));
+          return;
+        }
         const body = Buffer.concat(chunks);
         const contentType = String(req.headers["content-type"] || "").toLowerCase();
 
@@ -348,6 +354,7 @@ export class ReceiptCaptureServer {
         });
         res.end(JSON.stringify({ ok: true }));
 
+        if (session.closeTimer) clearTimeout(session.closeTimer);
         session.closeTimer = setTimeout(() => {
           if (this.session?.sessionId === session.sessionId) {
             this.closeServerOnly();
@@ -390,6 +397,7 @@ export class ReceiptCaptureServer {
     this.server = null;
     if (srv) {
       try {
+        srv.closeAllConnections?.();
         srv.close();
       } catch {
         // ignore close errors

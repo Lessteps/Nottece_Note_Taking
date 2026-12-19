@@ -229,4 +229,41 @@ describe("ReceiptScannerModal", () => {
       globalThis.Image = origImage;
     }
   });
+
+  it("stops an in-flight QR capture session if modal closes before start resolves", async () => {
+    let resolveStart!: (s: unknown) => void;
+    finReceiptCaptureStart.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveStart = resolve; }),
+    );
+
+    await mountModal();
+    const qrTab = [...host!.querySelectorAll("button")].find((b) =>
+      (b.textContent ?? "").includes("Celular (QR)"),
+    )!;
+    await act(async () => {
+      qrTab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    // Close modal before finReceiptCaptureStart resolves
+    await act(async () => {
+      useFinance.setState({ receiptScannerOpen: false });
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      resolveStart({
+        sessionId: "late-sess",
+        url: "http://192.168.1.20:4321/c/tok",
+        host: "192.168.1.20",
+        port: 4321,
+        expiresAt: Date.now() + 300_000,
+        qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"></svg>',
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(finReceiptCaptureStop).toHaveBeenCalledWith("late-sess");
+  });
 });

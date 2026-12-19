@@ -138,9 +138,15 @@ export function setRuntimeFinance(provider: FinanceProvider | null): void {
   if (!appState) throw new Error("AppState no inicializado.");
   const methods = provider?.methods(appState) ?? {};
   financeMethods._shutdown_finance_coach?.();
+  financeMethods._shutdown_finance_receipt_capture?.();
   appState.setFinanceProvider(provider);
   financeMethods = methods;
   updateLiveRegistry();
+}
+
+export function shutdownModuleBackgroundTasks(): void {
+  financeMethods._shutdown_finance_coach?.();
+  financeMethods._shutdown_finance_receipt_capture?.();
 }
 
 export function setRuntimeNutrition(provider: NutritionProvider | null): void {

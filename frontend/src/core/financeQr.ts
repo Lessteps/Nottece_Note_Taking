@@ -263,12 +263,15 @@ export function encodeQrMatrix(text: string): boolean[][] {
     reserved[i]![6] = true;
   }
 
-  // Alignment patterns
+  // Alignment patterns (skip only the three corners that overlap finder patterns)
   const pos = spec.alignments;
-  for (const r of pos) {
-    for (const c of pos) {
-      if (reserved[r]![c]) continue;
-      drawAlignment(modules, reserved, r, c);
+  const last = pos.length - 1;
+  for (let ri = 0; ri < pos.length; ri++) {
+    for (let ci = 0; ci < pos.length; ci++) {
+      if ((ri === 0 && ci === 0) || (ri === 0 && ci === last) || (ri === last && ci === 0)) {
+        continue;
+      }
+      drawAlignment(modules, reserved, pos[ri]!, pos[ci]!);
     }
   }
 
