@@ -107,6 +107,9 @@ describe("projectFoldersApi", () => {
   it("test_write_is_atomic_and_reports_a_conflict", () => {
     const folder = api.projects_folder_link(p.id, workDir).folder;
     const abs = write("diario.md", "uno");
+    // Backdate initial mtime so the atomic rewrite always advances it on coarse Windows NTFS ticks.
+    const older = new Date(Date.now() - 2000);
+    fs.utimesSync(abs, older, older);
     const read = api.projects_file_read(p.id, folder.id, "diario.md");
     const first = api.projects_file_write(p.id, folder.id, "diario.md", "dos", read.modified);
     expect(first.ok).toBe(true);
