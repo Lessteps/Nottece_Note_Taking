@@ -8,6 +8,7 @@
 import * as crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
 
@@ -128,8 +129,50 @@ function collectExercises(app: AppState, atomAbs: string): RawAtomicExercise[] {
   return out.sort((a, b) => a.difficulty - b.difficulty || a.rel.localeCompare(b.rel));
 }
 
+const PORTFOLIO_EXPORT_PATHS = ["data", "solutions", "index.html", "README.md", ".nojekyll"];
+
+function isPathInside(root: string, candidate: string): boolean {
+  const rel = path.relative(root, candidate);
+  return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+}
+
+function realPathInsideAncestor(root: string, candidate: string): boolean {
+  try {
+    let probe = path.resolve(candidate);
+    for (;;) {
+      try {
+        fs.lstatSync(probe);
+        break;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") return false;
+        const parent = path.dirname(probe);
+        if (parent === probe) return false;
+        probe = parent;
+      }
+    }
+    const realRoot = fs.realpathSync(root);
+    const realProbe = fs.realpathSync(probe);
+    return realProbe === realRoot || isPathInside(realRoot, realProbe);
+  } catch {
+    return false;
+  }
+}
+
+function safeSpaceSegment(raw?: string): string {
+  const input = raw === undefined ? "" : String(raw).trim();
+  if (!input) return "Programación";
+  if (input.includes("/") || input.includes("\\") || input.includes("..") || input.startsWith(".")) {
+    throw new ApiError("Invalid space name.");
+  }
+  const cleaned = sanitizeFolderSegment(input);
+  if (!cleaned) {
+    throw new ApiError("Invalid space name.");
+  }
+  return cleaned;
+}
+
 function collectSpaces(root: string, requestedSpace?: string): string[] {
-  if (requestedSpace?.trim()) return [requestedSpace.trim()];
+  if (requestedSpace?.trim()) return [safeSpaceSegment(requestedSpace)];
   const dirs = listSubdirs(root);
   const withAtomic = dirs.filter((d) => fs.existsSync(path.join(root, d, ATOMIC_ROOT_DIR)));
   return withAtomic.length ? withAtomic : ["Programación"];
@@ -233,7 +276,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
     say: (line: string) => void,
   ): Promise<{ created: boolean; folder: string }> {
     const paths = atomicTargetPaths(target);
-    const atomAbs = path.join(app.root, ...paths.atomFolder.split("/"));
+    const atomAbs = app.resolve(paths.atomFolder, { mustExist: false });
     const atomFileAbs = path.join(atomAbs, "atom.md");
     if (fs.existsSync(atomFileAbs)) {
       return { created: false, folder: paths.atomFolder };
@@ -320,7 +363,16 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       }
       job.current = target.title;
       const paths = atomicTargetPaths(target);
-      const atomAbs = path.join(app.root, ...paths.atomFolder.split("/"));
+      let atomAbs: string;
+      try {
+        atomAbs = app.resolve(paths.atomFolder, { mustExist: false });
+      } catch (e) {
+        const reason = (e as Error).message.slice(0, 240);
+        job.failed.push({ title: target.title, reason });
+        say(`✗ "${target.title}": ${reason}`);
+        job.finished += 1;
+        continue;
+      }
       const existedBefore = fs.existsSync(path.join(atomAbs, "atom.md"));
 
       if (existedBefore) {
@@ -341,11 +393,13 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
         }
         streak = 0;
       } catch (e) {
-        // Roll back partial folder so no broken half-written atom is left behind
-        try {
-          fs.rmSync(atomAbs, { recursive: true, force: true });
-        } catch {
-          // already absent
+        // Roll back partial folder only if we created it for this run
+        if (!existedBefore) {
+          try {
+            fs.rmSync(atomAbs, { recursive: true, force: true });
+          } catch {
+            // already absent
+          }
         }
         if (signal.aborted) {
           job.cancelled = true;
@@ -365,7 +419,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
     job.current = "";
   }
 
-  return {
+  const apiObj = {
     atomic_scan(opts: { space?: string } = {}): AtomicScanResult {
       const attemptStore = new PracticeAttemptStore(app.root);
       const errManager = new StudyErrorManager(app.root);
@@ -398,7 +452,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       const allAttemptSamples: GamificationAttemptSample[] = [];
 
       for (const space of spaces) {
-        const atomicBase = path.join(app.root, space, ATOMIC_ROOT_DIR);
+        const atomicBase = app.resolve(`${safeSpaceSegment(space)}/${ATOMIC_ROOT_DIR}`, { mustExist: false });
         if (!fs.existsSync(atomicBase)) continue;
 
         for (const areaName of listSubdirs(atomicBase)) {
@@ -731,12 +785,12 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
     },
 
     atomic_create_phase(payload: CreatePhasePayload): { folder: string; title: string; order: number } {
-      const space = (payload.space || "Programación").trim();
+      const space = safeSpaceSegment(payload.space);
       const area = sanitizeFolderSegment(payload.area || "");
       const title = sanitizeFolderSegment(payload.title || "");
       if (!area || !title) throw new ApiError("Area and Phase title are required.");
 
-      const areaAbs = path.join(app.root, space, ATOMIC_ROOT_DIR, area);
+      const areaAbs = app.resolve(`${space}/${ATOMIC_ROOT_DIR}/${area}`, { mustExist: false });
       fs.mkdirSync(areaAbs, { recursive: true });
       const existing = listSubdirs(areaAbs);
       const nextOrder =
@@ -745,7 +799,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
           : existing.reduce((max, name, i) => Math.max(max, parseOrderPrefix(name, i + 1)), 0) + 1;
 
       const folderName = formatPhaseFolder(nextOrder, title);
-      const phaseAbs = path.join(areaAbs, folderName);
+      const phaseAbs = app.resolve(`${space}/${ATOMIC_ROOT_DIR}/${area}/${folderName}`, { mustExist: false });
       fs.mkdirSync(phaseAbs, { recursive: true });
       return { folder: app.rel(phaseAbs).replace(/\\/g, "/"), title, order: nextOrder };
     },
@@ -938,10 +992,10 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
     }): Promise<{ folder: string; title: string; order: number }> {
       const atomFolder = String(input?.atomFolder || "").trim();
       if (!atomFolder) throw new ApiError("Parent atom folder is required.");
-      const atomAbs = path.join(app.root, ...atomFolder.split("/"));
-      if (!fs.existsSync(atomAbs)) throw new ApiError("Parent atom folder not found.");
+      const atomAbs = app.resolve(atomFolder, { mustExist: true });
 
       const remRoot = path.join(atomAbs, "_remediation");
+      if (!isPathInside(atomAbs, remRoot)) throw new ApiError("Invalid remediation folder.");
       fs.mkdirSync(remRoot, { recursive: true });
       const existing = listSubdirs(remRoot);
       const nextOrder =
@@ -1044,8 +1098,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
     }): Promise<{ folder: string; title: string }> {
       const atomFolder = String(input?.atomFolder || "").trim();
       if (!atomFolder) throw new ApiError("Parent atom folder is required.");
-      const atomAbs = path.join(app.root, ...atomFolder.split("/"));
-      if (!fs.existsSync(atomAbs)) throw new ApiError("Parent atom folder not found.");
+      const atomAbs = app.resolve(atomFolder, { mustExist: true });
 
       const lang = String(input.language || "python").trim() || "python";
       let rawReply = String(input.jsonText || "").trim();
@@ -1140,8 +1193,22 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       message: string;
       setupPrompt: string;
     }> {
-      const scan = this.atomic_scan({ space: input?.space });
+      const scan = apiObj.atomic_scan({ space: input?.space });
       const customTarget = input?.targetDir?.trim() || undefined;
+      if (customTarget) {
+        const absTarget = path.resolve(customTarget);
+        const homeDir = path.resolve(os.homedir());
+        if (path.dirname(absTarget) === absTarget || absTarget === homeDir) {
+          throw new ApiError("Portfolio target directory cannot be the filesystem root or home directory.");
+        }
+        if (app.window !== null && app.window !== undefined) {
+          const insideVault = realPathInsideAncestor(app.root, absTarget);
+          const trusted = AppConfig.is_trusted_folder(absTarget);
+          if (!insideVault && !trusted) {
+            throw new ApiError("Portfolio target directory must be inside the vault or chosen via folder picker.");
+          }
+        }
+      }
       const { portfolioDir, exportedFiles, snapshot } = exportAtomicPortfolio(app.root, scan, {
         ...(customTarget ? { targetDir: customTarget } : {}),
         ...(input?.includeAreas?.length ? { includeAreas: input.includeAreas } : {}),
@@ -1153,9 +1220,9 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
 
       if (input?.push) {
         const gitCwd = customTarget ? portfolioDir : app.root;
-        const addArgs = customTarget ? ["add", "-A"] : ["add", "--", "_portfolio"];
+        const addArgs = customTarget ? ["add", "--", ...PORTFOLIO_EXPORT_PATHS] : ["add", "--", "_portfolio"];
         const statusArgs = customTarget
-          ? ["status", "--porcelain"]
+          ? ["status", "--porcelain", "--", ...PORTFOLIO_EXPORT_PATHS]
           : ["status", "--porcelain", "--", "_portfolio"];
         try {
           await execFileAsync("git", addArgs, { cwd: gitCwd });
@@ -1163,7 +1230,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
           if (stdout.trim()) {
             const msg = `chore(portfolio): sync progress (Lv ${snapshot.summary.level}, ${snapshot.summary.masteredAtoms} atoms, ${snapshot.summary.totalMasteredExercises} exercises)`;
             const commitArgs = customTarget
-              ? ["commit", "-m", msg]
+              ? ["commit", "-m", msg, "--", ...PORTFOLIO_EXPORT_PATHS]
               : ["commit", "-m", msg, "--", "_portfolio"];
             await execFileAsync("git", commitArgs, { cwd: gitCwd });
             committed = true;
@@ -1191,4 +1258,5 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       };
     },
   };
+  return apiObj;
 }

@@ -9,6 +9,7 @@ import {
 import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js";
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
+import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { clampInt, oneLine, optDate } from "../common.js";
 import { MediaServer } from "../media.js";
@@ -169,7 +170,17 @@ export function exerciseApi(app: AppState) {
     if (!VIDEO_EXTS.includes(ext as any)) {
       throw new ApiError("Eso no es un video.");
     }
-    return path.resolve(hit);
+    const abs = path.resolve(hit);
+    let realRoot = path.resolve(app.root || process.cwd());
+    let realHit = abs;
+    try { realRoot = fs.realpathSync(realRoot); } catch { /* fallback */ }
+    try { realHit = fs.realpathSync(abs); } catch { /* fallback */ }
+    const rel = path.relative(realRoot, realHit);
+    const insideVault = Boolean(rel) && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+    if (!insideVault && !AppConfig.is_trusted_file(abs)) {
+      throw new ApiError("Solo se permiten videos dentro del vault.");
+    }
+    return realHit;
   }
 
   return {

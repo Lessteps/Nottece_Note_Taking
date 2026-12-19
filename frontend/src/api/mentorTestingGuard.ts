@@ -70,6 +70,9 @@ const READ_ONLY_METHODS = new Set([
   "practice_history",
   "ladder_load",
   "ladder_level",
+  // Skill Gym read-only helpers
+  "skill_gym_pglite_assets",
+  "skill_gym_logic_run",
   // Atomic reads
   "atomic_scan",
   "atomic_auto_engine",

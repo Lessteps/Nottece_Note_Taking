@@ -1221,6 +1221,10 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<{ exercises: import("./skillGymV3").ApprovedGymExercise[] }>("skill_gym_custom_bank_read"),
   skillGymCustomBankAdd: (exercise: import("./skillGymV3").ApprovedGymExercise) =>
     call<{ ok: boolean; skipped?: boolean }>("skill_gym_custom_bank_add", exercise),
+  skillGymPgliteAssets: () =>
+    call<{ pgliteWasm: Uint8Array; initdbWasm: Uint8Array; fsBundle: Uint8Array }>("skill_gym_pglite_assets"),
+  skillGymLogicRun: (input: { userCode: string; fnName: string; args: unknown[] }) =>
+    call<{ ok: boolean; value?: unknown; error?: string }>("skill_gym_logic_run", input),
 };
 
 /**

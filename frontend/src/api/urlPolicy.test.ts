@@ -30,7 +30,21 @@ describe("urlPolicy", () => {
     expect(isSafeHttpUrl("javascript:alert(1)")).toBe(false);
     expect(isSafeHttpUrl("FILE:///etc/passwd")).toBe(false);
     expect(isPublicHttpUrl("https://example.com/favicon.ico")).toBe(true);
-    for (const priv of ["http://localhost/x", "http://127.0.0.1:8080/x", "http://169.254.169.254/latest", "http://192.168.1.1/", "http://10.0.0.1/"]) {
+    for (const priv of [
+      "http://localhost/x",
+      "http://127.0.0.1:8080/x",
+      "http://169.254.169.254/latest",
+      "http://192.168.1.1/",
+      "http://10.0.0.1/",
+      "http://[::]/x",
+      "http://[::1]/x",
+      "http://[::ffff:127.0.0.1]/x",
+      "http://[::ffff:7f00:1]/x",
+      "http://100.64.0.1/x",
+      "http://100.127.255.254/x",
+      "http://192.0.0.1/x",
+      "http://224.0.0.1/x",
+    ]) {
       expect(isPublicHttpUrl(priv), priv).toBe(false);
     }
   });

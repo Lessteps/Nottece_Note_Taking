@@ -77,7 +77,7 @@ export function mentorPlanFoldersApi(
     return [];
   };
 
-  return {
+  const apiObj = {
     mentor_folder_roles_get() {
       return loadRoles();
     },
@@ -297,7 +297,7 @@ export function mentorPlanFoldersApi(
           if (meta.role !== "area" && meta.role !== "subject") continue;
           if (topicsUnder(pending, f).length === 0) continue;
           try {
-            const r = this.mentor_plan_folder_add({
+            const r = apiObj.mentor_plan_folder_add({
               planId: plan.id,
               folder: f,
               mode: meta.role === "area" ? "area" : "subject",
@@ -311,7 +311,7 @@ export function mentorPlanFoldersApi(
         }
       }
 
-      const candRes = this.mentor_plan_folder_candidates({ planId: plan.id });
+      const candRes = apiObj.mentor_plan_folder_candidates({ planId: plan.id });
       return { added, candidates: candRes.candidates };
     },
 
@@ -367,4 +367,5 @@ export function mentorPlanFoldersApi(
       return { resolved: true, plan: nextPlan };
     },
   };
+  return apiObj;
 }

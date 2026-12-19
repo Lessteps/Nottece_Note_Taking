@@ -3,12 +3,23 @@
  * Everything is written in English by default with zero AI dependency.
  */
 
+const RESERVED_WIN_NAMES = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+
 export function sanitizeFolderSegment(name: string): string {
-  return name
+  const cleaned = name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x7f]/g, "")
     .replace(/[<>:"/\\|?*]/g, "")
+    .replace(/\.{2,}/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 72);
+    .replace(/^[. ]+|[. ]+$/g, "")
+    .slice(0, 72)
+    .replace(/[. ]+$/g, "");
+  if (!cleaned || cleaned === "." || cleaned === ".." || RESERVED_WIN_NAMES.test(cleaned)) {
+    return "";
+  }
+  return cleaned;
 }
 
 export function slugId(value: string): string {

@@ -6,6 +6,7 @@
  *   supports EXPLAIN (FORMAT JSON) assertions (R3+), and validates anti-hardcoding.
  */
 
+import { createPglite } from "./pgliteFactory";
 import type { ApprovedGymExercise, ContentGateReport, DeterministicDataset } from "./skillGymV3";
 
 export interface DatasetRunResult {
@@ -36,11 +37,12 @@ let runQueue: Promise<unknown> = Promise.resolve();
 
 async function getSharedPglite(): Promise<PgLike> {
   if (!sharedDbPromise) {
-    sharedDbPromise = import("@electric-sql/pglite").then(async (mod) => {
-      const db = new mod.PGlite();
-      await db.waitReady;
-      return db as unknown as PgLike;
-    });
+    sharedDbPromise = createPglite()
+      .then((db) => db as unknown as PgLike)
+      .catch((err) => {
+        sharedDbPromise = null;
+        throw err;
+      });
   }
   return sharedDbPromise;
 }

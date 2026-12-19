@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Nothing remote is ever loaded: scripts, styles and fonts all ship
          with the app; images are local data: URLs from the vault.
-         'unsafe-eval' is required by pywebview itself (its api.js builds the
-         bridge functions with new Function). Inline scripts stay forbidden
+         'wasm-unsafe-eval' is strictly required by PGlite WebAssembly; JS
+         'unsafe-eval' remains forbidden. worker-src allows isolated Blob Web
+         Workers for non-Electron logic drills. Inline scripts stay forbidden
          and every note is sanitised by DOMPurify. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; frame-src https: http: data: blob:; child-src https: http: data: blob:; img-src 'self' data:; media-src http://127.0.0.1:* blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; frame-src https: http: data: blob:; child-src https: http: data: blob:; img-src 'self' data:; media-src http://127.0.0.1:* blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>NoteVault</title>
   </head>

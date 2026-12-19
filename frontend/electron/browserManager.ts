@@ -391,13 +391,26 @@ export class BrowserManager {
 
   /** Fetches the site's icon and keeps it as a small data URL. */
   private async loadFavicon(url: string): Promise<void> {
-    if (!isPublicHttpUrl(url)) return;
+    const wc = this.activeWebContents();
+    const doFetch = (target: string) =>
+      wc && !wc.isDestroyed()
+        ? wc.session.fetch(target, { credentials: "omit", redirect: "manual" })
+        : net.fetch(target, { credentials: "omit", redirect: "manual" });
     try {
-      const wc = this.activeWebContents();
-      const res = wc && !wc.isDestroyed()
-        ? await wc.session.fetch(url, { credentials: "omit" })
-        : await net.fetch(url, { credentials: "omit" });
-      if (!res.ok) return;
+      let currentUrl = url;
+      let res: Response | null = null;
+      for (let hop = 0; hop <= 3; hop++) {
+        if (!isPublicHttpUrl(currentUrl)) return;
+        res = await doFetch(currentUrl);
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get("location");
+          if (!loc || hop === 3) return;
+          currentUrl = new URL(loc, currentUrl).href;
+          continue;
+        }
+        break;
+      }
+      if (!res || !res.ok) return;
       const rawType = (res.headers.get("content-type") ?? "image/png").split(";")[0]!.trim().toLowerCase();
       const allowedTypes = new Set([
         "image/png",
