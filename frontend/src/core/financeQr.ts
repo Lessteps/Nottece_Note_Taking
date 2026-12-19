@@ -51,8 +51,8 @@ function rsGeneratorPoly(degree: number): Uint8Array {
     const next = new Uint8Array(poly.length + 1);
     const root = GF_EXP[i]!;
     for (let j = 0; j < poly.length; j++) {
-      next[j] ^= poly[j]!;
-      next[j + 1] ^= gfMul(poly[j]!, root);
+      next[j] = (next[j] ?? 0) ^ poly[j]!;
+      next[j + 1] = (next[j + 1] ?? 0) ^ gfMul(poly[j]!, root);
     }
     poly = next;
   }
@@ -68,7 +68,7 @@ function rsComputeEcc(data: Uint8Array, eccLen: number): Uint8Array {
     rem[eccLen - 1] = 0;
     if (factor !== 0) {
       for (let j = 0; j < eccLen; j++) {
-        rem[j] ^= gfMul(gen[j + 1]!, factor);
+        rem[j] = (rem[j] ?? 0) ^ gfMul(gen[j + 1]!, factor);
       }
     }
   }

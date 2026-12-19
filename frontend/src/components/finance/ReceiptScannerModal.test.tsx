@@ -6,7 +6,7 @@ import type { FinMeta } from "../../lib/types";
 
 const finReceiptScan = vi.fn(async (_d: string) => ({}));
 const finReceiptCaptureStart = vi.fn();
-const finReceiptCapturePoll = vi.fn(async (_sid: string) => ({ status: "waiting" }));
+const finReceiptCapturePoll = vi.fn(async (_sid: string): Promise<{ status: string; dataUrl?: string; filename?: string }> => ({ status: "waiting" }));
 const finReceiptCaptureStop = vi.fn(async (_sid: string) => ({ ok: true }));
 const finNewId = vi.fn(async () => ({ id: "mv20261219-abcdef" }));
 const attachAdd = vi.fn(async (_m: string, _o: string, _f: string, _b: string) => ({ ref: "finanzas/adjuntos/2026/12/mv20261219-abcdef-1.png" }));

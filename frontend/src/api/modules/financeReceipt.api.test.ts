@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../core/errors.js";
 import { AppState } from "../appState.js";
 
-const mockSupportsImageInput = vi.fn(() => true);
+const mockSupportsImageInput = vi.fn((_cfg: unknown) => true);
 const mockSendMultimodalChat = vi.fn();
 
 vi.mock("../../core/aiClient.js", async (importOriginal) => {
