@@ -46,6 +46,8 @@ export function AccountDialog() {
   const [limitCents, setLimitCents] = useState<number | null>(null);
   const [cutoffDay, setCutoffDay] = useState("");
   const [dueDay, setDueDay] = useState("");
+  const [aprPct, setAprPct] = useState("");
+  const [minPaymentCents, setMinPaymentCents] = useState<number | null>(null);
   const [includeNetWorth, setIncludeNetWorth] = useState(true);
   const [notes, setNotes] = useState("");
 
@@ -61,6 +63,8 @@ export function AccountDialog() {
       setLimitCents(null);
       setCutoffDay("");
       setDueDay("");
+      setAprPct("");
+      setMinPaymentCents(null);
       setIncludeNetWorth(true);
       setNotes("");
       return;
@@ -76,6 +80,8 @@ export function AccountDialog() {
     setLimitCents(acc.credit_limit_cents || null);
     setCutoffDay(acc.cutoff_day ? String(acc.cutoff_day) : "");
     setDueDay(acc.due_day ? String(acc.due_day) : "");
+    setAprPct(acc.apr_bps ? String(Math.round(acc.apr_bps) / 100) : "");
+    setMinPaymentCents(acc.min_payment_cents || null);
     setIncludeNetWorth(acc.include_in_net_worth !== false);
     setNotes(acc.notes || "");
   }, [editingId, meta]);
@@ -94,6 +100,13 @@ export function AccountDialog() {
       ? (initialNegative || !editingId ? -rawInitial : rawInitial)
       : (initialNegative ? -rawInitial : rawInitial);
 
+    const parsedApr = Number(String(aprPct || "").replace(",", "."));
+    const apr_bps =
+      isCard && Number.isFinite(parsedApr) && parsedApr > 0
+        ? Math.min(50000, Math.round(parsedApr * 100))
+        : 0;
+    const min_payment_cents = isCard ? Math.max(0, minPaymentCents ?? 0) : 0;
+
     try {
       await api.finAccountSave(editingId, {
         name: name.trim(),
@@ -104,6 +117,8 @@ export function AccountDialog() {
         credit_limit_cents: isCard ? (limitCents ?? 0) : 0,
         cutoff_day: isCard ? Math.max(0, Math.min(31, parseInt(cutoffDay || "0", 10) || 0)) : 0,
         due_day: isCard ? Math.max(0, Math.min(31, parseInt(dueDay || "0", 10) || 0)) : 0,
+        apr_bps,
+        min_payment_cents,
         include_in_net_worth: includeNetWorth,
         notes: notes.trim(),
       });
@@ -226,32 +241,58 @@ export function AccountDialog() {
       </Field>
 
       {isCard && (
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Límite de crédito">
-            <MoneyInput label="Límite de crédito" value={limitCents} onChange={setLimitCents} className="w-full" />
-          </Field>
-          <Field label="Día de corte">
-            <input
-              type="number"
-              min={0}
-              max={31}
-              className={input}
-              placeholder="15"
-              value={cutoffDay}
-              onChange={(e) => setCutoffDay(e.target.value)}
-            />
-          </Field>
-          <Field label="Día de pago">
-            <input
-              type="number"
-              min={0}
-              max={31}
-              className={input}
-              placeholder="5"
-              value={dueDay}
-              onChange={(e) => setDueDay(e.target.value)}
-            />
-          </Field>
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Límite de crédito">
+              <MoneyInput label="Límite de crédito" value={limitCents} onChange={setLimitCents} className="w-full" />
+            </Field>
+            <Field label="Día de corte">
+              <input
+                type="number"
+                min={0}
+                max={31}
+                className={input}
+                placeholder="15"
+                value={cutoffDay}
+                onChange={(e) => setCutoffDay(e.target.value)}
+              />
+            </Field>
+            <Field label="Día de pago">
+              <input
+                type="number"
+                min={0}
+                max={31}
+                className={input}
+                placeholder="5"
+                value={dueDay}
+                onChange={(e) => setDueDay(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Tasa anual (APR %)">
+              <input
+                type="number"
+                step="0.1"
+                min={0}
+                max={500}
+                aria-label="Tasa anual (APR %)"
+                className={input}
+                placeholder="24"
+                value={aprPct}
+                onChange={(e) => setAprPct(e.target.value)}
+              />
+            </Field>
+            <Field label="Pago mínimo mensual">
+              <MoneyInput
+                label="Pago mínimo mensual"
+                value={minPaymentCents}
+                onChange={setMinPaymentCents}
+                className="w-full"
+                placeholder="Estimado"
+              />
+            </Field>
+          </div>
         </div>
       )}
 

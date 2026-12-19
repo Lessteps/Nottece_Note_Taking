@@ -27,6 +27,7 @@ export function Accounts() {
   const meta = useFinance((s) => s.meta);
   const version = useFinance((s) => s.version);
   const edit = useFinance((s) => s.edit);
+  const setView = useFinance((s) => s.setView);
   const setAccountEditing = useFinance((s) => s.setAccountEditing);
   const reconcilingId = useFinance((s) => s.reconcilingAccountId);
   const setReconcilingId = useFinance((s) => s.setReconcilingAccountId);
@@ -86,6 +87,9 @@ export function Accounts() {
           <GhostButton onClick={() => setShowArchived((v) => !v)}>
             {showArchived ? "Ocultar archivadas" : `Ver archivadas (${archivedCount})`}
           </GhostButton>
+        )}
+        {accounts.length > 0 && (
+          <GhostButton onClick={() => setView("proyeccion")}>Ver proyección →</GhostButton>
         )}
         {visible.length >= 2 && (
           <GhostButton
