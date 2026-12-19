@@ -10,7 +10,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 // La cara del esquema muscular pide el día de hoy por la API al montarse.
-(window as unknown as { nv: unknown }).nv = { invoke: vi.fn(async () => []) };
+(window as unknown as { nv: unknown }).nv = {
+  invoke: vi.fn(async (cmd: string) => (cmd === "study_space_subject" ? "" : [])),
+};
 
 import { RightPanel } from "./RightPanel";
 import { usePracticeHistory } from "../../store/practiceHistory";
@@ -22,10 +24,21 @@ import { useWebPages } from "../../store/webPages";
 let container: HTMLDivElement;
 let root: Root;
 
-function mount(module: string) {
+async function flushLazy() {
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await vi.dynamicImportSettled();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+}
+
+async function mount(module: string) {
   act(() => {
     root.render(<RightPanel module={module} />);
   });
+  await flushLazy();
 }
 
 const labels = () =>
@@ -47,40 +60,40 @@ afterEach(() => {
 });
 
 describe("RightPanel", () => {
-  it("está en Ejercicio igual que en Notas: la tira de lanzadores", () => {
+  it("está en Ejercicio igual que en Notas: la tira de lanzadores", async () => {
     useWebPages.setState({ open: false });
-    mount("ejercicio");
+    await mount("ejercicio");
     expect(labels()).toContain("Acceso panel lateral");
     // Siete puertas en Ejercicio: la suya (el esquema muscular) y las seis de la app (con el Mentor, las Skills y la captura de pantalla).
     const strip = container.querySelector('aside[aria-label="Acceso panel lateral"]')!;
     expect(strip.querySelectorAll("button")).toHaveLength(7);
   });
 
-  it("el esquema muscular abre su cara en Ejercicio, y solo ahí", () => {
+  it("el esquema muscular abre su cara en Ejercicio, y solo ahí", async () => {
     useWebPages.setState({ open: false });
     useApp.setState({ muscleOpen: true, inspectorOpen: false, active: null });
-    mount("ejercicio");
+    await mount("ejercicio");
     expect(labels()).toContain("Esquema muscular");
 
-    mount("finanzas");
+    await mount("finanzas");
     expect(labels()).not.toContain("Esquema muscular");
     expect(labels()).toContain("Acceso panel lateral");
   });
 
-  it("el globo trae las páginas también fuera de Notas", () => {
-    mount("ejercicio");
+  it("el globo trae las páginas también fuera de Notas", async () => {
+    await mount("ejercicio");
     expect(labels()).toContain("Páginas del navegador");
   });
 
-  it("el asistente y el esquema de la nota ocupan el mismo panel en cualquier módulo", () => {
+  it("el asistente y el esquema de la nota ocupan el mismo panel en cualquier módulo", async () => {
     useWebPages.setState({ open: false });
     useAssistant.setState({ open: true });
-    mount("finanzas");
+    await mount("finanzas");
     expect(labels()).toContain("Asistente");
 
     useAssistant.setState({ open: false });
     useApp.setState({ active: "Matemáticas/nota.md" });
-    mount("finanzas");
+    await mount("finanzas");
     expect(labels()).toContain("Panel lateral");
   });
 
@@ -90,27 +103,28 @@ describe("RightPanel", () => {
     usePracticeHistory.setState({ context: { path: "ejercicio.md", owner: "ejercicio.md" } });
     const subject = vi.spyOn(api, "studySpaceSubject").mockResolvedValue("programming");
     const load = vi.spyOn(api, "practiceHistory").mockResolvedValue({ title: "Ejercicio", rubric: [], attempts: [] });
-    mount("notas");
+    await mount("notas");
     const launcher = container.querySelector<HTMLButtonElement>('button[aria-label="Historial de intentos"]')!;
     expect(launcher).toBeTruthy();
     await act(async () => { launcher.click(); });
+    await flushLazy();
     expect(labels()).toContain("Historial de intentos");
     expect(load).toHaveBeenCalledWith("ejercicio.md");
     load.mockRestore();
     subject.mockRestore();
   });
 
-  it("sin nota no hay esquema: queda la tira", () => {
+  it("sin nota no hay esquema: queda la tira", async () => {
     useWebPages.setState({ open: false });
     useApp.setState({ active: null, inspectorOpen: true });
-    mount("ejercicio");
+    await mount("ejercicio");
     expect(labels()).toContain("Acceso panel lateral");
     expect(labels()).not.toContain("Panel lateral");
   });
 
-  it("con un lienzo de Notas abierto el panel sigue ahí", () => {
+  it("con un lienzo de Notas abierto el panel sigue ahí", async () => {
     useWebPages.setState({ open: false });
-    mount("notas");
+    await mount("notas");
     expect(labels()).toContain("Acceso panel lateral");
   });
 });

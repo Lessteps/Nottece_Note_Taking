@@ -51,7 +51,13 @@ const loaded = (p: PlanData = plan()): MentorPlanGet => ({
 
 let host: HTMLDivElement;
 let root: Root;
-const flush = () => act(async () => { await Promise.resolve(); });
+const flush = async () => {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
 const mountEl = async (el: React.ReactNode) => { await act(async () => { root.render(el); }); await flush(); await flush(); };
 const click = async (el: Element | null | undefined) => {
   expect(el, "elemento no encontrado").toBeTruthy();

@@ -267,6 +267,11 @@ describe("Vista general con navegación de fechas", () => {
           .dispatchEvent(new MouseEvent("click", { bubbles: true }));
         await Promise.resolve();
       });
+      await act(async () => {
+        await vi.dynamicImportSettled();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
       DAYS_VISTOS.length = 0;
       await act(async () => {
         (host.querySelector("[data-go-today]") as HTMLElement)
