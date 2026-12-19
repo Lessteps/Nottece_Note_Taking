@@ -6,7 +6,7 @@ import type { FinMeta } from "../../lib/types";
 
 const finAccounts = vi.fn();
 const finAccountMovements = vi.fn();
-const finAccountSave = vi.fn(() => Promise.resolve({}));
+const finAccountSave = vi.fn(async (_id: string, _fields: unknown) => ({}));
 
 vi.mock("../../lib/bridge", () => ({
   api: {
