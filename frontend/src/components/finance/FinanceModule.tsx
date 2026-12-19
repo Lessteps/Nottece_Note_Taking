@@ -11,6 +11,7 @@ import { Diario } from "./Diario";
 import { ExportDialog } from "./ExportDialog";
 import { FinGoalDialog, FinGoals } from "./Goals";
 import { MovementDialog } from "./MovementDialog";
+import { ReceiptScannerModal } from "./ReceiptScannerModal";
 import { RecurringDialog, Recurrents } from "./Recurrents";
 import { Sheet } from "./Sheets";
 
@@ -89,6 +90,7 @@ export function FinanceModule() {
       <RecurringDialog />
       <CsvImportDialog isOpen={importOpen} onClose={() => setImportOpen(false)} />
       <ExportDialog isOpen={exportOpen} onClose={() => setExportOpen(false)} initialScope={exportScope} />
+      <ReceiptScannerModal />
     </div>
   );
 }
