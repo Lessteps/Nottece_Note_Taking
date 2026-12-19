@@ -4,19 +4,15 @@
 
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Play, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import { viewWithConsent } from "./ensureView";
 import type { ReviewItem } from "../../lib/types";
 import { useApp } from "../../store/app";
+import { useReviewCalendar, useReviewPanel } from "../../store/panelToggles";
+import { useStudyVersion } from "../../store/studyVersion";
 import { cn, IconButton } from "../ui";
-import { useStudyVersion } from "./StudyPanel";
-import { useReviewCalendar } from "./ReviewCalendar";
 
-export const useReviewPanel = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({
-  open: false,
-  setOpen: (open) => set({ open }),
-}));
+export { useReviewPanel };
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 

@@ -3,14 +3,11 @@
 // (`mentor.planTab.<id>`, `mentor.planSection.<id>`, `mentor.agendaView.<id>`, `mentor.agendaArea.<id>`, `mentor.runTab.<id>`), así que los enlaces profundos siguen valiendo.
 
 import { Dumbbell, FolderKanban, Layers, NotebookText, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { clampToPlan } from "../../lib/planSchedule";
 import { dayBases, deliverablesDefined } from "../../lib/planTopicsByArea";
 import { useLearningSystem } from "../../store/learningSystem";
 import { useMentor } from "../../store/mentor";
-import { AtomicMentorHome } from "./AtomicMentorHome";
-import { SkillGymView } from "./SkillGymView";
-import { PlanRun } from "./PlanRun";
 import { usePersistedNav } from "../../store/navState";
 import { focusColour, liveDoneOf, scheduleOf } from "./agendaKit";
 import type { SidebarItem } from "../ModuleSidebar";
@@ -21,11 +18,17 @@ import {
 } from "./mentorNav";
 import { ejecucionItems, planeacionItems } from "./mentorNavItems";
 import { PlanSidebarSearchInput, PlanSidebarSearchResults, searchPlan, type PlanSearchAreaHit, type PlanSearchTopicHit } from "./PlanSidebarSearch";
-import { DEFAULT_SECTION } from "./PlanSections";
-import { PlanView } from "./PlanView";
+import { DEFAULT_SECTION } from "./planSectionIds";
 import { agendaAreaKey, planSectionKey, planTabKey, usePlanData } from "./planShared";
-import { AddToPlanDialog } from "./AddToPlanDialog";
 import { useNavState } from "../../store/navState";
+
+const AtomicMentorHome = lazy(() => import("./AtomicMentorHome").then((m) => ({ default: m.AtomicMentorHome })));
+const SkillGymView = lazy(() => import("./SkillGymView").then((m) => ({ default: m.SkillGymView })));
+const PlanRun = lazy(() => import("./PlanRun").then((m) => ({ default: m.PlanRun })));
+const PlanView = lazy(() => import("./PlanView").then((m) => ({ default: m.PlanView })));
+const AddToPlanDialog = lazy(() => import("./AddToPlanDialog").then((m) => ({ default: m.AddToPlanDialog })));
+
+const VIEW_LOADING = <div className="grid flex-1 place-items-center bg-surface text-[13px] text-faint">Cargando…</div>;
 
 export function PlanWorkspace({ planId }: { planId: string }) {
   const [addAreaOpen, setAddAreaOpen] = useState(false);
@@ -254,39 +257,49 @@ export function PlanWorkspace({ planId }: { planId: string }) {
         {learningSystem === "atomic" ? (
           atomicNavId === "atomic:skill-gym" ? (
             <div className="min-h-0 flex-1 overflow-y-auto" data-testid="atomic-skill-gym-container">
-              <SkillGymView space={plan?.preconditions?.subjects?.[0] || "Programación"} />
+              <Suspense fallback={VIEW_LOADING}>
+                <SkillGymView space={plan?.preconditions?.subjects?.[0] || "Programación"} />
+              </Suspense>
             </div>
           ) : (atomicNavId === "atomic:daily-practice" || atomicNavId === "atomic:projects" || atomicNavId === "atomic:registers") &&
           source.data &&
           plan ? (
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5" data-testid="atomic-companion-view">
-              <PlanRun data={source.data} plan={plan} />
+              <Suspense fallback={VIEW_LOADING}>
+                <PlanRun data={source.data} plan={plan} />
+              </Suspense>
             </div>
           ) : (
-            <AtomicMentorHome
-              space={plan?.preconditions?.subjects?.[0] || "Programación"}
-              plan={plan}
-              navSelection={atomicNavId}
-              onSelectNav={setAtomicNavId}
-            />
+            <Suspense fallback={VIEW_LOADING}>
+              <AtomicMentorHome
+                space={plan?.preconditions?.subjects?.[0] || "Programación"}
+                plan={plan}
+                navSelection={atomicNavId}
+                onSelectNav={setAtomicNavId}
+              />
+            </Suspense>
           )
         ) : (
-          <PlanView planId={planId} source={source} />
+          <Suspense fallback={VIEW_LOADING}>
+            <PlanView planId={planId} source={source} />
+          </Suspense>
         )}
       </main>
-      {plan && (
-        <AddToPlanDialog
-          plan={plan}
-          open={addAreaOpen}
-          initialMode="area"
-          lockMode
-          onClose={() => setAddAreaOpen(false)}
-          onAdded={(updatedPlan) => {
-            source.setData((d) => (d ? { ...d, plan: updatedPlan } : d));
-            useMentor.setState((st) => ({ planVersion: st.planVersion + 1 }));
-            void source.reload();
-          }}
-        />
+      {plan && addAreaOpen && (
+        <Suspense fallback={null}>
+          <AddToPlanDialog
+            plan={plan}
+            open={addAreaOpen}
+            initialMode="area"
+            lockMode
+            onClose={() => setAddAreaOpen(false)}
+            onAdded={(updatedPlan) => {
+              source.setData((d) => (d ? { ...d, plan: updatedPlan } : d));
+              useMentor.setState((st) => ({ planVersion: st.planVersion + 1 }));
+              void source.reload();
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

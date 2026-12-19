@@ -10,6 +10,7 @@
 import MarkdownItCtor from "markdown-it";
 import type { MarkdownIt, StateCore, StateInline } from "markdown-it";
 import katexModule from "@vscode/markdown-it-katex";
+import "katex/dist/katex.min.css";
 import DOMPurify, { type Config as PurifyConfig } from "dompurify";
 import hljs from "highlight.js/lib/core";
 import bash from "highlight.js/lib/languages/bash";

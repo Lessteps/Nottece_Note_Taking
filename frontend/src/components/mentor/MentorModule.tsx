@@ -9,22 +9,25 @@
 // Lo único que escribe el Mentor es lo que el estudiante confirma: aceptar el plan o «Crear meta» de un borrador.
 
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { usePersistedNav } from "../../store/navState";
 import { useMentor } from "../../store/mentor";
-import { PracticeProjectDialog } from "../practice/PracticeProjectDialog";
-import { MentorDayClose } from "./MentorDayClose";
-import { MentorGoals } from "./MentorGoals";
 import { AREAS_NAV_PREFIX, AREAS_PATH_KEY, areasSidebarItems, AreasOverview, selectAreasItem, useSpaces } from "./AreasOverview";
 import { parsePath } from "../../lib/mentorAreasOverview";
-import { MentorPlan } from "./MentorPlan";
 import { MentorSidebar } from "./MentorSidebar";
-import { PlanBuilder } from "./PlanBuilder";
-import { MentorProjects } from "./MentorProjects";
-import { MentorStudy } from "./MentorStudy";
-import { MentorToday } from "./MentorToday";
-import { PlanWorkspace } from "./PlanWorkspace";
 import { PLAN_PREFIX, resolveRoute, useMentorMode, type AuxView } from "./mentorNav";
+
+const PracticeProjectDialog = lazy(() => import("../practice/PracticeProjectDialog").then((m) => ({ default: m.PracticeProjectDialog })));
+const MentorDayClose = lazy(() => import("./MentorDayClose").then((m) => ({ default: m.MentorDayClose })));
+const MentorGoals = lazy(() => import("./MentorGoals").then((m) => ({ default: m.MentorGoals })));
+const MentorPlan = lazy(() => import("./MentorPlan").then((m) => ({ default: m.MentorPlan })));
+const PlanBuilder = lazy(() => import("./PlanBuilder").then((m) => ({ default: m.PlanBuilder })));
+const MentorProjects = lazy(() => import("./MentorProjects").then((m) => ({ default: m.MentorProjects })));
+const MentorStudy = lazy(() => import("./MentorStudy").then((m) => ({ default: m.MentorStudy })));
+const MentorToday = lazy(() => import("./MentorToday").then((m) => ({ default: m.MentorToday })));
+const PlanWorkspace = lazy(() => import("./PlanWorkspace").then((m) => ({ default: m.PlanWorkspace })));
+
+const LOADING = <div className="grid flex-1 place-items-center bg-surface text-[13px] text-faint">Cargando…</div>;
 
 const AUX_LABEL: Record<AuxView, string> = { hoy: "Hoy", cierre: "Cierre del día", metas: "Metas", proyectos: "Proyectos", notas: "Notas y estudio" };
 
@@ -62,8 +65,12 @@ export function MentorModule() {
   if (route.kind === "plan") {
     return (
       <div className="flex min-w-0 flex-1">
-        <PlanWorkspace key={route.planId} planId={route.planId} />
-        <PracticeProjectDialog />
+        <Suspense fallback={LOADING}>
+          <PlanWorkspace key={route.planId} planId={route.planId} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <PracticeProjectDialog />
+        </Suspense>
       </div>
     );
   }
@@ -89,14 +96,18 @@ export function MentorModule() {
                 <ArrowLeft size={15} aria-hidden /> Volver a mi plan
               </button>
             </div>
-            {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? <MentorProjects /> : <MentorStudy />}
+            <Suspense fallback={LOADING}>
+              {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? <MentorProjects /> : <MentorStudy />}
+            </Suspense>
           </>
         )}
         {route.kind === "areas" && <AreasOverview spaces={spaces} />}
-        {route.kind === "build" && <PlanBuilder key={route.buildId} buildId={route.buildId} />}
-        {route.kind === "overview" && <MentorPlan key={route.creating ? "nuevo" : "resumen"} creating={route.creating} />}
+        {route.kind === "build" && <Suspense fallback={LOADING}><PlanBuilder key={route.buildId} buildId={route.buildId} /></Suspense>}
+        {route.kind === "overview" && <Suspense fallback={LOADING}><MentorPlan key={route.creating ? "nuevo" : "resumen"} creating={route.creating} /></Suspense>}
       </main>
-      <PracticeProjectDialog />
+      <Suspense fallback={null}>
+        <PracticeProjectDialog />
+      </Suspense>
     </div>
   );
 }

@@ -7,19 +7,16 @@ import { rememberPracticeSession } from "../../lib/practiceNavigation";
 
 import { Bell, CalendarClock, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import { viewWithConsent } from "./ensureView";
 import type { ReviewItem } from "../../lib/types";
 import { useApp } from "../../store/app";
+import { useReviewCalendar } from "../../store/panelToggles";
+import { useStudyVersion } from "../../store/studyVersion";
 import { Modal } from "../common/forms";
 import { cn } from "../ui";
-import { useStudyVersion } from "./StudyPanel";
 
-export const useReviewCalendar = create<{ open: boolean; set: (v: boolean) => void }>((set) => ({
-  open: false,
-  set: (open) => set({ open }),
-}));
+export { useReviewCalendar };
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const pad = (n: number) => String(n).padStart(2, "0");

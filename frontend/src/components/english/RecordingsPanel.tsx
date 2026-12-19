@@ -3,18 +3,15 @@
 
 import { Mic, Pause, Pencil, Play, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import { clock, durationMs } from "../../lib/player";
 import type { EnglishRecording } from "../../lib/types";
 import { useApp } from "../../store/app";
+import { useRecordingsPanel } from "../../store/panelToggles";
 import { cn, IconButton } from "../ui";
 import { input } from "../common/forms";
 
-export const useRecordingsPanel = create<{ open: boolean; setOpen: (v: boolean) => void }>((set) => ({
-  open: false,
-  setOpen: (open) => set({ open }),
-}));
+export { useRecordingsPanel };
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 

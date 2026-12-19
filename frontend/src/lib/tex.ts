@@ -2,6 +2,7 @@
 // every cursor move, and the same formula should not be typeset twice.
 
 import katex from "katex";
+import "katex/dist/katex.min.css";
 import { escapeHtml } from "./markdown";
 
 const cache = new Map<string, string>();

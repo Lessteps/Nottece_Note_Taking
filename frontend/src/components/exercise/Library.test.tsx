@@ -117,6 +117,29 @@ function seedRoutineCopy(over: Record<string, unknown>) {
 
 /** Monta el módulo, se queda en Ejercicios → Tu programa y deja que las
  *  entradas propias carguen: el aviso de desfasados depende de ellas. */
+async function waitForLazy(host: Element) {
+  for (let i = 0; i < 300; i += 1) {
+    if (!host.textContent?.includes("Cargando…")) break;
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  }
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+async function clickSideTab(host: Element, label: string) {
+  await act(async () => {
+    [...host.querySelectorAll("aside nav button")]
+      .find((b) => b.textContent?.includes(label))!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await Promise.resolve();
+  });
+  await waitForLazy(host);
+}
+
 async function mountProgram() {
   const seen: Array<[string, Record<string, unknown>]> = [];
   const inner = invoke.getMockImplementation()!;
@@ -130,13 +153,7 @@ async function mountProgram() {
   // Índice negativo cuenta desde el final: savedAt(-1) es la última escritura.
   savedAt = (n) => seen[n < 0 ? seen.length + n : n]!;
   const view = mount(<ExerciseModule />);
-  await act(async () => {
-    [...view.host.querySelectorAll("aside nav button")]
-      .find((b) => b.textContent?.includes("Ejercicios"))!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    await Promise.resolve();
-    await Promise.resolve();
-  });
+  await clickSideTab(view.host, "Ejercicios");
   return view;
 }
 
@@ -215,11 +232,7 @@ describe("ejercicio", () => {
       expect(labels.some((l) => l.includes("Anual"))).toBe(false);
       expect(labels.some((l) => l.includes("Progreso"))).toBe(true);
 
-      await act(async () => {
-        side().find((b) => b.textContent?.includes("Progreso"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Progreso");
 
       // Dentro, Rejilla · Músculos · Año.
       const tabs = host.querySelector("[data-progress-tabs]")!;
@@ -293,13 +306,7 @@ describe("Biblioteca de Ejercicio", () => {
     });
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       // Martes no tiene nada: plegado, sin filas.
       const toggle = host.querySelector('[data-routine-day-toggle="martes"]');
       expect(toggle).not.toBeNull();
@@ -319,13 +326,7 @@ describe("Biblioteca de Ejercicio", () => {
   it("el formulario abre en un panel solo al añadir o editar", async () => {
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       // Cerrado al entrar: la lista respira a ancho completo.
       expect(host.querySelector('input[aria-label="Nombre"]')).toBeNull();
       await act(async () => {
@@ -342,12 +343,7 @@ describe("Biblioteca de Ejercicio", () => {
   it("Tu programa tiene buscador de biblioteca y deja elegir el día", async () => {
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
 
       // El buscador de la biblioteca vive dentro del formulario de tu rutina.
       await openDrawer(host);
@@ -405,12 +401,7 @@ describe("Biblioteca de Ejercicio", () => {
     });
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       await openDrawer(host);
       const picker = host.querySelector("[data-library-picker]")!;
       const search = picker.querySelector('input[aria-label="Buscar en la biblioteca"]') as HTMLInputElement;
@@ -436,12 +427,7 @@ describe("Biblioteca de Ejercicio", () => {
     // mandaría a la pantalla equivocada.
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       const empty = host.querySelector("[data-program-empty]")!;
       expect(empty).not.toBeNull();
       expect(empty.textContent).toContain("no hay ejercicios");
@@ -464,12 +450,7 @@ describe("Biblioteca de Ejercicio", () => {
     useNavState.setState({ values: { "ejercicio.ejercicios": "rutina" } });
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       expect(
         host.querySelector('[data-exercises-tab="programa"]')?.getAttribute("aria-selected"),
       ).toBe("true");
@@ -482,12 +463,7 @@ describe("Biblioteca de Ejercicio", () => {
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
       // Desde Ejercicios, «Ir a hoy» salta a Vista general sin pasar por el sidebar.
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       const goToday = host.querySelector("[data-go-today]")!;
       expect(goToday).not.toBeNull();
       await act(async () => {
@@ -564,12 +540,7 @@ it("el picker marca lo que ya usas por su origen, no por el nombre", async () =>
   });
   const { host, cleanup } = mount(<ExerciseModule />);
   try {
-    await act(async () => {
-      [...host.querySelectorAll("aside nav button")]
-        .find((b) => b.textContent?.includes("Ejercicios"))!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
+    await clickSideTab(host, "Ejercicios");
     await openDrawer(host);
     const picker = host.querySelector("[data-library-picker]")!;
     const search = picker.querySelector('input[aria-label="Buscar en la biblioteca"]') as HTMLInputElement;
@@ -589,12 +560,7 @@ it("el picker marca lo que ya usas por su origen, no por el nombre", async () =>
 it("el formulario ofrece los dos botones, con nombres distintos", async () => {
   const { host, cleanup } = mount(<ExerciseModule />);
   try {
-    await act(async () => {
-      [...host.querySelectorAll("aside nav button")]
-        .find((b) => b.textContent?.includes("Ejercicios"))!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
+    await clickSideTab(host, "Ejercicios");
     await openDrawer(host);
     const toProgram = [...host.querySelectorAll("button")].find((b) =>
       b.textContent?.includes("Guardar ejercicio"),
@@ -618,12 +584,7 @@ it("guardar en la biblioteca no escribe en el programa", async () => {
   });
   const { host, cleanup } = mount(<ExerciseModule />);
   try {
-    await act(async () => {
-      [...host.querySelectorAll("aside nav button")]
-        .find((b) => b.textContent?.includes("Ejercicios"))!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
+    await clickSideTab(host, "Ejercicios");
     // Un nombre primero: la biblioteca exige un nombre, el programa también.
     await openDrawer(host);
     const name = host.querySelector('input[aria-label="Nombre"]') as HTMLInputElement;
@@ -659,12 +620,7 @@ it("el botón de la biblioteca no requiere día", async () => {
   });
   const { host, cleanup } = mount(<ExerciseModule />);
   try {
-    await act(async () => {
-      [...host.querySelectorAll("aside nav button")]
-        .find((b) => b.textContent?.includes("Ejercicios"))!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
+    await clickSideTab(host, "Ejercicios");
     await openDrawer(host);
     const name = host.querySelector('input[aria-label="Nombre"]') as HTMLInputElement;
     await act(async () => {
@@ -697,12 +653,7 @@ it("un fallo al guardar en la biblioteca no dice que se añadió al programa", a
   });
   const { host, cleanup } = mount(<ExerciseModule />);
   try {
-    await act(async () => {
-      [...host.querySelectorAll("aside nav button")]
-        .find((b) => b.textContent?.includes("Ejercicios"))!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
+    await clickSideTab(host, "Ejercicios");
     await openDrawer(host);
     await act(async () => {
       host.querySelector("[data-library-save]")!
@@ -1234,11 +1185,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
       expect(labels.some((l) => l.includes("Gestionar ejercicios"))).toBe(false);
       expect(labels.filter((l) => l.includes("Ejercicios")).length).toBe(1);
 
-      await act(async () => {
-        side().find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
 
       const tabs = [...host.querySelectorAll("[data-exercises-tab]")].map((t) =>
         t.textContent?.trim(),
@@ -1252,17 +1199,13 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
   it("añadir desde la Biblioteca deja el formulario a mano en el detalle", async () => {
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
-      await act(async () => {
-        [...host.querySelectorAll("aside nav button")]
-          .find((b) => b.textContent?.includes("Ejercicios"))!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await Promise.resolve();
-      });
+      await clickSideTab(host, "Ejercicios");
       await act(async () => {
         host.querySelector('[data-exercises-tab="biblioteca"]')!
           .dispatchEvent(new MouseEvent("click", { bubbles: true }));
         await Promise.resolve();
       });
+      await waitForLazy(host);
 
       const add = host.querySelector("[data-library-add]")!;
       expect(add).not.toBeNull();

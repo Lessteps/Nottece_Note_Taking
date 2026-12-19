@@ -8,7 +8,7 @@ import { areaRouteTopics, basesClassifier, basesRouteTopics, orderedAreas } from
 import type { MentorBuildSummary, MentorPlan, MentorPlanRow } from "../../lib/types";
 import { useEffect } from "react";
 import { useNavState, usePersistedNav } from "../../store/navState";
-import { sectionAlias } from "./PlanSections";
+import { sectionAlias } from "./planSectionIds";
 import { agendaAreaKey, agendaViewKey, MODE_KEY, pageTabKey, PLAN_TABS, planSectionKey, planTabKey, type PlanTab } from "./planShared";
 
 /** Modo GLOBAL del Mentor: cambia los ítems de la barra y lo que enseña el panel del plan elegido. */

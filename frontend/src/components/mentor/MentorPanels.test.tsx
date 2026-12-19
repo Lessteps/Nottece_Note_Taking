@@ -122,7 +122,19 @@ const overview: MentorOverview = {
 let host: HTMLDivElement;
 let root: Root;
 
-const flush = () => act(async () => { await Promise.resolve(); });
+const realSetTimeout = globalThis.setTimeout;
+const flush = async () => {
+  for (let i = 0; i < 300; i += 1) {
+    if (!host.textContent?.includes("Cargando…")) break;
+    await act(async () => {
+      await new Promise((r) => realSetTimeout(r, 10));
+    });
+  }
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
 const mount = async () => { await act(async () => { root.render(<MentorModule />); }); await flush(); };
 const button = (label: string | RegExp, within: ParentNode = host) =>
   [...within.querySelectorAll("button")].find((b) => (typeof label === "string" ? b.textContent?.includes(label) : label.test(b.textContent ?? "")))!;

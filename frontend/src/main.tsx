@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 // Fonts ship inside the app: nothing is fetched from the internet.
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
-import "katex/dist/katex.min.css";
 import "./styles.css";
 import { App } from "./App";
 import { flushAll } from "./store/app";

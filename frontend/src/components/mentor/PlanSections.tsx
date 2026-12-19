@@ -62,7 +62,8 @@ export interface PlanSection {
   notices?: () => ReactNode;
 }
 
-export const DEFAULT_SECTION = "resumen";
+import { DEFAULT_SECTION, sectionAlias } from "./planSectionIds";
+export { DEFAULT_SECTION, sectionAlias };
 const anchor = "scroll-mt-40 outline-none";
 
 // ── Aviso «Falta generar» (va dentro del Resumen) ──────────────────────
@@ -378,10 +379,6 @@ export function planSectionsOf(ctx: PlanSectionCtx): PlanSection[] {
   ];
   return all.filter((s) => s.visible);
 }
-
-/** Las sub-vistas que se fundieron en otras siguen abriéndose con su id antiguo (enlaces profundos y lo recordado por plan). */
-const SECTION_ALIAS: Record<string, string> = { datos: "resumen", alcance: "resumen", catalogo: "temas", areas: "temas", fases: "resumen", ejecutar: "preparar", cobertura: "preparar", antigravity: "preparar" };
-export const sectionAlias = (id: string): string => SECTION_ALIAS[id] ?? id;
 
 /** La sub-vista a enseñar: la guardada si existe y es visible; si no, el Resumen. */
 export function activeSectionOf(sections: ReadonlyArray<PlanSection>, stored: string): PlanSection {

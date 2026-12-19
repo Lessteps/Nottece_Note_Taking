@@ -1,7 +1,22 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import electron from "vite-plugin-electron/simple";
+
+// Chromium/Electron supports woff2 natively; strip legacy woff/ttf fallbacks from KaTeX CSS (~800 kB saved).
+function stripLegacyKatexFonts(): Plugin {
+  return {
+    name: "strip-legacy-katex-fonts",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/katex(\.min)?\.css($|\?)/.test(id)) return null;
+      const next = code
+        .replace(/,url\(fonts\/[^)]+\.woff\)\s*format\("woff"\)/g, "")
+        .replace(/,url\(fonts\/[^)]+\.ttf\)\s*format\("truetype"\)/g, "");
+      return next === code ? null : { code: next, map: null };
+    },
+  };
+}
 
 // The built files are loaded from disk by pywebview or electron, so every
 // asset path must be relative.
@@ -14,16 +29,21 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    stripLegacyKatexFonts(),
     electron({
-      main: { entry: "electron/main.ts" },
-      preload: { input: "electron/preload.ts" },
+      main: {
+        entry: "electron/main.ts",
+        vite: { build: { minify: true } },
+      },
+      preload: {
+        input: "electron/preload.ts",
+        vite: { build: { minify: true } },
+      },
     }),
   ],
   build: {
     outDir: "dist",
-    // A running Electron window may still load chunks from its current build.
-    // Keep those hashed files so rebuilding cannot break its lazy-loaded views.
-    emptyOutDir: false,
+    emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 1500,
     rollupOptions: {

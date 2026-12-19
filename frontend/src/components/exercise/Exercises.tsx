@@ -7,11 +7,13 @@
 // Aquí se edita el programa (el molde). Entrenar de verdad es otra pantalla,
 // Diaria, y el botón «Ir a hoy» va de una a la otra.
 
+import { lazy, Suspense } from "react";
 import { usePersistedNav } from "../../store/navState";
 import { cn } from "../ui";
 import { Header } from "../habits/parts";
-import { Library } from "./Library";
 import { Routine } from "./Routine";
+
+const Library = lazy(() => import("./Library").then((m) => ({ default: m.Library })));
 
 const TABS = [
   { id: "programa", label: "Tu programa" },
@@ -51,7 +53,9 @@ export function Exercises({ onGoToday }: { onGoToday: () => void }) {
         </div>
       </Header>
       {tab === "biblioteca" ? (
-        <Library embedded />
+        <Suspense fallback={<div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando…</div>}>
+          <Library embedded />
+        </Suspense>
       ) : (
         <Routine onGoToday={onGoToday} onGoBiblioteca={() => setTab("biblioteca")} />
       )}
