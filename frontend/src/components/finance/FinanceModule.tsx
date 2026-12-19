@@ -1,4 +1,4 @@
-import { CalendarRange, Repeat, Sun, Tag, Target, Wallet } from "lucide-react";
+import { CalendarRange, Receipt, Repeat, Sun, Tag, Target, Wallet } from "lucide-react";
 import { useEffect } from "react";
 import { formatMoney } from "../../lib/money";
 import { useFinance, type FinView } from "../../store/finance";
@@ -12,6 +12,7 @@ import { ExportDialog } from "./ExportDialog";
 import { FinGoalDialog, FinGoals } from "./Goals";
 import { MovementDialog } from "./MovementDialog";
 import { ReceiptScannerModal } from "./ReceiptScannerModal";
+import { Receipts } from "./Receipts";
 import { RecurringDialog, Recurrents } from "./Recurrents";
 import { Sheet } from "./Sheets";
 
@@ -40,6 +41,7 @@ export function FinanceModule() {
           { id: "diario", label: "Diario", icon: <Sun />, badge: sidebar?.pending || "" },
           { id: "periodo", label: "Periodo", icon: <CalendarRange /> },
           { id: "cuentas", label: "Cuentas", icon: <Wallet /> },
+          { id: "facturas", label: "Facturas", icon: <Receipt /> },
           { id: "recurrentes", label: "Recurrentes", icon: <Repeat /> },
           { id: "metas", label: "Metas financieras", icon: <Target /> },
           { id: "categorias", label: "Categorías", icon: <Tag /> },
@@ -80,6 +82,7 @@ export function FinanceModule() {
           : view === "diario" ? <Diario />
             : view === "periodo" ? <Sheet />
               : view === "cuentas" ? <Accounts />
+              : view === "facturas" ? <Receipts />
               : view === "recurrentes" ? <Recurrents />
               : view === "metas" ? <FinGoals /> : <Categories />}
       </main>

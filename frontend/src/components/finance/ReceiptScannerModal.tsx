@@ -7,6 +7,7 @@ import {
   Camera,
   CheckCircle2,
   ClipboardPaste,
+  FileText,
   Loader2,
   RefreshCw,
   Smartphone,
@@ -87,6 +88,7 @@ function buildSplitsFromItems(
 }
 
 function extFromDataUrl(dataUrl: string): string {
+  if (dataUrl.startsWith("data:application/pdf")) return ".pdf";
   if (dataUrl.startsWith("data:image/png")) return ".png";
   if (dataUrl.startsWith("data:image/webp")) return ".webp";
   return ".jpg";
@@ -183,13 +185,14 @@ export function ReceiptScannerModal() {
       const defaultAcc = activeAccounts.some((a) => a.id === lastAccountId) ? lastAccountId : "";
       setAccountId(defaultAcc);
 
-      const resized = await downscaleDataUrl(rawDataUrl);
-      setImagePreview(resized);
-      setFilename(ensureExt(name, resized));
+      const isPdf = rawDataUrl.startsWith("data:application/pdf");
+      const prepared = isPdf ? rawDataUrl : await downscaleDataUrl(rawDataUrl);
+      setImagePreview(prepared);
+      setFilename(ensureExt(name, prepared));
       setScanning(true);
 
       try {
-        const res = await api.finReceiptScan(resized);
+        const res = await api.finReceiptScan(prepared);
         setType(res.type);
         setAmount(res.total_cents > 0 ? res.total_cents : null);
         setDay(res.date || todayIso());
@@ -348,11 +351,18 @@ export function ReceiptScannerModal() {
 
   if (!open) return null;
 
-  const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+  const ALLOWED_FILE_TYPES = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "application/pdf",
+  ]);
   const handleFile = (file: File | undefined | null) => {
     if (!file) return;
-    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-      toast("error", "Selecciona una imagen válida (JPG, PNG o WebP).");
+    const isPdfByExt = /\.pdf$/i.test(file.name || "");
+    if (!ALLOWED_FILE_TYPES.has(file.type.toLowerCase()) && !isPdfByExt) {
+      toast("error", "Selecciona una imagen o PDF válido (JPG, PNG, WebP o PDF).");
       return;
     }
     const reader = new FileReader();
@@ -512,12 +522,12 @@ export function ReceiptScannerModal() {
                   Sube una imagen, arrástrala aquí o pulsa Ctrl+V
                 </div>
                 <div className="max-w-sm text-[11.5px] text-faint">
-                  Soporta JPG, PNG y WebP. Se lee con IA si tienes visión configurada; si no, podrás completar los datos y adjuntar la factura igual.
+                  Soporta JPG, PNG, WebP y PDF. Se lee con IA si tienes un proveedor configurado; si no, podrás completar los datos y adjuntar la factura igual.
                 </div>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/*,application/pdf,.pdf"
                   className="hidden"
                   data-testid="receipt-file-input"
                   onChange={(e) => handleFile(e.target.files?.[0])}
@@ -597,8 +607,18 @@ export function ReceiptScannerModal() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">
             <div className="space-y-2">
-              <div className="relative overflow-hidden rounded-xl border border-line bg-black/50 flex items-center justify-center max-h-72">
-                <img src={imagePreview} alt="Factura capturada" className="max-h-72 w-auto object-contain" />
+              <div className="relative overflow-hidden rounded-xl border border-line bg-black/50 flex items-center justify-center max-h-72 min-h-[180px]">
+                {imagePreview.startsWith("data:application/pdf") ? (
+                  <div className="flex flex-col items-center gap-2 p-6 text-center text-dim" data-testid="receipt-pdf-preview">
+                    <FileText size={40} className="text-accent" />
+                    <span className="max-w-[180px] truncate text-[12px] font-medium text-text">{filename}</span>
+                    <span className="rounded bg-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-faint">
+                      Documento PDF
+                    </span>
+                  </div>
+                ) : (
+                  <img src={imagePreview} alt="Factura capturada" className="max-h-72 w-auto object-contain" />
+                )}
                 {scanning && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 text-white">
                     <Loader2 size={22} className="animate-spin" />

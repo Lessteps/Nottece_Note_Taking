@@ -266,4 +266,56 @@ describe("ReceiptScannerModal", () => {
 
     expect(finReceiptCaptureStop).toHaveBeenCalledWith("late-sess");
   });
+
+  it("uploads a PDF receipt without canvas downscale and saves with .pdf attachment", async () => {
+    finReceiptScan.mockResolvedValueOnce({
+      merchant: "Empresa Electrica",
+      date: "2026-12-19",
+      time: "",
+      total_cents: 6850,
+      currency: "USD",
+      type: "gasto",
+      suggested_category_id: "comida",
+      suggested_account_id: "",
+      tags: ["luz"],
+      items: [],
+      confidence: "high",
+      notes: "",
+    });
+    await mountModal();
+
+    const pdfFile = new File([Buffer.from("%PDF-1.4\n%%EOF\n")], "factura-luz.pdf", {
+      type: "application/pdf",
+    });
+    const input = host!.querySelector('[data-testid="receipt-file-input"]') as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [pdfFile], configurable: true });
+
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(finReceiptScan).toHaveBeenCalledTimes(1);
+    expect(String(finReceiptScan.mock.calls[0]?.[0] ?? "")).toContain("data:application/pdf;base64,");
+    expect(host!.querySelector('[data-testid="receipt-pdf-preview"]')).toBeTruthy();
+
+    const saveBtn = [...host!.querySelectorAll("button")].find((b) =>
+      (b.textContent ?? "").includes("Guardar movimiento"),
+    )!;
+    await act(async () => {
+      saveBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(attachAdd).toHaveBeenCalledWith(
+      "finanzas",
+      "mv20261219-abcdef",
+      "factura-luz.pdf",
+      expect.any(String),
+    );
+    expect(finAdd).toHaveBeenCalledTimes(1);
+  });
 });
