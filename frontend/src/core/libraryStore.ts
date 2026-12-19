@@ -66,7 +66,7 @@ export class LibraryStore {
     if (this._entries === null) {
       this._entries = this._load();
     }
-    return this._entries;
+    return this._entries.map((e) => ({ ...e }));
   }
 
   save(entries: LibraryUserEntry[]): void {

@@ -269,4 +269,54 @@ describe("verificar (reconciliar con la vault)", () => {
     expect(r.state.status).toBe("cancelled");
     expect(r.state.tasks.find((t) => t.id === "b")?.status).toBe("running");
   });
+
+  it("does not spawn duplicate concurrent attempts during retry backoff and skips retries on non-transient AIError", async () => {
+    const { AIError } = await import("../aiClient.js");
+    const st = new ExecutionStore(dir);
+
+    let activeA = 0;
+    let maxActiveA = 0;
+    let callsA = 0;
+    let callsB = 0;
+    const state = mk([
+      task("a", { folder: "F/a" }),
+      task("b", { folder: "F/b" }),
+      task("c", { folder: "F/c" }),
+    ]);
+
+    const runner = new ExecutionRunner(
+      state,
+      st,
+      {
+        run: async (t) => {
+          if (t.id === "a") {
+            callsA += 1;
+            activeA += 1;
+            maxActiveA = Math.max(maxActiveA, activeA);
+            try {
+              if (callsA === 1) throw new AIError("rate limit", { status: 429, transient: true });
+              return { created: ["a.md"] };
+            } finally {
+              activeA -= 1;
+            }
+          }
+          if (t.id === "b") {
+            callsB += 1;
+            throw new AIError("bad api key", { status: 401, transient: false });
+          }
+          await new Promise((r) => setTimeout(r, 15));
+          return { created: ["c.md"] };
+        },
+        validate: async () => ({ problems: [], warnings: [] }),
+      },
+      { concurrency: 2, maxAttempts: 3, retryDelayMs: 40, now: () => NOW },
+    );
+
+    await runner.start();
+    expect(maxActiveA).toBe(1);
+    expect(callsA).toBe(2);
+    expect(callsB).toBe(1); // non-transient 401 fails immediately without retrying
+    expect(runner.state.tasks.find((t) => t.id === "a")?.status).toBe("done");
+    expect(runner.state.tasks.find((t) => t.id === "b")?.status).toBe("failed");
+  });
 });

@@ -80,7 +80,23 @@ export class BrowserManager {
   private isLoading = false;
   private currentFavicon = "";
   private meterTimer: NodeJS.Timeout | null = null;
+  private usageRoot: string | null = null;
+  private usageMeter: UsageMeter | null = null;
   private lastBounds: BrowserBounds | null = null;
+
+  private getUsageMeter(root: string): UsageMeter {
+    if (this.usageMeter && this.usageRoot === root) return this.usageMeter;
+    if (this.usageMeter) {
+      try {
+        this.usageMeter.flush();
+      } catch {
+        /* best effort */
+      }
+    }
+    this.usageRoot = root;
+    this.usageMeter = new UsageMeter(new WebStore(root));
+    return this.usageMeter;
+  }
 
   setWindow(win: BrowserWindow) {
     this.win = win;
@@ -309,9 +325,7 @@ export class BrowserManager {
         if (url.startsWith("http://") || url.startsWith("https://")) {
           const state = getAppState();
           if (state) {
-            const store = new WebStore(state.root);
-            const meter = new UsageMeter(store);
-            meter.tick(hostOf(url), 1);
+            this.getUsageMeter(state.root).tick(hostOf(url), 1);
           }
         }
       }, 1000);
@@ -436,6 +450,11 @@ export class BrowserManager {
       }
     }
     this.attached = false;
+    try {
+      this.usageMeter?.flush();
+    } catch {
+      /* best effort */
+    }
   }
 
   setBounds(bounds: BrowserBounds): void {
@@ -494,6 +513,13 @@ export class BrowserManager {
       this.meterTimer = null;
     }
     this.detach();
+    try {
+      this.usageMeter?.flush();
+    } catch {
+      /* best effort */
+    }
+    this.usageMeter = null;
+    this.usageRoot = null;
     this.guestWc = null;
     if (this.view) {
       try {

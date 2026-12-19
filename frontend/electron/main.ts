@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
 import { startReviewNotifier } from "./reviewNotifier";
 import { getAppState, initRegistry, warmStudyIndex } from "../src/api/registry";
+import { shutdownAllMediaServers } from "../src/api/media";
 
 import fs from "node:fs";
 import { AppConfig } from "../src/api/appConfig";
@@ -180,6 +181,10 @@ function createWindow() {
         }
         // Small tick so Chromium flushes LevelDB localStorage cleanly before relaunch
         await new Promise((r) => setTimeout(r, 60));
+        killAllChecks();
+        shutdownAllMediaServers();
+        browserManager.destroy();
+        fileWatcher?.stop();
         app.releaseSingleInstanceLock();
         app.relaunch();
         app.exit(0);
@@ -246,6 +251,7 @@ app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("before-quit", () => {
   killAllChecks();
+  shutdownAllMediaServers();
   browserManager.destroy();
   fileWatcher?.stop();
 });

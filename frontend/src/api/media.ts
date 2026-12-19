@@ -33,18 +33,37 @@ function guessType(name: string): string {
   return MIME[path.extname(name).toLowerCase()] || "application/octet-stream";
 }
 
+const activeServers = new Set<MediaServer>();
+
+export function shutdownAllMediaServers(): void {
+  for (const srv of [...activeServers]) {
+    srv.shutdown();
+  }
+}
+
 export class MediaServer {
   private server: http.Server | null = null;
+  private starting: Promise<http.Server> | null = null;
   private files = new Map<string, string>();
   private port = 0;
 
   private async ensure(): Promise<http.Server> {
     if (this.server !== null) return this.server;
-    const srv = http.createServer((req, res) => this.serve(req, res));
-    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
-    this.port = (srv.address() as AddressInfo).port;
-    this.server = srv;
-    return srv;
+    if (this.starting !== null) return this.starting;
+    this.starting = (async () => {
+      const srv = http.createServer((req, res) => this.serve(req, res));
+      srv.on("error", () => {});
+      await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+      this.port = (srv.address() as AddressInfo).port;
+      this.server = srv;
+      activeServers.add(this);
+      return srv;
+    })();
+    try {
+      return await this.starting;
+    } finally {
+      this.starting = null;
+    }
   }
 
   private target(url: string): string | null {
@@ -55,17 +74,45 @@ export class MediaServer {
 
   private serve(req: http.IncomingMessage, res: http.ServerResponse): void {
     const p = this.target(req.url || "");
-    let size: number;
-    if (p === null || !fs.existsSync(p) || !fs.statSync(p).isFile()) {
+    if (p === null) {
       res.writeHead(404);
       res.end();
       return;
     }
-    size = fs.statSync(p).size;
+    let size: number;
+    try {
+      const stat = fs.statSync(p);
+      if (!stat.isFile()) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      size = stat.size;
+    } catch {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const rng = req.headers.range || "";
+    if (size === 0) {
+      if (rng.startsWith("bytes=")) {
+        res.writeHead(416, { "Content-Range": "bytes */0" });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": guessType(p),
+        "Accept-Ranges": "bytes",
+        "Content-Length": "0",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end();
+      return;
+    }
     let start = 0;
     let end = size - 1;
     let status = 200;
-    const rng = req.headers.range || "";
     if (rng.startsWith("bytes=")) {
       const spec = rng.slice(6).split(",")[0] || "";
       const dash = spec.indexOf("-");
@@ -101,6 +148,7 @@ export class MediaServer {
       return;
     }
     const stream = fs.createReadStream(p, { start, end, highWaterMark: CHUNK });
+    res.on("close", () => stream.destroy());
     stream.on("error", () => res.end());
     stream.pipe(res);
   }
@@ -127,6 +175,7 @@ export class MediaServer {
   }
 
   shutdown(): void {
+    activeServers.delete(this);
     if (this.server !== null) {
       this.server.close();
       this.server = null;

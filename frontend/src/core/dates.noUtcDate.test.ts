@@ -33,4 +33,13 @@ describe("local dates", () => {
   it("todayIso uses the local calendar day", () => {
     expect(todayIso(new Date(2026, 11, 1, 23, 30))).toBe("2026-12-01");
   });
+
+  it("parseIsoDate and parseIsoDatetime reject invalid calendar rollovers like 2026-02-31", async () => {
+    const { parseIsoDate, parseIsoDatetime } = await import("./dates.js");
+    expect(parseIsoDate("2026-02-31")).toBeNull();
+    expect(parseIsoDate("2026-04-31")).toBeNull();
+    expect(parseIsoDatetime("2026-02-31T10:00")).toBeNull();
+    expect(parseIsoDatetime("2026-02-28T25:00")).toBeNull();
+    expect(parseIsoDate("2026-02-28")).not.toBeNull();
+  });
 });

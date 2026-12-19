@@ -20,7 +20,7 @@ export function insideVault(vaultRoot: string, targetPath: string): boolean {
   const r = path.resolve(vaultRoot);
   const t = path.resolve(targetPath);
   const rel = path.relative(r, t);
-  return !rel.startsWith("..") && !path.isAbsolute(rel);
+  return rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
 }
 
 /** Recursively list all files in dir. Returns paths relative to dir (in POSIX format). */

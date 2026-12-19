@@ -84,4 +84,24 @@ describe("mediaApi and MediaServer", () => {
 
     server.shutdown();
   });
+
+  it("shares a single listening port across concurrent urlFor() calls, serves 0-byte files, and 404s after deletion", async () => {
+    const emptyFile = path.join(tmpDir, "empty.mp3");
+    fs.writeFileSync(emptyFile, Buffer.alloc(0));
+    const server = new MediaServer();
+    try {
+      const [u1, u2] = await Promise.all([server.urlFor(testFile), server.urlFor(emptyFile)]);
+      expect(new URL(u1).port).toBe(new URL(u2).port);
+
+      const emptyResp = await fetch(u2);
+      expect(emptyResp.status).toBe(200);
+      expect(await emptyResp.text()).toBe("");
+
+      fs.rmSync(testFile);
+      const goneResp = await fetch(u1);
+      expect(goneResp.status).toBe(404);
+    } finally {
+      server.shutdown();
+    }
+  });
 });

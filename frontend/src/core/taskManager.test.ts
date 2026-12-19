@@ -146,4 +146,11 @@ describe("TaskManager", () => {
 
     expect(got.equals(want)).toBe(true);
   });
+
+  it("parseDate and parseDt reject invalid calendar dates instead of rolling over", async () => {
+    const { parseDate, parseDt } = await import("./taskManager.js");
+    expect(parseDate("2026-02-31")).toBeNull();
+    expect(parseDt("2026-02-31T12:00")).toBeNull();
+    expect(parseDt("2026-03-15T29:00")).toBeNull();
+  });
 });

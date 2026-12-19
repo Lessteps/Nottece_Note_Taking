@@ -205,7 +205,7 @@ export class AppState {
 
 function isInside(root: string, child: string): boolean {
   const rel = path.relative(root, child);
-  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+  return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
 }
 
 /**

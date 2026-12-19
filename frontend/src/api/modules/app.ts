@@ -67,10 +67,19 @@ export function appApi(app: AppState) {
     relaunch_app(): Record<string, unknown> {
       try {
         // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const electron = require("electron") as { app?: { relaunch(): void; exit(code?: number): void } };
+        const electron = require("electron") as {
+          app?: {
+            releaseSingleInstanceLock?: () => void;
+            relaunch(): void;
+            quit?: () => void;
+            exit(code?: number): void;
+          };
+        };
         if (electron?.app) {
+          electron.app.releaseSingleInstanceLock?.();
           electron.app.relaunch();
-          electron.app.exit(0);
+          if (electron.app.quit) electron.app.quit();
+          else electron.app.exit(0);
         }
       } catch {
         /* best effort */

@@ -316,4 +316,46 @@ describe("sendChat: cancelar y vencer el tiempo de verdad", () => {
       f.restore();
     }
   });
+
+  it("postJson/listModels/streamChat handle invalid JSON, HTTP errors, trailing SSE lines, and stream idle timeouts", async () => {
+    const { AIError, listModels, streamChat } = await import("./aiClient.js");
+    const original = globalThis.fetch;
+    try {
+      // 1) postJson invalid JSON -> AIError
+      globalThis.fetch = (async () => new Response("<html>bad</html>", { status: 200 })) as typeof fetch;
+      await expect(sendChat(new AIConfig({ provider: "deepseek", api_key: "k", model: "m" }), [{ role: "user", content: "x" }])).rejects.toBeInstanceOf(AIError);
+
+      // 2) listModels HTTP 401 -> AIError
+      globalThis.fetch = (async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 })) as typeof fetch;
+      await expect(listModels(new AIConfig({ provider: "deepseek", api_key: "k", model: "m" }))).rejects.toBeInstanceOf(AIError);
+
+      // 3) streamChat flushes trailing SSE line without trailing newline
+      const enc = new TextEncoder();
+      globalThis.fetch = (async () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"Hola"}}]}\n'));
+              c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"!"}}]}'));
+              c.close();
+            },
+          }),
+          { status: 200 },
+        )) as typeof fetch;
+      const reply = await streamChat(new AIConfig({ provider: "deepseek", api_key: "k", model: "m" }), [{ role: "user", content: "hi" }]);
+      expect(reply).toBe("Hola!");
+
+      // 4) streamChat idle timeout -> AIError
+      const f = hangingFetch();
+      try {
+        await expect(
+          streamChat(new AIConfig({ provider: "deepseek", api_key: "k", model: "m" }), [{ role: "user", content: "hi" }], { timeoutMs: 25 }),
+        ).rejects.toThrow(/tardó demasiado/);
+      } finally {
+        f.restore();
+      }
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
 });

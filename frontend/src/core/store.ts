@@ -47,7 +47,16 @@ export function slug(text: string): string {
 // ── Value encoding ────────────────────────────────────────────────────────
 
 export function quote(text: unknown): string {
-  return '"' + String(text).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+  return (
+    '"' +
+    String(text)
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"')
+      .replace(/\r/g, "\\r")
+      .replace(/\n/g, "\\n")
+      .replace(/\t/g, "\\t") +
+    '"'
+  );
 }
 
 export function unquote(raw: string): string {
@@ -61,6 +70,7 @@ export function unquote(raw: string): string {
       if (ch === "\\" && i + 1 < inner.length) {
         const nxt = inner[i + 1]!;
         if (nxt === "n") out.push("\n");
+        else if (nxt === "r") out.push("\r");
         else if (nxt === "t") out.push("\t");
         else out.push(nxt);
         i += 2;

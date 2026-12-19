@@ -53,17 +53,18 @@ const CACHE = new Map<string, Entry<unknown>>();
  * `now` solo existe para las pruebas.
  */
 export function cachedTopicSnaps<T>(root: string, scan: object, compute: () => T, now: () => number = Date.now): T {
-  const stamp = topicSnapStamp(root);
-  const hit = CACHE.get(root) as Entry<T> | undefined;
+  const normRoot = path.resolve(root);
+  const stamp = topicSnapStamp(normRoot);
+  const hit = CACHE.get(normRoot) as Entry<T> | undefined;
   const t = now();
   if (hit && hit.scan === scan && hit.stamp === stamp && t - hit.at < TOPIC_SNAP_TTL_MS) return hit.value;
   const value = compute();
-  CACHE.set(root, { scan, stamp, at: t, value });
+  CACHE.set(normRoot, { scan, stamp, at: t, value });
   return value;
 }
 
 /** Olvida la foto de una vault (o de todas): para las rutas de escritura que conviene invalidar al instante. */
 export function clearTopicSnapCache(root?: string): void {
-  if (root) CACHE.delete(root);
+  if (root) CACHE.delete(path.resolve(root));
   else CACHE.clear();
 }

@@ -403,6 +403,7 @@ export function assistantApi(app: AppState) {
           label: cfg.info.label,
         };
       }
+      streams.get(id)?.abort();
       const controller = new AbortController();
       streams.set(id, controller);
       emit({ id, type: "start" });
@@ -420,7 +421,7 @@ export function assistantApi(app: AppState) {
         emit({ id, type: "error", message });
         throw new ApiError(message);
       } finally {
-        streams.delete(id);
+        if (streams.get(id) === controller) streams.delete(id);
       }
     },
 

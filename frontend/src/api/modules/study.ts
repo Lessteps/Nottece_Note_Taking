@@ -148,9 +148,13 @@ function getStudyArea(app: AppState, rel: string): StudyArea | null {
   if (!isDir && ext === ".md") {
     try {
       const fd = fs.openSync(absPath, "r");
+      let bytesRead = 0;
       const buf = Buffer.alloc(4096);
-      const bytesRead = fs.readSync(fd, buf, 0, 4096, 0);
-      fs.closeSync(fd);
+      try {
+        bytesRead = fs.readSync(fd, buf, 0, 4096, 0);
+      } finally {
+        fs.closeSync(fd);
+      }
       const text = buf.toString("utf-8", 0, bytesRead);
       const [parsed] = parseFrontmatter(text);
       if (parsed && typeof parsed === "object") {
@@ -184,7 +188,7 @@ const _dashboardRefreshing = new Set<string>();
 const _warmedRoots = new Set<string>();
 /** Vaults whose background scan has already been kicked off. */
 const _scanKicked = new Set<string>();
-let _warmingPromise: Promise<{ notes: number; ms: number }> | null = null;
+const _warmingPromises = new Map<string, Promise<{ notes: number; ms: number }>>();
 
 /**
  * True while the vault index is still cold (nothing scanned yet and the background warm-up
@@ -220,20 +224,26 @@ export function clearStudySnapshotCache(): void {
 export async function warmStudyIndex(targetApp?: AppState): Promise<{ notes: number; ms: number }> {
   const app = targetApp ?? getWarmApp();
   if (!app) return { notes: 0, ms: 0 };
-  if (_warmingPromise) return _warmingPromise;
+  const root = app.root;
+  const vault = app.vault;
+  const existing = _warmingPromises.get(root);
+  if (existing) return existing;
   const started = Date.now();
-  _warmingPromise = (async () => {
+  const promise = (async () => {
     try {
-      const paths = await app.vault.notePathsAsync();
-      const scan = await scanVaultAsync(app.root, paths);
-      setVaultScanCache(app.root, scan);
-      _warmedRoots.add(app.root);
+      const paths = await vault.notePathsAsync();
+      const scan = await scanVaultAsync(root, paths);
+      if (app.root === root) {
+        setVaultScanCache(root, scan);
+        _warmedRoots.add(root);
+      }
       return { notes: scan.notes.length, ms: Date.now() - started };
     } finally {
-      _warmingPromise = null;
+      _warmingPromises.delete(root);
     }
   })();
-  return _warmingPromise;
+  _warmingPromises.set(root, promise);
+  return promise;
 }
 
 /** Set by the registry (the study module is built against an AppState). */
