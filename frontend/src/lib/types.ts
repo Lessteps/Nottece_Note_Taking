@@ -577,7 +577,53 @@ export interface GoalsMeta {
 
 // ── Finanzas ───────────────────────────────────────────────────────────────
 
-export type MovementType = "gasto" | "ingreso" | "ahorro" | "retiro";
+export type MovementType = "gasto" | "ingreso" | "ahorro" | "retiro" | "transferencia";
+
+export type FinAccountType =
+  | "efectivo"
+  | "banco"
+  | "tarjeta_credito"
+  | "ahorro"
+  | "inversion"
+  | "billetera";
+
+export interface FinAccount {
+  id: string;
+  name: string;
+  type: FinAccountType;
+  icon: string;
+  colour: string;
+  currency: string;
+  initial_balance_cents: number;
+  credit_limit_cents: number;
+  cutoff_day: number;
+  due_day: number;
+  include_in_net_worth: boolean;
+  order: number;
+  archived: boolean;
+  notes: string;
+  created: string;
+}
+
+export interface FinAccountWithBalance extends FinAccount {
+  balance_cents: number;
+  debt_cents: number;
+  available_credit_cents: number;
+  utilization: number;
+}
+
+export interface FinAccountsSummary {
+  assets_cents: number;
+  liabilities_cents: number;
+  net_worth_cents: number;
+  account_count: number;
+}
+
+export interface MovementSplit {
+  category: string;
+  amount_cents: number;
+  note?: string;
+}
 
 export interface Movement {
   id: string;
@@ -586,6 +632,10 @@ export interface Movement {
   currency: string;
   category?: string;
   goal?: string;
+  account_id?: string;
+  to_account_id?: string;
+  tags?: string[];
+  splits?: MovementSplit[];
   what?: string;
   reason?: string;
   time?: string;
@@ -654,6 +704,9 @@ export interface FinMeta {
   currency: string;
   categories: FinCategory[];
   goals: FinGoal[];
+  accounts: FinAccount[];
+  account_types: FinAccountType[];
+  tags: string[];
 }
 
 export interface FinSidebar {
@@ -662,6 +715,7 @@ export interface FinSidebar {
   general: number;
   goals: Array<{ id: string; icon: string; name: string; saved: number }>;
   total_saved: number;
+  accounts_summary?: FinAccountsSummary;
 }
 
 export interface FinCheck {
@@ -680,6 +734,10 @@ export interface FinImportItem {
   what?: string;
   category?: string;
   goal?: string;
+  account_id?: string;
+  to_account_id?: string;
+  tags?: string[];
+  splits?: MovementSplit[];
   reason?: string;
   time?: string;
   currency?: string;
@@ -689,6 +747,7 @@ export interface FinExportData {
   movements: Movement[];
   categories: FinCategory[];
   goals: FinGoal[];
+  accounts?: FinAccount[];
   currency: string;
   total_count: number;
 }

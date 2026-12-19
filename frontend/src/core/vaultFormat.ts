@@ -46,6 +46,7 @@ export const LAYOUT = {
   finance_dir: `${DATA_DIR}/finanzas`,
   finance_category: `${DATA_DIR}/finanzas/categorias/{id}.json`,
   finance_goal: `${DATA_DIR}/finanzas/metas/{id}.json`,
+  finance_account: `${DATA_DIR}/finanzas/cuentas/{id}.json`,
   finance_day: `${DATA_DIR}/finanzas/{year}/{month:02d}/{date}.json`,
   finance_attachments: `${DATA_DIR}/finanzas/adjuntos/{year}/{month:02d}`,
   finance_recurring: `${DATA_DIR}/finanzas/recurrentes.json`,
@@ -206,8 +207,22 @@ export const ISSUE_FIELDS: readonly FieldDef[] = [
   ["updated", "datetime"],
 ] as const;
 
-export const MOVEMENT_TYPES = ["gasto", "ingreso", "ahorro", "retiro"] as const;
+export const MOVEMENT_TYPES = ["gasto", "ingreso", "ahorro", "retiro", "transferencia"] as const;
 export const FINANCE_GOAL_STATUSES = ["Activa", "En pausa", "Cumplida"] as const;
+export const FINANCE_ACCOUNT_TYPES = [
+  "efectivo",
+  "banco",
+  "tarjeta_credito",
+  "ahorro",
+  "inversion",
+  "billetera",
+] as const;
+
+export const FINANCE_ACCOUNT_KEYS = [
+  "id", "name", "type", "icon", "colour", "currency",
+  "initial_balance_cents", "credit_limit_cents", "cutoff_day", "due_day",
+  "include_in_net_worth", "order", "archived", "notes", "created",
+] as const;
 
 export const CATEGORY_KEYS = [
   "id", "name", "icon", "colour", "kind", "budget_month_cents",
@@ -222,6 +237,7 @@ export const FINANCE_GOAL_KEYS = [
 
 export const MOVEMENT_KEYS = [
   "id", "type", "amount_cents", "currency", "category", "goal",
+  "account_id", "to_account_id", "tags", "splits",
   "what", "reason", "time", "attachments", "created",
 ] as const;
 
