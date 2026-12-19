@@ -261,6 +261,7 @@ export function sanitizeCategory(
     budget_month_cents: cleanInt(r.budget_month_cents),
     order: typeof order === "number" && !Number.isNaN(order) ? order : 0,
     archived: Boolean(r.archived),
+    ...(r.rollover ? { rollover: true } : {}),
   };
 }
 export const sanitize_category = sanitizeCategory;
@@ -314,6 +315,7 @@ export function sanitizeRecurrent(raw: Record<string, any>, fallbackId = ""): Re
     what: String(r.what || ""),
     category: String(r.category || ""),
     goal: String(r.goal || ""),
+    ...(r.account_id ? { account_id: String(r.account_id) } : {}),
     rule: Recurrence.parse(r.rule).toString() || "daily",
     start: parseDay(r.start) || todayIso(),
     end: parseDay(r.end) || "",
@@ -687,6 +689,7 @@ export class FinanceManager {
     icon = "",
     colour = "#616161",
     budgetMonthCents = 0,
+    rollover = false,
   ): Record<string, any> {
     const existing = new Set(this.categories(null, true).map((c) => c.id));
     const base = slug(name);
@@ -707,6 +710,7 @@ export class FinanceManager {
       kind,
       order,
       budget_month_cents: budgetMonthCents,
+      ...(rollover ? { rollover: true } : {}),
     });
     this._saveCategory(cat);
     return cat;
@@ -1424,6 +1428,7 @@ export class FinanceManager {
           what: r.what,
           category: r.category || undefined,
           goal: r.goal || undefined,
+          ...(r.account_id ? { account_id: r.account_id } : {}),
           reason: "Automático",
         });
         created++;
