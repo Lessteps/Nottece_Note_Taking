@@ -88,6 +88,16 @@ describe("financeApi — Phase 3 smart budgets, rollover, and recurring accounts
     });
     expect(rec.account_id).toBe(bank.id);
 
+    const cleared = api.fin_recurring_save(rec.id, {
+      type: "gasto",
+      amount_cents: 1500,
+      what: "Netflix",
+      account_id: "",
+      rule: "monthly:15",
+      start: "2026-01-01",
+    });
+    expect("account_id" in cleared).toBe(false);
+
     api.fin_budget_set(100000);
     const ctx = coach.fin_coach_context();
     expect(ctx.safeToSpend?.basis).toBe("month_budget");

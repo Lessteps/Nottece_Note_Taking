@@ -88,6 +88,8 @@ const META: FinMeta = {
       created: "2026-09-01",
     },
   ],
+  account_types: ["efectivo", "banco", "tarjeta_credito", "ahorro", "inversion", "billetera"],
+  tags: ["mensual"],
 };
 
 const OVERVIEW: FinBudgetOverview = {

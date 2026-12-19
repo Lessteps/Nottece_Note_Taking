@@ -720,7 +720,7 @@ export function financeApi(app: AppState) {
         what: oneLine(f.what, 120),
         category: String(f.category || ""),
         goal: String(f.goal || ""),
-        ...(accountId ? { account_id: accountId } : {}),
+        ...("account_id" in f ? { account_id: accountId } : {}),
         rule,
         start: startD ? todayIso(startD) : todayIso(),
         end: endD ? todayIso(endD) : "",
