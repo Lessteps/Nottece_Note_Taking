@@ -6,7 +6,7 @@ import { api } from "../lib/bridge";
 import type { FinAccount, FinCategory, FinGoal, FinMeta, FinSidebar, Movement, MovementType } from "../lib/types";
 import { useApp } from "./app";
 
-export type FinView = "diario" | "periodo" | "cuentas" | "metas" | "categorias" | "recurrentes";
+export type FinView = "diario" | "periodo" | "cuentas" | "facturas" | "metas" | "categorias" | "recurrentes";
 
 /** Vistas 2A: semanal/mensual/anual se fundieron en "periodo". */
 const LEGACY_VIEWS = new Set(["semanal", "mensual", "anual"]);
@@ -38,6 +38,7 @@ interface FinState {
   importOpen: boolean;
   exportOpen: boolean;
   exportScope: "month" | "year" | "all";
+  receiptScannerOpen: boolean;
 
   setView: (v: FinView) => void;
   load: () => Promise<void>;
@@ -52,6 +53,7 @@ interface FinState {
   setRecurringEditing: (r: FinState["recurringEditing"]) => void;
   setImportOpen: (open: boolean) => void;
   setExportOpen: (open: boolean, scope?: "month" | "year" | "all") => void;
+  setReceiptScannerOpen: (open: boolean) => void;
 }
 
 export const useFinance = create<FinState>((set, get) => ({
@@ -71,6 +73,7 @@ export const useFinance = create<FinState>((set, get) => ({
   importOpen: false,
   exportOpen: false,
   exportScope: "month",
+  receiptScannerOpen: false,
 
   setView: (view) => set({ view, goalId: null }),
   load: async () => {
@@ -106,6 +109,7 @@ export const useFinance = create<FinState>((set, get) => ({
   setRecurringEditing: (recurringEditing) => set({ recurringEditing }),
   setImportOpen: (importOpen) => set({ importOpen }),
   setExportOpen: (exportOpen, scope = "month") => set({ exportOpen, exportScope: scope }),
+  setReceiptScannerOpen: (receiptScannerOpen) => set({ receiptScannerOpen }),
 }));
 
 export function categoryOf(meta: FinMeta | null, id: string | undefined): FinCategory | undefined {

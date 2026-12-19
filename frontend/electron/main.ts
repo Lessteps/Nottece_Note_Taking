@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
 import { officialDeliveries } from "./exerciseDelivery";
 import { startReviewNotifier } from "./reviewNotifier";
-import { getAppState, initRegistry, warmStudyIndex } from "../src/api/registry";
+import { getAppState, initRegistry, shutdownModuleBackgroundTasks, warmStudyIndex } from "../src/api/registry";
 import { shutdownAllMediaServers } from "../src/api/media";
 
 import fs from "node:fs";
@@ -15,6 +15,7 @@ import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { installZoom } from "./zoom";
+import { isAllowedCameraCheck, isAllowedCameraRequest } from "./mediaPermission";
 
 // The E2E vault is isolated by appConfig; Chromium storage, sessions and logs
 // must use the same sandbox rather than the user's real Electron profile.
@@ -217,9 +218,18 @@ if (!gotInstanceLock) {
 
 app.whenReady().then(async () => {
   if (!gotInstanceLock) return;
-  // Deny browser permissions (camera, mic, geolocation, notifications) by default on the app session.
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  // Deny browser permissions by default on the app session; allow ONLY video-only camera
+  // requests from the main application window's top-level frame (never audio/mic, geolocation, or foreign views).
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+    const det = details as { mediaTypes?: readonly string[]; isMainFrame?: boolean } | undefined;
+    const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
+    cb(isAllowedCameraRequest(isMain, permission, det?.mediaTypes));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
+    const det = details as { mediaType?: string; isMainFrame?: boolean } | undefined;
+    const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
+    return isAllowedCameraCheck(isMain, permission, det?.mediaType);
+  });
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
   // Exercise remains bundled by default. Only isolated QA can boot without it.
@@ -256,6 +266,7 @@ app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("before-quit", () => {
   killAllChecks();
+  shutdownModuleBackgroundTasks();
   shutdownAllMediaServers();
   browserManager.destroy();
   fileWatcher?.stop();

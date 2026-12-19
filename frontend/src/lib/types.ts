@@ -770,6 +770,58 @@ export interface FinDuplicateMatch {
   reason: string;
 }
 
+export interface ScannedReceiptItem {
+  name: string;
+  amount_cents: number;
+  category_id?: string;
+}
+
+export interface ScannedReceipt {
+  merchant: string;
+  date: string;
+  time: string;
+  total_cents: number;
+  currency: string;
+  type: "gasto" | "ingreso";
+  suggested_category_id: string;
+  suggested_account_id: string;
+  tags: string[];
+  items: ScannedReceiptItem[];
+  confidence: "high" | "medium" | "low";
+  notes: string;
+}
+
+export interface ReceiptCaptureSession {
+  sessionId: string;
+  url: string;
+  host: string;
+  port: number;
+  expiresAt: number;
+  qrSvg: string;
+}
+
+export interface ReceiptCapturePollResult {
+  status: "waiting" | "received" | "expired";
+  dataUrl?: string;
+  filename?: string;
+  expiresAt?: number;
+}
+
+export interface FinReceiptEntry {
+  ref: string;
+  filename: string;
+  kind: "image" | "pdf";
+  movement_id: string;
+  date: string;
+  type: MovementType;
+  amount_cents: number;
+  currency: string;
+  what: string;
+  category: string;
+  account_id: string;
+  tags: string[];
+}
+
 // ── Ejercicio ──────────────────────────────────────────────────────────────
 
 export interface Exercise {

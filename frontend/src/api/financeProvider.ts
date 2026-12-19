@@ -2,6 +2,7 @@ import { FinanceCalendarSource, FinanceManager, totals, type FinanceTotals } fro
 import type { AppState } from "./appState.js";
 import { financeApi } from "./modules/finance.js";
 import { financeCoachApi } from "./modules/financeCoach.js";
+import { financeReceiptApi } from "./modules/financeReceipt.js";
 import type { Registry } from "./registry.js";
 
 export interface FinanceProvider {
@@ -30,5 +31,5 @@ export const financeProvider: FinanceProvider = {
       })),
     };
   },
-  methods: (app) => ({ ...financeApi(app), ...financeCoachApi(app) }),
+  methods: (app) => ({ ...financeApi(app), ...financeCoachApi(app), ...financeReceiptApi(app) }),
 };

@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   AlertTriangle,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -34,6 +35,7 @@ export function Diario() {
   const setCategoryEditing = useFinance((s) => s.setCategoryEditing);
   const setImportOpen = useFinance((s) => s.setImportOpen);
   const setExportOpen = useFinance((s) => s.setExportOpen);
+  const setReceiptScannerOpen = useFinance((s) => s.setReceiptScannerOpen);
   const changed = useFinance((s) => s.changed);
   const lastAccountId = useFinance((s) => s.lastAccountId);
   const setLastAccountId = useFinance((s) => s.setLastAccountId);
@@ -238,6 +240,10 @@ export function Diario() {
         <button type="button" onClick={() => edit({ day, kind: q.type })}
           className="rounded-xl border border-line bg-card px-5 py-2 text-[13.5px] font-semibold text-text hover:border-line-strong">
           + Nuevo movimiento</button>
+        <button type="button" onClick={() => setReceiptScannerOpen(true)}
+          className="flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-[13px] font-medium text-dim hover:text-text hover:border-line-strong transition-colors">
+          <Camera size={14} /> Escanear factura
+        </button>
         <button type="button" onClick={() => setImportOpen(true)}
           className="flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-[13px] font-medium text-dim hover:text-text hover:border-line-strong transition-colors">
           <Upload size={14} /> Importar extracto (CSV)
