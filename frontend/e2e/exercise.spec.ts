@@ -178,8 +178,9 @@ test("NV-X-012 un ejercicio propio va a la biblioteca y avisa cuando lo cambias"
   const pick = win.locator("[data-library-pick]").first();
   await expect(pick).toBeVisible({ timeout: 15_000 });
   await pick.click();
-  const series = win.locator('input[aria-label="Series × reps"]');
-  await series.fill("4×6");
+  // Sets and reps are numbers now; the form stores them as "4×6".
+  await win.locator('input[aria-label="Series"]').fill("4");
+  await win.locator('input[aria-label="Reps mínimas"]').fill("6");
   await win.getByRole("button", { name: "Guardar ejercicio" }).click();
 
   // 5. Se cambia en la biblioteca: salta el aviso de copia desfasada.
