@@ -1,7 +1,7 @@
 // Proyección y Patrimonio: historical net worth, 30/90-day projected cash flow,
 // and debt payoff planner (Avalanche vs Snowball).
 
-import { AlertTriangle, Pencil, TrendingUp } from "lucide-react";
+import { AlertTriangle, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
@@ -13,139 +13,136 @@ import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { DeltaBadge, IconChip, ProgressBar } from "../common/kit";
 import { Panel, StatTile } from "../common/StatTile";
 import { cn } from "../ui";
-import { MoneyInput, TYPE_COLOURS } from "./parts";
+import { TYPE_COLOURS } from "./parts";
 
-interface SignedSeries {
-  name: string;
-  values: number[];
-  colour: string;
-  dashed?: boolean;
-}
+interface HistPoint { label: string; value: number }
+interface ProjPoint { label: string; day: number; value: number }
 
-/** Local SVG line chart supporting negative values and a dashed zero baseline. */
-function SignedLineChart({
-  series,
-  labels,
-  height = 170,
-  format,
-}: {
-  series: SignedSeries[];
-  labels: string[];
-  height?: number;
-  format?: (v: number) => string;
+/** One large SVG chart: historical net worth (solid, area) continuing into the projected net worth (dashed). */
+function WealthChart({ history, projection, format, danger }: {
+  history: HistPoint[];
+  projection: ProjPoint[];
+  format: (v: number) => string;
+  danger?: boolean;
 }) {
-  const width = 620;
-  const padLeft = 6;
-  const padRight = 6;
-  const padTop = 18;
-  const padBottom = 20;
-
-  const all = series.flatMap((s) => s.values);
-  const rawMin = all.length ? Math.min(...all) : 0;
-  const rawMax = all.length ? Math.max(...all) : 0;
-  const minVal = Math.min(0, rawMin);
-  const maxVal = rawMax === minVal ? minVal + 1 : Math.max(0, rawMax);
-  const range = Math.max(1, maxVal - minVal);
-  const count = Math.max(1, labels.length - 1);
-
-  const x = (i: number) => padLeft + (i / count) * (width - padLeft - padRight);
-  const y = (v: number) => padTop + (1 - (v - minVal) / range) * (height - padTop - padBottom);
-
-  const pathFor = (vals: number[]) => {
-    if (!vals.length) return "";
-    return vals
-      .map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`)
-      .join(" ");
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 1000;
+  const H = 360;
+  const pl = 64;
+  const pr = 16;
+  const pt = 16;
+  const pb = 28;
+  const DAYS_PER_MONTH = 30.4;
+  const n = history.length;
+  // x in days relative to today (history ends at day 0).
+  const hist = history.map((p, i) => ({ ...p, day: -(n - 1 - i) * DAYS_PER_MONTH, kind: "hist" as const }));
+  const proj = projection.map((p) => ({ ...p, kind: "proj" as const }));
+  const all = [...hist, ...proj];
+  if (!all.length) return null;
+  const minDay = Math.min(...all.map((p) => p.day));
+  const maxDay = Math.max(...all.map((p) => p.day), minDay + 1);
+  const vals = all.map((p) => p.value);
+  const lo = Math.min(...vals, 0);
+  const hi = Math.max(...vals, 0);
+  const span = Math.max(1, hi - lo);
+  const yMin = lo - span * 0.06;
+  const yMax = hi + span * 0.08;
+  const x = (d: number) => pl + ((d - minDay) / (maxDay - minDay)) * (W - pl - pr);
+  const y = (v: number) => pt + (1 - (v - yMin) / (yMax - yMin)) * (H - pt - pb);
+  const line = (pts: Array<{ day: number; value: number }>) =>
+    pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.day).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+  const base = y(Math.max(yMin, Math.min(0, yMax)));
+  const area = (pts: Array<{ day: number; value: number }>) =>
+    pts.length ? `${line(pts)} L${x(pts[pts.length - 1]!.day).toFixed(1)},${base.toFixed(1)} L${x(pts[0]!.day).toFixed(1)},${base.toFixed(1)} Z` : "";
+  // The projection starts where history ends so the two lines join.
+  const projLine = hist.length && proj.length ? [hist[hist.length - 1]!, ...proj.filter((p) => p.day > 0)] : proj;
+  const ticks = Array.from({ length: 5 }, (_, i) => yMin + ((yMax - yMin) * i) / 4);
+  const projColour = danger ? "var(--nv-danger)" : "#38bdf8";
+  const xTicks = [
+    ...(hist.length > 1 ? [hist[0]!, hist[Math.floor((hist.length - 1) / 2)]!] : []),
+    ...(proj.length ? [proj[proj.length - 1]!] : []),
+  ];
+  const hovered = hover !== null ? all[hover] : null;
+  const onMove = (ev: React.MouseEvent<SVGSVGElement>) => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    let best = 0;
+    let bestD = Infinity;
+    all.forEach((p, i) => {
+      const d = Math.abs(x(p.day) - px);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    setHover(best);
   };
-
-  const zeroY = y(0);
-  const crossesZero = minVal < 0 && maxVal > 0;
-  const ticks = labels.length > 2 ? [0, Math.floor(count / 2), count] : labels.length === 2 ? [0, 1] : [0];
-  const fmtVal = (v: number) => (format ? format(v) : String(Math.round(v)));
-
   return (
-    <div className="space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" style={{ height }} role="img">
-        <line x1={padLeft} x2={width - padRight} y1={y(maxVal)} y2={y(maxVal)} stroke="var(--nv-line)" strokeWidth={1} />
-        <line x1={padLeft} x2={width - padRight} y1={y(minVal)} y2={y(minVal)} stroke="var(--nv-line)" strokeWidth={1} />
-        {crossesZero && (
-          <line
-            x1={padLeft}
-            x2={width - padRight}
-            y1={zeroY}
-            y2={zeroY}
-            stroke="var(--nv-faint)"
-            strokeWidth={1}
-            strokeDasharray="4 4"
-          />
-        )}
-        {series.map((s) => (
-          <path
-            key={s.name}
-            d={pathFor(s.values)}
-            fill="none"
-            stroke={s.colour}
-            strokeWidth={2}
-            strokeDasharray={s.dashed ? "5 4" : undefined}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        ))}
-        <text x={padLeft} y={12} fontSize={10} fill="var(--nv-faint)">
-          {fmtVal(maxVal)}
-        </text>
-        {minVal < 0 && (
-          <text x={padLeft} y={height - padBottom + 1} fontSize={10} fill="var(--nv-danger)">
-            {fmtVal(minVal)}
-          </text>
-        )}
-        {ticks.map((i) => (
-          <text
-            key={i}
-            x={x(i)}
-            y={height - 3}
-            fontSize={10}
-            fill="var(--nv-faint)"
-            textAnchor={i === 0 ? "start" : i === count ? "end" : "middle"}
+    <div data-wealth-chart className="space-y-2">
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-[360px] w-full" role="img" aria-label="Patrimonio histórico y proyectado" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+          <defs>
+            <linearGradient id="wc-hist" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--nv-mint)" stopOpacity="0.32" />
+              <stop offset="100%" stopColor="var(--nv-mint)" stopOpacity="0.02" />
+            </linearGradient>
+            <linearGradient id="wc-proj" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor={projColour} stopOpacity="0.2" />
+              <stop offset="100%" stopColor={projColour} stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={pl} x2={W - pr} y1={y(t)} y2={y(t)} stroke="var(--nv-line)" strokeWidth={1} />
+              <text x={pl - 8} y={y(t) + 3} fontSize={11} fill="var(--nv-faint)" textAnchor="end">{format(Math.round(t))}</text>
+            </g>
+          ))}
+          {lo < 0 && hi > 0 && <line x1={pl} x2={W - pr} y1={y(0)} y2={y(0)} stroke="var(--nv-faint)" strokeDasharray="4 4" />}
+          <line x1={x(0)} x2={x(0)} y1={pt} y2={H - pb} stroke="var(--nv-line-strong)" strokeDasharray="3 4" />
+          <text x={x(0)} y={pt - 3} fontSize={10} fill="var(--nv-dim)" textAnchor="middle">Hoy</text>
+          <path d={area(hist)} fill="url(#wc-hist)" />
+          <path d={area(projLine)} fill="url(#wc-proj)" />
+          <path d={line(hist)} fill="none" stroke="var(--nv-mint)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={line(projLine)} fill="none" stroke={projColour} strokeWidth={2.5} strokeDasharray="7 5" strokeLinejoin="round" strokeLinecap="round" />
+          {hist.map((p) => <circle key={p.label} cx={x(p.day)} cy={y(p.value)} r={2.5} fill="var(--nv-mint)" />)}
+          {xTicks.map((p, i) => (
+            <text key={`${p.label}-${i}`} x={x(p.day)} y={H - 8} fontSize={11} fill="var(--nv-faint)" textAnchor={i === 0 ? "start" : p.kind === "proj" ? "end" : "middle"}>{p.label}</text>
+          ))}
+          {hovered && (
+            <g pointerEvents="none">
+              <line x1={x(hovered.day)} x2={x(hovered.day)} y1={pt} y2={H - pb} stroke="var(--nv-dim)" strokeWidth={1} />
+              <circle cx={x(hovered.day)} cy={y(hovered.value)} r={5} fill={hovered.kind === "hist" ? "var(--nv-mint)" : projColour} stroke="var(--nv-card)" strokeWidth={2} />
+            </g>
+          )}
+        </svg>
+        {hovered && (
+          <div
+            data-wealth-tooltip
+            className="pointer-events-none absolute top-2 rounded-lg border border-line-strong bg-elevated px-2.5 py-1.5 text-[11.5px] shadow-lg"
+            style={{ left: `clamp(8px, calc(${(x(hovered.day) / W) * 100}% - 70px), calc(100% - 150px))` }}
           >
-            {labels[i] ?? ""}
-          </text>
-        ))}
-      </svg>
+            <div className="text-faint">{hovered.label} · {hovered.kind === "hist" ? "histórico" : "proyectado"}</div>
+            <div className="font-mono text-[13px] font-semibold text-text">{format(hovered.value)}</div>
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-4 text-[11px] text-dim">
-        {series.map((s) => (
-          <span key={s.name} className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-0.5 w-4"
-              style={{
-                background: s.dashed ? "transparent" : s.colour,
-                borderTop: s.dashed ? `2px dashed ${s.colour}` : undefined,
-              }}
-            />
-            {s.name}
-          </span>
-        ))}
+        <span className="inline-flex items-center gap-1.5"><span className="inline-block h-0.5 w-4" style={{ background: "var(--nv-mint)" }} />Patrimonio histórico</span>
+        <span className="inline-flex items-center gap-1.5"><span className="inline-block h-0.5 w-4" style={{ borderTop: `2px dashed ${projColour}` }} />Patrimonio proyectado</span>
       </div>
     </div>
   );
-}
-
-function fmtAprBps(bps: number): string {
-  return `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
 }
 
 export function Forecast() {
   const meta = useFinance((s) => s.meta);
   const version = useFinance((s) => s.version);
   const setView = useFinance((s) => s.setView);
-  const setAccountEditing = useFinance((s) => s.setAccountEditing);
   const toast = useApp((s) => s.toast);
 
   const [months, setMonths] = useState<6 | 12 | 24>(12);
   const [horizonDays, setHorizonDays] = useState<30 | 90>(30);
   const [accountFilter, setAccountFilter] = useState("");
-  const [extraDebtCents, setExtraDebtCents] = useState<number | null>(null);
-  const [aprOverrides, setAprOverrides] = useState<Record<string, string>>({});
   const [showEvents, setShowEvents] = useState(false);
 
   const [data, setData] = useState<FinWealthForecast | null>(null);
@@ -156,31 +153,14 @@ export function Forecast() {
     (a) => !a.archived && a.type !== "tarjeta_credito",
   );
 
-  // Build sanitized debt_overrides from inline APR inputs
-  const overridesPayload = (): Record<string, { apr_bps: number }> => {
-    const out: Record<string, { apr_bps: number }> = {};
-    for (const [id, raw] of Object.entries(aprOverrides)) {
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      const pct = Number(trimmed.replace(",", "."));
-      if (Number.isFinite(pct) && pct >= 0 && pct <= 500) {
-        out[id] = { apr_bps: Math.round(pct * 100) };
-      }
-    }
-    return out;
-  };
-
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const overrides = overridesPayload();
     api.finWealthForecast({
       today: todayIso(),
       months,
       horizon_days: horizonDays,
       account_id: accountFilter,
-      extra_debt_cents: extraDebtCents ?? 0,
-      ...(Object.keys(overrides).length > 0 ? { debt_overrides: overrides } : {}),
     })
       .then((res) => {
         if (active) setData(res);
@@ -195,25 +175,10 @@ export function Forecast() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, months, horizonDays, accountFilter, extraDebtCents, aprOverrides, toast]);
+  }, [version, months, horizonDays, accountFilter, toast]);
 
   const nw = data?.net_worth_history;
   const cf = data?.cash_flow;
-  const dp = data?.debt_plan;
-
-  const debtLabels = (() => {
-    if (!dp) return [];
-    const maxLen = Math.max(dp.avalanche.schedule.length, dp.snowball.schedule.length);
-    const src = dp.avalanche.schedule.length >= dp.snowball.schedule.length ? dp.avalanche.schedule : dp.snowball.schedule;
-    return Array.from({ length: maxLen }, (_, i) => src[i]?.date ?? `M${i}`);
-  })();
-
-  const padSchedule = (sched: Array<{ remaining_cents: number }>, targetLen: number, unpayable = false) => {
-    const out = sched.map((s) => s.remaining_cents);
-    const fill = unpayable ? (out[out.length - 1] ?? 0) : 0;
-    while (out.length < targetLen) out.push(fill);
-    return out;
-  };
 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
@@ -234,97 +199,31 @@ export function Forecast() {
 
       {loading && !data ? (
         <div className="py-12 text-center text-[13px] text-faint">Calculando proyecciones…</div>
-      ) : data && nw && cf && dp && (
+      ) : data && nw && cf && (
         <>
-          {/* Section 1: Historical Net Worth */}
+          {/* Unified chart: historical net worth + projected net worth */}
           <Panel
-            title="Patrimonio neto histórico"
-            action={
-              <div className="flex gap-1">
-                {([6, 12, 24] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={months === m}
-                    onClick={() => setMonths(m)}
-                    className={cn(
-                      "rounded-md border px-2 py-0.5 font-mono text-[11px]",
-                      months === m
-                        ? "border-line-strong bg-elevated text-text"
-                        : "border-line text-dim hover:bg-hover",
-                    )}
-                  >
-                    {m}M
-                  </button>
-                ))}
-              </div>
-            }
-          >
-            {!nw.has_accounts ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 py-2">
-                <p className="max-w-xl text-[13px] text-dim">
-                  Crea tus cuentas de banco, efectivo o tarjetas para seguir cómo evoluciona tu patrimonio neto mes a mes.
-                </p>
-                <PrimaryButton onClick={() => setView("cuentas")}>Ir a Cuentas</PrimaryButton>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div data-forecast-hero className="flex flex-wrap items-end justify-between gap-4 rounded-xl bg-surface/60 px-4 py-3">
-                  <div>
-                    <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Patrimonio actual</div>
-                    <div className="font-mono text-[32px] font-semibold leading-tight" style={{ color: nw.current_net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
-                      {formatMoney(nw.current_net_worth_cents, curr, true)}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-6">
-                    <div>
-                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{`Cambio en ${nw.months}M`}</div>
-                      <div className="flex items-center gap-1.5 font-mono text-[16px] font-semibold" style={{ color: nw.delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
-                        {formatMoney(nw.delta_cents, curr, true)}
-                        {nw.delta_pct !== null && <DeltaBadge value={nw.delta_pct} />}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Último mes</div>
-                      <div className="font-mono text-[16px] font-semibold" style={{ color: nw.prev_month_delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
-                        {formatMoney(nw.prev_month_delta_cents, curr, true)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <SignedLineChart
-                  labels={nw.points.map((p) => p.label)}
-                  format={(v) => formatMoney(v, curr)}
-                  series={[
-                    {
-                      name: "Patrimonio neto",
-                      values: nw.points.map((p) => p.net_worth_cents),
-                      colour: "var(--nv-mint)",
-                    },
-                    {
-                      name: "Activos",
-                      values: nw.points.map((p) => p.assets_cents),
-                      colour: TYPE_COLOURS.ingreso,
-                      dashed: true,
-                    },
-                    {
-                      name: "Pasivos",
-                      values: nw.points.map((p) => p.liabilities_cents),
-                      colour: TYPE_COLOURS.gasto,
-                      dashed: true,
-                    },
-                  ]}
-                />
-              </div>
-            )}
-          </Panel>
-
-          {/* Section 2: 30 / 90-day Projected Cash Flow */}
-          <Panel
-            title="Flujo de caja proyectado"
+            title="Patrimonio neto histórico y proyectado"
+            subtitle="Lo que fue, y hacia dónde va según tus recurrentes y pagos programados"
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex gap-1">
+                <div className="flex gap-1" role="group" aria-label="Historial">
+                  {([6, 12, 24] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={months === m}
+                      onClick={() => setMonths(m)}
+                      className={cn(
+                        "rounded-md border px-2 py-0.5 font-mono text-[11px]",
+                        months === m ? "border-line-strong bg-elevated text-text" : "border-line text-dim hover:bg-hover",
+                      )}
+                    >
+                      {m}M
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1" role="group" aria-label="Horizonte">
                   {([30, 90] as const).map((h) => (
                     <button
                       key={h}
@@ -333,9 +232,7 @@ export function Forecast() {
                       onClick={() => setHorizonDays(h)}
                       className={cn(
                         "rounded-md border px-2 py-0.5 font-mono text-[11px]",
-                        horizonDays === h
-                          ? "border-line-strong bg-elevated text-text"
-                          : "border-line text-dim hover:bg-hover",
+                        horizonDays === h ? "border-line-strong bg-elevated text-text" : "border-line text-dim hover:bg-hover",
                       )}
                     >
                       {h} días
@@ -359,6 +256,61 @@ export function Forecast() {
                 )}
               </div>
             }
+          >
+            {!nw.has_accounts ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <p className="max-w-xl text-[13px] text-dim">
+                  Crea tus cuentas de banco, efectivo o tarjetas para seguir cómo evoluciona tu patrimonio neto mes a mes.
+                </p>
+                <PrimaryButton onClick={() => setView("cuentas")}>Ir a Cuentas</PrimaryButton>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div data-forecast-hero className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Patrimonio actual</div>
+                    <div className="font-mono text-[32px] font-semibold leading-tight" style={{ color: nw.current_net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
+                      {formatMoney(nw.current_net_worth_cents, curr, true)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-6">
+                    <div>
+                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{`Cambio en ${nw.months}M`}</div>
+                      <div className="flex items-center gap-1.5 font-mono text-[16px] font-semibold" style={{ color: nw.delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
+                        {formatMoney(nw.delta_cents, curr, true)}
+                        {nw.delta_pct !== null && <DeltaBadge value={nw.delta_pct} />}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Último mes</div>
+                      <div className="font-mono text-[16px] font-semibold" style={{ color: nw.prev_month_delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
+                        {formatMoney(nw.prev_month_delta_cents, curr, true)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{`En ${cf.horizon_days} días`}</div>
+                      <div className="font-mono text-[16px] font-semibold" style={{ color: cf.net_change_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
+                        {formatMoney(nw.current_net_worth_cents + cf.net_change_cents, curr, true)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <WealthChart
+                  history={nw.points.map((p) => ({ label: p.label, value: p.net_worth_cents }))}
+                  projection={cf.points.map((p) => ({
+                    label: shortDate(p.date),
+                    day: Math.max(0, Math.round((new Date(`${p.date}T12:00:00`).getTime() - new Date(`${data.today}T12:00:00`).getTime()) / 86400000)),
+                    value: nw.current_net_worth_cents + (p.balance_cents - cf.starting_balance_cents),
+                  }))}
+                  format={(v) => formatMoney(v, curr)}
+                  danger={cf.goes_negative}
+                />
+              </div>
+            )}
+          </Panel>
+
+          {/* Section 2: 30 / 90-day Projected Cash Flow */}
+          <Panel title="Flujo de caja proyectado" subtitle={`Saldo de cuentas líquidas a ${cf.horizon_days} días`}
           >
             <div className="space-y-4">
               {cf.goes_negative && cf.first_negative_date && (
@@ -399,18 +351,6 @@ export function Forecast() {
                   <ProgressBar value={cf.total_outflows_cents} max={cf.total_inflows_cents} height={6} label="Egresos sobre ingresos proyectados" className="flex-1" />
                 </div>
               )}
-
-              <SignedLineChart
-                labels={cf.points.map((p) => p.date.slice(5))}
-                format={(v) => formatMoney(v, curr)}
-                series={[
-                  {
-                    name: `Saldo proyectado (${cf.horizon_days} días)`,
-                    values: cf.points.map((p) => p.balance_cents),
-                    colour: cf.goes_negative ? "var(--nv-danger)" : "#38bdf8",
-                  },
-                ]}
-              />
 
               {!accountFilter && cf.per_account.length > 0 && (
                 <div className="space-y-2">
@@ -482,180 +422,6 @@ export function Forecast() {
                 </div>
               )}
             </div>
-          </Panel>
-
-          {/* Section 3: Debt Payoff Planner (Avalanche vs Snowball) */}
-          <Panel title="Planificador de deudas (Avalancha vs Bola de nieve)">
-            {dp.debts.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 py-2">
-                <p className="text-[13px] text-dim">
-                  Sin deudas activas registradas. Cuando una tarjeta o cuenta tenga saldo negativo, aquí podrás comparar Avalancha vs Bola de nieve.
-                </p>
-                <GhostButton onClick={() => setView("cuentas")}>Ver cuentas</GhostButton>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-end gap-4">
-                  <div>
-                    <div className="mb-1 text-[11.5px] text-dim">Pago extra mensual</div>
-                    <MoneyInput
-                      label="Pago extra mensual"
-                      value={extraDebtCents}
-                      onChange={setExtraDebtCents}
-                      className="w-40 py-1.5"
-                      placeholder="$ 0"
-                    />
-                  </div>
-                  <div className="text-[12px] text-dim">
-                    Deuda total: <b className="font-mono text-text">{formatMoney(dp.total_debt_cents, curr)}</b> ·
-                    Mínimos totales: <b className="font-mono text-text">{formatMoney(dp.total_min_payment_cents, curr)}/mes</b>
-                  </div>
-                  {dp.interest_saved_cents > 0 && !dp.avalanche.unpayable && !dp.snowball.unpayable && (
-                    <span
-                      data-savings-badge
-                      className="ml-auto rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11.5px] font-medium text-emerald-400"
-                    >
-                      Ahorras {formatMoney(dp.interest_saved_cents, curr)} en intereses con Avalancha
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {[
-                    {
-                      res: dp.avalanche,
-                      title: "Avalancha (menor interés)",
-                      desc: "Ataca primero la tasa anual (APR) más alta.",
-                      isRec: dp.recommended === "avalanche",
-                    },
-                    {
-                      res: dp.snowball,
-                      title: "Bola de nieve (victorias rápidas)",
-                      desc: "Ataca primero la deuda con saldo más bajo.",
-                      isRec: dp.recommended === "snowball",
-                    },
-                  ].map(({ res, title, desc, isRec }) => (
-                    <div
-                      key={res.strategy}
-                      className={cn(
-                        "rounded-xl border p-4 space-y-2",
-                        isRec ? "border-emerald-500/40 bg-emerald-500/5" : "border-line bg-surface/60",
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-[13.5px] font-semibold text-text">{title}</h4>
-                        {isRec && (
-                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
-                            Recomendado
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11.5px] text-faint">{desc}</p>
-                      {res.unpayable ? (
-                        <p className="text-[12px] text-red-400">
-                          Con este pago mensual los intereses superan el abono. Sube el pago extra para liquidar la deuda.
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-3 gap-2 pt-1 text-[12px]">
-                          <div>
-                            <div className="text-[10.5px] text-faint">Libre en</div>
-                            <div className="font-mono font-semibold text-text">{res.months_to_free} meses</div>
-                          </div>
-                          <div>
-                            <div className="text-[10.5px] text-faint">Fecha estimada</div>
-                            <div className="font-mono text-text">{res.payoff_date ?? "—"}</div>
-                          </div>
-                          <div>
-                            <div className="text-[10.5px] text-faint">Intereses</div>
-                            <div className="font-mono text-red-400">{formatMoney(res.total_interest_cents, curr)}</div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <SignedLineChart
-                  labels={debtLabels}
-                  format={(v) => formatMoney(v, curr)}
-                  series={[
-                    {
-                      name: "Avalancha",
-                      values: padSchedule(dp.avalanche.schedule, debtLabels.length, dp.avalanche.unpayable),
-                      colour: "var(--nv-mint)",
-                    },
-                    {
-                      name: "Bola de nieve",
-                      values: padSchedule(dp.snowball.schedule, debtLabels.length, dp.snowball.unpayable),
-                      colour: "#38bdf8",
-                      dashed: true,
-                    },
-                  ]}
-                />
-
-                <div className="overflow-x-auto rounded-lg border border-line">
-                  <table className="w-full text-left text-[12px]">
-                    <thead className="border-b border-line bg-elevated/50 font-mono text-[10px] uppercase tracking-wider text-faint">
-                      <tr>
-                        <th className="px-3 py-2">Cuenta</th>
-                        <th className="px-3 py-2 text-right">Deuda</th>
-                        <th className="px-3 py-2 text-right">APR %</th>
-                        <th className="px-3 py-2 text-right">Pago mínimo</th>
-                        <th className="px-3 py-2 text-right">Liquidación (Avalancha)</th>
-                        <th className="px-3 py-2" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {dp.debts.map((d) => {
-                        const payoff = dp.avalanche.payoff_order.find((p) => p.account_id === d.account_id);
-                        return (
-                          <tr key={d.account_id}>
-                            <td className="px-3 py-2 font-medium text-text">{d.name}</td>
-                            <td className="px-3 py-2 text-right font-mono text-text">{formatMoney(d.debt_cents, curr)}</td>
-                            <td className="px-3 py-2 text-right">
-                              <input
-                                type="number"
-                                step="0.1"
-                                min={0}
-                                max={500}
-                                aria-label={`APR ${d.name}`}
-                                className={cn(inputBase, "w-20 py-0.5 text-right font-mono text-[12px]")}
-                                placeholder={fmtAprBps(d.apr_bps).replace("%", "")}
-                                value={aprOverrides[d.account_id] ?? ""}
-                                onChange={(e) =>
-                                  setAprOverrides((prev) => ({
-                                    ...prev,
-                                    [d.account_id]: e.target.value,
-                                  }))
-                                }
-                              />
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono text-dim">
-                              {formatMoney(d.min_payment_cents, curr)}
-                              {d.min_payment_estimated && (
-                                <span className="ml-1 text-[10px] text-faint">(estimado)</span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono text-dim">
-                              {payoff ? `${payoff.paid_off_date} (${payoff.paid_off_month}m)` : "—"}
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <GhostButton
-                                onClick={() => setAccountEditing(d.account_id)}
-                                className="px-1.5 py-0.5"
-                                title="Editar cuenta"
-                              >
-                                <Pencil size={12} />
-                              </GhostButton>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
           </Panel>
         </>
       )}
