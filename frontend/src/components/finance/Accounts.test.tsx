@@ -149,6 +149,9 @@ describe("Accounts UI & MovementTable enhancements", () => {
     expect(text).toContain("Patrimonio neto");
     expect(text).toContain("Uso: 50%");
     expect(text).toContain("Corte día 15 · Pago día 5");
+    expect(host!.querySelector("[data-accounts-summary]")?.textContent).toContain("Cobertura");
+    expect(host!.querySelector("[data-accounts-headline]")?.textContent).toMatch(/cuentas?/);
+    expect(host!.querySelector("[data-account-row]")).not.toBeNull();
 
     const payBtn = [...host!.querySelectorAll("button")].find((b) =>
       (b.textContent ?? "").includes("Pagar tarjeta"),
