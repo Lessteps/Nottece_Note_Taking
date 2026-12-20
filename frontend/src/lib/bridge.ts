@@ -25,6 +25,7 @@ declare global {
       setInteractiveRouteActive?: (active: boolean) => void;
       onInteractiveRouteZoom?: (cb: (action: "in" | "out") => void) => () => void;
       onOpenReview?: (cb: () => void) => () => void;
+      onOpenModule?: (cb: (module: string) => void) => () => void;
       onCaptureRequest?: (cb: () => void) => () => void;
       onCaptureDone?: (cb: (data: { rel: string; name: string }) => void) => () => void;
       onVaultContentChanged?: (cb: (plansOnly: boolean) => void) => () => void;
@@ -1038,6 +1039,11 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   /** A review notification was clicked: open the Repaso calendar. */
   onOpenReview: (cb: () => void): (() => void) => {
     if (typeof window !== "undefined" && window.nv?.onOpenReview) return window.nv.onOpenReview(cb);
+    return () => undefined;
+  },
+  /** A desktop notification asked to open a module (e.g. a finance alert). */
+  onOpenModule: (cb: (module: string) => void): (() => void) => {
+    if (typeof window !== "undefined" && window.nv?.onOpenModule) return window.nv.onOpenModule(cb);
     return () => undefined;
   },
   captureStart: (folder: string) => call<{ ok: boolean }>("capture_start", folder),

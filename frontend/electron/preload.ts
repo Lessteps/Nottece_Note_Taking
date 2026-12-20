@@ -43,6 +43,14 @@ contextBridge.exposeInMainWorld("nv", {
       ipcRenderer.removeListener("nv-open-review", handler);
     };
   },
+  /** A notification asked to open a module (channel: nv-open-module). */
+  onOpenModule: (cb: (module: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, module: string) => cb(module);
+    ipcRenderer.on("nv-open-module", handler);
+    return () => {
+      ipcRenderer.removeListener("nv-open-module", handler);
+    };
+  },
   /** The capture shortcut was pressed (channel: nv-capture-request). */
   onCaptureRequest: (cb: () => void) => {
     const handler = () => cb();
