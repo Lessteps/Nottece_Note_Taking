@@ -15,6 +15,31 @@ import type { AppState } from "../appState.js";
 import { clampInt, oneLine, optDate } from "../common.js";
 import { MediaServer } from "../media.js";
 
+/**
+ * Ids of every routine exercise that is the same movement as `id`: same library source or same
+ * name (case and spacing aside), followed transitively. Always includes `id` itself.
+ */
+export function movementIds(all: Array<Record<string, any>>, id: string): string[] {
+  const nameKey = (e: Record<string, any>) => normalizeLibraryName(String(e.name ?? ""));
+  const sourceKey = (e: Record<string, any>) => String(e.source ?? "").trim();
+  const group = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    const members = all.filter((e) => group.has(e.id));
+    const names = new Set(members.map(nameKey).filter(Boolean));
+    const sources = new Set(members.map(sourceKey).filter(Boolean));
+    for (const e of all) {
+      if (group.has(e.id)) continue;
+      if (names.has(nameKey(e)) || (sourceKey(e) && sources.has(sourceKey(e)))) {
+        group.add(e.id);
+        grew = true;
+      }
+    }
+  }
+  return [...group];
+}
+
 export const DAY_KEYS = [
   "lunes",
   "martes",
@@ -418,21 +443,21 @@ export function exerciseApi(app: AppState) {
       const m = mgr();
       const now = new Date();
       const y = clampInt(year || now.getFullYear(), 1970, 3000, now.getFullYear());
-      const ex = m.exercises().find((e) => e.id === String(exerciseId));
-      if (!ex) return [];
-      const target = DAY_KEYS.indexOf(ex.day);
-      if (target === -1) return [];
+      const all = m.exercises();
+      if (!all.some((e) => e.id === String(exerciseId))) return [];
+      // Every logged day counts, whatever weekday the exercise sits on today, and the same
+      // movement on other routine days shares the history.
+      const ids = movementIds(all, String(exerciseId));
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const out: Array<{ date: string; weight: number; reps: number; volume: number; e1rm: number | null; sets: ExerciseSet[] }> = [];
       for (let d = new Date(y, 0, 1); d <= midnight && d.getFullYear() <= y; d = addDays(d, 1)) {
-        if (weekday(d) !== target) continue;
-        const iso = todayIso(d);
-        const entry = m.getLog(d).entries[String(exerciseId)];
-        if (!entry?.done) continue;
-        const sets = entrySets(entry);
+        const entries = m.getLog(d).entries;
+        const done = ids.map((id) => entries[id]).filter((e) => e?.done);
+        if (done.length === 0) continue;
+        const sets = done.flatMap((e) => entrySets(e));
         const best = bestSet(sets);
         out.push({
-          date: iso,
+          date: todayIso(d),
           weight: best?.weight ?? 0,
           reps: best?.reps ?? 0,
           // Marked without numbers still counts as one set.

@@ -168,6 +168,41 @@ describe("exerciseApi", () => {
     expect(() => api.ex_mark(todayIso(new Date()), ex.id, true, 0, 0, "", "60x10" as never)).toThrow(ApiError);
   });
 
+  it("ex_history no depende del día de la semana: mover el ejercicio conserva su historial", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Sentadilla" }) as { id: string };
+    const d = new Date();
+    do d.setDate(d.getDate() - 1); while ((d.getDay() + 6) % 7 !== 0);
+    if (d.getFullYear() !== new Date().getFullYear()) return; // first days of January: no past Monday this year
+    const monday = todayIso(d);
+    api.ex_mark(monday, e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }]);
+    api.ex_save(e.id, { day: "jueves" });
+    const hist = api.ex_history(e.id) as Array<{ date: string; volume: number }>;
+    expect(hist.map((h) => h.date)).toContain(monday);
+  });
+
+  it("ex_history junta el mismo movimiento de distintos días (mismo origen o mismo nombre)", () => {
+    const lun = api.ex_save("", { day: "lunes", name: "Press banca", source: "bench-press" }) as { id: string };
+    const jue = api.ex_save("", { day: "jueves", name: "Press de banca pesado", source: "bench-press" }) as { id: string };
+    const vie = api.ex_save("", { day: "viernes", name: "press banca" }) as { id: string };
+    const other = api.ex_save("", { day: "martes", name: "Remo" }) as { id: string };
+    const days: string[] = [];
+    const d = new Date();
+    while (days.length < 4) {
+      d.setDate(d.getDate() - 1);
+      days.push(todayIso(d));
+    }
+    if (days.some((x) => x.slice(0, 4) !== String(new Date().getFullYear()))) return;
+    api.ex_mark(days[0]!, lun.id, true, 0, 0, "", [{ weight: 80, reps: 5 }]);
+    api.ex_mark(days[1]!, jue.id, true, 0, 0, "", [{ weight: 85, reps: 5 }]);
+    api.ex_mark(days[2]!, vie.id, true, 0, 0, "", [{ weight: 70, reps: 10 }]);
+    api.ex_mark(days[3]!, other.id, true, 0, 0, "", [{ weight: 50, reps: 10 }]);
+    const dates = (id: string) => (api.ex_history(id) as Array<{ date: string }>).map((h) => h.date);
+    expect(dates(lun.id)).toEqual([days[2], days[1], days[0]]);
+    expect(dates(jue.id)).toEqual(dates(lun.id));
+    expect(dates(vie.id)).toEqual(dates(lun.id));
+    expect(dates(other.id)).toEqual([days[3]]);
+  });
+
   it("ex_history de un ejercicio inexistente es vacío", () => {
     expect(api.ex_history("no-existe")).toEqual([]);
   });
