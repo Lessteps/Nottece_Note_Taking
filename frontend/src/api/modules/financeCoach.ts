@@ -22,6 +22,7 @@ import {
 import { todayIso } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
 import { computeBudgetOverview } from "../../core/financeBudget.js";
+import { computeExecutiveDashboard } from "../../core/financeExecutive.js";
 import { computeWealthForecast } from "../../core/financeForecast.js";
 import { FinanceManager } from "../../core/financeManager.js";
 import { buildFinanceCoachPrompt } from "../../core/financeCoachPrompt.js";
@@ -175,6 +176,7 @@ export function financeCoachApi(app: AppState) {
     const todayStr = todayIso(today);
     const budgetOverview = computeBudgetOverview(fm, todayStr);
     const forecast = computeWealthForecast(fm, { today: todayStr, months: 6, horizon_days: 30 });
+    const execDash = computeExecutiveDashboard(fm, todayStr);
 
     return {
       currency: fm.currency() || "$",
@@ -232,6 +234,11 @@ export function financeCoachApi(app: AppState) {
             },
           }
         : {}),
+      executive: {
+        savings_rate_pct: execDash.savings.month_savings_rate_pct,
+        runway_months: execDash.runway.runway_months,
+        anomaly_count: execDash.anomalies.length,
+      },
     };
   };
 

@@ -8,6 +8,7 @@ import {
   computeWealthForecast,
   type DebtOverride,
 } from "../../core/financeForecast.js";
+import { computeExecutiveDashboard } from "../../core/financeExecutive.js";
 import {
   FinanceManager,
   GASTO,
@@ -812,6 +813,39 @@ export function financeApi(app: AppState) {
       });
     },
 
+    fin_currency_set(currency: unknown) {
+      const code = oneLine(currency, 8).toUpperCase().trim();
+      if (!/^[A-Z]{2,8}$/.test(code)) {
+        throw new ApiError("Código de moneda inválido (ej. USD, EUR, COP, ARS).");
+      }
+      return { currency: getFm().setCurrency(code) };
+    },
+
+    fin_fx_rates_set(rates: unknown) {
+      if (!rates || typeof rates !== "object" || Array.isArray(rates)) {
+        throw new ApiError("Tasas de cambio inválidas.");
+      }
+      const fm = getFm();
+      const base = fm.currency().toUpperCase().trim();
+      const clean: Record<string, number> = {};
+      for (const [k, v] of Object.entries(rates as Record<string, unknown>)) {
+        const code = oneLine(k, 8).toUpperCase().trim();
+        if (!/^[A-Z]{2,8}$/.test(code) || code === base) continue;
+        const rate = Number(v);
+        if (!Number.isFinite(rate) || rate <= 0) {
+          throw new ApiError(`Tasa inválida para ${code}. Debe ser un número mayor que 0.`);
+        }
+        clean[code] = rate;
+      }
+      return { base_currency: base, fx_rates: fm.setFxRates(clean) };
+    },
+
+    fin_executive_dashboard(day = "") {
+      const fm = getFm();
+      const d = day ? finDate(day) : new Date();
+      return computeExecutiveDashboard(fm, todayIso(d));
+    },
+
     /**
      * Búsqueda en todo el historial (el buscador de Periodo solo ve el rango
      * cargado). Página de 100 + total para corte explícito.
@@ -945,11 +979,20 @@ export function financeApi(app: AppState) {
       if (type && !(MOVEMENT_TYPES as readonly string[]).includes(type)) {
         throw new ApiError("Tipo inválido.");
       }
-      return getFm().saveRule({
+      const fm = getFm();
+      const hasAccount = "account_id" in f;
+      const accountId = hasAccount ? String(f.account_id || "").trim() : "";
+      if (hasAccount && accountId && !fm.getAccount(accountId)) {
+        throw new ApiError("Esa cuenta no existe.");
+      }
+      const hasTags = "tags" in f;
+      return fm.saveRule({
         id: String(f.id || ""),
         pattern,
         category,
         ...(type ? { type } : {}),
+        ...(hasAccount ? { account_id: accountId } : {}),
+        ...(hasTags ? { tags: sanitizeTags(f.tags) } : {}),
       });
     },
 

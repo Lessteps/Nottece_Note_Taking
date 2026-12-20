@@ -110,6 +110,21 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
       safeText += `\n- Deuda activa total: ${fmt(data.debtSummary.total_debt_cents, currency)} (Avalancha: ${data.debtSummary.avalanche_months} meses, intereses: ${fmt(data.debtSummary.avalanche_interest_cents, currency)}, ahorro vs bola de nieve: ${fmt(data.debtSummary.interest_saved_cents, currency)})`;
     }
   }
+  if (data.executive) {
+    const parts: string[] = [];
+    if (data.executive.savings_rate_pct !== null) {
+      parts.push(`tasa de ahorro: ${data.executive.savings_rate_pct}%`);
+    }
+    if (data.executive.runway_months !== null) {
+      parts.push(`fondo de emergencia: ${data.executive.runway_months} meses`);
+    }
+    if (data.executive.anomaly_count > 0) {
+      parts.push(`alertas de gasto inusual: ${data.executive.anomaly_count}`);
+    }
+    if (parts.length > 0) {
+      safeText += `\n- Indicadores ejecutivos: ${parts.join(", ")}`;
+    }
+  }
 
   return `Eres el Asesor Financiero de NoteVault. Tu rol es actuar como un asesor financiero personal basado en economía conductual, presupuesto consciente (zero-based budgeting, método de sobres) y análisis de flujo de caja.
 
