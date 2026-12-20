@@ -4,6 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Camera,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -22,10 +23,10 @@ import { shortDate, todayIso } from "../../lib/tasks";
 import type { FinCategory, FinCheck, FinRule, FinSafeToSpend, Movement, MovementType } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
-import { BlockProgress } from "../common/charts";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
+import { DeltaBadge, IconChip, ProgressBar } from "../common/kit";
 import { cn, confirmAction } from "../ui";
-import { MoneyInput, MovementTable, Tiles, totals, TYPE_LABELS, type GroupedRow } from "./parts";
+import { MoneyInput, MovementTable, totals, TYPE_COLOURS, TYPE_LABELS, type GroupedRow } from "./parts";
 
 const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -205,16 +206,32 @@ export function Diario() {
   const expenseCats = (meta?.categories ?? []).filter((c) => c.kind === "gasto" && !c.archived);
   const incomeCats = (meta?.categories ?? []).filter((c) => c.kind === "ingreso" && !c.archived);
   const sel = cn(inputBase, "py-1.5");
+  const dayNum = Math.max(1, d.getDate());
+  const dailyAvg = month ? Math.round(month.spent / dayNum) : 0;
+  const biggest = list.filter((m) => m.type === "gasto").sort((a, b) => b.amount_cents - a.amount_cents)[0];
 
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-[21px] font-semibold text-text">Diario</h1>
-        <span className="text-[14px] capitalize text-dim">{WEEKDAY[d.getDay()]} {shortDate(day)}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <IconChip colour="var(--nv-accent)" size={38}><CalendarDays size={19} /></IconChip>
+        <div className="min-w-0">
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Diario</h1>
+          <p className="text-[12.5px] capitalize text-dim" data-diario-headline>
+            {WEEKDAY[d.getDay()]} {shortDate(day)}
+            <span className="normal-case">
+              {" · "}
+              {list.length === 0
+                ? "sin movimientos"
+                : `${list.length} ${list.length === 1 ? "movimiento" : "movimientos"}`}
+            </span>
+          </p>
+        </div>
         <span className="flex-1" />
-        <GhostButton onClick={() => setDay(addDays(day, -1))}>‹</GhostButton>
-        <GhostButton onClick={() => setDay(todayIso())}>Hoy</GhostButton>
-        <GhostButton onClick={() => setDay(addDays(day, 1))}>›</GhostButton>
+        <div className="inline-flex overflow-hidden rounded-xl border border-line bg-card" role="group" aria-label="Cambiar de día">
+          <GhostButton className="rounded-none border-0" onClick={() => setDay(addDays(day, -1))}>‹</GhostButton>
+          <GhostButton className="rounded-none border-0 border-x border-line" onClick={() => setDay(todayIso())}>Hoy</GhostButton>
+          <GhostButton className="rounded-none border-0" onClick={() => setDay(addDays(day, 1))}>›</GhostButton>
+        </div>
       </div>
       {month && month.budget > 0 && (() => {
         const pct = month.spent / month.budget;
@@ -222,10 +239,10 @@ export function Diario() {
         const hot = pct >= 0.8;
         const catsWithBudget = categoryBudgets.filter((b) => b.budget > 0);
         return (
-          <div className="rounded-xl border border-line bg-card p-3 space-y-2.5">
-            <div className="flex items-center gap-3">
+          <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm space-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="text-[12px] text-dim">{month.label}: <b className="font-mono text-text">{formatMoney(month.spent, meta?.currency)}</b> de {formatMoney(month.budget, meta?.currency)}</span>
-              <BlockProgress value={pct} colour={over ? "var(--nv-danger)" : hot ? "#ff9632" : "var(--nv-mint)"} blocks={20} className="flex-1" />
+              <ProgressBar value={month.spent} max={month.budget} colour={over ? "var(--nv-danger)" : hot ? "#ff9632" : "var(--nv-mint)"} height={9} label={`Presupuesto de ${month.label}`} className="min-w-[140px] flex-1" />
               <span className="font-mono text-[12px]" style={{ color: over ? "var(--nv-danger)" : hot ? "#ff9632" : "var(--nv-dim)" }}>
                 {Math.round(pct * 100)} %
               </span>
@@ -298,7 +315,7 @@ export function Diario() {
         <button
           type="button"
           onClick={() => setView("presupuesto")}
-          className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-card px-3.5 py-2 text-left text-[12px] text-dim transition-colors hover:border-line-strong hover:text-text"
+          className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-line bg-card px-4 py-2.5 text-left text-[12.5px] text-dim shadow-sm transition-colors hover:border-line-strong hover:text-text"
         >
           <span>
             Libre hoy:{" "}
@@ -322,24 +339,16 @@ export function Diario() {
           <span className="ml-auto text-[11.5px] font-medium text-accent">Ver presupuesto →</span>
         </button>
       )}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button type="button" onClick={() => edit({ day, kind: q.type })}
-          className="rounded-xl border border-line bg-card px-5 py-2 text-[13.5px] font-semibold text-text hover:border-line-strong">
-          + Nuevo movimiento</button>
-        <button type="button" onClick={() => setReceiptScannerOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-[13px] font-medium text-dim hover:text-text hover:border-line-strong transition-colors">
-          <Camera size={14} /> Escanear factura
-        </button>
-        <button type="button" onClick={() => setImportOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-[13px] font-medium text-dim hover:text-text hover:border-line-strong transition-colors">
-          <Upload size={14} /> Importar extracto (CSV)
-        </button>
-        <button type="button" onClick={() => setExportOpen(true, "month")}
-          className="flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-[13px] font-medium text-dim hover:text-text hover:border-line-strong transition-colors">
-          <Download size={14} /> Exportar / Reporte
-        </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <PrimaryButton onClick={() => edit({ day, kind: q.type })}>
+          <Plus size={14} /> Nuevo movimiento
+        </PrimaryButton>
+        <span className="flex-1" />
+        <GhostButton onClick={() => setReceiptScannerOpen(true)}><Camera size={13} /> Escanear factura</GhostButton>
+        <GhostButton onClick={() => setImportOpen(true)}><Upload size={13} /> Importar extracto (CSV)</GhostButton>
+        <GhostButton onClick={() => setExportOpen(true, "month")}><Download size={13} /> Exportar / Reporte</GhostButton>
       </div>
-      <div className="rounded-xl border border-line bg-card p-3 shadow-xs">
+      <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">Registro rápido</span>
           <select aria-label="Tipo rápido" className={cn(sel, "w-auto")} value={q.type}
@@ -426,20 +435,47 @@ export function Diario() {
 
         <p className={cn("mt-1.5 text-[11px]", hint.startsWith("✓") ? "text-mint font-medium" : "text-faint")}>{hint}</p>
       </div>
-      <Tiles t={t} daily only={["gasto", "ahorro"]} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-diario-summary>
+        <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
+          <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Gastos</div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-[22px] font-semibold leading-tight" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(t.gasto, meta?.currency)}</span>
+            {dailyAvg > 0 && t.gasto > 0 && <DeltaBadge value={Math.round(((t.gasto - dailyAvg) / dailyAvg) * 100)} invert />}
+          </div>
+          <div className="text-[11px] text-faint">
+            {dailyAvg > 0 ? `promedio diario del mes ${formatMoney(dailyAvg, meta?.currency)}` : "sin promedio aún"}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
+          <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Ahorro</div>
+          <div className="text-[22px] font-semibold leading-tight" style={{ color: TYPE_COLOURS.ahorro }}>{formatMoney(t.ahorro - t.retiro, meta?.currency)}</div>
+          <div className="text-[11px] text-faint">{checks.length > 0 ? `${checks.filter((c) => c.checked).length} de ${checks.length} metas hoy` : "sin metas hoy"}</div>
+        </div>
+        <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
+          <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Mayor gasto</div>
+          <div className="truncate text-[22px] font-semibold leading-tight text-text">{biggest ? formatMoney(biggest.amount_cents, meta?.currency) : "—"}</div>
+          <div className="truncate text-[11px] text-faint">{biggest ? biggest.what || TYPE_LABELS[biggest.type] : "sin gastos"}</div>
+        </div>
+        <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
+          <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Movimientos</div>
+          <div className="text-[22px] font-semibold leading-tight text-text">{list.length}</div>
+          <div className="truncate text-[11px] text-faint">{list.filter((m) => m.attachments.length > 0).length} con factura adjunta</div>
+        </div>
+      </div>
       {checks.length > 0 && (
-        <section className="rounded-xl border border-line bg-card p-3">
+        <section className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
           <div className="mb-2 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">Ahorros de hoy</div>
           {checks.map((c) => {
             const period = c.goal.cadence.mode === "period" ? (c.goal.cadence.period === "week" ? " (esta semana)" : " (este mes)") : "";
             const pct = c.goal.target_cents ? Math.round((100 * c.pace.saved) / c.goal.target_cents) : 0;
             return (
-              <label key={c.goal.id} className="flex items-center gap-2.5 py-1 text-[13px]">
+              <label key={c.goal.id} className="flex flex-wrap items-center gap-2.5 py-1.5 text-[13px]">
                 <input type="checkbox" checked={c.checked} style={{ accentColor: c.goal.colour }} aria-label={`Ahorro ${c.goal.name}`}
                   onChange={(e) => void toggleSaving(c, e.target.checked)} />
                 <span className={c.checked ? "text-faint" : "text-text"}>{c.goal.icon} Ahorro {c.goal.name}{period}</span>
                 {c.goal.suggested_cents > 0 && <span className="text-[12px] text-dim">— {formatMoney(c.goal.suggested_cents, meta?.currency)}</span>}
-                <span className="ml-auto text-[11px] text-faint">llevas {formatMoney(c.pace.saved, meta?.currency)} de {formatMoney(c.goal.target_cents, meta?.currency)} ({pct} %)</span>
+                <ProgressBar value={c.pace.saved} max={c.goal.target_cents} colour={c.goal.colour} height={5} label={`Avance de ${c.goal.name}`} className="ml-auto hidden w-28 sm:block" />
+                <span className="text-[11px] text-faint">llevas {formatMoney(c.pace.saved, meta?.currency)} de {formatMoney(c.goal.target_cents, meta?.currency)} ({pct} %)</span>
               </label>
             );
           })}
