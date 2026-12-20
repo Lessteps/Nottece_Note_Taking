@@ -662,6 +662,11 @@ Id `fYYYYMMDD-xxxxxx`. Claves en el orden de `FINANCE_GOAL_KEYS`:
   existe; las claves desconocidas al final.
 - `type` ∈ `gasto` · `ingreso` · `ahorro` (a una meta, o ahorro general si no
   hay `goal`) · `retiro` (sale de un ahorro).
+- `receipt_items` (opcional): las líneas que el escáner leyó de una factura,
+  `[{"name": "Leche", "amount_cents": 500, "category": "comida"}]`. Máximo 60,
+  `name` de hasta 120 caracteres y `category` solo si tiene valor. Solo lo escribe
+  el escáner de facturas; se conserva al editar el movimiento y las versiones
+  anteriores, que no lo conocen, lo tratan como una clave desconocida.
 - Balance = ingresos − gastos − ahorros + retiros.
 - Un día sin movimientos no deja archivo. Mover un movimiento de día escribe
   primero el día nuevo y después el viejo.
