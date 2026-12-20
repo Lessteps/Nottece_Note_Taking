@@ -22,6 +22,7 @@ import { financeCoachApi } from "./financeCoach.js";
 let dir: string;
 let convDir: string;
 let api: ReturnType<typeof financeCoachApi>;
+let appState: AppState;
 
 beforeEach(() => {
   for (const k of Object.keys(hoisted.aiStore)) delete hoisted.aiStore[k];
@@ -29,7 +30,7 @@ beforeEach(() => {
   convDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_fin_convs_"));
   hoisted.convDir = convDir;
 
-  const appState = new AppState(dir);
+  appState = new AppState(dir);
   api = financeCoachApi(appState);
 });
 
@@ -47,6 +48,33 @@ describe("financeCoachApi", () => {
     expect(Array.isArray(ctx.categories)).toBe(true);
     expect(Array.isArray(ctx.goals)).toBe(true);
     expect(Array.isArray(ctx.recurrents)).toBe(true);
+  });
+
+  it("incluye historial de meses anteriores y marca los movimientos con factura adjunta", () => {
+    const fm = appState.mgrs().finances;
+    const now = new Date();
+    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 10);
+    const longAgo = new Date(now.getFullYear(), now.getMonth() - 5, 10);
+    fm.add(lastMonth, "gasto", 12_000, { what: "Carrefour", attachments: ["finance/receipts/a.pdf"] });
+    fm.add(lastMonth, "ingreso", 90_000, { what: "Sueldo" });
+    fm.add(longAgo, "gasto", 500, { what: "Kiosco" });
+
+    const ctx = api.fin_coach_context();
+    const months = (ctx.monthlyHistory ?? []).map((h) => h.month);
+    const key = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}`;
+    const last = ctx.monthlyHistory?.find((h) => h.month === key);
+
+    expect(months).toContain(key);
+    expect(months[months.length - 1]).toBe(
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
+    );
+    expect(last).toMatchObject({ spent_cents: 12_000, income_cents: 90_000, receipt_count: 1 });
+
+    const carrefour = ctx.movements?.find((m) => m.what === "Carrefour");
+    // 90-day window: last month's movement is in, the one from five months ago is not.
+    expect(carrefour?.receipt).toBe(true);
+    expect(ctx.movements?.some((m) => m.what === "Kiosco")).toBe(false);
+    expect(ctx.movementsWindow?.truncated).toBe(false);
   });
 
   it("gestiona el ciclo de vida de conversaciones del coach de forma aislada", () => {

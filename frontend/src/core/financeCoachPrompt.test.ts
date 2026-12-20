@@ -73,4 +73,52 @@ describe("financeCoachPrompt", () => {
     expect(prompt).toContain("Sin presupuesto mensual establecido");
     expect(prompt).toContain("Sin gastos registrados este mes");
   });
+  it("incluye el historial mensual, la ventana de movimientos y las facturas adjuntas", () => {
+    const prompt = buildFinanceCoachPrompt({
+      currency: "$",
+      monthLabel: "Diciembre",
+      monthTotals: { spent_cents: 1000, income_cents: 5000, saved_cents: 0, balance_cents: 4000 },
+      budget_cents: 0,
+      categories: [],
+      goals: [],
+      recurrents: [],
+      monthlyHistory: [
+        { month: "2026-11", income_cents: 9000, spent_cents: 3000, saved_cents: 500, balance_cents: 6000, receipt_count: 2,
+          top_categories: [{ name: "Super", spent_cents: 2000 }] },
+        { month: "2026-12", income_cents: 5000, spent_cents: 1000, saved_cents: 0, balance_cents: 4000, receipt_count: 0, top_categories: [] },
+      ],
+      movementsWindow: { from: "2026-09-22", to: "2026-12-20", truncated: true },
+      movements: [
+        { date: "2026-12-18", type: "gasto", what: "Carrefour", amount_cents: 1000, category: "Super", account: "Visa", receipt: true },
+        { date: "2026-12-17", type: "gasto", what: "Kiosco", amount_cents: 200 },
+      ],
+    });
+
+    expect(prompt).toContain("Historial mensual (2 meses");
+    expect(prompt).toContain("2026-11: ingresos");
+    expect(prompt).toContain("facturas: 2");
+    expect(prompt).toContain("top: Super");
+    expect(prompt).toContain("del 2026-09-22 al 2026-12-20");
+    expect(prompt).toContain("1 con factura adjunta");
+    expect(prompt).toContain("solo los más recientes");
+    expect(prompt).toContain("Carrefour");
+    expect(prompt).toContain("@Visa [factura adjunta]");
+    expect(prompt).not.toMatch(/Kiosco[^\n]*\[factura adjunta\]/);
+  });
+
+  it("omite el historial cuando solo hay un mes", () => {
+    const prompt = buildFinanceCoachPrompt({
+      currency: "$",
+      monthLabel: "Enero",
+      monthTotals: { spent_cents: 0, income_cents: 0, saved_cents: 0, balance_cents: 0 },
+      budget_cents: 0,
+      categories: [],
+      goals: [],
+      recurrents: [],
+      monthlyHistory: [
+        { month: "2026-01", income_cents: 0, spent_cents: 0, saved_cents: 0, balance_cents: 0, receipt_count: 0, top_categories: [] },
+      ],
+    });
+    expect(prompt).not.toContain("Historial mensual (");
+  });
 });

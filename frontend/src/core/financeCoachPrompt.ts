@@ -62,14 +62,34 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
     recText = `- Compromisos y recurrentes fijos:\n${lines.join("\n")}`;
   }
 
-  // Movimientos y transacciones del periodo
+  // Historial mensual (hasta 12 meses)
+  let historyText = "";
+  if (data.monthlyHistory && data.monthlyHistory.length > 1) {
+    const lines = data.monthlyHistory.map((h) => {
+      const tops = h.top_categories.length > 0
+        ? ` · top: ${h.top_categories.map((c) => `${c.name} ${fmt(c.spent_cents, currency)}`).join(", ")}`
+        : "";
+      const rec = h.receipt_count > 0 ? ` · facturas: ${h.receipt_count}` : "";
+      return `  • ${h.month}: ingresos ${fmt(h.income_cents, currency)}, gastos ${fmt(h.spent_cents, currency)}, ahorro ${fmt(h.saved_cents, currency)}, balance ${fmt(h.balance_cents, currency)}${rec}${tops}`;
+    });
+    historyText = `- Historial mensual (${data.monthlyHistory.length} meses, el último es el mes en curso):\n${lines.join("\n")}`;
+  }
+
+  // Movimientos y transacciones recientes (ventana móvil)
   let movsText = "- Movimientos del periodo: Aún no hay movimientos registrados.";
   if (data.movements && data.movements.length > 0) {
     const lines = data.movements.map((m) => {
       const cat = m.category ? ` (${m.category})` : "";
-      return `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}`;
+      const acc = m.account ? ` @${m.account}` : "";
+      const rec = m.receipt ? " [factura adjunta]" : "";
+      return `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}${acc}${rec}`;
     });
-    movsText = `- Registro de transacciones del periodo (${data.movements.length} movimientos):\n${lines.join("\n")}`;
+    const w = data.movementsWindow;
+    const range = w ? ` del ${w.from} al ${w.to}` : "";
+    const cut = w?.truncated ? ", solo los más recientes: el resto no está visible" : "";
+    const withReceipt = data.movements.filter((m) => m.receipt).length;
+    const recNote = withReceipt > 0 ? `, ${withReceipt} con factura adjunta` : "";
+    movsText = `- Registro de transacciones${range} (${data.movements.length} movimientos${recNote}${cut}):\n${lines.join("\n")}`;
   }
 
   // Cuentas y patrimonio
@@ -140,6 +160,8 @@ ESTILO Y TONO:
 - Usá markdown limpio (viñetas, tablas comparativas, negritas).
 - Enfocate en detectar gastos hormiga, fugas de dinero, evaluar si el usuario alcanzará sus metas de ahorro y ayudarlo a no pasarse de su presupuesto mensual.
 - CAPACIDAD DE BÚSQUEDA Y ANÁLISIS DE PERIODO: Tenés acceso a cada transacción del periodo. Si el usuario te pide buscar compras en un comercio, gastos en un rango de fechas, filtrar por categoría o encontrar sus gastos más altos, analizá este registro y dale respuestas exactas con fechas, importes y sumatorias.
+- HISTORIAL Y COMPARACIONES: tenés el resumen de hasta 12 meses y las transacciones de los últimos 90 días. Usalos para comparar meses, detectar tendencias y estacionalidad; si te piden algo fuera de esa ventana, decilo claramente en vez de inventar.
+- FACTURAS: los movimientos marcados con [factura adjunta] tienen un recibo o factura guardado (imagen o PDF). Ves su comercio, importe, fecha, categoría y cuenta, pero NO el contenido de la imagen ni el detalle por ítem; no inventes líneas de la factura. Podés listar, sumar y buscar facturas, y señalar gastos grandes que no tienen factura.
 - Estás EXCLUSIVAMENTE en el módulo de Finanzas de NoteVault.
 
 ESTADO FINANCIERO ACTUAL (${monthLabel}):
@@ -156,7 +178,7 @@ ${goalsText}
 
 ${recText}
 
-${movsText}
+${historyText ? historyText + "\n\n" : ""}${movsText}
 
 ACCIONES DISPONIBLES:
 Si el usuario te pide registrar un movimiento (gasto, ingreso o ahorro), por ejemplo: "gasté 15000 en el super", "cobré 120000 de sueldo", "guardá 20000 para el fondo de emergencia", explicá brevemente tu confirmación y AL FINAL de tu respuesta generá un bloque de acción con este formato JSON exacto:
