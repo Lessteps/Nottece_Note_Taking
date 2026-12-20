@@ -1,7 +1,8 @@
 // Bank statement CSV parser and intelligent column detector.
 // Handles multi-bank formats, currency/decimal conventions, delimiters and smart categorisation.
 
-import type { MovementType } from "./types";
+import { matchAutoRule } from "../core/financeRules";
+import type { FinRule, MovementType } from "./types";
 
 export interface ColumnMapping {
   dateCol: number;
@@ -295,18 +296,24 @@ export function suggestCategory(
   description: string,
   categories: Array<{ id: string; name: string }>,
   userRules: RuleSuggestion[] = [],
+  movementType?: MovementType,
 ): { category: string; matchedRule: boolean; type?: MovementType } {
   if (!description || categories.length === 0) return { category: "", matchedRule: false };
   const descNorm = cleanKeyword(description);
 
-  // 1. Custom learned user rules (highest priority)
-  for (const rule of userRules) {
-    const patNorm = cleanKeyword(rule.pattern);
-    if (patNorm.length >= 2 && descNorm.includes(patNorm)) {
-      if (categories.some((c) => c.id === rule.category)) {
-        return { category: rule.category, matchedRule: true, type: rule.type };
-      }
-    }
+  // 1. Custom learned user rules (highest priority, longest pattern wins via matchAutoRule)
+  const validCatIds = new Set(categories.map((c) => c.id));
+  const normalizedRules: FinRule[] = userRules
+    .map((rule, idx) => ({
+      id: String(idx),
+      pattern: cleanKeyword(rule.pattern),
+      category: rule.category,
+      type: rule.type,
+    }))
+    .filter((r) => r.pattern.length >= 2 && validCatIds.has(r.category));
+  const matched = matchAutoRule(normalizedRules, descNorm, movementType);
+  if (matched) {
+    return { category: matched.category, matchedRule: true, type: matched.type };
   }
 
   // Common keyword mapping to common category names
@@ -464,7 +471,7 @@ export function buildMovementRows(
       error = "Monto inválido";
     }
 
-    const suggestion = suggestCategory(what, categories, userRules);
+    const suggestion = suggestCategory(what, categories, userRules, type);
     const category = suggestion.category;
     if (suggestion.matchedRule && suggestion.type) {
       type = suggestion.type;

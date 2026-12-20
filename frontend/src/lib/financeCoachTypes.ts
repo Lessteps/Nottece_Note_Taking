@@ -76,4 +76,9 @@ export interface FinanceContextData {
     interest_saved_cents: number;
     unpayable?: boolean;
   };
+  executive?: {
+    savings_rate_pct: number | null;
+    runway_months: number | null;
+    anomaly_count: number;
+  };
 }

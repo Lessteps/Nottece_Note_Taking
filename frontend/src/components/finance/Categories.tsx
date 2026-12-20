@@ -1,11 +1,11 @@
 // Categorías: expense and income categories with a monthly budget.
 
-import { ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
 import { todayIso } from "../../lib/tasks";
-import type { FinCategory } from "../../lib/types";
+import type { FinCategory, FinRule, MovementType } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { BlockProgress } from "../common/charts";
@@ -101,6 +101,12 @@ export function Categories() {
   const changed = useFinance((s) => s.changed);
   const toast = useApp((s) => s.toast);
   const [used, setUsed] = useState<Record<string, number>>({});
+  const [rules, setRules] = useState<FinRule[]>([]);
+  const [rulePattern, setRulePattern] = useState("");
+  const [ruleType, setRuleType] = useState<"" | "gasto" | "ingreso">("gasto");
+  const [ruleCategory, setRuleCategory] = useState("");
+  const [ruleAccount, setRuleAccount] = useState("");
+  const [ruleTags, setRuleTags] = useState("");
   useEffect(() => {
     const d = new Date();
     void api.finMonthExtras(d.getFullYear(), d.getMonth() + 1).then((x) => setUsed(Object.fromEntries(x.budgets.map((b) => [b.category.id, b.used])))).catch(() => undefined);
@@ -111,7 +117,45 @@ export function Categories() {
       for (const m of ms) if (m.type === "ingreso" && m.category) inc[m.category] = (inc[m.category] ?? 0) + m.amount_cents;
       setUsed((u) => ({ ...u, ...inc }));
     }).catch(() => undefined);
+    const rp = api.finRulesGet?.();
+    if (rp) {
+      rp.then((r) => setRules(r.rules ?? [])).catch(() => setRules([]));
+    }
   }, [version]);
+  const activeAccounts = (meta?.accounts ?? []).filter((a) => !a.archived);
+  const availableRuleCats = (meta?.categories ?? []).filter((c) => !c.archived && (!ruleType || c.kind === ruleType));
+  const saveRule = async () => {
+    const pattern = rulePattern.trim();
+    if (!pattern || !ruleCategory) {
+      toast("error", "Escribe un patrón y elige una categoría.");
+      return;
+    }
+    const tags = ruleTags.split(",").map((t) => t.trim()).filter(Boolean);
+    try {
+      await api.finRulesSave?.({
+        pattern,
+        category: ruleCategory,
+        ...(ruleType ? { type: ruleType as MovementType } : {}),
+        account_id: ruleAccount,
+        tags,
+      });
+      setRulePattern("");
+      setRuleCategory("");
+      setRuleAccount("");
+      setRuleTags("");
+      await changed();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+  const deleteRule = async (id: string) => {
+    try {
+      await api.finRulesDelete?.(id);
+      await changed();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
   const groups: Array<["gasto" | "ingreso", string]> = [["gasto", "Gastos"], ["ingreso", "Ingresos"]];
   const total = (meta?.categories ?? []).length;
   return (
@@ -177,6 +221,101 @@ export function Categories() {
           </div>
         </section>
       );})}
+      <section data-rules-section className="space-y-2.5 pt-2">
+        <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+          Reglas de autocategorización
+        </div>
+        <div className="rounded-xl border border-line bg-card p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Patrón de regla"
+              className={cn(input, "min-w-[140px] flex-1 py-1.5")}
+              placeholder="Patrón (ej. uber eats)"
+              value={rulePattern}
+              onChange={(e) => setRulePattern(e.target.value)}
+            />
+            <select
+              aria-label="Tipo de regla"
+              className={cn(input, "w-auto py-1.5")}
+              value={ruleType}
+              onChange={(e) => {
+                const nextType = e.target.value as "" | "gasto" | "ingreso";
+                setRuleType(nextType);
+                if (ruleCategory && nextType) {
+                  const selCat = (meta?.categories ?? []).find((c) => c.id === ruleCategory);
+                  if (!selCat || selCat.kind !== nextType) setRuleCategory("");
+                }
+              }}
+            >
+              <option value="">Cualquiera</option>
+              <option value="gasto">Gasto</option>
+              <option value="ingreso">Ingreso</option>
+            </select>
+            <select
+              aria-label="Categoría de regla"
+              className={cn(input, "w-auto max-w-[170px] py-1.5")}
+              value={ruleCategory}
+              onChange={(e) => setRuleCategory(e.target.value)}
+            >
+              <option value="">Categoría…</option>
+              {availableRuleCats.map((c) => (
+                <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+              ))}
+            </select>
+            {activeAccounts.length > 0 && (
+              <select
+                aria-label="Cuenta de regla"
+                className={cn(input, "w-auto max-w-[150px] py-1.5")}
+                value={ruleAccount}
+                onChange={(e) => setRuleAccount(e.target.value)}
+              >
+                <option value="">Cuenta (opcional)</option>
+                {activeAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>
+                ))}
+              </select>
+            )}
+            <input
+              aria-label="Etiquetas de regla"
+              className={cn(input, "w-36 py-1.5")}
+              placeholder="Etiquetas (a, b)"
+              value={ruleTags}
+              onChange={(e) => setRuleTags(e.target.value)}
+            />
+            <PrimaryButton onClick={() => void saveRule()} className="py-1.5 text-[12px]">
+              Guardar regla
+            </PrimaryButton>
+          </div>
+          {rules.length === 0 ? (
+            <p className="text-[12px] text-faint">
+              Sin reglas todavía. Las reglas se aplican en Registro rápido, Escáner de facturas e Importación CSV.
+            </p>
+          ) : (
+            <div className="divide-y divide-line border-t border-line pt-1">
+              {rules.map((r) => {
+                const cat = (meta?.categories ?? []).find((c) => c.id === r.category);
+                const acc = r.account_id ? (meta?.accounts ?? []).find((a) => a.id === r.account_id) : undefined;
+                return (
+                  <div key={r.id} className="flex flex-wrap items-center gap-2 py-1.5 text-[12px]">
+                    <span className="rounded bg-elevated px-2 py-0.5 font-mono text-text">«{r.pattern}»</span>
+                    <span className="text-faint">→</span>
+                    <span className="font-medium text-text">{cat ? `${cat.icon} ${cat.name}` : r.category}</span>
+                    {r.type && <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-dim">{r.type}</span>}
+                    {acc && <span className="rounded bg-elevated/70 px-1.5 py-0.5 text-[10.5px] text-dim">{acc.icon ? `${acc.icon} ` : ""}{acc.name}</span>}
+                    {(r.tags ?? []).map((t) => (
+                      <span key={t} className="rounded-full border border-line px-1.5 py-0.5 font-mono text-[10px] text-dim">#{t}</span>
+                    ))}
+                    <span className="flex-1" />
+                    <GhostButton danger onClick={() => void deleteRule(r.id)} className="px-1.5 py-0.5" title="Eliminar regla">
+                      <Trash2 size={12} />
+                    </GhostButton>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

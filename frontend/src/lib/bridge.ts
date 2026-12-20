@@ -682,6 +682,12 @@ export const api = {
     call<{ ok: boolean }>("fin_rules_delete", id),
   finFindDuplicates: (candidates: Array<{ date: string; amount_cents: number; what?: string; type?: string }>) =>
     call<{ duplicates: import("./types").FinDuplicateMatch[] }>("fin_find_duplicates", candidates),
+  finCurrencySet: (currency: string) =>
+    call<{ currency: string }>("fin_currency_set", currency),
+  finFxRatesSet: (rates: Record<string, number>) =>
+    call<{ base_currency: string; fx_rates: Record<string, number> }>("fin_fx_rates_set", rates),
+  finExecutiveDashboard: (day = "") =>
+    call<import("./types").FinExecutiveDashboard>("fin_executive_dashboard", day),
   // Ejercicio
   exMeta: () => call<{ days: Array<{ key: string; name: string; subtitle: string; glyph: string }> }>("ex_meta"),
   exList: () => call<Exercise[]>("ex_list"),

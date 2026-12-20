@@ -20,9 +20,11 @@ import {
   RECEIPT_SCAN_SYSTEM_PROMPT,
   type ScannedReceipt,
 } from "../../core/financeReceipt.js";
+import { sanitizeTags } from "../../core/financeManager.js";
+import { matchAutoRule } from "../../core/financeRules.js";
 import { getReceiptCaptureServer } from "../../core/financeReceiptCapture.js";
 import { removeModuleAttachment } from "../../core/moduleAttachments.js";
-import type { FinReceiptEntry, MovementType } from "../../lib/types.js";
+import type { FinReceiptEntry, FinRule, MovementType } from "../../lib/types.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { optDate } from "../common.js";
@@ -35,6 +37,26 @@ const MAX_PDF_DATA_URL_LEN = 21 * 1024 * 1024; // ~15 MB binary PDF
 
 export function financeReceiptApi(app: AppState) {
   const aiCfg = (): AIConfig => AIConfig.fromDict(AppConfig.get_ai_config());
+
+  const applyAutoRulesToReceipt = (
+    fm: { rules: () => Record<string, any>[] },
+    parsed: ScannedReceipt,
+    categories: Array<{ id: string; name: string; kind: string }>,
+    accounts: Array<{ id: string; name: string; type: string }>,
+  ): ScannedReceipt => {
+    const rule = matchAutoRule(fm.rules() as FinRule[], parsed.merchant, parsed.type);
+    if (!rule) return parsed;
+    const validCat = categories.find((c) => c.id === rule.category && c.kind === parsed.type);
+    const validAcc = rule.account_id ? accounts.find((a) => a.id === rule.account_id) : undefined;
+    return {
+      ...parsed,
+      ...(validCat ? { suggested_category_id: validCat.id } : {}),
+      ...(!parsed.suggested_account_id && validAcc ? { suggested_account_id: validAcc.id } : {}),
+      ...(rule.tags && rule.tags.length > 0
+        ? { tags: sanitizeTags([...parsed.tags, ...rule.tags]) }
+        : {}),
+    };
+  };
 
   return {
     async fin_receipt_scan(dataUrl: unknown): Promise<ScannedReceipt> {
@@ -105,12 +127,13 @@ export function financeReceiptApi(app: AppState) {
         }
 
         try {
-          return parseScannedReceiptResponse(raw, {
+          const parsed = parseScannedReceiptResponse(raw, {
             categories,
             accounts,
             defaultCurrency: currency,
             fallbackDate: today,
           });
+          return applyAutoRulesToReceipt(fm, parsed, categories, accounts);
         } catch (err) {
           throw new ApiError((err as Error).message || "No se pudo interpretar el PDF.");
         }
@@ -174,12 +197,13 @@ export function financeReceiptApi(app: AppState) {
       }
 
       try {
-        return parseScannedReceiptResponse(raw, {
+        const parsed = parseScannedReceiptResponse(raw, {
           categories,
           accounts,
           defaultCurrency: currency,
           fallbackDate: today,
         });
+        return applyAutoRulesToReceipt(fm, parsed, categories, accounts);
       } catch (err) {
         throw new ApiError((err as Error).message || "No se pudo interpretar la factura.");
       }

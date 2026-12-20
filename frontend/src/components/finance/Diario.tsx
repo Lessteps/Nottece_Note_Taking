@@ -15,10 +15,11 @@ import {
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { MONTHS_ES } from "../../lib/calendar";
+import { matchAutoRule } from "../../core/financeRules";
 import { addDays } from "../../lib/habits";
 import { formatMoney } from "../../lib/money";
 import { shortDate, todayIso } from "../../lib/tasks";
-import type { FinCategory, FinCheck, FinSafeToSpend, Movement, MovementType } from "../../lib/types";
+import type { FinCategory, FinCheck, FinRule, FinSafeToSpend, Movement, MovementType } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { BlockProgress } from "../common/charts";
@@ -54,6 +55,24 @@ export function Diario() {
   const [categoryBudgets, setCategoryBudgets] = useState<Array<{ category: FinCategory; used: number; budget: number }>>([]);
   const [showCategoryBudgets, setShowCategoryBudgets] = useState(false);
   const [safeToday, setSafeToday] = useState<FinSafeToSpend | null>(null);
+  const [rules, setRules] = useState<FinRule[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const rp = api.finRulesGet?.();
+    if (rp) {
+      rp.then((r) => {
+        if (active) setRules(r.rules ?? []);
+      }).catch(() => {
+        if (active) setRules([]);
+      });
+    } else {
+      setRules([]);
+    }
+    return () => {
+      active = false;
+    };
+  }, [version]);
 
   useEffect(() => {
     let active = true;
@@ -94,15 +113,27 @@ export function Diario() {
 
   const handleWhatChange = (val: string) => {
     let nextCat = q.category;
-    if (!nextCat && val.trim().length >= 3) {
-      const norm = val.toLowerCase().trim();
+    let nextAccount = q.account_id;
+    if (q.type === "gasto" || q.type === "ingreso") {
       const available = q.type === "gasto" ? expenseCats : incomeCats;
-      const found = available.find((c) =>
-        norm.includes(c.name.toLowerCase().trim()) || c.name.toLowerCase().trim().includes(norm),
-      );
-      if (found) nextCat = found.id;
+      const matched = matchAutoRule(rules, val, q.type);
+      if (matched) {
+        if (!nextCat && available.some((c) => c.id === matched.category)) {
+          nextCat = matched.category;
+        }
+        if (!nextAccount && matched.account_id && activeAccounts.some((a) => a.id === matched.account_id)) {
+          nextAccount = matched.account_id;
+        }
+      }
+      if (!nextCat && val.trim().length >= 3) {
+        const norm = val.toLowerCase().trim();
+        const found = available.find((c) =>
+          norm.includes(c.name.toLowerCase().trim()) || c.name.toLowerCase().trim().includes(norm),
+        );
+        if (found) nextCat = found.id;
+      }
     }
-    setQ({ ...q, what: val, category: nextCat });
+    setQ({ ...q, what: val, category: nextCat, account_id: nextAccount });
   };
 
   const activeAccounts = (meta?.accounts ?? []).filter((a) => !a.archived);
@@ -114,12 +145,19 @@ export function Diario() {
       return;
     }
     try {
+      const isCatType = q.type === "gasto" || q.type === "ingreso";
+      const matched = isCatType ? matchAutoRule(rules, q.what, q.type) : null;
+      const attachTags =
+        matched?.tags && matched.tags.length > 0 && (!matched.category || q.category === matched.category)
+          ? matched.tags
+          : undefined;
       await api.finAdd(day, {
         type: q.type,
         amount_cents: q.amount,
         what: q.what.trim(),
-        category: q.type === "gasto" || q.type === "ingreso" ? q.category : "",
+        category: isCatType ? q.category : "",
         ...(selectedAccountId ? { account_id: selectedAccountId } : {}),
+        ...(attachTags ? { tags: attachTags } : {}),
         reason: "",
       });
       if (selectedAccountId) setLastAccountId(selectedAccountId);

@@ -3,7 +3,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppState } from "../appState.js";
 import { MentorCalendarSource } from "../../core/mentor/mentorCalendarSource.js";
 import { PlanStore } from "../../core/mentor/plan.js";
@@ -56,6 +56,15 @@ describe("mentor_area_time_set / get", () => {
 
 describe("MentorCalendarSource con horario por área", () => {
   const all = (src: MentorCalendarSource) => Object.values(src.occurrences(new Date("2026-10-06T00:00:00"), new Date("2026-12-20T00:00:00"))).flat();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("sin horario, apila desde las 09:00; con horario, el área va a su hora", () => {
     const before = all(new MentorCalendarSource(dir));
