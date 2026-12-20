@@ -68,7 +68,7 @@ async function gotoDiario() {
 test("NV-F-003 ingreso con formulario aparece en tabla y en disco", async () => {
   await gotoDiario();
   const what = `E2E Salario ${Date.now()}`;
-  await win.getByRole("button", { name: "+ Nuevo movimiento" }).click();
+  await win.getByRole("button", { name: "Nuevo movimiento" }).click();
   const dialog = win.getByRole("dialog", { name: "Nuevo gasto" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Ingreso" }).click();
