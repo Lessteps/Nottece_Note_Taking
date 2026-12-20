@@ -930,7 +930,71 @@ export interface FinRule {
   pattern: string;
   category: string;
   type?: MovementType;
+  account_id?: string;
+  tags?: string[];
   created?: string;
+}
+
+export interface FinCurrencyBreakdown {
+  currency: string;
+  account_count: number;
+  native_assets_cents: number;
+  native_liabilities_cents: number;
+  native_net_cents: number;
+  converted_net_cents: number;
+  rate: number;
+  missing_rate: boolean;
+}
+
+export interface FinTopMerchant {
+  merchant: string;
+  total_cents: number;
+  count: number;
+  share_pct: number;
+  primary_category_id: string;
+}
+
+export interface FinAnomalyAlert {
+  id: string;
+  kind: "category_spike" | "large_transaction";
+  severity: "warn" | "high";
+  title: string;
+  detail: string;
+  amount_cents: number;
+  baseline_cents: number;
+  ratio: number;
+  category_id?: string;
+}
+
+export interface FinExecutiveDashboard {
+  today: string;
+  month: string;
+  base_currency: string;
+  fx_rates: Record<string, number>;
+  savings: {
+    month_income_cents: number;
+    month_expense_cents: number;
+    month_net_saved_cents: number;
+    month_explicit_saved_cents: number;
+    month_savings_rate_pct: number | null;
+    avg3m_savings_rate_pct: number | null;
+  };
+  runway: {
+    liquid_assets_cents: number;
+    avg_monthly_burn_cents: number;
+    runway_months: number | null;
+    status: "strong" | "moderate" | "low" | "unknown";
+  };
+  multi_currency: {
+    consolidated_assets_cents: number;
+    consolidated_liabilities_cents: number;
+    consolidated_net_worth_cents: number;
+    by_currency: FinCurrencyBreakdown[];
+    missing_currencies: string[];
+  };
+  top_merchants: FinTopMerchant[];
+  anomalies: FinAnomalyAlert[];
+  active_rules_count: number;
 }
 
 export interface FinDuplicateMatch {

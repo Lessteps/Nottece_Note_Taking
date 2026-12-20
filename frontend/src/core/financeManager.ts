@@ -1303,6 +1303,59 @@ export class FinanceManager {
     return c;
   }
 
+  fxRates(): Record<string, number> {
+    const data = loadJson<{ fx_rates?: unknown }>(this.settingsPath());
+    const raw = data && data.fx_rates && typeof data.fx_rates === "object" && !Array.isArray(data.fx_rates)
+      ? (data.fx_rates as Record<string, unknown>)
+      : {};
+    const base = this.currency().toUpperCase().trim();
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      const code = String(k || "").toUpperCase().trim();
+      const rate = Number(v);
+      if (!/^[A-Z]{2,8}$/.test(code) || code === base) continue;
+      if (!Number.isFinite(rate) || rate <= 0) continue;
+      out[code] = rate;
+    }
+    return out;
+  }
+
+  setFxRates(rates: Record<string, number>): Record<string, number> {
+    const base = this.currency().toUpperCase().trim();
+    const clean: Record<string, number> = {};
+    if (rates && typeof rates === "object" && !Array.isArray(rates)) {
+      for (const [k, v] of Object.entries(rates)) {
+        const code = String(k || "").toUpperCase().trim();
+        const rate = Number(v);
+        if (!/^[A-Z]{2,8}$/.test(code) || code === base) continue;
+        if (!Number.isFinite(rate) || rate <= 0) continue;
+        clean[code] = rate;
+      }
+    }
+    const existing = loadJson<Record<string, any>>(this.settingsPath()) || {};
+    writeJson(this.settingsPath(), { ...existing, fx_rates: clean });
+    return clean;
+  }
+
+  convertToBase(
+    amountCents: number,
+    fromCurrency: string,
+    rates?: Record<string, number>,
+  ): { converted_cents: number; rate: number; missing_rate: boolean } {
+    const amt = cleanInt(amountCents);
+    const base = this.currency().toUpperCase().trim();
+    const from = String(fromCurrency || base).toUpperCase().trim() || base;
+    if (from === base) {
+      return { converted_cents: amt, rate: 1, missing_rate: false };
+    }
+    const map = rates ?? this.fxRates();
+    const rate = map[from];
+    if (typeof rate === "number" && Number.isFinite(rate) && rate > 0) {
+      return { converted_cents: Math.round(amt * rate), rate, missing_rate: false };
+    }
+    return { converted_cents: amt, rate: 1, missing_rate: true };
+  }
+
   recurrentsPath(): string {
     return path.join(this.vaultRoot, LAYOUT.finance_recurring);
   }
@@ -1347,13 +1400,19 @@ export class FinanceManager {
   rules(): Record<string, any>[] {
     const data = loadJson<{ rules?: unknown }>(this.rulesPath());
     const raw = data && Array.isArray(data.rules) ? data.rules : [];
-    return raw.map((r: any) => ({
-      id: String(r.id || ""),
-      pattern: String(r.pattern || "").toLowerCase().trim(),
-      category: String(r.category || "").trim(),
-      ...(r.type ? { type: String(r.type) } : {}),
-      created: r.created || todayIso(),
-    }));
+    return raw.map((r: any) => {
+      const account_id = String(r.account_id || "").trim();
+      const tags = sanitizeTags(r.tags);
+      return {
+        id: String(r.id || ""),
+        pattern: String(r.pattern || "").toLowerCase().trim(),
+        category: String(r.category || "").trim(),
+        ...(r.type ? { type: String(r.type) } : {}),
+        ...(account_id ? { account_id } : {}),
+        ...(tags.length > 0 ? { tags } : {}),
+        created: r.created || todayIso(),
+      };
+    });
   }
 
   _saveRules(list: Record<string, any>[]): void {
@@ -1366,19 +1425,36 @@ export class FinanceManager {
     const pattern = String(fields.pattern || "").toLowerCase().trim();
     const category = String(fields.category || "").trim();
     const type = fields.type ? String(fields.type) : undefined;
+    const hasAccount = "account_id" in fields;
+    const hasTags = "tags" in fields;
+    const account_id = hasAccount ? String(fields.account_id || "").trim() : undefined;
+    const tags = hasTags ? sanitizeTags(fields.tags) : undefined;
     if (!pattern || !category) {
       throw new Error("Patrón y categoría requeridos.");
     }
+    const buildMerged = (prev: Record<string, any>) => {
+      const nextAccount = hasAccount ? account_id : String(prev.account_id || "").trim();
+      const nextTags = hasTags ? tags : sanitizeTags(prev.tags);
+      return {
+        id: prev.id,
+        pattern,
+        category,
+        ...(type ? { type } : {}),
+        ...(nextAccount ? { account_id: nextAccount } : {}),
+        ...(nextTags && nextTags.length > 0 ? { tags: nextTags } : {}),
+        created: prev.created || todayIso(),
+      };
+    };
     if (id) {
       const i = list.findIndex((r) => r.id === id);
       if (i === -1) return null as unknown as Record<string, any>;
-      list[i] = { ...list[i], pattern, category, ...(type ? { type } : {}) };
+      list[i] = buildMerged(list[i]!);
       this._saveRules(list);
       return list[i]!;
     }
     const existingIndex = list.findIndex((r) => r.pattern.toLowerCase() === pattern);
     if (existingIndex !== -1) {
-      list[existingIndex] = { ...list[existingIndex], category, ...(type ? { type } : {}) };
+      list[existingIndex] = buildMerged(list[existingIndex]!);
       this._saveRules(list);
       return list[existingIndex]!;
     }
@@ -1387,6 +1463,8 @@ export class FinanceManager {
       pattern,
       category,
       ...(type ? { type } : {}),
+      ...(account_id ? { account_id } : {}),
+      ...(tags && tags.length > 0 ? { tags } : {}),
       created: todayIso(),
     };
     list.push(r);
