@@ -1,5 +1,6 @@
 // Semanal, Mensual and Anual: filters, tables, charts, CSV export and sums.
 
+import { CalendarRange } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { MONTHS_ES, WEEKDAYS_ES } from "../../lib/calendar";
@@ -12,6 +13,7 @@ import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { BarList, Columns, Donut, LineChart } from "../common/charts";
 import { GhostButton, inputBase } from "../common/forms";
+import { IconChip, ProgressBar } from "../common/kit";
 import { Panel } from "../common/StatTile";
 import { cn } from "../ui";
 import { MovementTable, Tiles, totals, TYPE_COLOURS, TYPE_LABELS, type GroupedRow } from "./parts";
@@ -607,14 +609,15 @@ export function Sheet() {
 
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <IconChip colour="var(--nv-accent)"><CalendarRange size={16} /></IconChip>
         <h1 className="text-[21px] font-semibold text-text">Periodo</h1>
-        <div className="flex gap-1" role="group" aria-label="Rango del periodo">
+        <div className="flex gap-1 rounded-xl border border-line bg-surface/60 p-0.5" role="group" aria-label="Rango del periodo">
           {(["semanal", "mensual", "anual"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k}
               onClick={() => setKind(k)}
               className={cn("rounded-lg border px-2.5 py-1 text-[12.5px]",
-                kind === k ? "border-line-strong bg-elevated text-text" : "border-line text-dim hover:bg-hover")}>
+                kind === k ? "border-line-strong bg-elevated text-text shadow-sm" : "border-transparent text-dim hover:bg-hover")}>
               {k === "semanal" ? "Semana" : k === "mensual" ? "Mes" : "Año"}
             </button>
           ))}
@@ -624,6 +627,17 @@ export function Sheet() {
         <GhostButton onClick={() => setAnchor(step(kind, anchor, -1))}>‹</GhostButton>
         <GhostButton onClick={() => setAnchor(step(kind, anchor, 0))}>Hoy</GhostButton>
         <GhostButton onClick={() => setAnchor(step(kind, anchor, 1))}>›</GhostButton>
+      </div>
+      <div data-sheet-summary className="space-y-2">
+        <Tiles t={t} />
+        {t.ingreso > 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-2 text-[11.5px] text-faint">
+            <span className="whitespace-nowrap">
+              Gastaste el {Math.round((100 * t.gasto) / t.ingreso)}% de lo que ingresó · {list.length} {list.length === 1 ? "movimiento" : "movimientos"}
+            </span>
+            <ProgressBar value={t.gasto} max={t.ingreso} height={6} label="Gasto sobre ingreso del periodo" className="flex-1" />
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {kind !== "anual" && (
@@ -712,7 +726,6 @@ export function Sheet() {
           ) : (
             <MovementTable rows={groupedRows(list)} />
           )}
-          <Tiles t={t} />
         </>
       )}
     </div>
