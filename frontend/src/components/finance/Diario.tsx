@@ -57,6 +57,7 @@ export function Diario() {
   const [showCategoryBudgets, setShowCategoryBudgets] = useState(false);
   const [safeToday, setSafeToday] = useState<FinSafeToSpend | null>(null);
   const [rules, setRules] = useState<FinRule[]>([]);
+  const [week, setWeek] = useState<Array<{ date: string; spent: number }>>([]);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +112,28 @@ export function Diario() {
       active = false;
     };
   }, [day, version, toast]);
+
+  // Last 7 days of spending (ending on the selected day) for the week strip.
+  useEffect(() => {
+    let active = true;
+    const from = addDays(day, -6);
+    void Promise.resolve(api.finRange?.(from, day))
+      .then((ms) => {
+        if (!active) return;
+        const by: Record<string, number> = {};
+        for (const m of ms ?? []) if (m.type === "gasto") by[m.date] = (by[m.date] ?? 0) + m.amount_cents;
+        setWeek(Array.from({ length: 7 }, (_, i) => {
+          const date = addDays(from, i);
+          return { date, spent: by[date] ?? 0 };
+        }));
+      })
+      .catch(() => {
+        if (active) setWeek([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [day, version]);
 
   const handleWhatChange = (val: string) => {
     let nextCat = q.category;
@@ -233,112 +256,8 @@ export function Diario() {
           <GhostButton className="rounded-none border-0" onClick={() => setDay(addDays(day, 1))}>›</GhostButton>
         </div>
       </div>
-      {month && month.budget > 0 && (() => {
-        const pct = month.spent / month.budget;
-        const over = pct >= 1;
-        const hot = pct >= 0.8;
-        const catsWithBudget = categoryBudgets.filter((b) => b.budget > 0);
-        return (
-          <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span className="text-[12px] text-dim">{month.label}: <b className="font-mono text-text">{formatMoney(month.spent, meta?.currency)}</b> de {formatMoney(month.budget, meta?.currency)}</span>
-              <ProgressBar value={month.spent} max={month.budget} colour={over ? "var(--nv-danger)" : hot ? "#ff9632" : "var(--nv-mint)"} height={9} label={`Presupuesto de ${month.label}`} className="min-w-[140px] flex-1" />
-              <span className="font-mono text-[12px]" style={{ color: over ? "var(--nv-danger)" : hot ? "#ff9632" : "var(--nv-dim)" }}>
-                {Math.round(pct * 100)} %
-              </span>
-              <button type="button" onClick={() => { setBudgetDraft(month.budget); setBudgetOpen(true); }}
-                className="text-[11px] text-faint hover:text-text">cambiar</button>
-              {catsWithBudget.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowCategoryBudgets(!showCategoryBudgets)}
-                  className="flex items-center gap-1 text-[11.5px] text-dim hover:text-text rounded-md px-1.5 py-0.5 hover:bg-hover transition-colors"
-                >
-                  {showCategoryBudgets ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                  <span>{catsWithBudget.length} categorías con tope</span>
-                </button>
-              )}
-            </div>
-
-            {/* Expandable category budgets grid */}
-            {showCategoryBudgets && catsWithBudget.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-2 border-t border-line/60">
-                {catsWithBudget.map((b) => {
-                  const bPct = b.budget > 0 ? b.used / b.budget : 0;
-                  const bOver = bPct >= 1;
-                  const bHot = bPct >= 0.8 && !bOver;
-                  return (
-                    <div key={b.category.id} className="rounded-lg bg-surface/70 border border-line/50 p-2 space-y-1">
-                      <div className="flex items-center justify-between text-[11.5px]">
-                        <span className="truncate font-medium text-text">{b.category.icon} {b.category.name}</span>
-                        <span className="font-mono text-[10.5px]" style={{ color: bOver ? "var(--nv-danger)" : bHot ? "#ff9632" : "var(--nv-dim)" }}>
-                          {Math.round(bPct * 100)}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-surface overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${Math.min(100, Math.round(bPct * 100))}%`,
-                            backgroundColor: bOver ? "#f2555a" : bHot ? "#ff9632" : "#4ade80",
-                          }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-faint font-mono">
-                        <span>{formatMoney(b.used, meta?.currency)}</span>
-                        <span>de {formatMoney(b.budget, meta?.currency)}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-      {month && month.budget <= 0 && !budgetOpen && (
-        <div>
-          <button type="button" onClick={() => setBudgetOpen(true)} className="text-[12px] text-faint hover:text-text">
-            Define tu presupuesto mensual →
-          </button>
-        </div>
-      )}
-      {budgetOpen && (
-        <div className="flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2.5">
-          <span className="text-[12px] text-dim">Tope mensual de gasto</span>
-          <MoneyInput label="Presupuesto mensual" value={budgetDraft} onChange={setBudgetDraft} className="w-40 py-1.5" onEnter={() => void saveBudget()} />
-          <GhostButton onClick={() => void saveBudget()}>Guardar</GhostButton>
-          <GhostButton onClick={() => setBudgetOpen(false)}>Cancelar</GhostButton>
-        </div>
-      )}
-      {safeToday && safeToday.basis !== "none" && (
-        <button
-          type="button"
-          onClick={() => setView("presupuesto")}
-          className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-line bg-card px-4 py-2.5 text-left text-[12.5px] text-dim shadow-sm transition-colors hover:border-line-strong hover:text-text"
-        >
-          <span>
-            Libre hoy:{" "}
-            <b
-              className="font-mono"
-              style={{
-                color: safeToday.status === "over"
-                  ? "var(--nv-danger)"
-                  : safeToday.status === "tight"
-                    ? "#ff9632"
-                    : "var(--nv-mint)",
-              }}
-            >
-              {formatMoney(safeToday.safe_today_cents, meta?.currency, safeToday.safe_today_cents < 0)}
-            </b>
-          </span>
-          <span className="text-faint">·</span>
-          <span>
-            Fijos pendientes: <b className="font-mono text-text">{formatMoney(safeToday.committed_upcoming_cents, meta?.currency)}</b>
-          </span>
-          <span className="ml-auto text-[11.5px] font-medium text-accent">Ver presupuesto →</span>
-        </button>
-      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <PrimaryButton onClick={() => edit({ day, kind: q.type })}>
           <Plus size={14} /> Nuevo movimiento
@@ -435,11 +354,11 @@ export function Diario() {
 
         <p className={cn("mt-1.5 text-[11px]", hint.startsWith("✓") ? "text-mint font-medium" : "text-faint")}>{hint}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-diario-summary>
+      <div className="grid grid-cols-2 gap-3 2xl:grid-cols-4" data-diario-summary>
         <div className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
           <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Gastos</div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-[22px] font-semibold leading-tight" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(t.gasto, meta?.currency)}</span>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="whitespace-nowrap text-[22px] font-semibold leading-tight" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(t.gasto, meta?.currency)}</span>
             {dailyAvg > 0 && t.gasto > 0 && <DeltaBadge value={Math.round(((t.gasto - dailyAvg) / dailyAvg) * 100)} invert />}
           </div>
           <div className="text-[11px] text-faint">
@@ -462,6 +381,143 @@ export function Diario() {
           <div className="truncate text-[11px] text-faint">{list.filter((m) => m.attachments.length > 0).length} con factura adjunta</div>
         </div>
       </div>
+      <MovementTable rows={rows} />
+      </div>
+      <aside className="space-y-4" data-diario-aside>
+        {/* Month budget: ring + free today */}
+        {month && month.budget > 0 && (() => {
+          const pct = month.spent / month.budget;
+          const over = pct >= 1;
+          const hot = pct >= 0.8;
+          const colour = over ? "var(--nv-danger)" : hot ? "#ff9632" : "var(--nv-mint)";
+          const R = 44;
+          const C = 2 * Math.PI * R;
+          const catsWithBudget = categoryBudgets.filter((b) => b.budget > 0);
+          return (
+            <section className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-sm" data-diario-month>
+              <div className="flex items-center gap-4">
+                <svg width="104" height="104" viewBox="0 0 104 104" className="flex-none" role="img" aria-label={`Presupuesto de ${month.label}`}>
+                  <circle cx="52" cy="52" r={R} fill="none" stroke="var(--nv-elevated)" strokeWidth="9" />
+                  <circle cx="52" cy="52" r={R} fill="none" stroke={colour} strokeWidth="9" strokeLinecap="round"
+                    strokeDasharray={`${Math.min(1, pct) * C} ${C}`} transform="rotate(-90 52 52)" />
+                  <text x="52" y="56" textAnchor="middle" fontSize="19" fontWeight="600" fill={colour} className="font-mono">{Math.round(pct * 100)} %</text>
+                </svg>
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Presupuesto del mes</div>
+                  <div className="text-[12px] text-dim">{month.label}: <b className="font-mono text-text">{formatMoney(month.spent, meta?.currency)}</b> de {formatMoney(month.budget, meta?.currency)}</div>
+                  <div className="text-[11.5px] text-faint">
+                    {over ? "Superaste el tope" : `Te quedan ${formatMoney(month.budget - month.spent, meta?.currency)}`}
+                  </div>
+                  <button type="button" onClick={() => { setBudgetDraft(month.budget); setBudgetOpen(true); }}
+                    className="text-[11px] text-faint hover:text-text">cambiar</button>
+                </div>
+              </div>
+              {safeToday && safeToday.basis !== "none" && (
+                <button
+                  type="button"
+                  onClick={() => setView("presupuesto")}
+                  className="flex w-full items-center gap-2 rounded-xl bg-surface/70 px-3 py-2 text-left text-[12.5px] text-dim transition-colors hover:text-text"
+                >
+                  <span className="whitespace-nowrap">
+                    Libre hoy:{" "}
+                    <b className="font-mono text-[15px]" style={{ color: safeToday.status === "over" ? "var(--nv-danger)" : safeToday.status === "tight" ? "#ff9632" : "var(--nv-mint)" }}>
+                      {formatMoney(safeToday.safe_today_cents, meta?.currency, safeToday.safe_today_cents < 0)}
+                    </b>
+                  </span>
+                  <span className="ml-auto whitespace-nowrap text-[11px]" title="Fijos pendientes del mes">Fijos: <b className="font-mono text-text">{formatMoney(safeToday.committed_upcoming_cents, meta?.currency)}</b></span>
+                  <span className="text-[11px] font-medium text-accent">→</span>
+                </button>
+              )}
+              {catsWithBudget.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCategoryBudgets(!showCategoryBudgets)}
+                    className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-dim transition-colors hover:bg-hover hover:text-text"
+                  >
+                    {showCategoryBudgets ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                    <span>{catsWithBudget.length} categorías con tope</span>
+                  </button>
+                  {showCategoryBudgets && (
+                    <div className="mt-2 space-y-2 border-t border-line/60 pt-2">
+                      {catsWithBudget.map((b) => {
+                        const bPct = b.budget > 0 ? b.used / b.budget : 0;
+                        const bOver = bPct >= 1;
+                        const bHot = bPct >= 0.8 && !bOver;
+                        return (
+                          <div key={b.category.id} className="space-y-1">
+                            <div className="flex items-center justify-between text-[11.5px]">
+                              <span className="truncate font-medium text-text">{b.category.icon} {b.category.name}</span>
+                              <span className="font-mono text-[10.5px]" style={{ color: bOver ? "var(--nv-danger)" : bHot ? "#ff9632" : "var(--nv-dim)" }}>
+                                {formatMoney(b.used, meta?.currency)} / {formatMoney(b.budget, meta?.currency)} · {Math.round(bPct * 100)}%
+                              </span>
+                            </div>
+                            <ProgressBar value={b.used} max={b.budget} colour={bOver ? "#f2555a" : bHot ? "#ff9632" : "#4ade80"} height={5} label={`Tope de ${b.category.name}`} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })()}
+        {month && month.budget <= 0 && !budgetOpen && (
+          <div className="rounded-2xl border border-dashed border-line px-4 py-3">
+            <button type="button" onClick={() => setBudgetOpen(true)} className="text-[12px] text-faint hover:text-text">
+              Define tu presupuesto mensual →
+            </button>
+          </div>
+        )}
+        {budgetOpen && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card px-4 py-3">
+            <span className="text-[12px] text-dim">Tope mensual de gasto</span>
+            <MoneyInput label="Presupuesto mensual" value={budgetDraft} onChange={setBudgetDraft} className="w-36 py-1.5" onEnter={() => void saveBudget()} />
+            <GhostButton onClick={() => void saveBudget()}>Guardar</GhostButton>
+            <GhostButton onClick={() => setBudgetOpen(false)}>Cancelar</GhostButton>
+          </div>
+        )}
+        {/* Last 7 days of spending */}
+        {week.length > 0 && (() => {
+          const max = Math.max(1, ...week.map((w) => w.spent));
+          const total = week.reduce((a, w) => a + w.spent, 0);
+          return (
+            <section className="rounded-2xl border border-line bg-card p-4 shadow-sm" data-diario-week>
+              <div className="mb-2 flex items-baseline justify-between">
+                <span className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Últimos 7 días</span>
+                <span className="font-mono text-[12px] text-dim">{formatMoney(total, meta?.currency)}</span>
+              </div>
+              <div className="flex h-20 items-end gap-1.5">
+                {week.map((w) => {
+                  const wd = new Date(`${w.date}T12:00:00`);
+                  const selected = w.date === day;
+                  return (
+                    <button
+                      key={w.date}
+                      type="button"
+                      title={`${shortDate(w.date)}: ${formatMoney(w.spent, meta?.currency)}`}
+                      aria-label={`Ir al ${shortDate(w.date)}`}
+                      onClick={() => setDay(w.date)}
+                      className="group flex h-full flex-1 flex-col items-center justify-end gap-1"
+                    >
+                      <span
+                        className="w-full rounded-t-md transition-opacity group-hover:opacity-100"
+                        style={{
+                          height: `${Math.max(w.spent > 0 ? 6 : 2, (w.spent / max) * 100)}%`,
+                          background: selected ? "var(--nv-accent)" : TYPE_COLOURS.gasto,
+                          opacity: selected ? 1 : 0.55,
+                        }}
+                      />
+                      <span className={cn("text-[10px] uppercase", selected ? "font-semibold text-text" : "text-faint")}>{WEEKDAY[wd.getDay()]!.slice(0, 1)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-1.5 text-[11px] text-faint">Promedio {formatMoney(Math.round(total / 7), meta?.currency)} por día</div>
+            </section>
+          );
+        })()}
       {checks.length > 0 && (
         <section className="rounded-2xl border border-line bg-card px-4 py-3 shadow-sm">
           <div className="mb-2 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">Ahorros de hoy</div>
@@ -481,7 +537,8 @@ export function Diario() {
           })}
         </section>
       )}
-      <MovementTable rows={rows} />
+      </aside>
+      </div>
     </div>
   );
 }
