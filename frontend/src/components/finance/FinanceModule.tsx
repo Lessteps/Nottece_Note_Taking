@@ -1,4 +1,4 @@
-import { CalendarRange, Gauge, Receipt, Repeat, Sun, Tag, Target, Wallet } from "lucide-react";
+import { CalendarRange, Gauge, Receipt, Repeat, Sun, Tag, Target, TrendingUp, Wallet } from "lucide-react";
 import { useEffect } from "react";
 import { formatMoney } from "../../lib/money";
 import { useFinance, type FinView } from "../../store/finance";
@@ -10,6 +10,7 @@ import { Categories, CategoryDialog } from "./Categories";
 import { CsvImportDialog } from "./CsvImportDialog";
 import { Diario } from "./Diario";
 import { ExportDialog } from "./ExportDialog";
+import { Forecast } from "./Forecast";
 import { FinGoalDialog, FinGoals } from "./Goals";
 import { MovementDialog } from "./MovementDialog";
 import { ReceiptScannerModal } from "./ReceiptScannerModal";
@@ -41,6 +42,7 @@ export function FinanceModule() {
         items={[
           { id: "diario", label: "Diario", icon: <Sun />, badge: sidebar?.pending || "" },
           { id: "presupuesto", label: "Presupuesto", icon: <Gauge /> },
+          { id: "proyeccion", label: "Proyección", icon: <TrendingUp /> },
           { id: "periodo", label: "Periodo", icon: <CalendarRange /> },
           { id: "cuentas", label: "Cuentas", icon: <Wallet /> },
           { id: "facturas", label: "Facturas", icon: <Receipt /> },
@@ -83,6 +85,7 @@ export function FinanceModule() {
         {!loaded ? <div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando finanzas…</div>
           : view === "diario" ? <Diario />
             : view === "presupuesto" ? <Budget />
+            : view === "proyeccion" ? <Forecast />
             : view === "periodo" ? <Sheet />
               : view === "cuentas" ? <Accounts />
               : view === "facturas" ? <Receipts />

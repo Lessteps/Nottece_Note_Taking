@@ -63,4 +63,17 @@ export interface FinanceContextData {
     status: string;
   };
   upcomingDueCount?: number;
+  cashFlow30d?: {
+    ending_balance_cents: number;
+    net_change_cents: number;
+    goes_negative: boolean;
+    first_negative_date: string | null;
+  };
+  debtSummary?: {
+    total_debt_cents: number;
+    avalanche_months: number;
+    avalanche_interest_cents: number;
+    interest_saved_cents: number;
+    unpayable?: boolean;
+  };
 }

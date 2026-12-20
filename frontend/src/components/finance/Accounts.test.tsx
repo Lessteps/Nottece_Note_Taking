@@ -250,4 +250,32 @@ describe("Accounts UI & MovementTable enhancements", () => {
       expect.objectContaining({ type: "tarjeta_credito", initial_balance_cents: -50000 }),
     );
   });
+
+  it("does not wipe apr_bps or min_payment_cents when editing a non-card account", async () => {
+    const negBank = {
+      ...META.accounts[0]!,
+      id: "bankneg",
+      initial_balance_cents: -50000,
+      apr_bps: 1800,
+      min_payment_cents: 5000,
+    };
+    useFinance.setState({
+      meta: { ...META, accounts: [negBank, META.accounts[1]!] },
+      accountEditing: "bankneg",
+    });
+    finAccountSave.mockClear();
+    await renderEl(<AccountDialog />);
+
+    const saveBtn = [...host!.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "Guardar");
+    expect(saveBtn).toBeTruthy();
+    await act(async () => {
+      saveBtn!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(finAccountSave).toHaveBeenCalledTimes(1);
+    const payload = finAccountSave.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect("apr_bps" in payload).toBe(false);
+    expect("min_payment_cents" in payload).toBe(false);
+  });
 });

@@ -6,7 +6,7 @@ import { api } from "../lib/bridge";
 import type { FinAccount, FinCategory, FinGoal, FinMeta, FinSidebar, Movement, MovementType } from "../lib/types";
 import { useApp } from "./app";
 
-export type FinView = "diario" | "presupuesto" | "periodo" | "cuentas" | "facturas" | "metas" | "categorias" | "recurrentes";
+export type FinView = "diario" | "presupuesto" | "proyeccion" | "periodo" | "cuentas" | "facturas" | "metas" | "categorias" | "recurrentes";
 
 /** Vistas 2A: semanal/mensual/anual se fundieron en "periodo". */
 const LEGACY_VIEWS = new Set(["semanal", "mensual", "anual"]);

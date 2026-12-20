@@ -22,6 +22,7 @@ import {
 import { todayIso } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
 import { computeBudgetOverview } from "../../core/financeBudget.js";
+import { computeWealthForecast } from "../../core/financeForecast.js";
 import { FinanceManager } from "../../core/financeManager.js";
 import { buildFinanceCoachPrompt } from "../../core/financeCoachPrompt.js";
 import type { FinanceContextData } from "../../lib/financeCoachTypes.js";
@@ -171,7 +172,9 @@ export function financeCoachApi(app: AppState) {
       credit_limit_cents: Number(a.credit_limit_cents) || undefined,
     }));
 
-    const budgetOverview = computeBudgetOverview(fm, todayIso(today));
+    const todayStr = todayIso(today);
+    const budgetOverview = computeBudgetOverview(fm, todayStr);
+    const forecast = computeWealthForecast(fm, { today: todayStr, months: 6, horizon_days: 30 });
 
     return {
       currency: fm.currency() || "$",
@@ -208,6 +211,27 @@ export function financeCoachApi(app: AppState) {
         status: budgetOverview.safe_to_spend.status,
       },
       upcomingDueCount: budgetOverview.upcoming.length,
+      ...(forecast.cash_flow.has_accounts
+        ? {
+            cashFlow30d: {
+              ending_balance_cents: forecast.cash_flow.ending_balance_cents,
+              net_change_cents: forecast.cash_flow.net_change_cents,
+              goes_negative: forecast.cash_flow.goes_negative,
+              first_negative_date: forecast.cash_flow.first_negative_date,
+            },
+          }
+        : {}),
+      ...(forecast.debt_plan.debts.length > 0
+        ? {
+            debtSummary: {
+              total_debt_cents: forecast.debt_plan.total_debt_cents,
+              avalanche_months: forecast.debt_plan.avalanche.months_to_free,
+              avalanche_interest_cents: forecast.debt_plan.avalanche.total_interest_cents,
+              interest_saved_cents: forecast.debt_plan.interest_saved_cents,
+              ...(forecast.debt_plan.avalanche.unpayable ? { unpayable: true } : {}),
+            },
+          }
+        : {}),
     };
   };
 

@@ -221,6 +221,7 @@ export const FINANCE_ACCOUNT_TYPES = [
 export const FINANCE_ACCOUNT_KEYS = [
   "id", "name", "type", "icon", "colour", "currency",
   "initial_balance_cents", "credit_limit_cents", "cutoff_day", "due_day",
+  "apr_bps", "min_payment_cents",
   "include_in_net_worth", "order", "archived", "notes", "created",
 ] as const;
 

@@ -598,6 +598,8 @@ export interface FinAccount {
   credit_limit_cents: number;
   cutoff_day: number;
   due_day: number;
+  apr_bps?: number;
+  min_payment_cents?: number;
   include_in_net_worth: boolean;
   order: number;
   archived: boolean;
@@ -617,6 +619,121 @@ export interface FinAccountsSummary {
   liabilities_cents: number;
   net_worth_cents: number;
   account_count: number;
+}
+
+export interface FinNetWorthPoint {
+  month: string;
+  label: string;
+  assets_cents: number;
+  liabilities_cents: number;
+  net_worth_cents: number;
+}
+
+export interface FinNetWorthHistory {
+  has_accounts: boolean;
+  months: number;
+  points: FinNetWorthPoint[];
+  current_net_worth_cents: number;
+  delta_cents: number;
+  delta_pct: number | null;
+  prev_month_delta_cents: number;
+}
+
+export interface FinDebtInput {
+  account_id: string;
+  name: string;
+  debt_cents: number;
+  apr_bps: number;
+  min_payment_cents: number;
+  min_payment_estimated?: boolean;
+}
+
+export interface FinDebtAccountPayoff {
+  account_id: string;
+  name: string;
+  initial_debt_cents: number;
+  apr_bps: number;
+  paid_off_month: number;
+  paid_off_date: string;
+  interest_paid_cents: number;
+}
+
+export interface FinDebtStrategyResult {
+  strategy: "avalanche" | "snowball";
+  months_to_free: number;
+  payoff_date: string | null;
+  total_interest_cents: number;
+  total_paid_cents: number;
+  unpayable: boolean;
+  payoff_order: FinDebtAccountPayoff[];
+  schedule: Array<{ month: number; date: string; remaining_cents: number }>;
+}
+
+export interface FinDebtPayoffPlan {
+  debts: FinDebtInput[];
+  total_debt_cents: number;
+  total_min_payment_cents: number;
+  extra_monthly_cents: number;
+  avalanche: FinDebtStrategyResult;
+  snowball: FinDebtStrategyResult;
+  interest_saved_cents: number;
+  months_saved: number;
+  recommended: "avalanche" | "snowball" | "tie";
+}
+
+export interface FinCashFlowPoint {
+  date: string;
+  balance_cents: number;
+  inflow_cents: number;
+  outflow_cents: number;
+}
+
+export interface FinCashFlowEvent {
+  id: string;
+  date: string;
+  title: string;
+  amount_cents: number;
+  movement_type: MovementType;
+  account_id?: string;
+  running_balance_cents: number;
+}
+
+export interface FinAccountForecastSummary {
+  account_id: string;
+  name: string;
+  icon: string;
+  type: FinAccountType;
+  starting_balance_cents: number;
+  ending_balance_cents: number;
+  net_change_cents: number;
+  lowest_balance_cents: number;
+  lowest_balance_date: string;
+  goes_negative: boolean;
+}
+
+export interface FinCashFlowForecast {
+  horizon_days: number;
+  account_id: string;
+  has_accounts: boolean;
+  starting_balance_cents: number;
+  ending_balance_cents: number;
+  total_inflows_cents: number;
+  total_outflows_cents: number;
+  net_change_cents: number;
+  lowest_balance_cents: number;
+  lowest_balance_date: string;
+  goes_negative: boolean;
+  first_negative_date: string | null;
+  points: FinCashFlowPoint[];
+  events: FinCashFlowEvent[];
+  per_account: FinAccountForecastSummary[];
+}
+
+export interface FinWealthForecast {
+  today: string;
+  net_worth_history: FinNetWorthHistory;
+  cash_flow: FinCashFlowForecast;
+  debt_plan: FinDebtPayoffPlan;
 }
 
 export interface MovementSplit {
