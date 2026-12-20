@@ -137,14 +137,14 @@ export function Accounts() {
       </div>
 
       <section className="rounded-2xl border border-line bg-card px-4 py-3.5 shadow-sm" data-accounts-summary>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
             <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Patrimonio neto</div>
             <div
-              className="text-[30px] font-semibold leading-tight tracking-tight"
+              className="whitespace-nowrap text-[28px] font-semibold leading-tight tracking-tight"
               style={{ color: summary.net_worth_cents >= 0 ? "var(--nv-text)" : "var(--nv-danger)" }}
             >
-              {formatMoney(summary.net_worth_cents, curr, true)}
+              {formatMoney(summary.net_worth_cents, curr, summary.net_worth_cents < 0)}
             </div>
           </div>
           <div>

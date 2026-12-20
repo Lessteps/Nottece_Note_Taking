@@ -237,7 +237,7 @@ export function ExecutiveDashboard() {
                   className="text-[38px] font-semibold leading-none tracking-tight"
                   style={{ color: netWorth >= 0 ? "var(--nv-text)" : "var(--nv-danger)" }}
                 >
-                  {formatMoney(netWorth, baseCurr, true)}
+                  {formatMoney(netWorth, baseCurr, netWorth < 0)}
                 </span>
                 <DeltaBadge value={history?.delta_pct} />
                 {history && history.delta_cents !== 0 && (
@@ -482,17 +482,17 @@ export function ExecutiveDashboard() {
                     <table className="w-full text-left text-[12px]">
                       <thead className="border-b border-line bg-elevated/50 font-mono text-[10px] uppercase tracking-wider text-faint">
                         <tr>
-                          <th className="px-3 py-1.5">Moneda</th>
-                          <th className="px-3 py-1.5 text-right">Cuentas</th>
-                          <th className="px-3 py-1.5 text-right">Neto nativo</th>
-                          <th className="px-3 py-1.5 text-right">Tasa</th>
-                          <th className="px-3 py-1.5 text-right">En {baseCurr}</th>
+                          <th className="px-2 py-1.5">Moneda</th>
+                          <th className="whitespace-nowrap px-2 py-1.5 text-right">Cuentas</th>
+                          <th className="whitespace-nowrap px-2 py-1.5 text-right">Neto nativo</th>
+                          <th className="whitespace-nowrap px-2 py-1.5 text-right">Tasa</th>
+                          <th className="whitespace-nowrap px-2 py-1.5 text-right">En {baseCurr}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
                         {dash.multi_currency.by_currency.map((c) => (
                           <tr key={c.currency}>
-                            <td className="px-3 py-1.5 font-mono font-semibold text-text">
+                            <td className="px-2 py-1.5 font-mono font-semibold text-text">
                               {c.currency}
                               {c.missing_rate && (
                                 <span className="ml-1.5 rounded bg-amber-500/15 px-1 py-0.5 text-[9.5px] text-amber-400">
@@ -500,12 +500,12 @@ export function ExecutiveDashboard() {
                                 </span>
                               )}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-mono text-dim">{c.account_count}</td>
-                            <td className="px-3 py-1.5 text-right font-mono text-text">
+                            <td className="px-2 py-1.5 text-right font-mono text-dim">{c.account_count}</td>
+                            <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-text">
                               {formatMoney(c.native_net_cents, c.currency, c.native_net_cents < 0)}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-mono text-faint">{c.rate}</td>
-                            <td className="px-3 py-1.5 text-right font-mono font-semibold text-text">
+                            <td className="px-2 py-1.5 text-right font-mono text-faint">{c.rate}</td>
+                            <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono font-semibold text-text">
                               {formatMoney(c.converted_net_cents, baseCurr, c.converted_net_cents < 0)}
                             </td>
                           </tr>
@@ -537,7 +537,7 @@ export function ExecutiveDashboard() {
                       colour: MERCHANT_COLOURS[i % MERCHANT_COLOURS.length]!,
                     }))}
                   />
-                  <ul className="min-w-[180px] flex-1 space-y-2">
+                  <ul className="min-w-[240px] flex-1 space-y-2">
                     {dash.top_merchants.map((m, i) => (
                       <li key={m.merchant} className="flex items-center gap-2 text-[12.5px]" title={`${formatMoney(m.total_cents, baseCurr)} · ${m.share_pct}%`}>
                         <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: MERCHANT_COLOURS[i % MERCHANT_COLOURS.length] }} />
