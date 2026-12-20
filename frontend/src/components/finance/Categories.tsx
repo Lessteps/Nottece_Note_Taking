@@ -238,7 +238,14 @@ export function Categories() {
               aria-label="Tipo de regla"
               className={cn(input, "w-auto py-1.5")}
               value={ruleType}
-              onChange={(e) => setRuleType(e.target.value as "" | "gasto" | "ingreso")}
+              onChange={(e) => {
+                const nextType = e.target.value as "" | "gasto" | "ingreso";
+                setRuleType(nextType);
+                if (ruleCategory && nextType) {
+                  const selCat = (meta?.categories ?? []).find((c) => c.id === ruleCategory);
+                  if (!selCat || selCat.kind !== nextType) setRuleCategory("");
+                }
+              }}
             >
               <option value="">Cualquiera</option>
               <option value="gasto">Gasto</option>

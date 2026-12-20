@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { computeExecutiveDashboard } from "./financeExecutive.js";
 import { FinanceManager } from "./financeManager.js";
 import { matchAutoRule } from "./financeRules.js";
+import { suggestCategory } from "../lib/csvParser.js";
 
 describe("financeExecutive & financeRules (Phase 5)", () => {
   let tmpDir: string;
@@ -30,6 +31,25 @@ describe("financeExecutive & financeRules (Phase 5)", () => {
     expect(fm.convertToBase(10000, "USD")).toEqual({ converted_cents: 10000, rate: 1, missing_rate: false });
     expect(fm.convertToBase(10000, "EUR")).toEqual({ converted_cents: 11000, rate: 1.1, missing_rate: false });
     expect(fm.convertToBase(10000, "ARS")).toEqual({ converted_cents: 10000, rate: 1, missing_rate: true });
+
+    // Switching base currency must clear stale FX rates denominated in the old base
+    fm.setCurrency("EUR");
+    expect(fm.fxRates()).toEqual({});
+    expect(fm.budgetMonth()).toBe(120000);
+    expect(fm.convertToBase(10000, "COP").missing_rate).toBe(true);
+  });
+
+  it("uses matchAutoRule in CSV suggestCategory (longest match and type filtering)", () => {
+    const cats = [
+      { id: "transporte", name: "Transporte" },
+      { id: "comida", name: "Comida" },
+    ];
+    const rules = [
+      { pattern: "uber", category: "transporte", type: "gasto" as const },
+      { pattern: "uber eats", category: "comida", type: "gasto" as const },
+    ];
+    expect(suggestCategory("Pedido Uber Eats", cats, rules, "gasto").category).toBe("comida");
+    expect(suggestCategory("Reembolso Uber Eats", cats, rules, "ingreso").matchedRule).toBe(false);
   });
 
   it("matches longest auto-rule pattern respecting type and persists/clears account_id & tags", () => {

@@ -114,22 +114,24 @@ export function Diario() {
   const handleWhatChange = (val: string) => {
     let nextCat = q.category;
     let nextAccount = q.account_id;
-    const available = q.type === "gasto" ? expenseCats : incomeCats;
-    const matched = matchAutoRule(rules, val, q.type);
-    if (matched) {
-      if (!nextCat && available.some((c) => c.id === matched.category)) {
-        nextCat = matched.category;
+    if (q.type === "gasto" || q.type === "ingreso") {
+      const available = q.type === "gasto" ? expenseCats : incomeCats;
+      const matched = matchAutoRule(rules, val, q.type);
+      if (matched) {
+        if (!nextCat && available.some((c) => c.id === matched.category)) {
+          nextCat = matched.category;
+        }
+        if (!nextAccount && matched.account_id && activeAccounts.some((a) => a.id === matched.account_id)) {
+          nextAccount = matched.account_id;
+        }
       }
-      if (!nextAccount && matched.account_id && activeAccounts.some((a) => a.id === matched.account_id)) {
-        nextAccount = matched.account_id;
+      if (!nextCat && val.trim().length >= 3) {
+        const norm = val.toLowerCase().trim();
+        const found = available.find((c) =>
+          norm.includes(c.name.toLowerCase().trim()) || c.name.toLowerCase().trim().includes(norm),
+        );
+        if (found) nextCat = found.id;
       }
-    }
-    if (!nextCat && val.trim().length >= 3) {
-      const norm = val.toLowerCase().trim();
-      const found = available.find((c) =>
-        norm.includes(c.name.toLowerCase().trim()) || c.name.toLowerCase().trim().includes(norm),
-      );
-      if (found) nextCat = found.id;
     }
     setQ({ ...q, what: val, category: nextCat, account_id: nextAccount });
   };
@@ -143,14 +145,19 @@ export function Diario() {
       return;
     }
     try {
-      const matched = matchAutoRule(rules, q.what, q.type);
+      const isCatType = q.type === "gasto" || q.type === "ingreso";
+      const matched = isCatType ? matchAutoRule(rules, q.what, q.type) : null;
+      const attachTags =
+        matched?.tags && matched.tags.length > 0 && (!matched.category || q.category === matched.category)
+          ? matched.tags
+          : undefined;
       await api.finAdd(day, {
         type: q.type,
         amount_cents: q.amount,
         what: q.what.trim(),
-        category: q.type === "gasto" || q.type === "ingreso" ? q.category : "",
+        category: isCatType ? q.category : "",
         ...(selectedAccountId ? { account_id: selectedAccountId } : {}),
-        ...(matched?.tags && matched.tags.length > 0 ? { tags: matched.tags } : {}),
+        ...(attachTags ? { tags: attachTags } : {}),
         reason: "",
       });
       if (selectedAccountId) setLastAccountId(selectedAccountId);

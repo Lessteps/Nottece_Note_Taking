@@ -80,6 +80,8 @@ export function computeExecutiveDashboard(
   let liquid_assets_cents = 0;
 
   for (const acc of accounts) {
+    if (acc.include_in_net_worth === false) continue;
+
     const bal = Math.trunc(acc.balance_cents || 0);
     const code = String(acc.currency || base_currency).toUpperCase().trim() || base_currency;
     const conv = fm.convertToBase(bal, code, fx_rates);
@@ -87,8 +89,6 @@ export function computeExecutiveDashboard(
     if (acc.type !== "tarjeta_credito" && bal > 0) {
       liquid_assets_cents += conv.converted_cents;
     }
-
-    if (acc.include_in_net_worth === false) continue;
 
     if (conv.missing_rate) {
       missingSet.add(code);

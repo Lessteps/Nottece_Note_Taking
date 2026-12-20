@@ -1299,7 +1299,13 @@ export class FinanceManager {
   setCurrency(curr: string): string {
     const c = String(curr || DEFAULT_CURRENCY).toUpperCase().trim();
     const existing = loadJson<Record<string, any>>(this.settingsPath()) || {};
-    writeJson(this.settingsPath(), { ...existing, currency: c });
+    const prev = String(existing.currency || DEFAULT_CURRENCY).toUpperCase().trim();
+    const next: Record<string, any> = { ...existing, currency: c };
+    if (c !== prev) {
+      // Drop stale FX rates denominated in the previous base currency.
+      delete next.fx_rates;
+    }
+    writeJson(this.settingsPath(), next);
     return c;
   }
 
