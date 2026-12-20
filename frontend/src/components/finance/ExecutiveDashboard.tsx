@@ -1,21 +1,24 @@
 // Resumen ejecutivo: savings rate, emergency runway, multi-currency consolidation,
 // top merchants, spending anomaly alerts, and quick FX rate settings.
 
-import { AlertTriangle, CheckCircle2, Globe, LayoutDashboard, Plus, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Globe, LayoutDashboard, PiggyBank, Plus, ShieldCheck, Sparkles, Store, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
 import { todayIso } from "../../lib/tasks";
-import type { FinExecutiveDashboard } from "../../lib/types";
+import type { FinExecutiveDashboard, FinNetWorthHistory } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
-import { BarList } from "../common/charts";
+import { Donut, SmoothSparkline } from "../common/charts";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
+import { DeltaBadge, EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { Panel, StatTile } from "../common/StatTile";
 import { cn } from "../ui";
 import { TYPE_COLOURS } from "./parts";
 
 const COMMON_CURRENCIES = ["USD", "EUR", "COP", "ARS", "MXN", "GBP", "BRL", "CLP", "PEN"];
+
+const MERCHANT_COLOURS = ["#f2555a", "#ff9632", "#eab308", "#38bdf8", "#a78bfa", "#34d399", "#f472b6", "#94a3b8"];
 
 function savingsColour(pct: number | null): string {
   if (pct === null) return "var(--nv-dim)";
@@ -40,6 +43,7 @@ export function ExecutiveDashboard() {
   const toast = useApp((s) => s.toast);
 
   const [dash, setDash] = useState<FinExecutiveDashboard | null>(null);
+  const [history, setHistory] = useState<FinNetWorthHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [fxOpen, setFxOpen] = useState(false);
   const [fxDraft, setFxDraft] = useState<Record<string, string>>({});
@@ -64,6 +68,22 @@ export function ExecutiveDashboard() {
       active = false;
     };
   }, [version, toast]);
+
+  // The net-worth trend is decoration: when it can't load, the hero simply shows no curve.
+  useEffect(() => {
+    let active = true;
+    Promise.resolve()
+      .then(() => api.finWealthForecast({ today: todayIso(), months: 12 }))
+      .then((res) => {
+        if (active) setHistory(res.net_worth_history);
+      })
+      .catch(() => {
+        if (active) setHistory(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [version]);
 
   const openFxEditor = () => {
     if (!dash) return;
@@ -125,6 +145,8 @@ export function ExecutiveDashboard() {
 
   const baseCurr = dash?.base_currency || meta?.currency || "USD";
   const currencyOptions = Array.from(new Set([...COMMON_CURRENCIES, baseCurr]));
+  const netWorth = dash?.multi_currency.consolidated_net_worth_cents ?? 0;
+  const trend = (history?.points ?? []).map((p) => p.net_worth_cents);
 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
@@ -155,8 +177,85 @@ export function ExecutiveDashboard() {
       ) : dash && (
         <>
           {/* KPI Hero Row */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {/* Net worth hero */}
+            <button
+              type="button"
+              onClick={() => setView("cuentas")}
+              aria-label={`Patrimonio consolidado (${baseCurr})`}
+              className="group relative overflow-hidden rounded-2xl border border-line bg-card p-5 text-left shadow-sm transition-colors hover:border-line-strong lg:col-span-2"
+            >
+              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-faint">
+                <Wallet size={13} /> Patrimonio consolidado ({baseCurr})
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
+                <span
+                  className="text-[38px] font-semibold leading-none tracking-tight"
+                  style={{ color: netWorth >= 0 ? "var(--nv-text)" : "var(--nv-danger)" }}
+                >
+                  {formatMoney(netWorth, baseCurr, true)}
+                </span>
+                <DeltaBadge value={history?.delta_pct} />
+                {history && history.delta_cents !== 0 && (
+                  <span className="text-[12px] text-faint">
+                    {formatMoney(history.delta_cents, baseCurr, true)} en {history.months} meses
+                  </span>
+                )}
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-4 text-[12px]">
+                <div>
+                  <div className="text-faint">Activos</div>
+                  <div className="font-mono text-[15px] font-semibold text-mint">
+                    {formatMoney(dash.multi_currency.consolidated_assets_cents, baseCurr)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-faint">Deudas</div>
+                  <div className="font-mono text-[15px] font-semibold text-danger">
+                    {formatMoney(dash.multi_currency.consolidated_liabilities_cents, baseCurr)}
+                  </div>
+                </div>
+              </div>
+              {trend.length >= 2 && (
+                <div className="-mx-5 -mb-5 mt-3" data-networth-trend>
+                  <SmoothSparkline values={trend} colour="var(--nv-mint)" height={64} strokeWidth={2.5} />
+                </div>
+              )}
+            </button>
+
+            {/* This month's flow */}
+            <Panel title="Flujo del mes" subtitle="Ingresos vs. gastos" icon={<IconChip colour="var(--nv-accent)"><PiggyBank size={16} /></IconChip>}>
+              <div className="space-y-3 text-[12.5px]">
+                <div>
+                  <div className="mb-1 flex justify-between">
+                    <span className="text-dim">Ingresos</span>
+                    <span className="font-mono font-semibold text-mint">{formatMoney(dash.savings.month_income_cents, baseCurr)}</span>
+                  </div>
+                  <ProgressBar value={dash.savings.month_income_cents} max={Math.max(dash.savings.month_income_cents, dash.savings.month_expense_cents, 1)} colour="var(--nv-mint)" label="Ingresos del mes" />
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between">
+                    <span className="text-dim">Gastos</span>
+                    <span className="font-mono font-semibold" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(dash.savings.month_expense_cents, baseCurr)}</span>
+                  </div>
+                  <ProgressBar value={dash.savings.month_expense_cents} max={Math.max(dash.savings.month_income_cents, dash.savings.month_expense_cents, 1)} colour={TYPE_COLOURS.gasto} label="Gastos del mes" />
+                </div>
+                <div className="flex justify-between border-t border-line pt-2.5">
+                  <span className="text-dim">Ahorrado</span>
+                  <span
+                    className="font-mono text-[14px] font-semibold"
+                    style={{ color: dash.savings.month_net_saved_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}
+                  >
+                    {formatMoney(dash.savings.month_net_saved_cents, baseCurr, true)}
+                  </span>
+                </div>
+              </div>
+            </Panel>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <StatTile
+              icon={<PiggyBank size={13} />}
               value={dash.savings.month_savings_rate_pct !== null ? `${dash.savings.month_savings_rate_pct}%` : "—"}
               label="Tasa de ahorro"
               colour={savingsColour(dash.savings.month_savings_rate_pct)}
@@ -167,23 +266,14 @@ export function ExecutiveDashboard() {
               }
             />
             <StatTile
+              icon={<ShieldCheck size={13} />}
               value={dash.runway.runway_months !== null ? `${dash.runway.runway_months} m` : "—"}
               label="Fondo de emergencia"
               colour={runwayColour(dash.runway.status)}
               hint={`Activos líquidos: ${formatMoney(dash.runway.liquid_assets_cents, baseCurr)} · Gasto mensual ref.: ${formatMoney(dash.runway.avg_monthly_burn_cents, baseCurr)}`}
             />
-            <button
-              type="button"
-              onClick={() => setView("cuentas")}
-              className="text-left transition-opacity hover:opacity-85"
-            >
-              <StatTile
-                value={formatMoney(dash.multi_currency.consolidated_net_worth_cents, baseCurr, true)}
-                label={`Patrimonio consolidado (${baseCurr})`}
-                colour={dash.multi_currency.consolidated_net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)"}
-              />
-            </button>
             <StatTile
+              icon={<AlertTriangle size={13} />}
               value={dash.anomalies.length}
               label="Alertas del mes"
               colour={
@@ -252,10 +342,11 @@ export function ExecutiveDashboard() {
           {/* Anomaly Alerts */}
           <Panel title="Alertas de gastos inusuales">
             {dash.anomalies.length === 0 ? (
-              <div className="flex items-center gap-2 text-[13px] text-emerald-400">
-                <CheckCircle2 size={15} />
-                <span>Sin gastos inusuales detectados este mes.</span>
-              </div>
+              <EmptyState
+                icon={<CheckCircle2 size={18} />}
+                title="Sin gastos inusuales detectados este mes."
+                hint="Tu gasto se mantiene dentro de lo habitual en cada categoría."
+              />
             ) : (
               <div className="space-y-2">
                 {dash.anomalies.map((a) => {
@@ -374,18 +465,36 @@ export function ExecutiveDashboard() {
             </Panel>
 
             {/* Top Merchants */}
-            <Panel title="Principales comercios del mes">
+            <Panel
+              title="Principales comercios del mes"
+              subtitle="Dónde se fue el gasto"
+              icon={<IconChip colour={TYPE_COLOURS.gasto}><Store size={16} /></IconChip>}
+            >
               {dash.top_merchants.length === 0 ? (
-                <p className="text-[13px] text-faint">Aún no hay gastos con detalle este mes.</p>
+                <EmptyState icon={<Store size={18} />} title="Aún no hay gastos con detalle este mes." hint="Cuando registres gastos con comercio, verás aquí dónde se concentra tu dinero." />
               ) : (
-                <BarList
-                  rows={dash.top_merchants.map((m) => ({
-                    label: `${m.merchant} (${m.count})`,
-                    value: m.total_cents,
-                    colour: TYPE_COLOURS.gasto,
-                    hint: `${formatMoney(m.total_cents, baseCurr)} · ${m.share_pct}%`,
-                  }))}
-                />
+                <div className="flex flex-wrap items-center gap-5">
+                  <Donut
+                    size={132}
+                    thickness={18}
+                    label={`${dash.top_merchants.length}`}
+                    parts={dash.top_merchants.map((m, i) => ({
+                      name: m.merchant,
+                      value: m.total_cents,
+                      colour: MERCHANT_COLOURS[i % MERCHANT_COLOURS.length]!,
+                    }))}
+                  />
+                  <ul className="min-w-[180px] flex-1 space-y-2">
+                    {dash.top_merchants.map((m, i) => (
+                      <li key={m.merchant} className="flex items-center gap-2 text-[12.5px]" title={`${formatMoney(m.total_cents, baseCurr)} · ${m.share_pct}%`}>
+                        <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: MERCHANT_COLOURS[i % MERCHANT_COLOURS.length] }} />
+                        <span className="min-w-0 flex-1 truncate text-text">{`${m.merchant} (${m.count})`}</span>
+                        <span className="font-mono text-faint">{m.share_pct}%</span>
+                        <span className="w-24 text-right font-mono font-semibold text-text">{formatMoney(m.total_cents, baseCurr)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </Panel>
           </div>
