@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitFinanceAction } from "./financeCoachActions.js";
+import { pickMovement, splitFinanceAction } from "./financeCoachActions.js";
 
 describe("financeCoachActions", () => {
   it("extrae una acción add_movement de un mensaje", () => {
@@ -214,5 +214,46 @@ Se ejecutará periódicamente.`;
     expect(splitFinanceAction(wrap({ action: "edit_movement", target: { what: "x" }, changes: {} })).action).toBeNull();
     expect(splitFinanceAction(wrap({ action: "edit_movement", target: {}, changes: { what: "y" } })).action).toBeNull();
     expect(splitFinanceAction(wrap({ action: "edit_movement", target: { what: "x" }, changes: { amount: -5 } })).action).toBeNull();
+  });
+
+  it("descarta remove_movement si no trae nada que identifique el registro", () => {
+    const wrap = (m: unknown) => "```finance-action\n" + JSON.stringify({ action: "remove_movement", movement: m }) + "\n```";
+    expect(splitFinanceAction(wrap({ day: "2026-10-13" })).action).toBeNull();
+    expect(splitFinanceAction(wrap({ day: "2026-10-13", amount: 0 })).action).toBeNull();
+    expect(splitFinanceAction(wrap({ movement_id: "mv1" })).action).not.toBeNull();
+    expect(splitFinanceAction(wrap({ what: "Cena" })).action).not.toBeNull();
+    expect(splitFinanceAction(wrap({ amount: 15000 })).action).not.toBeNull();
+  });
+});
+
+describe("pickMovement", () => {
+  const day = [
+    { id: "a", what: "Café", amount_cents: 300 },
+    { id: "b", what: "Café", amount_cents: 350 },
+    { id: "c", what: "Cena restaurante", amount_cents: 1800000 },
+    { id: "d", what: "", amount_cents: 999 },
+  ];
+
+  it("returns the movement with that id, or an error when it is not on the day", () => {
+    expect(pickMovement(day, { movement_id: "c" }, "2026-10-13").movement?.what).toBe("Cena restaurante");
+    expect(pickMovement(day, { movement_id: "zzz" }, "2026-10-13").error).toContain("2026-10-13");
+  });
+
+  it("never guesses: a hint without description or amount identifies nothing", () => {
+    const r = pickMovement(day, {}, "2026-10-13");
+    expect(r.movement).toBeUndefined();
+    expect(r.error).toContain("descripción o su importe");
+  });
+
+  it("matches by description and amount, and refuses when several match or none does", () => {
+    expect(pickMovement(day, { what: "cena", amount: 18000 }, "d").movement?.id).toBe("c");
+    expect(pickMovement(day, { what: "café", amount: 3.5 }, "d").movement?.id).toBe("b");
+    expect(pickMovement(day, { what: "café" }, "d").error).toContain("2 movimientos");
+    expect(pickMovement(day, { what: "gimnasio" }, "d").error).toContain("No se encontró");
+  });
+
+  it("does not let a description match a movement that has no description", () => {
+    expect(pickMovement(day, { what: "algo" }, "d").error).toContain("No se encontró");
+    expect(pickMovement(day, { amount: 9.99 }, "d").movement?.id).toBe("d");
   });
 });

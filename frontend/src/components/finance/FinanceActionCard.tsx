@@ -5,7 +5,7 @@
 
 import { ArrowLeftRight, ArrowUpRight, Check, Loader2, Pencil, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
-import type { FinanceAction } from "../../lib/financeCoachActions";
+import { pickMovement, type FinanceAction } from "../../lib/financeCoachActions";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
 import { todayIso } from "../../lib/tasks";
@@ -117,17 +117,9 @@ export function FinanceActionCard({
         const targetDate = m.day || todayIso();
         let targetId = m.movement_id;
         if (!targetId) {
-          const dayMovs = await api.finRange(targetDate, targetDate);
-          const targetWhat = m.what ? m.what.toLowerCase().trim() : "";
-          const found = dayMovs.find((item) => {
-            const itemWhat = String(item.what || "").toLowerCase();
-            const matchWhat = targetWhat
-              ? itemWhat.includes(targetWhat) || targetWhat.includes(itemWhat)
-              : true;
-            const matchAmount = m.amount ? Math.abs(item.amount_cents - m.amount * 100) < 50 : true;
-            return matchWhat && matchAmount;
-          });
-          targetId = found?.id;
+          const picked = pickMovement(await api.finRange(targetDate, targetDate), m, targetDate);
+          if (picked.error !== undefined) throw new Error(picked.error);
+          targetId = picked.movement.id;
         }
 
         if (!targetId) {
@@ -143,20 +135,9 @@ export function FinanceActionCard({
         const day = target.day || todayIso();
         // `finUpdate` rewrites the whole movement, so start from the stored one and overlay only the changes.
         const dayMovs = await api.finRange(day, day);
-        let current = target.movement_id ? dayMovs.find((item) => item.id === target.movement_id) : undefined;
-        if (!current && !target.movement_id) {
-          const what = (target.what ?? "").toLowerCase().trim();
-          const matches = dayMovs.filter((item) => {
-            const itemWhat = String(item.what || "").toLowerCase();
-            const okWhat = what ? itemWhat.includes(what) || what.includes(itemWhat) : true;
-            const okAmount = target.amount ? Math.abs(item.amount_cents - target.amount * 100) < 50 : true;
-            return okWhat && okAmount;
-          });
-          if (matches.length > 1) {
-            throw new Error(`Hay ${matches.length} movimientos que coinciden el ${day}; indica cuál con más detalle.`);
-          }
-          current = matches[0];
-        }
+        const picked = pickMovement(dayMovs, target, day);
+        if (picked.error !== undefined) throw new Error(picked.error);
+        const current = picked.movement;
         if (!current?.id) throw new Error(`No se encontró el movimiento a corregir el ${day}.`);
         const hasSplits = Array.isArray(current.splits) && current.splits.length > 0;
         if (hasSplits && (changes.amount !== undefined || changes.category)) {

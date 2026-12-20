@@ -298,6 +298,31 @@ describe("FinanceActionCard", () => {
     expect(host.textContent).toContain("Movimiento eliminado");
   });
 
+  it("no borra nada cuando varios movimientos coinciden con la descripción", async () => {
+    mockApi.finRange.mockResolvedValueOnce([
+      { id: "a", what: "Café", amount_cents: 300 },
+      { id: "b", what: "Café", amount_cents: 350 },
+    ]);
+    const action: FinanceAction = { action: "remove_movement", movement: { what: "Café", day: "2026-10-13" } };
+    await act(async () => { root.render(<FinanceActionCard action={action} />); });
+    const del = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Eliminar de mi Diario"));
+    await act(async () => { del?.click(); });
+
+    expect(mockApi.finDelete).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith("error", expect.stringContaining("2 movimientos"));
+  });
+
+  it("no borra el primer movimiento del día cuando la acción no identifica ninguno", async () => {
+    mockApi.finRange.mockResolvedValueOnce([{ id: "a", what: "Café", amount_cents: 300 }]);
+    const action: FinanceAction = { action: "remove_movement", movement: { day: "2026-10-13" } };
+    await act(async () => { root.render(<FinanceActionCard action={action} />); });
+    const del = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Eliminar de mi Diario"));
+    await act(async () => { del?.click(); });
+
+    expect(mockApi.finDelete).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith("error", expect.stringContaining("qué movimiento"));
+  });
+
   it("renderiza y ejecuta la acción create_recurring para programar suscripción", async () => {
     const action: FinanceAction = {
       action: "create_recurring",

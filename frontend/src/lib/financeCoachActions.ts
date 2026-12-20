@@ -128,6 +128,42 @@ export interface SplitFinanceActionResult {
   action: FinanceAction | null;
 }
 
+export interface MovementHint {
+  movement_id?: string;
+  what?: string;
+  /** Amount in currency units (not cents), as the advisor writes it. */
+  amount?: number;
+}
+
+export type PickResult<T> = { movement: T; error?: undefined } | { movement?: undefined; error: string };
+
+/**
+ * Finds the single movement of `day` a hint points at. Never guesses: a hint with nothing to go on,
+ * no match, or several matches is an error, so the advisor can never change or delete the wrong record.
+ */
+export function pickMovement<T extends { id?: string; what?: string; amount_cents: number }>(
+  dayMovements: T[],
+  hint: MovementHint,
+  day: string,
+): PickResult<T> {
+  if (hint.movement_id) {
+    const byId = dayMovements.find((m) => m.id === hint.movement_id);
+    return byId ? { movement: byId } : { error: `No se encontró ese movimiento el ${day}.` };
+  }
+  const what = (hint.what ?? "").toLowerCase().trim();
+  const amountCents = hint.amount ? Math.round(hint.amount * 100) : 0;
+  if (!what && !amountCents) return { error: "No sé qué movimiento es: indica su descripción o su importe." };
+  const matches = dayMovements.filter((m) => {
+    const itemWhat = String(m.what ?? "").toLowerCase().trim();
+    const okWhat = !what || (itemWhat !== "" && (itemWhat.includes(what) || what.includes(itemWhat)));
+    const okAmount = !amountCents || Math.abs(m.amount_cents - amountCents) < 50;
+    return okWhat && okAmount;
+  });
+  if (matches.length === 0) return { error: `No se encontró el movimiento el ${day}.` };
+  if (matches.length > 1) return { error: `Hay ${matches.length} movimientos que coinciden el ${day}; indica cuál con más detalle.` };
+  return { movement: matches[0]! };
+}
+
 const FINANCE_ACTION_RE = /```finance-action\s*([\s\S]*?)\s*```/;
 
 export function splitFinanceAction(content: string): SplitFinanceActionResult {
@@ -219,6 +255,8 @@ export function splitFinanceAction(content: string): SplitFinanceActionResult {
         }
       } else if (parsed.action === "remove_movement" && parsed.movement && typeof parsed.movement === "object") {
         const rawM = parsed.movement;
+        // Without anything that identifies the record there is nothing safe to delete.
+        if (!rawM.movement_id && !rawM.what && !(Number(rawM.amount) > 0)) return { text: content, action: null };
         const textWithoutBlock = content.replace(FINANCE_ACTION_RE, "").trim();
         return {
           text: textWithoutBlock,
