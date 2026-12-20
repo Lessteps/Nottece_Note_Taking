@@ -593,7 +593,7 @@ un miembro más de la media de sus hijas.
 ├── categorias/<cat-id>.json          una categoría por archivo
 ├── metas/<fgoal-id>.json             una meta financiera por archivo
 ├── recurrentes.json                  gastos/ingresos que se crean solos
-├── ajustes.json                       {month_budget_cents} (0 = sin definir)
+├── ajustes.json                       {month_budget_cents} (0 = sin definir), {alerts_enabled} (avisos de escritorio; activos si falta)
 ├── AAAA/MM/AAAA-MM-DD.json           movimientos del día
 └── adjuntos/AAAA/MM/<mov-id>-<n>.png facturas y referencias
 ```

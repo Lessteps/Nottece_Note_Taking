@@ -6,11 +6,13 @@ import type { FinBudgetOverview, FinMeta } from "../../lib/types";
 
 const finBudgetOverview = vi.fn<(day?: string) => Promise<FinBudgetOverview>>();
 const finBudgetSet = vi.fn<(cents: number) => Promise<unknown>>(async () => ({}));
+const finAlertsSet = vi.fn(async (enabled: boolean) => ({ alerts_enabled: enabled }));
 
 vi.mock("../../lib/bridge", () => ({
   api: {
     finBudgetOverview: (day?: string) => finBudgetOverview(day),
     finBudgetSet: (cents: number) => finBudgetSet(cents),
+    finAlertsSet: (enabled: boolean) => finAlertsSet(enabled),
     finMeta: vi.fn(),
     finSidebar: vi.fn(),
     finRecurringRun: vi.fn(async () => ({ created: 0 })),
@@ -203,6 +205,39 @@ describe("Budget view", () => {
     expect(host.textContent).toContain("Proyección");
     expect(host.querySelector('[data-envelope-row="comida"]')?.textContent).toMatch(/Quedan|Excedido por/);
     expect(host.querySelector('[data-upcoming-item] [aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it("turns the desktop alerts off from the upcoming-bills panel", async () => {
+    await act(async () => { root.render(<Budget />); });
+    await act(async () => { await Promise.resolve(); });
+
+    const toggle = host.querySelector("[data-finance-alerts-toggle]") as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    await act(async () => { toggle.click(); await Promise.resolve(); });
+
+    expect(finAlertsSet).toHaveBeenCalledWith(false);
+  });
+
+  it("flips the alerts toggle right away and puts it back when saving fails", async () => {
+    let fail: (e: Error) => void = () => undefined;
+    finAlertsSet.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    await act(async () => { root.render(<Budget />); });
+    await act(async () => { await Promise.resolve(); });
+
+    const toggle = host.querySelector("[data-finance-alerts-toggle]") as HTMLInputElement;
+    await act(async () => { toggle.click(); });
+    expect(toggle.checked).toBe(false); // optimistic: the save has not settled yet
+    await act(async () => { fail(new Error("disco lleno")); await Promise.resolve(); await Promise.resolve(); });
+
+    expect(toggle.checked).toBe(true);
+  });
+
+  it("shows the alerts toggle off when the setting is disabled", async () => {
+    useFinance.setState({ meta: { ...META, alerts_enabled: false } });
+    await act(async () => { root.render(<Budget />); });
+    await act(async () => { await Promise.resolve(); });
+
+    expect((host.querySelector("[data-finance-alerts-toggle]") as HTMLInputElement).checked).toBe(false);
   });
 
   it("renders Safe-to-Spend tiles, rollover envelope pill, and upcoming 30-day items", async () => {

@@ -277,3 +277,32 @@ test("NV-F-012 periodo muestra estructura fijos vs variables y flujo neto", asyn
   await expect(win.getByText("Estructura de gastos · Fijos vs Variables")).toBeVisible({ timeout: 15_000 });
   await expect(win.getByText("Flujo neto")).toBeVisible({ timeout: 15_000 });
 });
+
+test("NV-F-013 Informes compara el periodo con el anterior y lista los gastos por categoría", async () => {
+  await side().getByRole("button", { name: "Periodo" }).click();
+  await win.getByRole("tab", { name: "Informes" }).click();
+  const reports = win.getByTestId("finance-reports");
+  await expect(reports).toBeVisible({ timeout: 15_000 });
+  await expect(reports.getByText("Tasa de ahorro")).toBeVisible({ timeout: 15_000 });
+  await expect(reports.getByText(/Comparar con \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  // Los gastos que registraron los tests anteriores de hoy aparecen en "Dónde más gastaste".
+  await expect(reports.getByText("Dónde más gastaste")).toBeVisible({ timeout: 15_000 });
+  await reports.getByRole("button", { name: "Este año" }).click();
+  await expect(reports.getByRole("button", { name: "Este año" })).toHaveAttribute("aria-pressed", "true");
+  await expect(reports.getByText(/\d+ días · \d+ movimientos/)).toBeVisible({ timeout: 15_000 });
+});
+
+test("NV-F-014 el interruptor de avisos se guarda en los ajustes de la vault", async () => {
+  const settings = join(home, "NoteVault", ".notevault", "finanzas", "ajustes.json");
+  await side().getByRole("button", { name: "Presupuesto" }).click();
+  const toggle = win.locator("[data-finance-alerts-toggle]");
+  await expect(toggle).toBeVisible({ timeout: 15_000 });
+  await expect(toggle).toBeChecked();
+
+  await toggle.uncheck();
+  await expect(toggle).not.toBeChecked();
+  await expect.poll(() => (existsSync(settings) ? JSON.parse(readFileSync(settings, "utf-8")).alerts_enabled : null)).toBe(false);
+
+  await toggle.check();
+  await expect.poll(() => JSON.parse(readFileSync(settings, "utf-8")).alerts_enabled).toBe(true);
+});

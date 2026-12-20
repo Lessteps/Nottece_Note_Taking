@@ -27,6 +27,7 @@ function dayWord(daysUntil: number): string {
 }
 
 export function computeFinanceAlerts(fm: FinanceManager, todayStr: string): FinanceAlert[] {
+  if (!fm.alertsEnabled()) return [];
   const currency = fm.currency();
   const out: FinanceAlert[] = [];
 

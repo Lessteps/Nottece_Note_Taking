@@ -303,6 +303,7 @@ export function financeApi(app: AppState) {
         type_colours: TYPE_COLOURS,
         goal_statuses: [...FINANCE_GOAL_STATUSES],
         currency: fm.currency(),
+        alerts_enabled: fm.alertsEnabled(),
         categories: fm.categories(null, true),
         goals: fm.goals(),
         accounts: fm.accounts(true),
@@ -829,6 +830,10 @@ export function financeApi(app: AppState) {
         extra_debt_cents,
         debt_overrides,
       });
+    },
+
+    fin_alerts_set(enabled: unknown) {
+      return { alerts_enabled: getFm().setAlertsEnabled(enabled === true) };
     },
 
     fin_currency_set(currency: unknown) {

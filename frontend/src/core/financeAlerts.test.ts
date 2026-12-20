@@ -60,4 +60,17 @@ describe("computeFinanceAlerts", () => {
     expect(alertsToAnnounce(alerts, {})).toHaveLength(1);
     expect(alertsToAnnounce(alerts, { [alerts[0]!.id]: "2026-02-22" })).toEqual([]);
   });
+
+  it("is silent while alerts are turned off and works again once they are back on", () => {
+    const bank = fm.createAccount("Banco", "banco", { initial_balance_cents: 900000 });
+    fm.saveRecurrent({ type: GASTO, amount_cents: 1500, what: "Spotify", account_id: bank.id, rule: "monthly:23", start: "2026-01-01" });
+    expect(fm.alertsEnabled()).toBe(true);
+
+    fm.setAlertsEnabled(false);
+    expect(fm.alertsEnabled()).toBe(false);
+    expect(computeFinanceAlerts(fm, "2026-02-22")).toEqual([]);
+
+    fm.setAlertsEnabled(true);
+    expect(computeFinanceAlerts(fm, "2026-02-22")).toHaveLength(1);
+  });
 });

@@ -877,6 +877,8 @@ export interface FinMeta {
   type_colours: Record<MovementType, string>;
   goal_statuses: string[];
   currency: string;
+  /** Desktop alerts for upcoming bills / negative balance; on when absent. */
+  alerts_enabled?: boolean;
   categories: FinCategory[];
   goals: FinGoal[];
   accounts: FinAccount[];

@@ -94,6 +94,8 @@ export function Budget() {
   const edit = useFinance((s) => s.edit);
   const setCategoryEditing = useFinance((s) => s.setCategoryEditing);
   const toast = useApp((s) => s.toast);
+  const [alertsOn, setAlertsOn] = useState(meta?.alerts_enabled !== false);
+  useEffect(() => setAlertsOn(meta?.alerts_enabled !== false), [meta?.alerts_enabled]);
 
   const [overview, setOverview] = useState<FinBudgetOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -373,6 +375,24 @@ export function Budget() {
             subtitle="Lo que ya está comprometido"
             icon={<IconChip colour="#38bdf8" size={28}><CalendarClock size={15} /></IconChip>}
           >
+            <label className="mb-3 flex w-fit cursor-pointer items-center gap-2 text-[12.5px] text-dim">
+              <input
+                type="checkbox"
+                data-finance-alerts-toggle
+                checked={alertsOn}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAlertsOn(next); // optimistic: the box flips now, the save follows
+                  api.finAlertsSet(next)
+                    .then(() => changed())
+                    .catch((err: Error) => {
+                      setAlertsOn(!next);
+                      toast("error", err.message);
+                    });
+                }}
+              />
+              Avisarme por notificación cuando algo venza hoy o mañana, o el saldo vaya a quedar en negativo
+            </label>
             <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <MiniStat label="Fijos / mes" value={formatMoney(fixed.monthly_expense_cents, curr)} colour={fixed.monthly_expense_cents > 0 ? TYPE_COLOURS.gasto : undefined} />
               <MiniStat label="Fijos / año" value={formatMoney(fixed.annual_expense_cents, curr)} colour={fixed.annual_expense_cents > 0 ? TYPE_COLOURS.gasto : undefined} />

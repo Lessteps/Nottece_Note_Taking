@@ -1321,6 +1321,18 @@ export class FinanceManager {
     return v;
   }
 
+  /** Desktop alerts for bills due soon and a projected negative balance. On unless explicitly turned off. */
+  alertsEnabled(): boolean {
+    const data = loadJson<{ alerts_enabled?: unknown }>(this.settingsPath());
+    return data?.alerts_enabled !== false;
+  }
+
+  setAlertsEnabled(enabled: boolean): boolean {
+    const existing = loadJson<Record<string, any>>(this.settingsPath()) || {};
+    writeJson(this.settingsPath(), { ...existing, alerts_enabled: Boolean(enabled) });
+    return Boolean(enabled);
+  }
+
   currency(): string {
     const data = loadJson<{ currency?: unknown }>(this.settingsPath());
     return String(data?.currency || DEFAULT_CURRENCY);

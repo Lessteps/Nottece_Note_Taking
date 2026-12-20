@@ -78,6 +78,18 @@ describe("financeApi", () => {
     expect(() => api.fin_report("nope", "2026-02-28")).toThrow();
   });
 
+  it("stores the alerts switch next to the other finance settings without losing them", () => {
+    api.fin_budget_set(80000);
+    expect(api.fin_meta().alerts_enabled).toBe(true);
+
+    expect(api.fin_alerts_set(false)).toEqual({ alerts_enabled: false });
+    expect(api.fin_meta().alerts_enabled).toBe(false);
+    expect(app.mgrs().finances.budgetMonth()).toBe(80000);
+
+    expect(api.fin_alerts_set(true)).toEqual({ alerts_enabled: true });
+    expect(api.fin_meta().alerts_enabled).toBe(true);
+  });
+
   it("starts with no categories and creates expenses", () => {
     expect(api.fin_meta().categories).toEqual([]);
     seed(["Comida", "gasto"], ["Transporte", "gasto"], ["Salario", "ingreso"]);

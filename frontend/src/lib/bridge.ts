@@ -685,6 +685,7 @@ export const api = {
     call<{ ok: boolean }>("fin_rules_delete", id),
   finFindDuplicates: (candidates: Array<{ date: string; amount_cents: number; what?: string; type?: string }>) =>
     call<{ duplicates: import("./types").FinDuplicateMatch[] }>("fin_find_duplicates", candidates),
+  finAlertsSet: (enabled: boolean) => call<{ alerts_enabled: boolean }>("fin_alerts_set", enabled),
   finCurrencySet: (currency: string) =>
     call<{ currency: string }>("fin_currency_set", currency),
   finFxRatesSet: (rates: Record<string, number>) =>
