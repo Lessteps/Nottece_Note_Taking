@@ -1,4 +1,4 @@
-import { ChevronRight, Minus, MinusCircle, PiggyBank, Plus, PlusCircle, Wallet } from "lucide-react";
+import { Target, ChevronRight, Minus, MinusCircle, PiggyBank, Plus, PlusCircle, Wallet } from "lucide-react";
 import { formatMoney } from "../../lib/money";
 import type { FinGoal, FinPace, HomeOverview } from "../../lib/types";
 import { EmptyState, ProgressBar } from "../common/kit";
@@ -98,7 +98,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
                 <div className="text-right space-y-0.5 text-xs font-mono">
                   <div className="text-emerald-400">▲ Ingresos: {formatMoney(f.month.ingreso)}</div>
                   <div className="text-dim">▼ Gastos: {formatMoney(f.month.gasto)}</div>
-                  <div className="text-amber-400">★ Ahorros: {formatMoney(f.month.ahorro)}</div>
+                  <div className="text-amber-400">Ahorros: {formatMoney(f.month.ahorro)}</div>
                 </div>
               </div>
 
@@ -196,7 +196,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
                       <div key={g.id} className="p-3.5 rounded-xl bg-surface border border-line space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2.5">
-                            <span className="text-lg">{g.icon || "🎯"}</span>
+                            <Target size={18} style={{ color: g.colour }} />
                             <div>
                               <h4 className="text-xs font-semibold text-text">{g.name}</h4>
                               <span className="text-[10px] text-dim font-mono">
@@ -214,7 +214,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
                   f.checks.map((c) => (
                     <div key={c.goal.id} className="p-3.5 rounded-xl bg-surface border border-line flex items-center justify-between">
                       <div className="flex items-center space-x-2.5">
-                        <span className="text-lg">{c.goal.icon || "💰"}</span>
+                        <Target size={18} style={{ color: c.goal.colour }} />
                         <div>
                           <h4 className="text-xs font-semibold text-text">{c.goal.name}</h4>
                           <span className="text-[10px] text-dim font-mono">

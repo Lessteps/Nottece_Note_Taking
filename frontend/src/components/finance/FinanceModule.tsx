@@ -104,7 +104,7 @@ export function FinanceModule() {
               <div className="text-[18px] font-semibold text-text">{formatMoney(sidebar!.total_saved, meta?.currency)}</div>
               {sidebar!.goals.map((g) => (
                 <button key={g.id} type="button" onClick={() => openGoal(g.id)} className="block w-full truncate text-left text-[11.5px] text-dim hover:text-text">
-                  {g.icon} {g.name}: {formatMoney(g.saved, meta?.currency)}
+                  {g.name}: {formatMoney(g.saved, meta?.currency)}
                 </button>
               ))}
               {sidebar!.general !== 0 && <div className="text-[11.5px] text-faint">General: {formatMoney(sidebar!.general, meta?.currency)}</div>}

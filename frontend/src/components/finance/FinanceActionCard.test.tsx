@@ -121,7 +121,7 @@ describe("FinanceActionCard", () => {
       category: {
         name: "Comida y Super",
         kind: "gasto",
-        icon: "🛒",
+        icon: "",
         budget: 60000,
       },
     };
@@ -132,7 +132,7 @@ describe("FinanceActionCard", () => {
 
     expect(host.textContent).toContain("Nueva Categoría de Gasto");
     expect(host.textContent).toContain("Comida y Super");
-    expect(host.textContent).toContain("🛒");
+    expect(host.textContent).not.toContain("🛒");
 
     const createBtn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Crear categoría"));
     expect(createBtn).toBeDefined();
@@ -144,7 +144,7 @@ describe("FinanceActionCard", () => {
     expect(mockApi.finCategorySave).toHaveBeenCalledWith("", expect.objectContaining({
       name: "Comida y Super",
       kind: "gasto",
-      icon: "🛒",
+      icon: "",
       budget_month_cents: 6000000,
     }));
     expect(mockChanged).toHaveBeenCalled();

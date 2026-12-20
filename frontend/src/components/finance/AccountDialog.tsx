@@ -1,6 +1,6 @@
 // Create or edit a finance account (cash, bank, credit card, savings, investment, wallet).
 
-import { Trash2 } from "lucide-react";
+import { Banknote, CreditCard, Landmark, PiggyBank, Smartphone, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { FinAccountType } from "../../lib/types";
@@ -19,13 +19,13 @@ export const ACCOUNT_TYPE_LABELS: Record<FinAccountType, string> = {
   billetera: "Billetera digital",
 };
 
-export const ACCOUNT_TYPE_ICONS: Record<FinAccountType, string> = {
-  efectivo: "💵",
-  banco: "🏦",
-  tarjeta_credito: "💳",
-  ahorro: "🐷",
-  inversion: "📈",
-  billetera: "📱",
+export const ACCOUNT_TYPE_ICONS: Record<FinAccountType, LucideIcon> = {
+  efectivo: Banknote,
+  banco: Landmark,
+  tarjeta_credito: CreditCard,
+  ahorro: PiggyBank,
+  inversion: TrendingUp,
+  billetera: Smartphone,
 };
 
 const COLOURS = ["#38bdf8", "#4ade80", "#f97316", "#eab308", "#a78bfa", "#f43f5e", "#14b8a6", "#94a3b8"];
@@ -39,7 +39,6 @@ export function AccountDialog() {
 
   const [name, setName] = useState("");
   const [type, setType] = useState<FinAccountType>("banco");
-  const [icon, setIcon] = useState("🏦");
   const [colour, setColour] = useState("#38bdf8");
   const [initialCents, setInitialCents] = useState<number | null>(null);
   const [initialNegative, setInitialNegative] = useState(false);
@@ -56,7 +55,6 @@ export function AccountDialog() {
     if (!editingId) {
       setName("");
       setType("banco");
-      setIcon(ACCOUNT_TYPE_ICONS.banco);
       setColour("#38bdf8");
       setInitialCents(null);
       setInitialNegative(false);
@@ -73,7 +71,6 @@ export function AccountDialog() {
     if (!acc) return;
     setName(acc.name);
     setType(acc.type);
-    setIcon(acc.icon || ACCOUNT_TYPE_ICONS[acc.type]);
     setColour(acc.colour || "#38bdf8");
     setInitialCents(Math.abs(acc.initial_balance_cents));
     setInitialNegative(acc.type === "tarjeta_credito" ? acc.initial_balance_cents <= 0 : acc.initial_balance_cents < 0);
@@ -111,7 +108,7 @@ export function AccountDialog() {
       await api.finAccountSave(editingId, {
         name: name.trim(),
         type,
-        icon: icon.trim() || ACCOUNT_TYPE_ICONS[type],
+        icon: "",
         colour,
         initial_balance_cents: signedInitial,
         credit_limit_cents: isCard ? (limitCents ?? 0) : 0,
@@ -175,7 +172,7 @@ export function AccountDialog() {
         />
       </Field>
 
-      <div className="grid grid-cols-[1fr_76px] gap-3">
+      <div>
         <Field label="Tipo">
           <select
             className={input}
@@ -183,19 +180,15 @@ export function AccountDialog() {
             onChange={(e) => {
               const next = e.target.value as FinAccountType;
               setType(next);
-              setIcon(ACCOUNT_TYPE_ICONS[next]);
               if (next === "tarjeta_credito") setInitialNegative(true);
             }}
           >
             {(meta?.account_types ?? (Object.keys(ACCOUNT_TYPE_LABELS) as FinAccountType[])).map((t) => (
               <option key={t} value={t}>
-                {ACCOUNT_TYPE_ICONS[t]} {ACCOUNT_TYPE_LABELS[t]}
+                {ACCOUNT_TYPE_LABELS[t]}
               </option>
             ))}
           </select>
-        </Field>
-        <Field label="Icono">
-          <input className={input} value={icon} maxLength={4} onChange={(e) => setIcon(e.target.value)} />
         </Field>
       </div>
 

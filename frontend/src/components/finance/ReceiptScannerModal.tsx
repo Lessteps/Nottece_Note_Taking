@@ -791,14 +791,14 @@ export function ReceiptScannerModal() {
                 <Field label="Categoría">
                   <select className={input} value={category} onChange={(e) => setCategory(e.target.value)}>
                     <option value="">Sin categoría</option>
-                    {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                    {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </Field>
                 {accounts.length > 0 && (
                   <Field label="Cuenta">
                     <select className={input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                       <option value="">Sin cuenta</option>
-                      {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+                      {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>
                   </Field>
                 )}

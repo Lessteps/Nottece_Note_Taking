@@ -172,14 +172,13 @@ Si te pide ajustar o definir el presupuesto mensual general ("mi presupuesto est
   "budget": 80000
 }
 \`\`\`
-Si te pide crear una categoría nueva para organizar sus gastos o ingresos (por ejemplo: "creame la categoría Comida con icono 🍽"):
+Si te pide crear una categoría nueva para organizar sus gastos o ingresos (por ejemplo: "creame la categoría Comida y tope 50000"):
 \`\`\`finance-action
 {
   "action": "create_category",
   "category": {
     "name": "Comida",
     "kind": "gasto" | "ingreso",
-    "icon": "🍽",
     "budget": 50000
   }
 }

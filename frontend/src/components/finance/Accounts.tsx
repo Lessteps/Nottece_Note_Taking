@@ -205,7 +205,7 @@ export function Accounts() {
             <section key={g.type} className="rounded-2xl border border-line bg-card shadow-sm">
               <h2 className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[12.5px] font-semibold text-text">
                 <IconChip colour={TYPE_COLOUR[g.type]} size={24}><Landmark size={13} /></IconChip>
-                <span>{ACCOUNT_TYPE_ICONS[g.type]} {ACCOUNT_TYPE_LABELS[g.type]}</span>
+                <span className="inline-flex items-center gap-1.5">{(() => { const I = ACCOUNT_TYPE_ICONS[g.type]; return <I size={12} />; })()} {ACCOUNT_TYPE_LABELS[g.type]}</span>
                 <span className="rounded-full bg-elevated px-1.5 font-mono text-[10.5px] font-medium text-faint">{g.items.length}</span>
                 <span className="ml-auto font-mono text-[13px]" style={{ color: groupTotal < 0 ? "var(--nv-danger)" : "var(--nv-text)" }}>
                   {formatMoney(groupTotal, curr, groupTotal < 0)}
@@ -231,7 +231,7 @@ export function Accounts() {
                           className="grid h-9 w-9 flex-none place-items-center rounded-xl text-[17px]"
                           style={{ background: `color-mix(in srgb, ${acc.colour} 18%, transparent)` }}
                         >
-                          {acc.icon || ACCOUNT_TYPE_ICONS[acc.type]}
+                          {(() => { const I = ACCOUNT_TYPE_ICONS[acc.type]; return <I size={17} style={{ color: acc.colour }} />; })()}
                         </span>
                         <div className="min-w-[140px] flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

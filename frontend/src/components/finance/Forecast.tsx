@@ -270,7 +270,7 @@ export function Forecast() {
                     <option value="">Todas las cuentas líquidas</option>
                     {activeLiquidAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.icon ? `${a.icon} ` : ""}{a.name}
+                        {a.name}
                       </option>
                     ))}
                   </select>
@@ -400,7 +400,7 @@ export function Forecast() {
                       >
                         <div className="flex items-center justify-between gap-2 text-[12px]">
                           <span className="truncate font-semibold text-text">
-                            {acc.icon ? `${acc.icon} ` : ""}{acc.name}
+                            {acc.name}
                           </span>
                           <span
                             className="font-mono"

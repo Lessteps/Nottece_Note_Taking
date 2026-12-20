@@ -143,14 +143,14 @@ export function RecurringDialog() {
         <Field label="Categoría">
           <select className={input} value={f.category ?? ""} onChange={(e) => set({ category: e.target.value })}>
             <option value="">Sin categoría</option>
-            {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </Field>
       ) : (
         <Field label="Meta">
           <select className={input} value={f.goal ?? ""} onChange={(e) => set({ goal: e.target.value })}>
             <option value="">Ahorro general</option>
-            {(meta?.goals ?? []).map((g) => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
+            {(meta?.goals ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </Field>
       )}
@@ -159,7 +159,7 @@ export function RecurringDialog() {
           <select className={input} value={f.account_id ?? ""} onChange={(e) => set({ account_id: e.target.value })}>
             <option value="">Sin cuenta</option>
             {activeAccounts.map((a) => (
-              <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>
+              <option key={a.id} value={a.id}>{a.name}</option>
             ))}
           </select>
         </Field>

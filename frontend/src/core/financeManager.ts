@@ -285,7 +285,7 @@ export function sanitizeGoal(raw: Record<string, any>, fallbackId = ""): Record<
   return {
     id: String(r.id || fallbackId),
     name: String(r.name || "Meta de ahorro"),
-    icon: String(r.icon || "💰"),
+    icon: String(r.icon || ""),
     colour: String(r.colour || "#33b679"),
     target_cents: Math.abs(cleanInt(r.target_cents)),
     currency: String(r.currency || DEFAULT_CURRENCY),
@@ -1795,7 +1795,7 @@ export class FinanceCalendarSource {
         out[dIso]!.push(
           new Occurrence(
             `${this.prefix}${goal.id}`,
-            `${goal.icon} Ahorro ${goal.name}`,
+            `Ahorro ${goal.name}`,
             "saving",
             new Date(d),
             null,

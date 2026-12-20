@@ -231,13 +231,13 @@ export function MovementDialog() {
           <Field label="Cuenta origen">
             <select aria-label="Cuenta origen" className={input} value={accountId} onChange={(ev) => setAccountId(ev.target.value)}>
               <option value="">Selecciona…</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </Field>
           <Field label="Cuenta destino">
             <select aria-label="Cuenta destino" className={input} value={toAccountId} onChange={(ev) => setToAccountId(ev.target.value)}>
               <option value="">Selecciona…</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </Field>
         </div>
@@ -245,7 +245,7 @@ export function MovementDialog() {
         <Field label="Cuenta">
           <select aria-label="Cuenta" className={input} value={accountId} onChange={(ev) => setAccountId(ev.target.value)}>
             <option value="">Sin cuenta</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </Field>
       )}
@@ -256,7 +256,7 @@ export function MovementDialog() {
               <div className="flex items-center gap-2">
                 <select className={cn(input, "flex-1")} value={category} onChange={(ev) => setCategory(ev.target.value)}>
                   <option value="">Sin categoría</option>
-                  {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                  {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
                 <GhostButton onClick={toggleSplitMode}>Dividir</GhostButton>
               </div>
@@ -315,7 +315,7 @@ export function MovementDialog() {
                     onChange={(ev) => setSplits((prev) => prev.map((x, i) => i === idx ? { ...x, category: ev.target.value } : x))}
                   >
                     <option value="">Sin cat.</option>
-                    {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                    {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                   <MoneyInput
                     label={`Importe parte ${idx + 1}`}
@@ -351,7 +351,7 @@ export function MovementDialog() {
         <Field label="Meta">
           <select className={input} value={goal} onChange={(ev) => setGoal(ev.target.value)}>
             <option value="">Ahorro general</option>
-            {(meta?.goals ?? []).map((g) => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
+            {(meta?.goals ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </Field>
       ) : null}

@@ -93,12 +93,12 @@ function ReceiptCard({
         <div className="flex flex-wrap gap-1 text-[10.5px] text-dim">
           {cat && (
             <span className="rounded bg-elevated px-1.5 py-0.5">
-              {cat.icon} {cat.name}
+              {cat.name}
             </span>
           )}
           {acc && (
             <span className="rounded bg-elevated px-1.5 py-0.5">
-              {acc.icon ? `${acc.icon} ` : ""}{acc.name}
+              {acc.name}
             </span>
           )}
           {entry.tags.slice(0, 2).map((tag) => (
@@ -262,7 +262,7 @@ export function Receipts() {
       <div className="flex flex-wrap items-center gap-2">
         <input
           className={cn(sel, "w-60")}
-          placeholder="🔎 Buscar comercio, archivo o #etiqueta…"
+          placeholder="Buscar comercio, archivo o #etiqueta…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -279,13 +279,13 @@ export function Receipts() {
         {cats.length > 0 && (
           <select aria-label="Filtrar por categoría" className={sel} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
             <option value="">Categoría: todas</option>
-            {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
         {accounts.length > 0 && (
           <select aria-label="Filtrar por cuenta" className={sel} value={accFilter} onChange={(e) => setAccFilter(e.target.value)}>
             <option value="">Cuenta: todas</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
       </div>

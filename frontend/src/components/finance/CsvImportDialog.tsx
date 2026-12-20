@@ -568,7 +568,7 @@ export function CsvImportDialog({ isOpen, onClose }: CsvImportDialogProps) {
                                 .filter((c) => c.kind === r.type)
                                 .map((c) => (
                                   <option key={c.id} value={c.id}>
-                                    {c.icon} {c.name}
+                                    {c.name}
                                   </option>
                                 ))}
                             </select>

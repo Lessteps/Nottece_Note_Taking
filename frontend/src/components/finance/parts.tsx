@@ -135,10 +135,10 @@ export function categoryText(m: Movement): string {
   }
   if (m.goal) {
     const g = goalOf(meta, m.goal);
-    return g ? `${g.icon} ${g.name}` : "Meta";
+    return g ? `${g.name}` : "Meta";
   }
   const c = categoryOf(meta, m.category);
-  if (c) return `${c.icon} ${c.name}`.trim();
+  if (c) return `${c.name}`.trim();
   return m.type === "gasto" || m.type === "ingreso" ? "—" : "Ahorro general";
 }
 
@@ -158,7 +158,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
       <div className={cn("grid border-b border-line bg-elevated/40 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-faint", cols)}>
-        {withDate && <span>Fecha</span>}<span>Detalle</span><span>Categoría</span><span className="text-right">Importe</span><span>📎</span><span />
+        {withDate && <span>Fecha</span>}<span>Detalle</span><span>Categoría</span><span className="text-right">Importe</span><span aria-label="Adjunto"><Paperclip size={12} /></span><span />
       </div>
       {rows.map((r, i) => {
         if (r.kind === "group") return <div key={i} className="bg-elevated/60 px-3 py-1 text-[11.5px] font-semibold text-dim">{r.label}</div>;
@@ -209,7 +209,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                     const acc = accountOf(meta, m.account_id);
                     return acc ? (
                       <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] text-dim">
-                        {acc.icon ? `${acc.icon} ` : ""}{acc.name}
+                        {acc.name}
                       </span>
                     ) : null;
                   })()}
@@ -222,7 +222,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                       return (
                         <div key={idx} className="flex items-center justify-between gap-2">
                           <span className="truncate">
-                            {c ? `${c.icon} ${c.name}` : "Sin categoría"}
+                            {c ? `${c.name}` : "Sin categoría"}
                             {s.note ? ` · ${s.note}` : ""}
                           </span>
                           <span className="font-mono text-text">{formatMoney(s.amount_cents, curr)}</span>

@@ -59,8 +59,7 @@ export function CategoryDialog() {
           <GhostButton danger onClick={() => void remove()}>Eliminar</GhostButton>
         </>}
         <span className="flex-1" /><GhostButton onClick={() => setEditing(null)}>Cancelar</GhostButton><PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton></>}>
-      <div className="grid grid-cols-[70px_1fr] gap-3">
-        <Field label="Icono"><input className={input} value={f.icon ?? ""} placeholder="🐶" onChange={(e) => setF({ ...f, icon: e.target.value })} /></Field>
+      <div className="grid gap-3">
         <Field label="Nombre"><input autoFocus className={input} value={f.name ?? ""} placeholder="p. ej. Mascotas" onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
       </div>
       <Field label="Color"><ColourRow colours={COLOURS} value={f.colour ?? COLOURS[0]!} onChange={(colour) => setF({ ...f, colour })} /></Field>
@@ -209,7 +208,7 @@ export function Categories() {
                     </button>
                   </span>
                   <span className="flex w-48 min-w-0 items-center gap-1.5 text-[13px] font-semibold" style={{ color: c.colour, opacity: c.archived ? 0.5 : 1 }}>
-                    <span className="truncate">{c.icon} {c.name}{c.archived ? " (archivada)" : ""}</span>
+                    <span className="truncate">{c.name}{c.archived ? " (archivada)" : ""}</span>
                     {c.rollover && (
                       <span className="flex-none rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-emerald-400">
                         Rollover
@@ -269,7 +268,7 @@ export function Categories() {
             >
               <option value="">Categoría…</option>
               {availableRuleCats.map((c) => (
-                <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
             {activeAccounts.length > 0 && (
@@ -281,7 +280,7 @@ export function Categories() {
               >
                 <option value="">Cuenta (opcional)</option>
                 {activeAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
             )}
@@ -309,9 +308,9 @@ export function Categories() {
                   <div key={r.id} className="flex flex-wrap items-center gap-2 py-1.5 text-[12px]">
                     <span className="rounded bg-elevated px-2 py-0.5 font-mono text-text">«{r.pattern}»</span>
                     <span className="text-faint">→</span>
-                    <span className="font-medium text-text">{cat ? `${cat.icon} ${cat.name}` : r.category}</span>
+                    <span className="font-medium text-text">{cat ? `${cat.name}` : r.category}</span>
                     {r.type && <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-dim">{r.type}</span>}
-                    {acc && <span className="rounded bg-elevated/70 px-1.5 py-0.5 text-[10.5px] text-dim">{acc.icon ? `${acc.icon} ` : ""}{acc.name}</span>}
+                    {acc && <span className="rounded bg-elevated/70 px-1.5 py-0.5 text-[10.5px] text-dim">{acc.name}</span>}
                     {(r.tags ?? []).map((t) => (
                       <span key={t} className="rounded-full border border-line px-1.5 py-0.5 font-mono text-[10px] text-dim">#{t}</span>
                     ))}

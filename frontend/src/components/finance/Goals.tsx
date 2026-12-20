@@ -55,7 +55,7 @@ export function FinGoalDialog() {
   useEffect(() => {
     if (editing === null) return;
     const g = editing ? meta?.goals.find((x) => x.id === editing) : undefined;
-    setF(g ? { ...g } : { name: "", icon: "💰", target_cents: 0, suggested_cents: 0, start: todayIso(), deadline: "",
+    setF(g ? { ...g } : { name: "", icon: "", target_cents: 0, suggested_cents: 0, start: todayIso(), deadline: "",
       colour: GOAL_COLOURS[0], show_in_daily: true, cadence: { mode: "rule", rule: "daily" }, status: "Activa", notes: "" });
     setStep(1);
     setTouchedSuggested(false);
@@ -74,7 +74,7 @@ export function FinGoalDialog() {
     try {
       if (isNew) {
         await api.finGoalSave("", {
-          name: f.name.trim(), icon: f.icon || "💰", target_cents: f.target_cents, suggested_cents: finalSuggested,
+          name: f.name.trim(), icon: "", target_cents: f.target_cents, suggested_cents: finalSuggested,
           start: f.start || todayIso(), deadline: f.deadline || "", colour: f.colour ?? GOAL_COLOURS[0]!,
           show_in_daily: f.show_in_daily ?? true, cadence: f.cadence ?? { mode: "rule", rule: "daily" },
           status: "Activa", notes: "",
@@ -105,8 +105,7 @@ export function FinGoalDialog() {
         <p className="mb-3 font-mono text-[10.5px] uppercase tracking-wider text-faint">Paso {step} de 2</p>
         {step === 1 ? (
           <>
-            <div className="grid grid-cols-[70px_1fr] gap-3">
-              <Field label="Icono"><input className={input} value={f.icon ?? ""} onChange={(e) => set({ icon: e.target.value })} /></Field>
+            <div className="grid gap-3">
               <Field label="Nombre"><input autoFocus className={input} value={f.name ?? ""} placeholder="p. ej. Moto" onChange={(e) => set({ name: e.target.value })} /></Field>
             </div>
             <Field label="Objetivo"><MoneyInput label="Objetivo" value={f.target_cents || null} onChange={(c) => set({ target_cents: c ?? 0 })} className="w-full" /></Field>
@@ -143,8 +142,7 @@ export function FinGoalDialog() {
   return (
     <Modal title={editing ? "Editar meta de ahorro" : "Nueva meta de ahorro"} onClose={() => setEditing(null)} width={560}
       footer={<><span className="flex-1" /><GhostButton onClick={() => setEditing(null)}>Cancelar</GhostButton><PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton></>}>
-      <div className="grid grid-cols-[70px_1fr] gap-3">
-        <Field label="Icono"><input className={input} value={f.icon ?? ""} onChange={(e) => set({ icon: e.target.value })} /></Field>
+      <div className="grid gap-3">
         <Field label="Nombre"><input autoFocus className={input} value={f.name ?? ""} placeholder="p. ej. Moto" onChange={(e) => set({ name: e.target.value })} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -210,7 +208,7 @@ function GoalDetail({ id }: { id: string }) {
         }}><Trash2 size={13} /> Eliminar</GhostButton>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-[30px]">{g.icon}</span>
+        <Target size={26} style={{ color: g.colour }} />
         <h1 className="text-[23px] font-semibold text-text">{g.name}</h1>
         <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
         <span className="text-[12px] text-faint">{cadenceText(g)}</span>
@@ -227,7 +225,7 @@ function GoalDetail({ id }: { id: string }) {
         </div>
         <ProgressBar value={p.saved} max={g.target_cents} colour={g.colour || "var(--nv-mint)"} height={12} label="Progreso acumulado" />
         <div className="flex flex-wrap items-center justify-between pt-0.5 text-[11.5px] text-faint">
-          <span>📅 Inicio: {shortDate(g.start)}</span>
+          <span>Inicio: {shortDate(g.start)}</span>
           {g.deadline ? (
             <span className="font-medium text-dim">
               ⏰ Límite: {shortDate(g.deadline)} {p.days_left !== null ? `(quedan ${p.days_left} días)` : ""}
@@ -329,7 +327,7 @@ export function FinGoals() {
           return (
             <button key={g.id} type="button" onClick={() => openGoal(g.id)} className="rounded-2xl border border-line bg-card p-3.5 text-left shadow-sm transition hover:border-line-strong" style={{ borderTop: `3px solid ${g.colour}` }}>
               <div className="flex items-center gap-2.5">
-                <span className="text-[20px]">{g.icon}</span>
+                <Target size={17} style={{ color: g.colour }} />
                 <span className="flex-1 truncate text-[14.5px] font-semibold text-text">{g.name}</span>
                 <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
               </div>
@@ -350,7 +348,7 @@ export function FinGoals() {
               </div>
               <div className="mt-1.5 flex text-[11px] text-faint">
                 <span>{cadenceText(g)}</span>
-                {g.deadline ? <span className="ml-auto">⏰ {shortDate(g.deadline)}</span> : <span className="ml-auto">📅 {shortDate(g.start)}</span>}
+                {g.deadline ? <span className="ml-auto">{shortDate(g.deadline)}</span> : <span className="ml-auto">{shortDate(g.start)}</span>}
               </div>
             </button>
           );
@@ -363,7 +361,7 @@ export function FinGoals() {
             <>
               <select aria-label="Meta destino" className={input} value={assignGoal} onChange={(e) => setAssignGoal(e.target.value)}>
                 <option value="">Elige meta…</option>
-                {data.goals.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
+                {data.goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
               <PrimaryButton disabled={!assignGoal} onClick={() => void assignAll()}>Asignar todo</PrimaryButton>
             </>

@@ -104,7 +104,7 @@ export function CategoryMatrix({ list, columns, keyOf, cats }: {
         const c = cats.find((x) => x.id === r.category);
         return (
           <div key={k} className="grid min-w-max border-b border-line px-3 py-1.5 text-[12px]" style={{ gridTemplateColumns: tpl }}>
-            <span className="truncate text-dim">{c ? `${c.icon} ${c.name}` : "Sin categoría"} <span className="text-faint">· {TYPE_LABELS[r.type as keyof typeof TYPE_LABELS]}</span></span>
+            <span className="truncate text-dim">{c ? `${c.name}` : "Sin categoría"} <span className="text-faint">· {TYPE_LABELS[r.type as keyof typeof TYPE_LABELS]}</span></span>
             {columns.map(([col]) => <span key={col} className="text-right font-mono text-text">{r.cells[col] ? formatMoney(Math.abs(r.cells[col]!)) : ""}</span>)}
             <span className="text-right font-mono font-semibold text-text">{formatMoney(Math.abs(r.cells._total ?? 0))}</span>
           </div>
@@ -219,11 +219,11 @@ function MonthExtras({ first, list, cats, onSelectCat }: {
         <Panel title="Presupuesto por categoría">
           {!extras?.budgets.length && <p className="text-[12px] text-faint">Define presupuestos mensuales en Categorías.</p>}
           <BarList rows={(extras?.budgets ?? []).filter((b) => b.budget).map((b) => ({
-            label: `${b.category.icon} ${b.category.name}`, value: Math.min(1, b.used / b.budget), colour: b.used > b.budget ? "var(--nv-danger)" : b.category.colour,
+            label: `${b.category.name}`, value: Math.min(1, b.used / b.budget), colour: b.used > b.budget ? "var(--nv-danger)" : b.category.colour,
             hint: `${formatMoney(b.used)} / ${formatMoney(b.budget)}`,
           }))} max={1} />
           {(extras?.budgets ?? []).filter((b) => !b.budget).map((b) => (
-            <div key={b.category.id} className="mt-1 flex text-[12px] text-dim"><span className="flex-1">{b.category.icon} {b.category.name}</span><span className="font-mono">{formatMoney(b.used)}</span></div>
+            <div key={b.category.id} className="mt-1 flex text-[12px] text-dim"><span className="flex-1">{b.category.name}</span><span className="font-mono">{formatMoney(b.used)}</span></div>
           ))}
         </Panel>
         <Panel title="Comparación con el mes anterior">
@@ -444,7 +444,7 @@ export function CategoryTrend({ category, anchor }: { category: FinCategory; anc
   const diffPct = avg > 0 && currentMonthSpent > 0 ? Math.round(((currentMonthSpent - avg) / avg) * 100) : null;
 
   return (
-    <Panel title={`Evolución de ${category.icon} ${category.name} · Últimos 6 meses`}>
+    <Panel title={`Evolución de ${category.name} · Últimos 6 meses`}>
       <div className="space-y-3">
         <Columns values={values} labels={labels} colour={category.colour || TYPE_COLOURS.gasto} format={(v) => formatMoney(v, curr)} height={100} />
         <div className="grid grid-cols-3 gap-3 border-t border-line pt-2 text-[12px]">
@@ -649,12 +649,12 @@ export function Sheet() {
           <option value="">Tipo: todos</option>{(meta?.types ?? []).map((k) => <option key={k} value={k}>{TYPE_LABELS[k]}</option>)}
         </select>
         <select aria-label="Filtro categoría" className={sel} value={fCat} onChange={(e) => setFCat(e.target.value)}>
-          <option value="">Categoría: todas</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+          <option value="">Categoría: todas</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         {accounts.length > 0 && (
           <select aria-label="Filtro cuenta" className={sel} value={fAcc} onChange={(e) => setFAcc(e.target.value)}>
             <option value="">Cuenta: todas</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
         {tags.length > 0 && (
@@ -663,7 +663,7 @@ export function Sheet() {
             {tags.map((tag) => <option key={tag} value={tag}>#{tag}</option>)}
           </select>
         )}
-        <input className={cn(sel, "w-60")} placeholder="🔎 Buscar en qué, razón o #etiqueta…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={cn(sel, "w-60")} placeholder="Buscar en qué, razón o #etiqueta…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" aria-pressed={history} title="Buscar en todo el historial, no solo este periodo"
           onClick={() => setHistory((v) => !v)}
           className={cn("rounded-lg border px-2.5 py-1 text-[12px]",

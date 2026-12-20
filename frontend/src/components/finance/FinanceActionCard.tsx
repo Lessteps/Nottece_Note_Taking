@@ -73,7 +73,7 @@ export function FinanceActionCard({
         await api.finCategorySave("", {
           name: c.name,
           kind: c.kind,
-          icon: c.icon || "🏷️",
+          icon: "",
           colour: c.colour || "#4f46e5",
           budget_month_cents: c.budget ? Math.round(c.budget * 100) : 0,
         });
@@ -397,7 +397,6 @@ export function FinanceActionCard({
 
         <div className="my-2.5 rounded bg-panel/70 p-2.5 text-[12px]">
           <div className="flex items-center gap-2">
-            <span className="text-[16px]">{c.icon || "🏷️"}</span>
             <span className="font-semibold text-text">{c.name}</span>
             <span className="rounded bg-hover px-1.5 py-0.5 text-[10px] text-dim capitalize">
               {c.kind}

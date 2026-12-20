@@ -317,7 +317,7 @@ export function Budget() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="truncate text-[13px] font-semibold" style={{ color: env.category.colour }}>
-                              {env.category.icon} {env.category.name}
+                              {env.category.name}
                             </span>
                             {env.rollover_cents > 0 && (
                               <span

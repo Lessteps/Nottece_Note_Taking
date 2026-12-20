@@ -308,7 +308,7 @@ export function Diario() {
             <div className="flex items-center gap-1">
               <select className={cn(sel, "max-w-[150px]")} value={q.category} onChange={(e) => setQ({ ...q, category: e.target.value })}>
                 <option value="">Sin categoría</option>
-                {(q.type === "gasto" ? expenseCats : incomeCats).map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                {(q.type === "gasto" ? expenseCats : incomeCats).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {/* El vault nace sin categorías: sin este enlace, todo movimiento
                   caía en «Sin categoría» y no había forma de arreglarlo aquí. */}
@@ -326,7 +326,7 @@ export function Diario() {
             >
               <option value="">Sin cuenta</option>
               {activeAccounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>
+                <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </select>
           )}
@@ -354,7 +354,7 @@ export function Diario() {
               <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-1.5 text-[11.5px] text-red-400">
                 <AlertTriangle size={14} className="flex-none text-red-400" />
                 <span>
-                  <b>{bg.category.icon} {bg.category.name}:</b> Este gasto supera tu tope mensual por <b className="font-mono text-red-300">{formatMoney(Math.abs(diff), meta?.currency)}</b> (Total: {formatMoney(totalProjected, meta?.currency)} de {formatMoney(limit, meta?.currency)})
+                  <b>{bg.category.name}:</b> Este gasto supera tu tope mensual por <b className="font-mono text-red-300">{formatMoney(Math.abs(diff), meta?.currency)}</b> (Total: {formatMoney(totalProjected, meta?.currency)} de {formatMoney(limit, meta?.currency)})
                 </span>
               </div>
             );
@@ -364,7 +364,7 @@ export function Diario() {
               <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 text-[11.5px] text-amber-400">
                 <AlertCircle size={14} className="flex-none text-amber-400" />
                 <span>
-                  <b>{bg.category.icon} {bg.category.name}:</b> Cerca del tope mensual ({Math.round(pct * 100)}%): llevas {formatMoney(totalProjected, meta?.currency)} de {formatMoney(limit, meta?.currency)} · Solo te quedan <b className="font-mono">{formatMoney(diff, meta?.currency)}</b>
+                  <b>{bg.category.name}:</b> Cerca del tope mensual ({Math.round(pct * 100)}%): llevas {formatMoney(totalProjected, meta?.currency)} de {formatMoney(limit, meta?.currency)} · Solo te quedan <b className="font-mono">{formatMoney(diff, meta?.currency)}</b>
                 </span>
               </div>
             );
@@ -373,7 +373,7 @@ export function Diario() {
             <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20 px-3 py-1.5 text-[11.5px] text-emerald-400">
               <CheckCircle2 size={14} className="flex-none text-emerald-400" />
               <span>
-                <b>{bg.category.icon} {bg.category.name}:</b> Dentro de presupuesto ({Math.round(pct * 100)}%): {formatMoney(totalProjected, meta?.currency)} de {formatMoney(limit, meta?.currency)} · Quedan <b className="font-mono">{formatMoney(diff, meta?.currency)}</b>
+                <b>{bg.category.name}:</b> Dentro de presupuesto ({Math.round(pct * 100)}%): {formatMoney(totalProjected, meta?.currency)} de {formatMoney(limit, meta?.currency)} · Quedan <b className="font-mono">{formatMoney(diff, meta?.currency)}</b>
               </span>
             </div>
           );
@@ -447,7 +447,7 @@ export function Diario() {
                         return (
                           <div key={b.category.id} className="space-y-1">
                             <div className="flex items-center justify-between text-[11.5px]">
-                              <span className="truncate font-medium text-text">{b.category.icon} {b.category.name}</span>
+                              <span className="truncate font-medium text-text">{b.category.name}</span>
                               <span className="font-mono text-[10.5px]" style={{ color: bOver ? "var(--nv-danger)" : bHot ? "#ff9632" : "var(--nv-dim)" }}>
                                 {formatMoney(b.used, meta?.currency)} / {formatMoney(b.budget, meta?.currency)} · {Math.round(bPct * 100)}%
                               </span>
@@ -528,7 +528,7 @@ export function Diario() {
               <label key={c.goal.id} className="flex flex-wrap items-center gap-2.5 py-1.5 text-[13px]">
                 <input type="checkbox" checked={c.checked} style={{ accentColor: c.goal.colour }} aria-label={`Ahorro ${c.goal.name}`}
                   onChange={(e) => void toggleSaving(c, e.target.checked)} />
-                <span className={c.checked ? "text-faint" : "text-text"}>{c.goal.icon} Ahorro {c.goal.name}{period}</span>
+                <span className={c.checked ? "text-faint" : "text-text"}>Ahorro {c.goal.name}{period}</span>
                 {c.goal.suggested_cents > 0 && <span className="text-[12px] text-dim">— {formatMoney(c.goal.suggested_cents, meta?.currency)}</span>}
                 <ProgressBar value={c.pace.saved} max={c.goal.target_cents} colour={c.goal.colour} height={5} label={`Avance de ${c.goal.name}`} className="ml-auto hidden w-28 sm:block" />
                 <span className="text-[11px] text-faint">llevas {formatMoney(c.pace.saved, meta?.currency)} de {formatMoney(c.goal.target_cents, meta?.currency)} ({pct} %)</span>
