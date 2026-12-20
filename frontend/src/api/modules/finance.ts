@@ -9,6 +9,7 @@ import {
   type DebtOverride,
 } from "../../core/financeForecast.js";
 import { computeExecutiveDashboard } from "../../core/financeExecutive.js";
+import { computePeriodReport } from "../../core/financeReport.js";
 import {
   FinanceManager,
   GASTO,
@@ -458,6 +459,19 @@ export function financeApi(app: AppState) {
         throw new ApiError("Rango de fechas inválido.");
       }
       return pairs(getFm().range(a, b));
+    },
+
+    fin_report(first: string, last: string, prevFirst = "", prevLast = "") {
+      const check = (a: string, b: string) => {
+        const from = finDate(a);
+        const to = finDate(b);
+        const days = Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000));
+        if (to < from || days > MAX_RANGE_DAYS) throw new ApiError("Rango de fechas inválido.");
+        return { from: todayIso(from), to: todayIso(to) };
+      };
+      const period = check(first, last);
+      const previous = prevFirst && prevLast ? check(prevFirst, prevLast) : null;
+      return computePeriodReport(getFm(), period, previous);
     },
 
     fin_month_extras(year: number, month: number) {

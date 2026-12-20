@@ -17,6 +17,7 @@ import { FinGoalDialog, FinGoals } from "./Goals";
 import { MovementDialog } from "./MovementDialog";
 import { ReceiptScannerModal } from "./ReceiptScannerModal";
 import { Receipts } from "./Receipts";
+import { Reports } from "./Reports";
 import { RecurringDialog, Recurrents } from "./Recurrents";
 import { Sheet } from "./Sheets";
 
@@ -45,6 +46,7 @@ const GROUPS: Array<{ id: FinView; tabs: Array<{ id: FinView; label: string }> }
     tabs: [
       { id: "periodo", label: "Movimientos" },
       { id: "facturas", label: "Facturas" },
+      { id: "informes", label: "Informes" },
     ],
   },
 ];
@@ -140,6 +142,7 @@ export function FinanceModule() {
             : view === "periodo" ? <Sheet />
               : view === "cuentas" ? <Accounts />
               : view === "facturas" ? <Receipts />
+              : view === "informes" ? <Reports />
               : view === "recurrentes" ? <Recurrents />
               : view === "metas" ? <FinGoals /> : <Categories />}
       </main>

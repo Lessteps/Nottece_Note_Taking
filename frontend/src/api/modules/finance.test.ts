@@ -60,6 +60,24 @@ describe("financeApi", () => {
     expect(stored?.receipt_items).toHaveLength(60);
   });
 
+  it("builds a period report with its comparison and rejects bad or oversized ranges", () => {
+    seed(["Comida", "gasto"]);
+    api.fin_add("2026-02-10", { type: "ingreso", amount_cents: 100000, what: "Sueldo" });
+    api.fin_add("2026-02-12", { type: "gasto", amount_cents: 20000, what: "Carrefour", category: "comida" });
+    api.fin_add("2026-01-12", { type: "gasto", amount_cents: 10000, what: "Carrefour", category: "comida" });
+
+    const r = api.fin_report("2026-02-01", "2026-02-28", "2026-01-01", "2026-01-31");
+    expect(r.totals).toMatchObject({ income_cents: 100000, spent_cents: 20000 });
+    expect(r.previous_totals).toMatchObject({ spent_cents: 10000 });
+    expect(r.categories[0]).toMatchObject({ id: "comida", delta_pct: 100 });
+    expect(api.fin_report("2026-02-01", "2026-02-28").previous_totals).toBeNull();
+
+    expect(() => api.fin_report("2026-03-01", "2026-02-01")).toThrow(ApiError);
+    expect(() => api.fin_report("2020-01-01", "2026-02-01")).toThrow(ApiError);
+    expect(() => api.fin_report("2026-02-01", "2026-02-28", "2026-03-01", "2026-01-01")).toThrow(ApiError);
+    expect(() => api.fin_report("nope", "2026-02-28")).toThrow();
+  });
+
   it("starts with no categories and creates expenses", () => {
     expect(api.fin_meta().categories).toEqual([]);
     seed(["Comida", "gasto"], ["Transporte", "gasto"], ["Salario", "ingreso"]);

@@ -1050,6 +1050,41 @@ export interface ReceiptCapturePollResult {
   expiresAt?: number;
 }
 
+// ── Informes por período ───────────────────────────────────────────────────
+
+export interface FinReportTotals {
+  income_cents: number;
+  spent_cents: number;
+  saved_cents: number;
+  net_cents: number;
+  /** (income - spent) / income, in percent; null without income. */
+  savings_rate_pct: number | null;
+  daily_spend_cents: number;
+  movement_count: number;
+}
+
+export interface FinReportCategoryRow {
+  id: string;
+  name: string;
+  colour: string;
+  spent_cents: number;
+  previous_cents: number;
+  delta_cents: number;
+  /** Change against the previous period; null when there is no comparison or nothing to compare. */
+  delta_pct: number | null;
+  share_pct: number;
+}
+
+export interface FinPeriodReport {
+  period: { from: string; to: string };
+  previous: { from: string; to: string } | null;
+  days: number;
+  totals: FinReportTotals;
+  previous_totals: FinReportTotals | null;
+  categories: FinReportCategoryRow[];
+  merchants: Array<{ what: string; total_cents: number; count: number }>;
+}
+
 export interface FinReceiptEntry {
   ref: string;
   filename: string;

@@ -590,6 +590,8 @@ export const api = {
   finMeta: () => call<FinMeta>("fin_meta"),
   finSidebar: () => call<FinSidebar>("fin_sidebar"),
   finRange: (first: string, last: string) => call<Movement[]>("fin_range", first, last),
+  finReport: (first: string, last: string, prevFirst = "", prevLast = "") =>
+    call<import("./types").FinPeriodReport>("fin_report", first, last, prevFirst, prevLast),
   finMonthExtras: (year: number, month: number) =>
     call<{
       budgets: Array<{
