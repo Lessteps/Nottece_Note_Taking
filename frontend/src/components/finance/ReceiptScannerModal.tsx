@@ -125,6 +125,14 @@ export function ReceiptScannerModal() {
   const [useSplits, setUseSplits] = useState(false);
   const [attachPhoto, setAttachPhoto] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [fxInfo, setFxInfo] = useState<{
+    originalCurrency: string;
+    originalTotalCents: number;
+    originalItems: ScannedReceiptItem[];
+    rateApplied?: number;
+    missing: boolean;
+  } | null>(null);
+  const [inlineRate, setInlineRate] = useState("");
 
   // Camera state
   const [camError, setCamError] = useState<string | null>(null);
@@ -180,6 +188,8 @@ export function ReceiptScannerModal() {
       setTime("");
       setDay(todayIso());
       setTagsText("");
+      setFxInfo(null);
+      setInlineRate("");
 
       const activeAccounts = (meta?.accounts ?? []).filter((a) => !a.archived);
       const defaultAcc = activeAccounts.some((a) => a.id === lastAccountId) ? lastAccountId : "";
@@ -203,6 +213,18 @@ export function ReceiptScannerModal() {
         setTagsText(res.tags.join(", "));
         setItems(res.items || []);
         setConfidence(res.confidence);
+        const baseCurr = (meta?.currency || "USD").toUpperCase().trim();
+        if (res.original_currency && res.original_currency !== baseCurr) {
+          setFxInfo({
+            originalCurrency: res.original_currency,
+            originalTotalCents: res.original_total_cents ?? res.total_cents,
+            originalItems: res.items || [],
+            rateApplied: res.fx_rate_applied,
+            missing: Boolean(res.fx_missing),
+          });
+        } else {
+          setFxInfo(null);
+        }
       } catch (err) {
         setScanError(
           (err as Error).message ||
@@ -212,7 +234,7 @@ export function ReceiptScannerModal() {
         setScanning(false);
       }
     },
-    [lastAccountId, meta?.accounts, stopCamera, stopQr],
+    [lastAccountId, meta?.accounts, meta?.currency, stopCamera, stopQr],
   );
 
   const handleClose = useCallback(() => {
@@ -224,6 +246,8 @@ export function ReceiptScannerModal() {
     setConfidence(null);
     setItems([]);
     setUseSplits(false);
+    setFxInfo(null);
+    setInlineRate("");
     setCamError(null);
     setQrError(null);
     setTab("upload");
@@ -421,15 +445,22 @@ export function ReceiptScannerModal() {
         ),
       );
 
+      const baseCurr = (meta?.currency || "USD").toUpperCase().trim();
+      const fxReason =
+        fxInfo && !fxInfo.missing && fxInfo.rateApplied
+          ? `Original: ${formatMoney(fxInfo.originalTotalCents, fxInfo.originalCurrency)} ${fxInfo.originalCurrency} (tasa ${fxInfo.rateApplied})`
+          : undefined;
       await api.finAdd(day, {
         id,
         type,
         amount_cents: amount,
+        currency: baseCurr,
         what: what.trim() || "Factura escaneada",
         category: useSplits && candidateSplits ? "" : category,
         account_id: accountId || "",
         time,
         tags,
+        ...(fxReason ? { reason: fxReason } : {}),
         ...(useSplits && candidateSplits ? { splits: candidateSplits } : {}),
         attachments,
       });
@@ -635,6 +666,8 @@ export function ReceiptScannerModal() {
                     setConfidence(null);
                     setItems([]);
                     setUseSplits(false);
+                    setFxInfo(null);
+                    setInlineRate("");
                   }}
                   className="flex items-center gap-1 text-faint hover:text-text"
                 >
@@ -661,6 +694,66 @@ export function ReceiptScannerModal() {
                 <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11.5px] text-amber-300">
                   <AlertTriangle size={14} className="mt-0.5 flex-none" />
                   <span>{scanError}</span>
+                </div>
+              )}
+
+              {fxInfo && !fxInfo.missing && fxInfo.rateApplied && (
+                <div
+                  data-testid="receipt-fx-converted"
+                  className="flex items-start gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-[11.5px] text-sky-300"
+                >
+                  <CheckCircle2 size={14} className="mt-0.5 flex-none" />
+                  <span>
+                    Factura en <b>{fxInfo.originalCurrency}</b> ({formatMoney(fxInfo.originalTotalCents, fxInfo.originalCurrency)}) convertida a <b>{meta?.currency || "USD"}</b> (tasa {fxInfo.rateApplied}).
+                  </span>
+                </div>
+              )}
+
+              {fxInfo && fxInfo.missing && (
+                <div
+                  data-testid="receipt-fx-missing"
+                  className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11.5px] text-amber-300"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle size={14} className="mt-0.5 flex-none" />
+                    <span>
+                      Factura en <b>{fxInfo.originalCurrency}</b> ({formatMoney(fxInfo.originalTotalCents, fxInfo.originalCurrency)}) — Finanzas está en <b>{meta?.currency || "USD"}</b> y falta la tasa de cambio.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px]">1 {fxInfo.originalCurrency} =</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min={0}
+                      aria-label={`Tasa de conversión ${fxInfo.originalCurrency}`}
+                      className={cn(input, "w-28 py-1 font-mono text-[11.5px]")}
+                      placeholder="Ej. 0.00025"
+                      value={inlineRate}
+                      onChange={(e) => setInlineRate(e.target.value)}
+                    />
+                    <span className="font-mono text-[11px]">{meta?.currency || "USD"}</span>
+                    <GhostButton
+                      className="py-0.5 text-[11.5px]"
+                      onClick={() => {
+                        const rate = Number(inlineRate.trim().replace(",", "."));
+                        if (!Number.isFinite(rate) || rate <= 0) {
+                          toast("error", "Ingresa una tasa mayor que 0.");
+                          return;
+                        }
+                        setAmount(Math.round(fxInfo.originalTotalCents * rate));
+                        setItems(
+                          fxInfo.originalItems.map((it) => ({
+                            ...it,
+                            amount_cents: Math.round(it.amount_cents * rate),
+                          })),
+                        );
+                        setFxInfo({ ...fxInfo, missing: false, rateApplied: rate });
+                      }}
+                    >
+                      Convertir
+                    </GhostButton>
+                  </div>
                 </div>
               )}
 

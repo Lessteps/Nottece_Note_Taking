@@ -318,4 +318,123 @@ describe("ReceiptScannerModal", () => {
     );
     expect(finAdd).toHaveBeenCalledTimes(1);
   });
+
+  it("shows FX conversion banner and preserves original currency in reason when auto-converted", async () => {
+    finReceiptScan.mockResolvedValueOnce({
+      merchant: "Almuerzo Bogotá",
+      date: "2026-12-19",
+      time: "13:00",
+      total_cents: 1000,
+      currency: "USD",
+      original_currency: "COP",
+      original_total_cents: 4000000,
+      fx_rate_applied: 0.00025,
+      fx_missing: false,
+      type: "gasto",
+      suggested_category_id: "comida",
+      suggested_account_id: "",
+      tags: [],
+      items: [],
+      confidence: "high",
+      notes: "",
+    });
+    await mountModal();
+
+    const pdfFile = new File([Buffer.from("%PDF-1.4\n%%EOF\n")], "almuerzo.pdf", {
+      type: "application/pdf",
+    });
+    const input = host!.querySelector('[data-testid="receipt-file-input"]') as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [pdfFile], configurable: true });
+
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(host!.querySelector('[data-testid="receipt-fx-converted"]')).toBeTruthy();
+
+    const saveBtn = [...host!.querySelectorAll("button")].find((b) =>
+      (b.textContent ?? "").includes("Guardar movimiento"),
+    )!;
+    await act(async () => {
+      saveBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(finAdd.mock.calls[0]?.[1]).toMatchObject({
+      amount_cents: 1000,
+      currency: "USD",
+      reason: "Original: $ 40.000 COP (tasa 0.00025)",
+    });
+  });
+
+  it("allows inline FX conversion when foreign-currency rate is missing", async () => {
+    finReceiptScan.mockResolvedValueOnce({
+      merchant: "Café Medellín",
+      date: "2026-12-19",
+      time: "10:00",
+      total_cents: 4000000,
+      currency: "COP",
+      original_currency: "COP",
+      original_total_cents: 4000000,
+      fx_missing: true,
+      type: "gasto",
+      suggested_category_id: "comida",
+      suggested_account_id: "",
+      tags: [],
+      items: [{ name: "Latte", amount_cents: 4000000 }],
+      confidence: "high",
+      notes: "",
+    });
+    await mountModal();
+
+    const pdfFile = new File([Buffer.from("%PDF-1.4\n%%EOF\n")], "cafe.pdf", {
+      type: "application/pdf",
+    });
+    const input = host!.querySelector('[data-testid="receipt-file-input"]') as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [pdfFile], configurable: true });
+
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(host!.querySelector('[data-testid="receipt-fx-missing"]')).toBeTruthy();
+
+    const rateInput = host!.querySelector('input[aria-label="Tasa de conversión COP"]') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(rateInput, "0.00025");
+      rateInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    const convertBtn = [...host!.querySelectorAll("button")].find(
+      (b) => (b.textContent ?? "").trim() === "Convertir",
+    )!;
+    await act(async () => {
+      convertBtn.click();
+    });
+
+    expect(host!.querySelector('[data-testid="receipt-fx-converted"]')).toBeTruthy();
+
+    const saveBtn = [...host!.querySelectorAll("button")].find((b) =>
+      (b.textContent ?? "").includes("Guardar movimiento"),
+    )!;
+    await act(async () => {
+      saveBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(finAdd.mock.calls[0]?.[1]).toMatchObject({
+      amount_cents: 1000,
+      currency: "USD",
+      reason: "Original: $ 40.000 COP (tasa 0.00025)",
+    });
+  });
 });

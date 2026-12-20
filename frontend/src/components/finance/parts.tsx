@@ -30,14 +30,15 @@ export function MoneyInput({ value, onChange, className, placeholder = "$ 0", au
   value: number | null; onChange: (cents: number | null) => void; className?: string; placeholder?: string;
   autoFocus?: boolean; onEnter?: () => void; label?: string;
 }) {
-  const [text, setText] = useState(value ? formatMoney(value) : "");
+  const curr = useFinance((s) => s.meta?.currency);
+  const [text, setText] = useState(value ? formatMoney(value, curr) : "");
   const [bad, setBad] = useState(false);
   useEffect(() => {
     // Reflect outside changes (a reset, a preset) unless the user is typing a different value.
     if (value === null) setText("");
-    else if (parseMoney(text) !== value) setText(formatMoney(value));
+    else if (parseMoney(text) !== value) setText(formatMoney(value, curr));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, curr]);
   const commit = (t: string) => {
     const cents = parseMoney(t);
     setBad(Boolean(t.trim()) && cents === null);
@@ -56,7 +57,7 @@ export function MoneyInput({ value, onChange, className, placeholder = "$ 0", au
       }}
       onBlur={() => {
         const c = commit(text);
-        if (c !== null) setText(formatMoney(c));
+        if (c !== null) setText(formatMoney(c, curr));
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" && onEnter) {

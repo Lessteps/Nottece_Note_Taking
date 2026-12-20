@@ -58,6 +58,46 @@ export function financeReceiptApi(app: AppState) {
     };
   };
 
+  const applyFxConversionToReceipt = (
+    fm: {
+      currency: () => string;
+      convertToBase: (
+        amountCents: number,
+        fromCurrency: string,
+      ) => { converted_cents: number; rate: number; missing_rate: boolean };
+    },
+    parsed: ScannedReceipt,
+  ): ScannedReceipt => {
+    const baseCurr = String(fm.currency() || "USD").toUpperCase().trim() || "USD";
+    const srcCurr = String(parsed.currency || "").toUpperCase().trim();
+    if (!srcCurr || srcCurr === baseCurr) return parsed;
+
+    const conv = fm.convertToBase(parsed.total_cents, srcCurr);
+    if (conv.missing_rate) {
+      return {
+        ...parsed,
+        currency: srcCurr,
+        original_currency: srcCurr,
+        original_total_cents: parsed.total_cents,
+        fx_missing: true,
+      };
+    }
+
+    return {
+      ...parsed,
+      currency: baseCurr,
+      total_cents: conv.converted_cents,
+      items: parsed.items.map((it) => ({
+        ...it,
+        amount_cents: Math.round(it.amount_cents * conv.rate),
+      })),
+      original_currency: srcCurr,
+      original_total_cents: parsed.total_cents,
+      fx_rate_applied: conv.rate,
+      fx_missing: false,
+    };
+  };
+
   return {
     async fin_receipt_scan(dataUrl: unknown): Promise<ScannedReceipt> {
       const payload = String(dataUrl || "").trim();
@@ -133,7 +173,10 @@ export function financeReceiptApi(app: AppState) {
             defaultCurrency: currency,
             fallbackDate: today,
           });
-          return applyAutoRulesToReceipt(fm, parsed, categories, accounts);
+          return applyFxConversionToReceipt(
+            fm,
+            applyAutoRulesToReceipt(fm, parsed, categories, accounts),
+          );
         } catch (err) {
           throw new ApiError((err as Error).message || "No se pudo interpretar el PDF.");
         }
@@ -203,7 +246,10 @@ export function financeReceiptApi(app: AppState) {
           defaultCurrency: currency,
           fallbackDate: today,
         });
-        return applyAutoRulesToReceipt(fm, parsed, categories, accounts);
+        return applyFxConversionToReceipt(
+          fm,
+          applyAutoRulesToReceipt(fm, parsed, categories, accounts),
+        );
       } catch (err) {
         throw new ApiError((err as Error).message || "No se pudo interpretar la factura.");
       }

@@ -143,4 +143,62 @@ describe("financeApi — Phase 5 executive dashboard, FX rates, and universal au
     expect("account_id" in cleared).toBe(false);
     expect("tags" in cleared).toBe(false);
   });
+
+  it("converts foreign-currency scanned receipts via fx_rates or flags fx_missing", async () => {
+    api.fin_currency_set("USD");
+    const food = api.fin_category_save("", { name: "Comida", kind: "gasto", icon: "🍔", colour: "#f97316" })!;
+
+    // 1. Missing rate -> preserves raw amount and flags fx_missing
+    mockSendMultimodalChat.mockResolvedValueOnce(
+      JSON.stringify({
+        merchant: "Almuerzo Bogotá",
+        date: "2026-06-15",
+        time: "13:00",
+        total: 40000,
+        currency: "COP",
+        type: "gasto",
+        suggested_category_id: food.id,
+        suggested_account_id: "",
+        tags: [],
+        items: [{ name: "Corrientazo", amount: 40000, category_id: food.id }],
+        confidence: "high",
+        notes: "",
+      }),
+    );
+
+    const missing = await receipts.fin_receipt_scan("data:image/png;base64,iVBORw0KGgo=");
+    expect(missing.fx_missing).toBe(true);
+    expect(missing.original_currency).toBe("COP");
+    expect(missing.original_total_cents).toBe(4000000);
+    expect(missing.total_cents).toBe(4000000);
+    expect(missing.currency).toBe("COP");
+
+    // 2. With FX rate configured (1 COP = 0.00025 USD) -> converts total and items
+    api.fin_fx_rates_set({ COP: 0.00025 });
+    mockSendMultimodalChat.mockResolvedValueOnce(
+      JSON.stringify({
+        merchant: "Almuerzo Bogotá",
+        date: "2026-06-15",
+        time: "13:00",
+        total: 40000,
+        currency: "COP",
+        type: "gasto",
+        suggested_category_id: food.id,
+        suggested_account_id: "",
+        tags: [],
+        items: [{ name: "Corrientazo", amount: 40000, category_id: food.id }],
+        confidence: "high",
+        notes: "",
+      }),
+    );
+
+    const converted = await receipts.fin_receipt_scan("data:image/png;base64,iVBORw0KGgo=");
+    expect(converted.fx_missing).toBe(false);
+    expect(converted.fx_rate_applied).toBe(0.00025);
+    expect(converted.currency).toBe("USD");
+    expect(converted.total_cents).toBe(1000);
+    expect(converted.items[0]?.amount_cents).toBe(1000);
+    expect(converted.original_currency).toBe("COP");
+    expect(converted.original_total_cents).toBe(4000000);
+  });
 });
