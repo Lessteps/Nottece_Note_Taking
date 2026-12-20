@@ -2,7 +2,7 @@
 // top merchants, spending anomaly alerts, and quick FX rate settings.
 
 import { AlertTriangle, CheckCircle2, Globe, LayoutDashboard, PiggyBank, Plus, ShieldCheck, Sparkles, Store, Wallet } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
 import { todayIso } from "../../lib/tasks";
@@ -12,13 +12,50 @@ import { useFinance } from "../../store/finance";
 import { Donut, SmoothSparkline } from "../common/charts";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { DeltaBadge, EmptyState, IconChip, ProgressBar } from "../common/kit";
-import { Panel, StatTile } from "../common/StatTile";
+import { Panel } from "../common/StatTile";
 import { cn } from "../ui";
 import { TYPE_COLOURS } from "./parts";
 
 const COMMON_CURRENCIES = ["USD", "EUR", "COP", "ARS", "MXN", "GBP", "BRL", "CLP", "PEN"];
 
 const MERCHANT_COLOURS = ["#f2555a", "#ff9632", "#eab308", "#38bdf8", "#a78bfa", "#34d399", "#f472b6", "#94a3b8"];
+
+function monthLabel(month: string): string {
+  const d = new Date(`${month}-01T00:00:00`);
+  return Number.isNaN(d.getTime()) ? month : d.toLocaleDateString("es", { month: "long", year: "numeric" });
+}
+
+/** One plain-language sentence that answers "how am I doing this month?" */
+function headline(rate: number | null): string {
+  if (rate === null) return "registra ingresos y gastos para ver tu panorama.";
+  if (rate < 0) return "este mes gastas más de lo que ingresas.";
+  if (rate >= 20) return `vas muy bien: ahorras el ${rate}% de tus ingresos.`;
+  if (rate >= 5) return `ahorras el ${rate}% de tus ingresos; la meta sana es 20%.`;
+  return `ahorro bajo (${rate}%): revisa tus gastos principales.`;
+}
+
+/** KPI with a target: figure, progress toward the goal and the numbers behind it. */
+function HealthCard({ icon, label, value, colour, progress, target, detail, hint }: {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  colour: string;
+  progress: number;
+  target: string;
+  detail: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-sm" title={hint}>
+      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-faint">{icon}{label}</div>
+      <div className="text-[26px] font-semibold leading-none tracking-tight" style={{ color: colour }}>{value}</div>
+      <div>
+        <ProgressBar value={Math.max(0, progress)} max={1} colour={colour} height={6} label={label} />
+        <div className="mt-1 flex justify-between text-[11px] text-faint"><span>{detail}</span><span>{target}</span></div>
+      </div>
+    </div>
+  );
+}
 
 function savingsColour(pct: number | null): string {
   if (pct === null) return "var(--nv-dim)";
@@ -152,7 +189,14 @@ export function ExecutiveDashboard() {
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
       <div className="flex flex-wrap items-center gap-3">
         <LayoutDashboard size={20} className="text-accent" />
-        <h1 className="text-[21px] font-semibold text-text">Resumen ejecutivo</h1>
+        <div className="min-w-0">
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Resumen ejecutivo</h1>
+          {dash && (
+            <p className="text-[12.5px] text-dim" data-dash-headline>
+              <span className="capitalize">{monthLabel(dash.month)}</span> · {headline(dash.savings.month_savings_rate_pct)}
+            </p>
+          )}
+        </div>
         <span className="flex-1" />
         <label className="flex items-center gap-2 text-[12px] text-dim">
           Moneda base
@@ -254,28 +298,34 @@ export function ExecutiveDashboard() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatTile
+            <HealthCard
               icon={<PiggyBank size={13} />}
-              value={dash.savings.month_savings_rate_pct !== null ? `${dash.savings.month_savings_rate_pct}%` : "—"}
               label="Tasa de ahorro"
+              value={dash.savings.month_savings_rate_pct !== null ? `${dash.savings.month_savings_rate_pct}%` : "—"}
               colour={savingsColour(dash.savings.month_savings_rate_pct)}
+              progress={(dash.savings.month_savings_rate_pct ?? 0) / 20}
+              target="meta 20%"
+              detail={dash.savings.avg3m_savings_rate_pct !== null ? `Promedio 3 meses: ${dash.savings.avg3m_savings_rate_pct}%` : "Sin historial aún"}
               hint={
                 dash.savings.avg3m_savings_rate_pct !== null
                   ? `Promedio 3 meses: ${dash.savings.avg3m_savings_rate_pct}%`
                   : "Registra ingresos y gastos para calcular la tasa de ahorro"
               }
             />
-            <StatTile
+            <HealthCard
               icon={<ShieldCheck size={13} />}
-              value={dash.runway.runway_months !== null ? `${dash.runway.runway_months} m` : "—"}
               label="Fondo de emergencia"
+              value={dash.runway.runway_months !== null ? `${dash.runway.runway_months} m` : "—"}
               colour={runwayColour(dash.runway.status)}
+              progress={(dash.runway.runway_months ?? 0) / 6}
+              target="meta 6 meses"
+              detail={`Gasto ref. ${formatMoney(dash.runway.avg_monthly_burn_cents, baseCurr)}/mes`}
               hint={`Activos líquidos: ${formatMoney(dash.runway.liquid_assets_cents, baseCurr)} · Gasto mensual ref.: ${formatMoney(dash.runway.avg_monthly_burn_cents, baseCurr)}`}
             />
-            <StatTile
+            <HealthCard
               icon={<AlertTriangle size={13} />}
-              value={dash.anomalies.length}
               label="Alertas del mes"
+              value={dash.anomalies.length}
               colour={
                 dash.anomalies.some((a) => a.severity === "high")
                   ? "var(--nv-danger)"
@@ -283,6 +333,9 @@ export function ExecutiveDashboard() {
                     ? "#ff9632"
                     : "var(--nv-mint)"
               }
+              progress={Math.min(1, dash.anomalies.length / 5)}
+              target="de 5 máx."
+              detail={dash.anomalies[0]?.title ?? "Todo dentro de lo habitual"}
             />
           </div>
 
@@ -340,14 +393,14 @@ export function ExecutiveDashboard() {
           )}
 
           {/* Anomaly Alerts */}
-          <Panel title="Alertas de gastos inusuales">
-            {dash.anomalies.length === 0 ? (
-              <EmptyState
-                icon={<CheckCircle2 size={18} />}
-                title="Sin gastos inusuales detectados este mes."
-                hint="Tu gasto se mantiene dentro de lo habitual en cada categoría."
-              />
-            ) : (
+          {dash.anomalies.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3 text-[13px]">
+              <CheckCircle2 size={16} className="flex-none text-mint" />
+              <span className="font-medium text-text">Sin gastos inusuales detectados este mes.</span>
+              <span className="text-faint">Tu gasto se mantiene dentro de lo habitual en cada categoría.</span>
+            </div>
+          ) : (
+          <Panel title="Alertas de gastos inusuales" subtitle="Gastos que se salen de tu patrón" icon={<IconChip colour="var(--nv-warn, #ff9632)"><AlertTriangle size={16} /></IconChip>}>
               <div className="space-y-2">
                 {dash.anomalies.map((a) => {
                   const isHigh = a.severity === "high";
@@ -392,8 +445,8 @@ export function ExecutiveDashboard() {
                   );
                 })}
               </div>
-            )}
           </Panel>
+          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Multi-Currency Consolidation */}
@@ -500,21 +553,14 @@ export function ExecutiveDashboard() {
           </div>
 
           {/* Universal Auto-Categorization Rules Quick Card */}
-          <Panel
-            title="Reglas de autocategorización"
-            action={
-              <GhostButton onClick={() => setView("categorias")}>Gestionar reglas →</GhostButton>
-            }
-          >
-            <div className="flex flex-wrap items-center gap-3 text-[13px] text-dim">
-              <Sparkles size={16} className="flex-none text-accent" />
-              <span>
-                Tienes <b className="font-mono text-text">{dash.active_rules_count}</b>{" "}
-                {dash.active_rules_count === 1 ? "regla activa" : "reglas activas"} aplicándose automáticamente en{" "}
-                <b>Registro rápido</b>, <b>Escáner de facturas (PDF e imagen)</b> e <b>Importación CSV</b>.
-              </span>
-            </div>
-          </Panel>
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-2.5 text-[12.5px] text-dim">
+            <Sparkles size={15} className="flex-none text-accent" />
+            <span className="min-w-0 flex-1">
+              <b className="text-text">Reglas de autocategorización:</b> tienes <b className="font-mono text-text">{dash.active_rules_count}</b>{" "}
+              {dash.active_rules_count === 1 ? "regla activa" : "reglas activas"} en <b>Registro rápido</b>, <b>Escáner de facturas</b> e <b>Importación CSV</b>.
+            </span>
+            <GhostButton onClick={() => setView("categorias")}>Gestionar reglas →</GhostButton>
+          </div>
         </>
       )}
     </div>
