@@ -1,6 +1,6 @@
 // Recurrentes: gastos e ingresos que se materializan solos cada día.
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Repeat as RepeatIcon, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { addDays } from "../../lib/habits";
@@ -11,7 +11,7 @@ import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { RepeatPicker } from "../common/RepeatPicker";
-import { StatTile } from "../common/StatTile";
+import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput, TYPE_COLOURS, TYPE_LABELS } from "./parts";
 import { monthlySigned } from "./Sheets";
@@ -207,38 +207,102 @@ export function Recurrents() {
   const monthlyIncome = activeList
     .filter((r) => r.type === "ingreso")
     .reduce((a, r) => a + Math.abs(monthlySigned(r.rule, r.type, r.amount_cents)), 0);
+  const GROUPS: { type: MovementType; title: string }[] = [
+    { type: "ingreso", title: "Ingresos" },
+    { type: "gasto", title: "Gastos" },
+    { type: "ahorro", title: "Ahorro" },
+    { type: "retiro", title: "Retiros" },
+  ];
+  const pausedCount = (list ?? []).filter((r) => r.archived).length;
+  const coverage = monthlyIncome > 0 ? monthlyExpense / monthlyIncome : null;
+  const biggest = activeList
+    .filter((r) => r.type === "gasto")
+    .reduce<FinRecurring | null>((m, r) => (!m || r.amount_cents > m.amount_cents ? r : m), null);
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-[21px] font-semibold text-text">Recurrentes</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <IconChip colour="var(--nv-accent)"><RepeatIcon size={16} /></IconChip>
+        <div>
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Recurrentes</h1>
+          <p className="text-[12px] text-faint">
+            Arriendo, salario, suscripciones: se materializan solos al abrir Finanzas.
+          </p>
+        </div>
         <span className="flex-1" />
         <PrimaryButton onClick={() => setEditing({ id: "" })}><Plus size={14} /> Nuevo recurrente</PrimaryButton>
       </div>
-      <p className="text-[12px] text-faint">Arriendo, salario, suscripciones: se materializan solos al abrir Finanzas.</p>
       {(list?.length ?? 0) > 0 && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatTile value={formatMoney(monthlyExpense, meta?.currency)} label="Gasto fijo / mes" colour={monthlyExpense > 0 ? TYPE_COLOURS.gasto : undefined} />
-            <StatTile value={formatMoney(annualExpense, meta?.currency)} label="Costo anualizado" colour={annualExpense > 0 ? TYPE_COLOURS.gasto : undefined} />
-            <StatTile value={formatMoney(monthlyIncome, meta?.currency)} label="Ingreso fijo / mes" colour={monthlyIncome > 0 ? TYPE_COLOURS.ingreso : undefined} />
+        <div data-recurrents-summary className="space-y-2">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm lg:grid-cols-4">
+            {[
+              { label: "Gasto fijo / mes", value: formatMoney(monthlyExpense, meta?.currency), sub: biggest ? `Mayor: ${biggest.what || "—"}` : "", colour: monthlyExpense > 0 ? TYPE_COLOURS.gasto : undefined },
+              { label: "Costo anualizado", value: formatMoney(annualExpense, meta?.currency), sub: "gasto fijo × 12", colour: annualExpense > 0 ? TYPE_COLOURS.gasto : undefined },
+              { label: "Ingreso fijo / mes", value: formatMoney(monthlyIncome, meta?.currency), sub: "se acredita solo", colour: monthlyIncome > 0 ? TYPE_COLOURS.ingreso : undefined },
+              { label: "Activos", value: String(activeList.length), sub: pausedCount ? `${pausedCount} en pausa` : "ninguno en pausa", colour: undefined },
+            ].map((t) => (
+              <div key={t.label} className="bg-card px-4 py-2.5">
+                <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{t.label}</div>
+                <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: t.colour } : undefined}>{t.value}</div>
+                <div className="truncate text-[11px] text-faint">{t.sub}</div>
+              </div>
+            ))}
           </div>
-          <p className="text-[13px] text-text">Fijos al mes: <b className="font-mono">{formatMoney(netMonth, meta?.currency, true)}</b></p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line bg-card px-4 py-2">
+            <p className="text-[13px] text-text">Fijos al mes: <b className="font-mono">{formatMoney(netMonth, meta?.currency, true)}</b></p>
+            {coverage !== null && (
+              <div className="flex min-w-[220px] flex-1 items-center gap-2 text-[11.5px] text-faint">
+                <span className="whitespace-nowrap">Los gastos fijos consumen {Math.round(coverage * 100)}% del ingreso fijo</span>
+                <ProgressBar value={monthlyExpense} max={monthlyIncome} height={6} label="Gasto fijo sobre ingreso fijo" className="flex-1" />
+              </div>
+            )}
+          </div>
         </div>
       )}
-      {!list?.length && <p className="py-10 text-center text-[13px] text-faint">Nada que se repita. Crea el arriendo, por ejemplo.</p>}
-      <div className="divide-y divide-line rounded-xl border border-line bg-card">
-        {(list ?? []).map((r) => (
-          <button key={r.id} type="button" onClick={() => setEditing({ id: r.id })}
-            className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover" style={{ opacity: r.archived ? 0.55 : 1 }}>
-            <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: TYPE_COLOURS[r.type] }} />
-            <span className="min-w-0 flex-1 truncate text-[13px] text-text">{r.what || "—"}</span>
-            <span className="text-[11.5px] text-faint">{ruleText(r.rule)}</span>
-            <span className="font-mono text-[12.5px] text-text">{formatMoney(r.amount_cents, meta?.currency, true)}</span>
-            {r.archived && <span className="text-[11px] text-faint">pausado</span>}
-            <span className="text-faint"><Pencil size={12} /></span>
-          </button>
-        ))}
-      </div>
+      {!list?.length && (
+        <EmptyState icon={<RepeatIcon size={22} />} title="Nada que se repita." hint="Crea el arriendo, por ejemplo." />
+      )}
+      {GROUPS.map((g) => {
+        const rows = (list ?? []).filter((r) => r.type === g.type);
+        if (!rows.length) return null;
+        const subtotal = rows.filter((r) => !r.archived).reduce((a, r) => a + Math.abs(monthlySigned(r.rule, r.type, r.amount_cents)), 0);
+        return (
+          <section key={g.type} className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+            <header className="flex items-center gap-2 border-b border-line bg-surface/60 px-3 py-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ background: TYPE_COLOURS[g.type] }} />
+              <span className="text-[11.5px] font-semibold uppercase tracking-wide text-dim">{g.title}</span>
+              <span className="text-[11px] text-faint">{rows.length}</span>
+              <span className="flex-1" />
+              <span className="font-mono text-[11.5px] text-dim">{formatMoney(subtotal, meta?.currency)} / mes</span>
+            </header>
+            <div className="divide-y divide-line">
+              {rows.map((r) => {
+                const next = r.archived ? [] : nextDates(r.rule, r.start || today, 1);
+                const monthly = Math.abs(monthlySigned(r.rule, r.type, r.amount_cents));
+                return (
+                  <button key={r.id} type="button" data-recurring-row onClick={() => setEditing({ id: r.id })}
+                    className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover" style={{ opacity: r.archived ? 0.55 : 1 }}>
+                    <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: TYPE_COLOURS[r.type] }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] text-text">{r.what || "—"}</span>
+                      <span className="block text-[11px] text-faint">
+                        {ruleText(r.rule)}
+                        {next[0] ? ` · próximo ${shortDate(next[0])}` : ""}
+                        {r.end ? ` · hasta ${shortDate(r.end)}` : ""}
+                      </span>
+                    </span>
+                    {r.archived && <span className="rounded-full border border-line px-1.5 py-0.5 text-[10.5px] text-faint">pausado</span>}
+                    <span className="text-right">
+                      <span className="block font-mono text-[12.5px] text-text">{formatMoney(r.amount_cents, meta?.currency, true)}</span>
+                      <span className="block font-mono text-[10.5px] text-faint">≈ {formatMoney(monthly, meta?.currency)} / mes</span>
+                    </span>
+                    <span className="text-faint"><Pencil size={12} /></span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
