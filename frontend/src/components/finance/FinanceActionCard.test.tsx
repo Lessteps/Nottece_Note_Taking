@@ -14,6 +14,8 @@ const mockApi = vi.hoisted(() => ({
   finDelete: vi.fn().mockResolvedValue({ ok: true }),
   finRange: vi.fn().mockResolvedValue([{ id: "mv99", what: "Cena restaurante", amount_cents: 1800000 }]),
   finRecurringSave: vi.fn().mockResolvedValue({ id: "rc1" }),
+  finAccounts: vi.fn().mockResolvedValue({ accounts: [{ id: "a1", name: "Banco" }, { id: "a2", name: "Efectivo" }] }),
+  finGoalSave: vi.fn().mockResolvedValue({ id: "g2" }),
 }));
 
 const mockChanged = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
@@ -246,5 +248,50 @@ describe("FinanceActionCard", () => {
     }));
     expect(mockChanged).toHaveBeenCalled();
     expect(host.textContent).toContain("Recurrente programado");
+  });
+
+  const click = async (label: string) => {
+    const btn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(label));
+    expect(btn).toBeDefined();
+    await act(async () => { btn?.click(); });
+  };
+
+  it("ejecuta transfer entre cuentas resolviendo los nombres", async () => {
+    await act(async () => {
+      root.render(<FinanceActionCard action={{ action: "transfer", transfer: { from: "banco", to: "Efectivo", amount: 500, date: "2026-10-14" } }} />);
+    });
+    expect(host.textContent).toContain("Transferencia entre cuentas");
+    await click("Aplicar");
+    expect(mockApi.finAdd).toHaveBeenCalledWith("2026-10-14", expect.objectContaining({
+      type: "transferencia", amount_cents: 50000, account_id: "a1", to_account_id: "a2",
+    }));
+    expect(host.textContent).toContain("Transferencia registrada");
+  });
+
+  it("transfer con cuenta inexistente avisa y no registra nada", async () => {
+    await act(async () => {
+      root.render(<FinanceActionCard action={{ action: "transfer", transfer: { from: "Banco", to: "Fantasma", amount: 10 } }} />);
+    });
+    await click("Aplicar");
+    expect(mockApi.finAdd).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith("error", expect.stringContaining("Fantasma"));
+  });
+
+  it("ajusta el tope de una categoría existente", async () => {
+    await act(async () => {
+      root.render(<FinanceActionCard action={{ action: "set_category_budget", category_budget: { category: "supermercado", budget: 90000 } }} />);
+    });
+    await click("Aplicar");
+    expect(mockApi.finCategorySave).toHaveBeenCalledWith("cat1", expect.objectContaining({ budget_month_cents: 9000000 }));
+    expect(host.textContent).toContain("Tope actualizado");
+  });
+
+  it("crea una meta de ahorro", async () => {
+    await act(async () => {
+      root.render(<FinanceActionCard action={{ action: "create_goal", goal: { name: "Viaje", target: 1200000, deadline: "2027-12-01" } }} />);
+    });
+    await click("Aplicar");
+    expect(mockApi.finGoalSave).toHaveBeenCalledWith("", expect.objectContaining({ name: "Viaje", target_cents: 120000000, deadline: "2027-12-01" }));
+    expect(host.textContent).toContain("Meta creada");
   });
 });

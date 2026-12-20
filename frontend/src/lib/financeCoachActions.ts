@@ -74,7 +74,25 @@ export interface FinanceActionCreateRecurring {
   recurring: CoachRecurringItem;
 }
 
+export interface FinanceActionTransfer {
+  action: "transfer";
+  transfer: { from: string; to: string; amount: number; date?: string; what?: string };
+}
+
+export interface FinanceActionSetCategoryBudget {
+  action: "set_category_budget";
+  category_budget: { category: string; budget: number };
+}
+
+export interface FinanceActionCreateGoal {
+  action: "create_goal";
+  goal: { name: string; target: number; deadline?: string; colour?: string };
+}
+
 export type FinanceAction =
+  | FinanceActionTransfer
+  | FinanceActionSetCategoryBudget
+  | FinanceActionCreateGoal
   | FinanceActionAddMovement
   | FinanceActionSetBudget
   | FinanceActionCreateCategory
@@ -191,6 +209,54 @@ export function splitFinanceAction(content: string): SplitFinanceActionResult {
             },
           },
         };
+      } else if (parsed.action === "transfer" && parsed.transfer && typeof parsed.transfer === "object") {
+        const rawT = parsed.transfer;
+        const from = String(rawT.from || "").trim();
+        const to = String(rawT.to || "").trim();
+        const amount = Number(rawT.amount);
+        if (from && to && !Number.isNaN(amount) && amount > 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: {
+              action: "transfer",
+              transfer: {
+                from,
+                to,
+                amount,
+                date: rawT.date ? String(rawT.date).trim() : undefined,
+                what: rawT.what ? String(rawT.what).trim() : undefined,
+              },
+            },
+          };
+        }
+      } else if (parsed.action === "set_category_budget" && parsed.category_budget && typeof parsed.category_budget === "object") {
+        const rawB = parsed.category_budget;
+        const category = String(rawB.category || "").trim();
+        const budget = Number(rawB.budget);
+        if (category && !Number.isNaN(budget) && budget >= 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: { action: "set_category_budget", category_budget: { category, budget } },
+          };
+        }
+      } else if (parsed.action === "create_goal" && parsed.goal && typeof parsed.goal === "object") {
+        const rawG = parsed.goal;
+        const name = String(rawG.name || "").trim();
+        const target = Number(rawG.target);
+        if (name && !Number.isNaN(target) && target > 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: {
+              action: "create_goal",
+              goal: {
+                name,
+                target,
+                deadline: rawG.deadline ? String(rawG.deadline).trim() : undefined,
+                colour: rawG.colour ? String(rawG.colour).trim() : undefined,
+              },
+            },
+          };
+        }
       } else if (parsed.action === "create_recurring" && parsed.recurring && typeof parsed.recurring === "object") {
         const rawR = parsed.recurring;
         const what = String(rawR.what || "").trim();

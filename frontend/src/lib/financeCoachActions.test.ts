@@ -180,4 +180,21 @@ Se ejecutará periódicamente.`;
     expect(res.action).toBeNull();
     expect(res.text).toBe(raw);
   });
+
+  it("parsea transfer, set_category_budget y create_goal", () => {
+    const wrap = (j: string) => "Listo.\n```finance-action\n" + j + "\n```";
+    const t = splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"Banco","to":"Efectivo","amount":50000}}'));
+    expect(t.action).toEqual({ action: "transfer", transfer: { from: "Banco", to: "Efectivo", amount: 50000, date: undefined, what: undefined } });
+    expect(t.text).toBe("Listo.");
+    const b = splitFinanceAction(wrap('{"action":"set_category_budget","category_budget":{"category":"Comida","budget":90000}}'));
+    expect(b.action).toEqual({ action: "set_category_budget", category_budget: { category: "Comida", budget: 90000 } });
+    const g = splitFinanceAction(wrap('{"action":"create_goal","goal":{"name":"Viaje","target":1200000,"deadline":"2027-12-01"}}'));
+    expect(g.action?.action).toBe("create_goal");
+  });
+
+  it("rechaza transfer sin importe válido o cuentas", () => {
+    const wrap = (j: string) => "x\n```finance-action\n" + j + "\n```";
+    expect(splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"A","to":"B","amount":0}}')).action).toBeNull();
+    expect(splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"A","amount":10}}')).action).toBeNull();
+  });
 });

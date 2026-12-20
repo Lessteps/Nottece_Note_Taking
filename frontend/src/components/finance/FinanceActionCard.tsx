@@ -3,7 +3,7 @@
 // Permite registrar gastos, ingresos o ahorros propuestos por el Coach,
 // o ajustar el presupuesto mensual, con un solo clic a través de `api.finAdd` y `api.finBudgetSet`.
 
-import { ArrowUpRight, Check, Loader2, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Check, Loader2, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import type { FinanceAction } from "../../lib/financeCoachActions";
 import { api } from "../../lib/bridge";
@@ -138,6 +138,62 @@ export function FinanceActionCard({
         await changed();
         setApplied(true);
         toast("info", "Movimiento eliminado de tu Diario");
+      } else if (action.action === "transfer") {
+        const t = action.transfer;
+        const accounts = (await api.finAccounts?.())?.accounts ?? [];
+        const find = (name: string) => {
+          const n = name.toLowerCase().trim();
+          return accounts.find((a) => a.name.toLowerCase().trim() === n)
+            ?? accounts.find((a) => a.name.toLowerCase().includes(n) || n.includes(a.name.toLowerCase()));
+        };
+        const from = find(t.from);
+        const to = find(t.to);
+        if (!from) throw new Error(`No se encontró la cuenta «${t.from}».`);
+        if (!to) throw new Error(`No se encontró la cuenta «${t.to}».`);
+        if (from.id === to.id) throw new Error("La cuenta de origen y la de destino son la misma.");
+        const amountCents = Math.round(t.amount * 100);
+        await api.finAdd(t.date || todayIso(), {
+          type: "transferencia",
+          amount_cents: amountCents,
+          what: t.what || `Transferencia ${from.name} a ${to.name}`,
+          category: "",
+          reason: "",
+          account_id: from.id,
+          to_account_id: to.id,
+        });
+        await changed();
+        setApplied(true);
+        toast("info", `Transferencia de ${formatMoney(amountCents)} de ${from.name} a ${to.name}`);
+      } else if (action.action === "set_category_budget") {
+        const b = action.category_budget;
+        const n = b.category.toLowerCase().trim();
+        const cat = categories.find((c) => c.id === b.category || c.name.toLowerCase().trim() === n)
+          ?? categories.find((c) => c.name.toLowerCase().includes(n) || n.includes(c.name.toLowerCase()));
+        if (!cat) throw new Error(`No se encontró la categoría «${b.category}».`);
+        const cents = Math.round(b.budget * 100);
+        await api.finCategorySave(cat.id, { ...cat, budget_month_cents: cents });
+        await changed();
+        setApplied(true);
+        toast("info", `Tope de «${cat.name}» ajustado a ${formatMoney(cents)}`);
+      } else if (action.action === "create_goal") {
+        const g = action.goal;
+        const cents = Math.round(g.target * 100);
+        await api.finGoalSave("", {
+          name: g.name,
+          icon: "",
+          target_cents: cents,
+          suggested_cents: 0,
+          start: todayIso(),
+          deadline: g.deadline || "",
+          colour: g.colour || "#38bdf8",
+          show_in_daily: true,
+          cadence: { mode: "rule", rule: "daily" },
+          status: "Activa",
+          notes: "",
+        });
+        await changed();
+        setApplied(true);
+        toast("info", `Meta «${g.name}» creada por ${formatMoney(cents)}`);
       } else if (action.action === "create_recurring") {
         const r = action.recurring;
         const amountCents = Math.round(r.amount * 100);
@@ -370,6 +426,67 @@ export function FinanceActionCard({
                   <Plus size={12} /> Aportar {formatMoney(amountCents)} a «{s.goal_name}»
                 </>
               )}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (action.action === "transfer" || action.action === "set_category_budget" || action.action === "create_goal") {
+    let title = "";
+    let lines: Array<[string, string]> = [];
+    let doneLabel = "";
+    let Icon = ArrowUpRight;
+    if (action.action === "transfer") {
+      const t = action.transfer;
+      title = "Transferencia entre cuentas";
+      doneLabel = "Transferencia registrada";
+      Icon = ArrowLeftRight;
+      lines = [["Desde", t.from], ["Hacia", t.to], ["Importe", formatMoney(Math.round(t.amount * 100))], ["Fecha", t.date || "Hoy"]];
+    } else if (action.action === "set_category_budget") {
+      const b = action.category_budget;
+      title = "Ajustar tope de categoría";
+      doneLabel = "Tope actualizado";
+      Icon = Tag;
+      lines = [["Categoría", b.category], ["Nuevo tope mensual", formatMoney(Math.round(b.budget * 100))]];
+    } else {
+      const g = action.goal;
+      title = "Nueva meta de ahorro";
+      doneLabel = "Meta creada";
+      Icon = Target;
+      lines = [["Meta", g.name], ["Objetivo", formatMoney(Math.round(g.target * 100))], ["Fecha límite", g.deadline || "Sin fecha"]];
+    }
+    return (
+      <div className="mt-2.5 rounded-lg border border-accent/40 bg-surface p-3 shadow-sm">
+        <div className="flex items-center justify-between border-b border-line/60 pb-2">
+          <div className="flex items-center gap-1.5 text-accent-text">
+            <Icon size={14} />
+            <span className="text-[12px] font-semibold text-text">{title}</span>
+          </div>
+          {applied && (
+            <span className="flex items-center gap-1 text-[11px] font-medium text-mint">
+              <Check size={12} /> {doneLabel}
+            </span>
+          )}
+        </div>
+        <div className="my-2.5 space-y-1 rounded bg-panel/70 p-2.5 text-[12px]">
+          {lines.map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-3">
+              <span className="text-faint">{k}</span>
+              <span className="font-medium text-text">{v}</span>
+            </div>
+          ))}
+        </div>
+        {!applied && (
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setDiscarded(true)} disabled={applying}
+              className="flex items-center gap-1 rounded px-2.5 py-1 text-[11px] text-faint transition-colors hover:bg-hover hover:text-text disabled:opacity-50">
+              Descartar
+            </button>
+            <button type="button" onClick={() => void handleApply()} disabled={applying}
+              className="flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-[11.5px] font-medium text-white transition-colors hover:bg-accent/80 disabled:opacity-60">
+              {applying ? (<><Loader2 size={12} className="animate-spin" /> Aplicando…</>) : (<><Check size={12} /> Aplicar</>)}
             </button>
           </div>
         )}

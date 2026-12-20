@@ -110,6 +110,13 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
       safeText += `\n- Deuda activa total: ${fmt(data.debtSummary.total_debt_cents, currency)} (Avalancha: ${data.debtSummary.avalanche_months} meses, intereses: ${fmt(data.debtSummary.avalanche_interest_cents, currency)}, ahorro vs bola de nieve: ${fmt(data.debtSummary.interest_saved_cents, currency)})`;
     }
   }
+  if (data.wealthTrend) {
+    const w = data.wealthTrend;
+    safeText += `\n- Patrimonio neto (${w.months} meses): de ${fmt(w.from_cents, currency)} a ${fmt(w.to_cents, currency)}${w.delta_pct !== null ? ` (${w.delta_pct}%)` : ""}`;
+  }
+  if (data.anomalies && data.anomalies.length > 0) {
+    safeText += `\n- Gastos inusuales detectados: ${data.anomalies.map((a) => `${a.title} (${a.detail})`).join("; ")}`;
+  }
   if (data.executive) {
     const parts: string[] = [];
     if (data.executive.savings_rate_pct !== null) {
@@ -218,6 +225,28 @@ Si te pide programar un gasto o ingreso fijo recurrente (suscripción mensual, a
   }
 }
 \`\`\`
+Si te pide mover plata entre sus cuentas ("pasá 50000 de Banco a Efectivo"), usá los nombres exactos de las cuentas:
+\`\`\`finance-action
+{
+  "action": "transfer",
+  "transfer": { "from": "Nombre cuenta origen", "to": "Nombre cuenta destino", "amount": 50000, "date": "YYYY-MM-DD" }
+}
+\`\`\`
+Si te pide cambiar el tope mensual de UNA categoría ("subí el tope de Comida a 90000"):
+\`\`\`finance-action
+{
+  "action": "set_category_budget",
+  "category_budget": { "category": "Nombre exacto de la categoría", "budget": 90000 }
+}
+\`\`\`
+Si te pide crear una meta de ahorro nueva ("quiero juntar 1200000 para un viaje antes de diciembre"):
+\`\`\`finance-action
+{
+  "action": "create_goal",
+  "goal": { "name": "Viaje", "target": 1200000, "deadline": "YYYY-MM-DD" }
+}
+\`\`\`
+Incluí UN solo bloque finance-action por respuesta.
 Esto le mostrará al usuario una tarjeta interactiva para impactar el movimiento o presupuesto directamente en su vault con un solo clic. Si solo hace una pregunta analítica o consulta de finanzas, no incluyas el bloque finance-action.
 
 Respondé siempre en el mismo idioma en que te hable el usuario (por defecto español).`;

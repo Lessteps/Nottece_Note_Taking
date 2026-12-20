@@ -234,6 +234,19 @@ export function financeCoachApi(app: AppState) {
             },
           }
         : {}),
+      ...(execDash.anomalies.length > 0
+        ? { anomalies: execDash.anomalies.slice(0, 3).map((a) => ({ title: a.title, detail: a.detail })) }
+        : {}),
+      ...(forecast.net_worth_history.has_accounts && forecast.net_worth_history.points.length > 1
+        ? {
+            wealthTrend: {
+              months: forecast.net_worth_history.points.length,
+              from_cents: forecast.net_worth_history.points[0]!.net_worth_cents,
+              to_cents: forecast.net_worth_history.current_net_worth_cents,
+              delta_pct: forecast.net_worth_history.delta_pct,
+            },
+          }
+        : {}),
       executive: {
         savings_rate_pct: execDash.savings.month_savings_rate_pct,
         runway_months: execDash.runway.runway_months,
