@@ -2,7 +2,7 @@
 // and debt payoff planner (Avalanche vs Snowball).
 
 import { AlertTriangle, TrendingUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
 import { shortDate, todayIso } from "../../lib/tasks";
@@ -26,9 +26,21 @@ function WealthChart({ history, projection, format, danger }: {
   danger?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 1000;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(1000);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry?.contentRect.width ?? 0);
+      if (w > 120) setW(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const H = 360;
-  const pl = 64;
+  const compact = W < 520;
+  const pl = compact ? 62 : 74;
   const pr = 16;
   const pt = 16;
   const pb = 28;
@@ -42,16 +54,25 @@ function WealthChart({ history, projection, format, danger }: {
   const minDay = Math.min(...all.map((p) => p.day));
   const maxDay = Math.max(...all.map((p) => p.day), minDay + 1);
   const vals = all.map((p) => p.value);
-  const lo = Math.min(...vals, 0);
-  const hi = Math.max(...vals, 0);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
   const span = Math.max(1, hi - lo);
   const yMin = lo - span * 0.06;
   const yMax = hi + span * 0.08;
-  const x = (d: number) => pl + ((d - minDay) / (maxDay - minDay)) * (W - pl - pr);
+  // Piecewise scale: the projection always gets at least 30% of the width so it stays readable
+  // even against 24 months of history.
+  const hasProj = proj.length > 0 && hist.length > 1;
+  const innerW = W - pl - pr;
+  const split = hasProj ? pl + innerW * 0.68 : W - pr;
+  const x = (d: number) => {
+    if (!hasProj) return pl + ((d - minDay) / (maxDay - minDay)) * innerW;
+    if (d <= 0) return pl + ((d - minDay) / (0 - minDay || 1)) * (split - pl);
+    return split + (d / (maxDay || 1)) * (W - pr - split);
+  };
   const y = (v: number) => pt + (1 - (v - yMin) / (yMax - yMin)) * (H - pt - pb);
   const line = (pts: Array<{ day: number; value: number }>) =>
     pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.day).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
-  const base = y(Math.max(yMin, Math.min(0, yMax)));
+  const base = H - pb;
   const area = (pts: Array<{ day: number; value: number }>) =>
     pts.length ? `${line(pts)} L${x(pts[pts.length - 1]!.day).toFixed(1)},${base.toFixed(1)} L${x(pts[0]!.day).toFixed(1)},${base.toFixed(1)} Z` : "";
   // The projection starts where history ends so the two lines join.
@@ -79,8 +100,8 @@ function WealthChart({ history, projection, format, danger }: {
   };
   return (
     <div data-wealth-chart className="space-y-2">
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-[360px] w-full" role="img" aria-label="Patrimonio histórico y proyectado" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+      <div ref={wrapRef} className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block w-full" role="img" aria-label="Patrimonio histórico y proyectado" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
           <defs>
             <linearGradient id="wc-hist" x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="var(--nv-mint)" stopOpacity="0.32" />
@@ -94,7 +115,7 @@ function WealthChart({ history, projection, format, danger }: {
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pl} x2={W - pr} y1={y(t)} y2={y(t)} stroke="var(--nv-line)" strokeWidth={1} />
-              <text x={pl - 8} y={y(t) + 3} fontSize={11} fill="var(--nv-faint)" textAnchor="end">{format(Math.round(t))}</text>
+              <text x={pl - 8} y={y(t) + 3} fontSize={11} fill="var(--nv-faint)" textAnchor="end">{format(Math.round(t / 100) * 100).replace(/\.00$/, "")}</text>
             </g>
           ))}
           {lo < 0 && hi > 0 && <line x1={pl} x2={W - pr} y1={y(0)} y2={y(0)} stroke="var(--nv-faint)" strokeDasharray="4 4" />}
@@ -278,7 +299,7 @@ export function Forecast() {
                   <div>
                     <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Patrimonio actual</div>
                     <div className="font-mono text-[32px] font-semibold leading-tight" style={{ color: nw.current_net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
-                      {formatMoney(nw.current_net_worth_cents, curr, true)}
+                      {formatMoney(nw.current_net_worth_cents, curr, nw.current_net_worth_cents < 0)}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-6">
@@ -298,7 +319,7 @@ export function Forecast() {
                     <div>
                       <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{`En ${cf.horizon_days} días`}</div>
                       <div className="font-mono text-[16px] font-semibold" style={{ color: cf.net_change_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
-                        {formatMoney(nw.current_net_worth_cents + cf.net_change_cents, curr, true)}
+                        {formatMoney(nw.current_net_worth_cents + cf.net_change_cents, curr, nw.current_net_worth_cents + cf.net_change_cents < 0)}
                       </div>
                     </div>
                   </div>
