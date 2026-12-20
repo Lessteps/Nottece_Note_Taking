@@ -1,3 +1,4 @@
+import { DEFAULT_SETS, parseRest, parseSeries } from "./exercisePrescription";
 import type { Exercise } from "./types";
 
 export interface ExerciseScheduleItem {
@@ -11,21 +12,12 @@ export interface ExerciseScheduleItem {
 }
 
 export function parseRestMinutes(restStr?: string): number {
-  if (!restStr || restStr === "—") return 1;
-  const m = restStr.match(/(\d+)\s*min/);
-  if (m) return Math.max(1, parseInt(m[1]!, 10));
-  const s = restStr.match(/(\d+)\s*seg/);
-  if (s) return Math.max(1, Math.round(parseInt(s[1]!, 10) / 60));
-  return 1;
+  const secs = parseRest(restStr);
+  return secs === null ? 1 : Math.max(1, Math.round(secs / 60));
 }
 
 export function parseExerciseSets(seriesReps?: string): number {
-  if (!seriesReps) return 3;
-  const minMatch = seriesReps.match(/(\d+)\s*[-–]\s*(\d+)\s*min/);
-  if (minMatch) return Math.max(5, parseInt(minMatch[2]!, 10));
-  const m = seriesReps.match(/(\d+)\s*[xX×]/);
-  if (m) return Math.max(1, parseInt(m[1]!, 10));
-  return 3;
+  return parseSeries(seriesReps)?.sets ?? DEFAULT_SETS;
 }
 
 /** Formatea minutos del día a "HH:MM" */
@@ -75,6 +67,9 @@ export function autoDistributeExercises(
     } else if (nameLower.includes("trote")) {
       dur = 35;
       rest = 2;
+    } else if (parseSeries(ex.series_reps)?.minutes) {
+      // A timed block ("20-30 min") lasts what it says.
+      dur = Math.round(parseSeries(ex.series_reps)!.minutes!);
     } else {
       const sets = parseExerciseSets(ex.series_reps);
       const isCompound = /bench|squat|deadlift|overhead|pull-ups|press/i.test(ex.name);

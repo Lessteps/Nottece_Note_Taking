@@ -1217,7 +1217,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
 
       // Ya en la rutina, el panel ofrece series y descanso sin salir.
       const detail = host.querySelector("[data-library-detail]")!;
-      expect(detail.querySelector('input[aria-label="Series × reps"]')).not.toBeNull();
+      expect(detail.querySelector('input[aria-label="Series"]')).not.toBeNull();
       expect(detail.querySelector('input[aria-label="Descanso"]')).not.toBeNull();
       expect(add.getAttribute("data-library-added")).toBe("true");
     } finally {

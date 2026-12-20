@@ -1,5 +1,6 @@
 // Rest timer store: manages global countdown between exercise sets with sound and controls.
 
+import { DEFAULT_REST_SECONDS, parseRest } from "../lib/exercisePrescription";
 import { create } from "zustand";
 
 /**
@@ -7,39 +8,7 @@ import { create } from "zustand";
  * Supports: "90s", "60-90s", "2m", "1:30", "120", "2 min".
  */
 export function parseRestSeconds(raw: string): number {
-  if (!raw) return 90;
-  const s = raw.toLowerCase().trim();
-
-  // Range format like "60-90s" or "60-90": take the higher bound for full recovery
-  const rangeMatch = s.match(/(\d+)\s*[-–]\s*(\d+)/);
-  if (rangeMatch) {
-    const higher = Number(rangeMatch[2]);
-    if (Number.isFinite(higher) && higher > 0) return higher;
-  }
-
-  // MM:SS format like "1:30"
-  const colonMatch = s.match(/^(\d+):(\d{2})$/);
-  if (colonMatch) {
-    const mins = Number(colonMatch[1]);
-    const secs = Number(colonMatch[2]);
-    return mins * 60 + secs;
-  }
-
-  // Minutes like "2m" or "2 min" or "2.5m"
-  const minMatch = s.match(/^([\d.,]+)\s*m(?:in)?/);
-  if (minMatch) {
-    const mins = parseFloat(minMatch[1]!.replace(",", "."));
-    if (Number.isFinite(mins) && mins > 0) return Math.round(mins * 60);
-  }
-
-  // Seconds like "90s" or plain integer "90"
-  const secMatch = s.match(/^(\d+)/);
-  if (secMatch) {
-    const secs = Number(secMatch[1]);
-    if (Number.isFinite(secs) && secs > 0) return secs;
-  }
-
-  return 90;
+  return parseRest(raw) ?? DEFAULT_REST_SECONDS;
 }
 
 /**

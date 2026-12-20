@@ -2,6 +2,7 @@
 // Inspirado en el Pomodoro de Mentor, adaptado para series de entrenamiento,
 // cronometraje de repeticiones y descansos automáticos con aviso sonoro.
 
+import { DEFAULT_SETS, parseSeries } from "../lib/exercisePrescription";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import { parseRestSeconds, playRestBeep } from "./restTimer";
@@ -72,15 +73,7 @@ function clearWorkoutInterval() {
 
 /** Extrae el número de series sugerido (ej. "4x10-12" -> 4). */
 export function parseSeriesCount(raw?: string): number {
-  if (!raw) return 4;
-  const m = raw.match(/(\d+)\s*[xX×]/);
-  if (m) {
-    const val = Number(m[1]);
-    if (val > 0 && val <= 20) return val;
-  }
-  const plain = Number(raw.trim());
-  if (plain > 0 && plain <= 20) return plain;
-  return 4;
+  return parseSeries(raw)?.sets ?? DEFAULT_SETS;
 }
 
 export const useWorkoutTimer = create<WorkoutTimerState>((set, get) => ({

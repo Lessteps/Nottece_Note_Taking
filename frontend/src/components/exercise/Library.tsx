@@ -29,6 +29,7 @@ import { BodyPair } from "./BodyFigure";
 import { Detail } from "./LibraryDetail";
 import { ExerciseForm } from "./ExerciseForm";
 import { useFail } from "./parts";
+import { PrescriptionFields } from "./PrescriptionFields";
 
 export function Library({ embedded = false }: { embedded?: boolean }) {
   const fail = useFail();
@@ -553,26 +554,11 @@ function MiniForm({
 }) {
   return (
     <div className="space-y-2">
-      <label className="block">
-        <span className="mb-1 block text-[11.5px] text-faint">Series × reps</span>
-        <input
-          aria-label="Series × reps"
-          className={input}
-          placeholder="4×8"
-          value={fields.series_reps ?? ""}
-          onChange={(e) => onChange({ series_reps: e.target.value })}
-        />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-[11.5px] text-faint">Descanso</span>
-        <input
-          aria-label="Descanso"
-          className={input}
-          placeholder="90 s"
-          value={fields.rest ?? ""}
-          onChange={(e) => onChange({ rest: e.target.value })}
-        />
-      </label>
+      <PrescriptionFields
+        seriesReps={fields.series_reps ?? ""}
+        rest={fields.rest ?? ""}
+        onChange={(patch) => onChange(patch)}
+      />
       <PrimaryButton className="w-full justify-center" onClick={onSave}>
         Guardar cambios
       </PrimaryButton>

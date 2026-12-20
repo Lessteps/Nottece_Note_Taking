@@ -21,8 +21,8 @@ describe("workoutTimer store", () => {
     expect(parseSeriesCount("4x10-12")).toBe(4);
     expect(parseSeriesCount("3 × 15")).toBe(3);
     expect(parseSeriesCount("5")).toBe(5);
-    expect(parseSeriesCount("")).toBe(4);
-    expect(parseSeriesCount(undefined)).toBe(4);
+    expect(parseSeriesCount("")).toBe(3);
+    expect(parseSeriesCount(undefined)).toBe(3);
   });
 
   it("inicia una serie y cuenta los segundos transcurridos", () => {

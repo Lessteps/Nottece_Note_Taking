@@ -1,6 +1,7 @@
 // Weekly muscle volume calculator: computes effective sets per muscle group
 // and benchmarks them against established hypertrophy science (MEV, MAV, MRV).
 
+import { DEFAULT_SETS, parseSeries } from "./exercisePrescription";
 import type { Exercise, ExerciseDay } from "./types";
 
 export type VolumeLevel = "mantenimiento" | "minimo" | "optimo" | "alto";
@@ -47,24 +48,7 @@ export const MUSCLE_GROUP_MAP: Record<string, string[]> = {
  * Parses series count from series_reps string (e.g. "4x10" -> 4, "3 x 8-12" -> 3).
  */
 export function parseExerciseSets(seriesReps: string): number {
-  if (!seriesReps) return 3;
-  const s = seriesReps.toLowerCase().trim();
-
-  // Pattern: "4x10", "4 x 10", "4*10"
-  const multMatch = s.match(/^(\d+)\s*[*xX×]\s*\d+/);
-  if (multMatch) {
-    const val = Number(multMatch[1]);
-    if (Number.isFinite(val) && val > 0 && val <= 20) return val;
-  }
-
-  // Single number
-  const singleMatch = s.match(/^(\d+)/);
-  if (singleMatch) {
-    const val = Number(singleMatch[1]);
-    if (Number.isFinite(val) && val > 0 && val <= 20) return val;
-  }
-
-  return 3;
+  return parseSeries(seriesReps)?.sets ?? DEFAULT_SETS;
 }
 
 /**

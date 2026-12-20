@@ -218,7 +218,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     if (d.weight.trim() === "" && d.reps.trim() === "") {
       const prev = lastSession?.sets[index];
       if (!prev) {
-        setError("Anotá el peso o las reps de la serie.");
+        setError("Anota el peso o las reps de la serie.");
         return;
       }
       d = { ...toDraft(prev), kind: d.kind };
