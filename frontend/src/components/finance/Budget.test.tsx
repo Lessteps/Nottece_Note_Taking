@@ -187,6 +187,22 @@ describe("Budget view", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows a plain-language headline, the spend split bar and per-envelope status pills", async () => {
+    await act(async () => {
+      root.render(<Budget />);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const headline = host.querySelector("[data-budget-headline]")?.textContent ?? "";
+    expect(headline).toContain("octubre");
+    expect(headline).toContain("hoy y seguir dentro del tope");
+    expect(host.querySelector("[data-budget-split]")).not.toBeNull();
+    expect(host.querySelector('[data-envelope-row="comida"]')?.textContent).toMatch(/Quedan|Excedido por/);
+    expect(host.querySelector('[data-upcoming-item] [aria-hidden="true"]')).not.toBeNull();
+  });
+
   it("renders Safe-to-Spend tiles, rollover envelope pill, and upcoming 30-day items", async () => {
     await act(async () => {
       root.render(<Budget />);
