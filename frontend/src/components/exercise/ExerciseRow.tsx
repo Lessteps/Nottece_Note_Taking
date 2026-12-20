@@ -1,4 +1,4 @@
-// Una fila de ejercicio en la sesión: casilla, peso, reps y notas.
+// Una fila de ejercicio en la sesión: casilla, sus series (kg × reps) y notas.
 //
 // Vive en su propio fichero porque lo usan Vista general y Diaria, y porque
 // `ExerciseRow.test.tsx` lo prueba sin levantar el módulo entero.
@@ -17,6 +17,10 @@ import { parseRestSeconds, useRestTimer } from "../../store/restTimer";
 import { useWorkoutTimer } from "../../store/workoutTimer";
 import { useHabits } from "../../store/habits";
 import { directExerciseFramesUrls, parseExerciseSteps } from "../../lib/exerciseFrames";
+import { entrySets, summarizeSets, type ExerciseSet } from "../../lib/exerciseSets";
+import { parseExerciseSets } from "../../lib/exerciseScheduler";
+import { onSetsSaved } from "../../lib/exerciseEvents";
+import { SetList, type SetDraft } from "./SetList";
 
 /** Un pitido corto al terminar el descanso. Sin audio, la línea avisa igual. */
 function beep() {
@@ -39,15 +43,55 @@ function beep() {
 /** Aviso global para que solo cuente un descanso a la vez. */
 const REST_START_EVENT = "nv-rest-start";
 
-/** One exercise row: tick, weight, reps, notes (saved on change / blur). */
+/** Sets planned by the prescription ("4x10" → 4); none when it says nothing. */
+function plannedSets(ex: Exercise): number {
+  return ex.series_reps?.trim() ? parseExerciseSets(ex.series_reps) : 0;
+}
+
+const toDraft = (s: ExerciseSet): SetDraft => ({
+  weight: s.weight > 0 ? String(s.weight) : "",
+  reps: s.reps > 0 ? String(s.reps) : "",
+  kind: s.kind ?? "normal",
+});
+
+const EMPTY_DRAFT: SetDraft = { weight: "", reps: "", kind: "normal" };
+
+/** The stored sets as drafts, padded with empty lines up to the planned count (at least one). */
+function draftsFor(sets: ExerciseSet[], planned: number): SetDraft[] {
+  const drafts = sets.map(toDraft);
+  while (drafts.length < Math.max(1, planned)) drafts.push({ ...EMPTY_DRAFT });
+  return drafts;
+}
+
+/** Vacío = peso corporal; si trae algo, solo dígitos con punto o coma, ≥ 0. */
+const validNumber = (raw: string): boolean => {
+  const t = raw.trim().replace(",", ".");
+  if (t === "") return true;
+  return /^\d+(\.\d+)?$/.test(t);
+};
+
+const toNumber = (raw: string): number => Number(raw.trim().replace(",", ".")) || 0;
+
+/** The drafts that carry a number, as sets. Empty lines are planned sets not done yet. */
+function draftsToSets(drafts: SetDraft[]): ExerciseSet[] {
+  return drafts
+    .filter((d) => d.weight.trim() !== "" || d.reps.trim() !== "")
+    .map((d) => {
+      const set: ExerciseSet = { weight: toNumber(d.weight), reps: Math.trunc(toNumber(d.reps)) };
+      if (d.kind !== "normal") set.kind = d.kind;
+      return set;
+    });
+}
+
+/** One exercise row: tick and one line per set (saved on blur / log). */
 export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
-  day: string; ex: Exercise; entry: { done?: boolean; weight?: number; reps?: number; notes?: string };
+  day: string; ex: Exercise; entry: { done?: boolean; weight?: number; reps?: number; notes?: string; sets?: ExerciseSet[] };
   onChanged: () => void; onVideo?: (ex: Exercise) => void;
 }) {
   const fail = useFail();
+  const planned = plannedSets(ex);
   const [done, setDone] = useState(Boolean(entry.done));
-  const [weight, setWeight] = useState(entry.weight ? String(entry.weight) : "");
-  const [reps, setReps] = useState(entry.reps ? String(entry.reps) : "");
+  const [drafts, setDrafts] = useState<SetDraft[]>(() => draftsFor(entrySets(entry), planned));
   const [notes, setNotes] = useState(entry.notes ?? "");
   const gymHabit = useHabits((s) => s.habits.find((h) => h.id === "gym"));
   const sched = gymHabit?.exercise_schedules?.[ex.id];
@@ -64,7 +108,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   // ruido en la fila que más se mira.
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
-  const [lastSession, setLastSession] = useState<{ weight: number; reps: number; date: string } | null>(null);
+  const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string } | null>(null);
   const directFrames = useMemo(() => directExerciseFramesUrls(ex.source), [ex.source]);
   const [fallbackFrames, setFallbackFrames] = useState<string[]>([]);
   useEffect(() => {
@@ -84,18 +128,18 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   const steps = useMemo(() => parseExerciseSteps(ex.how_to), [ex.how_to]);
   // The latest values, read by every save: a blur and a click can fire two
   // saves before React re-renders, and the second must not send stale fields.
-  const latest = useRef({ done, weight, reps, notes });
+  const latest = useRef({ done, drafts, notes });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const future = day > todayIso();
   useEffect(() => {
-    const v = { done: Boolean(entry.done), weight: entry.weight ? String(entry.weight) : "", reps: entry.reps ? String(entry.reps) : "", notes: entry.notes ?? "" };
+    const v = { done: Boolean(entry.done), drafts: draftsFor(entrySets(entry), planned), notes: entry.notes ?? "" };
     latest.current = v;
     setDone(v.done);
-    setWeight(v.weight);
-    setReps(v.reps);
+    setDrafts(v.drafts);
     setNotes(v.notes);
     setStatus("idle");
     setError("");
+    setLastSession(null);
     // Cargar la sesión previa completada para sobrecarga progresiva.
     let alive = true;
     void api.exHistory(ex.id)
@@ -106,7 +150,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
           .sort((a, b) => a.date.localeCompare(b.date));
         if (past.length > 0) {
           const l = past[past.length - 1]!;
-          setLastSession({ weight: l.weight, reps: l.reps, date: l.date });
+          setLastSession({ sets: entrySets(l), date: l.date });
         }
       })
       .catch(() => undefined);
@@ -117,23 +161,32 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     // values, so a reload after a save never wipes what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, ex.id]);
+  // The workout timer saves sets on its own: take them, or the next save here would drop them.
+  useEffect(
+    () =>
+      onSetsSaved((saved) => {
+        if (saved.day !== day || saved.exerciseId !== ex.id) return;
+        const v = { ...latest.current, done: saved.done, drafts: draftsFor(saved.sets, planned) };
+        latest.current = v;
+        setDone(v.done);
+        setDrafts(v.drafts);
+      }),
+    [day, ex.id, planned],
+  );
   const change = (patch: Partial<typeof latest.current>) => {
     latest.current = { ...latest.current, ...patch };
+    if (patch.drafts) setDrafts(patch.drafts);
     setStatus("idle");
     setError("");
   };
-  /** Vacío = peso corporal; si trae algo, solo dígitos con punto o coma, ≥ 0. */
-  const validNumber = (raw: string): boolean => {
-    const t = raw.trim().replace(",", ".");
-    if (t === "") return true;
-    return /^\d+(\.\d+)?$/.test(t);
-  };
+  const editSet = (index: number, patch: Partial<SetDraft>) =>
+    change({ drafts: latest.current.drafts.map((d, i) => (i === index ? { ...d, ...patch } : d)) });
   const save = (patch: Partial<typeof latest.current> = {}) => {
     change(patch);
     const v = latest.current;
     // Letras o negativos no viajan al backend: avisan en la fila y el dato
     // escrito se queda para corregirlo, no se pisa con un 0.
-    if (!validNumber(String(v.weight ?? "")) || !validNumber(String(v.reps ?? ""))) {
+    if (v.drafts.some((d) => !validNumber(d.weight) || !validNumber(d.reps))) {
       setError("Solo números ≥ 0 en peso y reps.");
       return Promise.resolve();
     }
@@ -141,8 +194,10 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     // One write at a time, in order.
     queue.current = queue.current.then(async () => {
       const w = latest.current;
+      const sets = draftsToSets(w.drafts);
+      const best = summarizeSets(sets);
       try {
-        await api.exMark(day, ex.id, w.done, w.weight || 0, w.reps || 0, w.notes);
+        await api.exMark(day, ex.id, w.done, best.weight, best.reps, w.notes, sets);
         setStatus("saved");
         onChanged();
       } catch (e) {
@@ -152,7 +207,40 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     });
     return queue.current;
   };
-  const small = cn(inputBase, "w-16 py-1 text-right text-[12px]");
+  /**
+   * ✓ on a set: an empty line takes what was done in the same set last session, the set is saved,
+   * the exercise is ticked once every planned set has numbers, and the rest timer starts.
+   */
+  const logSet = (index: number) => {
+    if (future) return;
+    let d = latest.current.drafts[index];
+    if (!d) return;
+    if (d.weight.trim() === "" && d.reps.trim() === "") {
+      const prev = lastSession?.sets[index];
+      if (!prev) {
+        setError("Anotá el peso o las reps de la serie.");
+        return;
+      }
+      d = { ...toDraft(prev), kind: d.kind };
+    }
+    const nextDrafts = latest.current.drafts.map((x, i) => (i === index ? d! : x));
+    const filled = nextDrafts.filter((x) => x.weight.trim() !== "" || x.reps.trim() !== "").length;
+    const nowDone = latest.current.done || filled >= Math.max(1, planned);
+    setDone(nowDone);
+    void save({ drafts: nextDrafts, done: nowDone });
+    if (ex.rest && filled < Math.max(1, planned)) {
+      useRestTimer.getState().start(ex.name, parseRestSeconds(ex.rest));
+    }
+  };
+  const addSet = () => {
+    const last = latest.current.drafts[latest.current.drafts.length - 1];
+    // A new line repeats the last one's load, the usual next set; reps are left to type.
+    change({ drafts: [...latest.current.drafts, { weight: last?.weight ?? "", reps: "", kind: "normal" }] });
+  };
+  const removeSet = (index: number) => {
+    const next = latest.current.drafts.filter((_, i) => i !== index);
+    void save({ drafts: next.length > 0 ? next : [{ ...EMPTY_DRAFT }] });
+  };
   const hasVideo = Boolean(onVideo) && (ex.has_video || Boolean(ex.video_path));
   // Temporizador de descanso: local a la fila, sin backend. Si otra fila
   // empieza el suyo, este se pausa para que solo cuente uno a la vez.
@@ -244,7 +332,13 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
         {ex.series_reps && <span className="text-[11.5px] text-dim">{ex.series_reps}</span>}
         <button
           type="button"
-          onClick={() => useWorkoutTimer.getState().openTimer(ex, day)}
+          onClick={() =>
+            useWorkoutTimer.getState().openTimer(ex, day, {
+              sets: draftsToSets(latest.current.drafts),
+              notes: latest.current.notes,
+              done: latest.current.done,
+            })
+          }
           title={`Abrir temporizador de series para ${ex.name}`}
           className="flex-none inline-flex items-center gap-1 rounded-lg border border-line bg-card/60 px-2 py-0.5 text-[11px] font-medium text-dim hover:text-amber-400 hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
         >
@@ -336,28 +430,26 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
             <Play size={10} className="fill-current" /> Iniciar ({ex.rest})
           </button>
         )}
-        {lastSession && (
-          <button
-            type="button"
-            data-last-session
-            onClick={() => {
-              if (future) return;
-              const w = lastSession.weight ? String(lastSession.weight) : "";
-              const r = lastSession.reps ? String(lastSession.reps) : "";
-              setWeight(w);
-              setReps(r);
-              void save({ weight: w, reps: r });
-            }}
-            title={`Última sesión (${lastSession.date}): ${lastSession.weight ? `${lastSession.weight} kg` : "peso corporal"} × ${lastSession.reps} reps. Clic para copiar.`}
-            className="flex-none rounded-md px-1.5 py-0.5 font-mono text-[11px] text-faint transition-colors hover:bg-hover hover:text-dim"
-          >
-            prev: <b className="font-normal text-dim">{lastSession.weight ? `${lastSession.weight}kg` : "—"}</b> × {lastSession.reps}
-          </button>
-        )}
-        <input className={small} placeholder="kg" aria-label={`Peso: ${ex.name}`} value={weight} disabled={future}
-          onChange={(e) => { setWeight(e.target.value); change({ weight: e.target.value }); }} onBlur={() => void save()} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
-        <input className={small} placeholder="reps" aria-label={`Reps: ${ex.name}`} value={reps} disabled={future}
-          onChange={(e) => { setReps(e.target.value); change({ reps: e.target.value }); }} onBlur={() => void save()} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+        {lastSession && lastSession.sets.length > 0 && (() => {
+          const top = summarizeSets(lastSession.sets);
+          return (
+            <button
+              type="button"
+              data-last-session
+              onClick={() => {
+                if (future) return;
+                void save({ drafts: draftsFor(lastSession.sets, planned) });
+              }}
+              title={`Última sesión (${lastSession.date}): ${lastSession.sets
+                .map((x) => `${x.weight ? `${x.weight} kg` : "peso corporal"} × ${x.reps}`)
+                .join(", ")}. Clic para copiar todas las series.`}
+              className="flex-none rounded-md px-1.5 py-0.5 font-mono text-[11px] text-faint transition-colors hover:bg-hover hover:text-dim"
+            >
+              prev: <b className="font-normal text-dim">{top.weight ? `${top.weight}kg` : "—"}</b> × {top.reps}
+              {lastSession.sets.length > 1 && <span> · {lastSession.sets.length} series</span>}
+            </button>
+          );
+        })()}
         {/* Lo que se ve del guardado: nada en reposo, «···» mientras escribe,
             «✓» al confirmar y «Reintentar» si falla. Sin esto la fila guardaba
             en silencio y un fallo solo salía en un toast global. */}
@@ -379,6 +471,17 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
             Antes vivía detrás de `compact`, que nadie activaba, así que
             nunca se vio. Ponerlo son tres líneas si algún día hace falta. */}
       </div>
+      <SetList
+        name={ex.name}
+        drafts={drafts}
+        previous={lastSession?.sets ?? []}
+        disabled={future}
+        onEdit={editSet}
+        onCommit={() => void save()}
+        onLog={logSet}
+        onAdd={addSet}
+        onRemove={removeSet}
+      />
       {/* Las 3 imágenes de ejecución de la biblioteca */}
       {frames.length > 0 && (
         <div className="pl-7 pt-1">

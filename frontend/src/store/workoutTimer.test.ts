@@ -1,5 +1,11 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+
+const invoke = vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ ok: true, pct: 0 }));
+(window as unknown as { nv: unknown }).nv = { invoke };
+
 import { parseSeriesCount, useWorkoutTimer } from "./workoutTimer";
+import { onSetsSaved } from "../lib/exerciseEvents";
 
 describe("workoutTimer store", () => {
   beforeEach(() => {
@@ -59,5 +65,38 @@ describe("workoutTimer store", () => {
     useWorkoutTimer.getState().addSeconds(15);
     expect(useWorkoutTimer.getState().remainingSeconds).toBe(35);
   });
-});
 
+  it("guarda todas las series, conserva las que ya había y las notas, y avisa a la fila", async () => {
+    invoke.mockClear();
+    const heard: unknown[] = [];
+    const off = onSetsSaved((d) => heard.push(d));
+    const timer = useWorkoutTimer.getState();
+    timer.openTimer(
+      { id: "ex9", name: "Remo", series_reps: "2x10", rest: "30s" },
+      "2026-11-08",
+      { sets: [{ weight: 20, reps: 10, kind: "warmup" }], notes: "rodilla ok", done: false },
+    );
+    timer.startSet();
+    await useWorkoutTimer.getState().finishSet(10, 50);
+    useWorkoutTimer.getState().startSet();
+    await useWorkoutTimer.getState().finishSet(8, 55);
+    off();
+    const marks = invoke.mock.calls.filter((c) => c[0] === "ex_mark");
+    expect(marks).toHaveLength(2);
+    // First set: not done yet. Second (last planned) set: done, with every set and the notes.
+    expect((marks[0]![1] as unknown[])[2]).toBe(false);
+    expect(marks[1]![1]).toEqual([
+      "2026-11-08", "ex9", true, 55, 8, "rodilla ok",
+      [{ weight: 20, reps: 10, kind: "warmup" }, { weight: 50, reps: 10 }, { weight: 55, reps: 8 }],
+    ]);
+    expect(heard).toHaveLength(2);
+    expect(heard[1]).toMatchObject({ day: "2026-11-08", exerciseId: "ex9", done: true });
+  });
+
+  it("reabrir el mismo ejercicio en otro día empieza de cero en ese día", () => {
+    const timer = useWorkoutTimer.getState();
+    timer.openTimer({ id: "ex1", name: "Press", series_reps: "3x10" }, "2026-11-07");
+    useWorkoutTimer.getState().openTimer({ id: "ex1", name: "Press", series_reps: "3x10" }, "2026-11-14");
+    expect(useWorkoutTimer.getState().day).toBe("2026-11-14");
+  });
+});

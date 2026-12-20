@@ -76,7 +76,7 @@ export function Overview({
     <>
       <Header title="Vista general">
         <span className="text-[11.5px] text-faint">Ejercicio</span>
-        <GhostButton onClick={() => useWorkoutTimer.getState().openTimer(day?.exercises?.[0], date)}>
+        <GhostButton onClick={() => useWorkoutTimer.getState().openTimer(day?.exercises?.[0], date, day?.exercises?.[0] ? day.log[day.exercises[0].id] : undefined)}>
           <Timer size={13} className="text-amber-400" /> Temporizador
         </GhostButton>
         <GhostButton data-go-program-view onClick={onGoProgram}>

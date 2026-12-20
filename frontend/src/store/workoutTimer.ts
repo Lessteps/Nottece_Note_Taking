@@ -5,6 +5,8 @@
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import { parseRestSeconds, playRestBeep } from "./restTimer";
+import { announceSetsSaved } from "../lib/exerciseEvents";
+import { summarizeSets, type ExerciseSet } from "../lib/exerciseSets";
 
 export type WorkoutPhase = "idle" | "work" | "rest";
 
@@ -29,12 +31,21 @@ export interface WorkoutTimerState {
   remainingSeconds: number;
   elapsedSeconds: number;
   completedSets: CompletedSet[];
+  /** Sets already logged that day before the timer opened: kept, never overwritten. */
+  baseSets: ExerciseSet[];
+  /** The day's notes, sent back untouched on every save. */
+  notes: string;
+  /** Whether the exercise was already done when the timer opened: a new set never undoes it. */
+  wasDone: boolean;
+  /** Last save failure, shown in the modal; empty when the last save worked. */
+  saveError: string;
   modalOpen: boolean;
   sound: boolean;
 
   openTimer: (
     ex?: { id: string; name: string; series_reps?: string; rest?: string },
     day?: string,
+    existing?: { sets?: ExerciseSet[]; notes?: string; done?: boolean },
   ) => void;
   closeModal: () => void;
   setTotalSets: (n: number) => void;
@@ -85,12 +96,16 @@ export const useWorkoutTimer = create<WorkoutTimerState>((set, get) => ({
   remainingSeconds: 0,
   elapsedSeconds: 0,
   completedSets: [],
+  baseSets: [],
+  notes: "",
+  wasDone: false,
+  saveError: "",
   modalOpen: false,
   sound: true,
 
-  openTimer: (ex, day) => {
+  openTimer: (ex, day, existing) => {
     const state = get();
-    if (ex && ex.id !== state.exerciseId) {
+    if (ex && (ex.id !== state.exerciseId || (day ?? "") !== state.day)) {
       clearWorkoutInterval();
       const sets = parseSeriesCount(ex.series_reps);
       const rest = parseRestSeconds(ex.rest ?? "90s");
@@ -107,6 +122,10 @@ export const useWorkoutTimer = create<WorkoutTimerState>((set, get) => ({
         remainingSeconds: 0,
         elapsedSeconds: 0,
         completedSets: [],
+        baseSets: existing?.sets ?? [],
+        notes: existing?.notes ?? "",
+        wasDone: Boolean(existing?.done),
+        saveError: "",
         modalOpen: true,
       });
     } else {
@@ -148,12 +167,18 @@ export const useWorkoutTimer = create<WorkoutTimerState>((set, get) => ({
 
     const newCompleted = [...state.completedSets, completedSet];
 
-    // Guardar en backend si hay ejercicio y día
+    // Every set of the day goes to the log: the ones from before the timer opened plus these.
+    // The exercise counts as done once the planned sets are complete.
     if (state.exerciseId && state.day) {
+      const sets: ExerciseSet[] = [...state.baseSets, ...newCompleted.map((s) => ({ weight: s.weight, reps: s.reps }))];
+      const done = state.wasDone || state.currentSet >= state.totalSets;
+      const best = summarizeSets(sets);
       try {
-        await api.exMark(state.day, state.exerciseId, true, weight, reps, "");
-      } catch {
-        // Ignorar si falla el guardado offline
+        await api.exMark(state.day, state.exerciseId, done, best.weight, best.reps, state.notes, sets);
+        set({ saveError: "" });
+        announceSetsSaved({ day: state.day, exerciseId: state.exerciseId, sets, done });
+      } catch (e) {
+        set({ saveError: e instanceof Error ? e.message : String(e) });
       }
     }
 
@@ -264,6 +289,10 @@ export const useWorkoutTimer = create<WorkoutTimerState>((set, get) => ({
       remainingSeconds: 0,
       elapsedSeconds: 0,
       completedSets: [],
+      baseSets: [],
+      notes: "",
+      wasDone: false,
+      saveError: "",
     });
   },
 

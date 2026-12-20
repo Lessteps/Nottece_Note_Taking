@@ -13,6 +13,7 @@ export function WorkoutTimerModal() {
   const restSeconds = useWorkoutTimer((s) => s.restSeconds);
   const phase = useWorkoutTimer((s) => s.phase);
   const running = useWorkoutTimer((s) => s.running);
+  const saveError = useWorkoutTimer((s) => s.saveError);
   const remainingSeconds = useWorkoutTimer((s) => s.remainingSeconds);
   const elapsedSeconds = useWorkoutTimer((s) => s.elapsedSeconds);
   const completedSets = useWorkoutTimer((s) => s.completedSets);
@@ -200,6 +201,12 @@ export function WorkoutTimerModal() {
                 </button>
               </div>
             </div>
+          )}
+
+          {saveError && (
+            <p data-workout-save-error className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+              No se pudo guardar la serie: {saveError}
+            </p>
           )}
 
           {phase === "rest" && (
