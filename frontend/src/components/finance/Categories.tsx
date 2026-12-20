@@ -1,6 +1,6 @@
 // Categorías: expense and income categories with a monthly budget.
 
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Tags, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
@@ -8,8 +8,8 @@ import { todayIso } from "../../lib/tasks";
 import type { FinCategory, FinRule, MovementType } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
-import { BlockProgress } from "../common/charts";
 import { ColourRow, Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
+import { EmptyState, IconChip, ProgressBar, ratioTone } from "../common/kit";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput } from "./parts";
 
@@ -160,22 +160,31 @@ export function Categories() {
   const total = (meta?.categories ?? []).length;
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-[21px] font-semibold text-text">Categorías</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <IconChip colour="var(--nv-accent)"><Tags size={16} /></IconChip>
+        <div>
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Categorías</h1>
+          <p data-cat-headline className="text-[12px] text-faint">
+            {total} {total === 1 ? "categoría" : "categorías"} · {(meta?.categories ?? []).filter((c) => c.kind === "gasto" && c.budget_month_cents).length} de gasto con tope mensual
+          </p>
+        </div>
         <span className="flex-1" />
         <PrimaryButton onClick={() => setEditing({ id: "", kind: "gasto" })}><Plus size={14} /> Nueva categoría</PrimaryButton>
       </div>
       {total === 0 && (
-        <p className="py-10 text-center text-[13px] text-faint">
-          Aún no hay categorías. Crea las tuyas: son las que aparecerán al registrar un gasto.
-        </p>
+        <EmptyState icon={<Tags size={22} />} title="Aún no hay categorías." hint="Crea las tuyas: son las que aparecerán al registrar un gasto." />
       )}
       {groups.map(([kind, title]) => {
         const rows = (meta?.categories ?? []).filter((c) => c.kind === kind);
         return (
         <section key={kind}>
-          <div className="mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">{title} · este mes</div>
-          <div className="divide-y divide-line rounded-xl border border-line bg-card">
+          <div className="mb-1.5 flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+            <span>{title} · este mes</span>
+            <span className="font-normal">{rows.length}</span>
+            <span className="flex-1" />
+            <span className="font-normal normal-case">{formatMoney(rows.filter((c) => !c.archived).reduce((a, c) => a + (used[c.id] ?? 0), 0), meta?.currency)}</span>
+          </div>
+          <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
             {rows.map((c, i) => {
               const u = used[c.id] ?? 0;
               const nudge = async (delta: number) => {
@@ -209,8 +218,9 @@ export function Categories() {
                   </span>
                   {c.budget_month_cents ? (
                     <>
-                      <BlockProgress value={Math.min(1, u / c.budget_month_cents)} colour={u > c.budget_month_cents ? "var(--nv-danger)" : c.colour} />
-                      <span className="font-mono text-[12px]" style={{ color: u > c.budget_month_cents ? "var(--nv-danger)" : "var(--nv-dim)" }}>{formatMoney(u, meta?.currency)} / {formatMoney(c.budget_month_cents, meta?.currency)}</span>
+                      <ProgressBar value={u} max={c.budget_month_cents} tone={kind === "gasto" ? ratioTone(u / c.budget_month_cents) : undefined} colour={kind === "gasto" ? undefined : c.colour} height={8} label={`Uso ${c.name}`} className="min-w-[80px] flex-1" />
+                      <span className="w-10 text-right font-mono text-[11px] text-faint">{Math.round((100 * u) / c.budget_month_cents)}%</span>
+                      <span className="font-mono text-[12px]" style={{ color: u > c.budget_month_cents && kind === "gasto" ? "var(--nv-danger)" : "var(--nv-dim)" }}>{formatMoney(u, meta?.currency)} / {formatMoney(c.budget_month_cents, meta?.currency)}</span>
                     </>
                   ) : <span className="font-mono text-[12px] text-dim">{formatMoney(u, meta?.currency)}</span>}
                   <span className="flex-1" />
@@ -225,7 +235,7 @@ export function Categories() {
         <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
           Reglas de autocategorización
         </div>
-        <div className="rounded-xl border border-line bg-card p-3 space-y-2.5">
+        <div className="space-y-2.5 rounded-2xl border border-line bg-card p-3 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <input
               aria-label="Patrón de regla"

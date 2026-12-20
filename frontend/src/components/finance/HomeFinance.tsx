@@ -1,6 +1,7 @@
 import { ChevronRight, Minus, MinusCircle, PiggyBank, Plus, PlusCircle, Wallet } from "lucide-react";
 import { formatMoney } from "../../lib/money";
 import type { FinGoal, FinPace, HomeOverview } from "../../lib/types";
+import { EmptyState, ProgressBar } from "../common/kit";
 import { cn } from "../ui";
 
 type Props = {
@@ -89,7 +90,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
             {/* Columna Izquierda (6 cols): Tarjetas de Saldo y Resumen */}
             <div className="lg:col-span-6 space-y-4">
               {/* Card Saldo Mes */}
-              <div className="p-4 rounded-xl bg-gradient-to-r from-surface via-card to-elevated border border-accent/30 flex items-center justify-between shadow-sm">
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-surface via-card to-elevated border border-accent/30 flex items-center justify-between shadow-sm">
                 <div>
                   <span className="text-[11px] font-mono text-dim">Balance del mes actual</span>
                   <div className="text-2xl font-bold text-text tracking-tight font-mono">{formatMoney(monthBalance)}</div>
@@ -205,9 +206,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
                           </div>
                           <span className="text-xs font-bold text-accent font-mono">{pct}%</span>
                         </div>
-                        <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden">
-                          <div className="bg-accent h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
-                        </div>
+                        <ProgressBar value={saved} max={target} colour={g.colour || "var(--nv-accent)"} height={6} label={`Progreso ${g.name}`} />
                       </div>
                     );
                   })
@@ -229,17 +228,19 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
                     </div>
                   ))
                 ) : (
-                  <div className="py-8 text-center text-xs text-faint space-y-2 border border-dashed border-line rounded-xl">
-                    <Wallet size={24} className="mx-auto text-dim opacity-40" />
-                    <p>No tienes metas de ahorro configuradas en tu módulo de Finanzas.</p>
-                    <button
-                      type="button"
-                      onClick={() => openModule()}
-                      className="mt-2 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-strong transition cursor-pointer"
-                    >
-                      Crear meta de ahorro
-                    </button>
-                  </div>
+                  <EmptyState
+                    icon={<Wallet size={20} />}
+                    title="No tienes metas de ahorro configuradas en tu módulo de Finanzas."
+                    action={(
+                      <button
+                        type="button"
+                        onClick={() => openModule()}
+                        className="px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-strong transition cursor-pointer"
+                      >
+                        Crear meta de ahorro
+                      </button>
+                    )}
+                  />
                 )}
               </div>
             </div>
