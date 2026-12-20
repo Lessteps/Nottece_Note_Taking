@@ -187,7 +187,11 @@ describe("FinanceActionCard", () => {
     expect(host.textContent).toContain("Ahorro registrado");
   });
 
-  it("corrige un movimiento existente: categoría, importe y fecha", async () => {
+  it("corrige un movimiento existente conservando todo lo que no cambia", async () => {
+    mockApi.finRange.mockResolvedValueOnce([{
+      id: "mv5", type: "gasto", what: "Carrefour", amount_cents: 12000, currency: "USD", reason: "Compra mensual",
+      time: "18:30", category: "cat9", account_id: "a1", tags: ["super"], attachments: ["finanzas-adjuntos/f.pdf"],
+    }]);
     const action: FinanceAction = {
       action: "edit_movement",
       target: { movement_id: "mv5", day: "2026-10-13", what: "Carrefour" },
@@ -200,9 +204,36 @@ describe("FinanceActionCard", () => {
     const apply = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Aplicar"));
     await act(async () => { apply?.click(); });
 
-    expect(mockApi.finUpdate).toHaveBeenCalledWith("2026-10-13", "mv5", { amount_cents: 14550, category: "cat1" }, "2026-10-12");
+    expect(mockApi.finUpdate).toHaveBeenCalledWith(
+      "2026-10-13",
+      "mv5",
+      {
+        type: "gasto", amount_cents: 14550, what: "Carrefour", reason: "Compra mensual", time: "18:30",
+        category: "cat1", goal: "", account_id: "a1", to_account_id: "", tags: ["super"],
+        attachments: ["finanzas-adjuntos/f.pdf"],
+      },
+      "2026-10-12",
+    );
     expect(mockChanged).toHaveBeenCalled();
     expect(host.textContent).toContain("Movimiento corregido");
+  });
+
+  it("no toca el importe ni la categoría de un movimiento dividido en categorías", async () => {
+    mockApi.finRange.mockResolvedValueOnce([{
+      id: "mv6", type: "gasto", what: "Super", amount_cents: 1000,
+      splits: [{ category: "cat1", amount_cents: 600 }, { category: "cat9", amount_cents: 400 }],
+    }]);
+    const action: FinanceAction = {
+      action: "edit_movement",
+      target: { movement_id: "mv6", day: "2026-10-13" },
+      changes: { amount: 20 },
+    };
+    await act(async () => { root.render(<FinanceActionCard action={action} />); });
+    const apply = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Aplicar"));
+    await act(async () => { apply?.click(); });
+
+    expect(mockApi.finUpdate).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith("error", expect.stringContaining("dividido"));
   });
 
   it("no corrige nada si varios movimientos coinciden con la descripción", async () => {
@@ -229,6 +260,7 @@ describe("FinanceActionCard", () => {
       target: { movement_id: "mv5", day: "2026-10-13" },
       changes: { category: "Inventada" },
     };
+    mockApi.finRange.mockResolvedValueOnce([{ id: "mv5", type: "gasto", what: "X", amount_cents: 100 }]);
     await act(async () => { root.render(<FinanceActionCard action={action} />); });
     const apply = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Aplicar"));
     await act(async () => { apply?.click(); });

@@ -141,9 +141,10 @@ export function FinanceActionCard({
       } else if (action.action === "edit_movement") {
         const { target, changes } = action;
         const day = target.day || todayIso();
-        let targetId = target.movement_id;
-        if (!targetId) {
-          const dayMovs = await api.finRange(day, day);
+        // `finUpdate` rewrites the whole movement, so start from the stored one and overlay only the changes.
+        const dayMovs = await api.finRange(day, day);
+        let current = target.movement_id ? dayMovs.find((item) => item.id === target.movement_id) : undefined;
+        if (!current && !target.movement_id) {
           const what = (target.what ?? "").toLowerCase().trim();
           const matches = dayMovs.filter((item) => {
             const itemWhat = String(item.what || "").toLowerCase();
@@ -154,20 +155,39 @@ export function FinanceActionCard({
           if (matches.length > 1) {
             throw new Error(`Hay ${matches.length} movimientos que coinciden el ${day}; indica cuál con más detalle.`);
           }
-          targetId = matches[0]?.id;
+          current = matches[0];
         }
-        if (!targetId) throw new Error(`No se encontró el movimiento a corregir el ${day}.`);
+        if (!current?.id) throw new Error(`No se encontró el movimiento a corregir el ${day}.`);
+        const hasSplits = Array.isArray(current.splits) && current.splits.length > 0;
+        if (hasSplits && (changes.amount !== undefined || changes.category)) {
+          throw new Error("Este movimiento está dividido en categorías; edítalo desde el Diario para no desajustar la división.");
+        }
 
-        const fields: Record<string, unknown> = {};
-        if (changes.amount !== undefined) fields.amount_cents = Math.round(changes.amount * 100);
-        if (changes.what) fields.what = changes.what;
+        let categoryId = current.category ?? "";
         if (changes.category) {
+          if (current.type !== "gasto" && current.type !== "ingreso") {
+            throw new Error("Solo los gastos e ingresos tienen categoría.");
+          }
           const norm = changes.category.toLowerCase().trim();
           const found = categories.find((c) => c.name.toLowerCase().trim() === norm || c.id === changes.category);
           if (!found) throw new Error(`No se encontró la categoría «${changes.category}».`);
-          fields.category = found.id;
+          categoryId = found.id;
         }
-        await api.finUpdate(day, targetId, fields, changes.date && changes.date !== day ? changes.date : "");
+        const fields = {
+          type: current.type,
+          amount_cents: changes.amount !== undefined ? Math.round(changes.amount * 100) : current.amount_cents,
+          what: changes.what ?? current.what ?? "",
+          reason: current.reason ?? "",
+          time: current.time ?? "",
+          category: categoryId,
+          goal: current.goal ?? "",
+          account_id: current.account_id ?? "",
+          to_account_id: current.to_account_id ?? "",
+          tags: current.tags ?? [],
+          attachments: current.attachments ?? [],
+          ...(hasSplits ? { splits: current.splits } : {}),
+        };
+        await api.finUpdate(day, current.id, fields, changes.date && changes.date !== day ? changes.date : "");
         await changed();
         setApplied(true);
         toast("info", "Movimiento corregido");
