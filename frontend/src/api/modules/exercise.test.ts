@@ -203,6 +203,56 @@ describe("exerciseApi", () => {
     expect(dates(other.id)).toEqual([days[3]]);
   });
 
+  it("ex_mark avisa de un récord nuevo frente a sesiones anteriores, no en la primera", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Peso muerto" }) as { id: string };
+    const days: string[] = [];
+    const d = new Date();
+    while (days.length < 3) {
+      d.setDate(d.getDate() - 1);
+      days.unshift(todayIso(d));
+    }
+    const first = api.ex_mark(days[0]!, e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }]) as { record: unknown };
+    expect(first.record).toBeNull();
+    const same = api.ex_mark(days[1]!, e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }]) as { record: unknown };
+    expect(same.record).toBeNull();
+    const better = api.ex_mark(days[2]!, e.id, true, 0, 0, "", [{ weight: 50, reps: 10, kind: "warmup" }, { weight: 105, reps: 5 }]) as {
+      record: { weight: number; reps: number; e1rm: number; previous: number } | null;
+    };
+    expect(better.record).toMatchObject({ weight: 105, reps: 5 });
+    expect(better.record!.e1rm).toBeCloseTo(105 * (1 + 5 / 30), 6);
+    expect(better.record!.previous).toBeCloseTo(100 * (1 + 5 / 30), 6);
+  });
+
+  it("una sesión se empieza y se termina hoy, y su resumen trae duración, series, volumen y récords", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Press" }) as { id: string };
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    api.ex_mark(todayIso(y), e.id, true, 0, 0, "", [{ weight: 60, reps: 8 }]);
+    expect(api.ex_session(today)).toEqual({ session: null, summary: expect.objectContaining({ sets: 0, volume: 0 }) });
+    const started = api.ex_session_start() as { session: { start: string; end: null } };
+    expect(started.session.end).toBeNull();
+    api.ex_mark(today, e.id, true, 0, 0, "", [
+      { weight: 40, reps: 10, kind: "warmup" },
+      { weight: 65, reps: 8 },
+      { weight: 65, reps: 7 },
+    ]);
+    const done = api.ex_session_finish() as {
+      session: { start: string; end: string };
+      summary: { exercises: number; sets: number; volume: number; duration_min: number | null; records: Array<{ id: string; name: string }> };
+    };
+    expect(done.session.end).not.toBeNull();
+    expect(done.summary).toMatchObject({ exercises: 1, sets: 2, volume: 65 * 8 + 65 * 7 });
+    expect(done.summary.duration_min).toBe(0);
+    expect(done.summary.records).toEqual([expect.objectContaining({ id: e.id, name: "Press", weight: 65, reps: 8 })]);
+    const list = api.ex_sessions() as Array<{ date: string; summary: { sets: number } }>;
+    expect(list.map((x) => x.date)).toEqual([today]);
+    expect(() => api.ex_session_finish()).not.toThrow();
+  });
+
+  it("terminar sin haber empezado avisa con un error claro", () => {
+    expect(() => api.ex_session_finish()).toThrow(ApiError);
+  });
+
   it("ex_history de un ejercicio inexistente es vacío", () => {
     expect(api.ex_history("no-existe")).toEqual([]);
   });

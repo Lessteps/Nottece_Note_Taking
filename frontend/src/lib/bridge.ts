@@ -11,7 +11,7 @@ import type {
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
 import type { LibraryUserEntry } from "./libraryTypes";
-import type { BodyProfile } from "./exerciseTypes";
+import type { BodyProfile, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
 import type { ExerciseSet } from "./exerciseSets";
 import type { FinanceContextData } from "./financeCoachTypes";
 
@@ -700,7 +700,12 @@ export const api = {
   exDays: (first: string, last: string) => call<ExerciseDay[]>("ex_days", first, last),
   /** `sets` replaces the day's sets; omit it to keep them (e.g. when only toggling `done`). */
   exMark: (day: string, id: string, done: boolean, weight: number | string = 0, reps: number | string = 0, notes = "", sets?: ExerciseSet[]) =>
-    call<{ ok: boolean; pct: number }>("ex_mark", day, id, done, weight, reps, notes, sets ?? null),
+    call<{ ok: boolean; pct: number; record: SetRecord | null }>("ex_mark", day, id, done, weight, reps, notes, sets ?? null),
+  exSession: (day: string) => call<WorkoutSessionState>("ex_session", day),
+  exSessionStart: () => call<WorkoutSessionState>("ex_session_start"),
+  exSessionFinish: () => call<WorkoutSessionState>("ex_session_finish"),
+  exSessionDiscard: () => call<{ ok: boolean }>("ex_session_discard"),
+  exSessions: (year = 0) => call<Array<WorkoutSession & { date: string; summary: WorkoutSummary }>>("ex_sessions", year),
   exOverview: (year = 0, exerciseId = "") => call<ExerciseOverview>("ex_overview", year, exerciseId),
   exHistory: (id: string, year = 0) =>
     call<Array<{ date: string; weight: number; reps: number; volume: number; e1rm: number | null; sets: ExerciseSet[] }>>("ex_history", id, year),

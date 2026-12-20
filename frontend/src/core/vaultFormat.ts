@@ -27,6 +27,7 @@ export const LAYOUT = {
   favorites: `${DATA_DIR}/ejercicio/biblioteca-favoritos.json`,
   exercise_day: `${DATA_DIR}/ejercicio/{year}/{month:02d}/{date}.json`,
   exercise_videos_dir: `${DATA_DIR}/ejercicio/videos`,
+  exercise_sessions: `${DATA_DIR}/ejercicio/sesiones/{year}.json`,
   tasks_dir: `${DATA_DIR}/tareas`,
   task: `${DATA_DIR}/tareas/{id}.md`,
   projects_dir: `${DATA_DIR}/proyectos`,

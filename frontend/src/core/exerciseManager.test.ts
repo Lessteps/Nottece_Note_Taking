@@ -103,6 +103,41 @@ describe("ExerciseManager", () => {
     });
   });
 
+  describe("sesiones de entrenamiento", () => {
+    it("empieza, termina y guarda la sesión en un fichero por año, aparte del registro del día", () => {
+      const s = em.startSession("2026-09-14", "2026-09-14T18:00:00.000Z");
+      expect(s).toEqual({ start: "2026-09-14T18:00:00.000Z", end: null });
+      // Starting again while open keeps the original start.
+      expect(em.startSession("2026-09-14", "2026-09-14T18:30:00.000Z").start).toBe("2026-09-14T18:00:00.000Z");
+      expect(em.finishSession("2026-09-14", "2026-09-14T19:05:00.000Z")).toEqual({
+        start: "2026-09-14T18:00:00.000Z",
+        end: "2026-09-14T19:05:00.000Z",
+      });
+      const file = path.join(tempDir, ".notevault", "ejercicio", "sesiones", "2026.json");
+      expect(JSON.parse(fs.readFileSync(file, "utf-8"))).toEqual({
+        sessions: { "2026-09-14": { start: "2026-09-14T18:00:00.000Z", end: "2026-09-14T19:05:00.000Z" } },
+      });
+      expect(fs.existsSync(em.day_path("2026-09-14"))).toBe(false);
+      expect(new ExerciseManager(tempDir).getSession("2026-09-14")?.end).toBe("2026-09-14T19:05:00.000Z");
+    });
+
+    it("terminar sin sesión abierta falla, y descartar la borra", () => {
+      expect(() => em.finishSession("2026-09-15", "2026-09-15T10:00:00.000Z")).toThrow();
+      em.startSession("2026-09-15", "2026-09-15T10:00:00.000Z");
+      em.discardSession("2026-09-15");
+      expect(em.getSession("2026-09-15")).toBeNull();
+    });
+
+    it("un fichero de sesiones roto o con entradas inválidas no rompe nada", () => {
+      const file = path.join(tempDir, ".notevault", "ejercicio", "sesiones", "2026.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ sessions: { "2026-09-16": { start: 5 }, "nope": { start: "x" }, "2026-09-17": { start: "2026-09-17T08:00:00.000Z", end: null } } }));
+      expect(em.sessionsOfYear(2026)).toEqual({ "2026-09-17": { start: "2026-09-17T08:00:00.000Z", end: null } });
+      fs.writeFileSync(file, "{roto");
+      expect(new ExerciseManager(tempDir).sessionsOfYear(2026)).toEqual({});
+    });
+  });
+
   describe("Golden byte conformance", () => {
     it("matches golden exercise day JSON byte-for-byte", () => {
       const goldenPath = path.resolve(

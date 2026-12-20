@@ -34,3 +34,35 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
   gender: "",
   age: null,
 };
+
+/** One workout of a day: ISO start and, once finished, end. */
+export interface WorkoutSession {
+  start: string;
+  end: string | null;
+}
+
+/** A set that beat every earlier session of the same movement (estimated 1RM). */
+export interface SetRecord {
+  id: string;
+  name: string;
+  weight: number;
+  reps: number;
+  e1rm: number;
+  previous: number;
+}
+
+/** What a day's workout added up to. */
+export interface WorkoutSummary {
+  exercises: number;
+  /** Working sets (warm-ups aside). */
+  sets: number;
+  volume: number;
+  /** Null while the session is open or when there is none. */
+  duration_min: number | null;
+  records: SetRecord[];
+}
+
+export interface WorkoutSessionState {
+  session: WorkoutSession | null;
+  summary: WorkoutSummary;
+}

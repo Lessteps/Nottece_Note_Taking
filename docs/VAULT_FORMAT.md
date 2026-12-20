@@ -228,6 +228,25 @@ Registro del día, indexado por id de ejercicio:
 - El volumen de un día es la suma de `weight × reps` de cada serie que no sea
   de calentamiento (`reps` si no hay peso).
 
+### `.notevault/ejercicio/sesiones/YYYY.json`
+
+Los entrenamientos del año, uno por fecha. Va aparte del registro del día
+para no mezclar otra forma de dato en el mapa `id → registro`.
+
+```json
+{
+  "sessions": {
+    "2026-12-20": {"start": "2026-12-20T18:02:11.000Z", "end": "2026-12-20T19:14:40.000Z"}
+  }
+}
+```
+
+- `start` y `end` son instantes ISO 8601; `end` es `null` mientras la sesión
+  sigue abierta. Reanudar una sesión terminada conserva su `start`.
+- El resumen (duración, series, volumen, récords) no se guarda: se calcula
+  desde el registro de cada día.
+- Fichero ilegible o entradas mal formadas = sin sesiones; nunca es un error.
+
 ## Tareas
 
 ### `.notevault/tareas/<task-id>.md`

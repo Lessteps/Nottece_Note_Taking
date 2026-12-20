@@ -1225,7 +1225,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
     }
   });
 
-  it("el progreso tiene pestañas Rejilla, Músculos, Cuerpo y Año", async () => {
+  it("el progreso tiene pestañas Rejilla, Músculos, Sesiones, Cuerpo y Año", async () => {
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
       await act(async () => {
@@ -1238,7 +1238,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
       const tabs = [...host.querySelectorAll("[data-progress-tab]")].map((t) =>
         t.textContent?.trim(),
       );
-      expect(tabs).toEqual(["Rejilla", "Músculos", "Cuerpo", "Año"]);
+      expect(tabs).toEqual(["Rejilla", "Músculos", "Sesiones", "Cuerpo", "Año"]);
     } finally {
       cleanup();
     }
