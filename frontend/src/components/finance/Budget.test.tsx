@@ -199,6 +199,8 @@ describe("Budget view", () => {
     expect(headline).toContain("octubre");
     expect(headline).toContain("hoy y seguir dentro del tope");
     expect(host.querySelector("[data-budget-split]")).not.toBeNull();
+    expect(host.querySelector("[data-budget-pace]")?.textContent).toContain("Ritmo diario");
+    expect(host.textContent).toContain("Proyección");
     expect(host.querySelector('[data-envelope-row="comida"]')?.textContent).toMatch(/Quedan|Excedido por/);
     expect(host.querySelector('[data-upcoming-item] [aria-hidden="true"]')).not.toBeNull();
   });
