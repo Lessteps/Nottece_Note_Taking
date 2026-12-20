@@ -292,7 +292,7 @@ export function Recurrents() {
                     </span>
                     {r.archived && <span className="rounded-full border border-line px-1.5 py-0.5 text-[10.5px] text-faint">pausado</span>}
                     <span className="text-right">
-                      <span className="block font-mono text-[12.5px] text-text">{formatMoney(r.amount_cents, meta?.currency, true)}</span>
+                      <span className="block font-mono text-[12.5px] text-text">{r.type === "gasto" ? "-" : r.type === "ingreso" ? "+" : ""}{formatMoney(r.amount_cents, meta?.currency)}</span>
                       <span className="block font-mono text-[10.5px] text-faint">≈ {formatMoney(monthly, meta?.currency)} / mes</span>
                     </span>
                     <span className="text-faint"><Pencil size={12} /></span>
