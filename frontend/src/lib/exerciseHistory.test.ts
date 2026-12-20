@@ -34,3 +34,15 @@ describe("summarizeHistory", () => {
     expect(summarizeHistory([])).toEqual({ sessions: [], pr: null });
   });
 });
+
+describe("summarizeHistory con series", () => {
+  test("suma el volumen de cada serie y toma el PR de la mejor", () => {
+    const { sessions, pr } = summarizeHistory([
+      { date: "2026-01-05", weight: 60, reps: 10, sets: [{ weight: 60, reps: 10 }, { weight: 60, reps: 10 }, { weight: 65, reps: 8 }] },
+      { date: "2026-01-12", weight: 75, reps: 5 },
+    ]);
+    expect(sessions[0]!.volume).toBe(60 * 10 * 2 + 65 * 8);
+    expect(sessions[1]!.volume).toBe(375);
+    expect(pr!.date).toBe("2026-01-12");
+  });
+});

@@ -139,6 +139,35 @@ describe("exerciseApi", () => {
     expect(mine.find((h) => h.date === nuevo)!.e1rm).toBeCloseTo(70 * (1 + 5 / 30), 6);
   });
 
+  it("ex_mark guarda las series y ex_history suma el volumen de todas", () => {
+    seedWeek();
+    const lunes = (api.ex_list() as Array<{ id: string; day: string }>).find((x) => x.day === "lunes")!;
+    const d = new Date();
+    do d.setDate(d.getDate() - 1); while ((d.getDay() + 6) % 7 !== 0);
+    const day = todayIso(d);
+    api.ex_mark(day, lunes.id, true, 0, 0, "", [
+      { weight: 20, reps: 10, kind: "warmup" },
+      { weight: 60, reps: 10 }, { weight: 60, reps: 10 }, { weight: 60, reps: 10 }, { weight: 60, reps: 10 },
+    ]);
+    const hist = api.ex_history(lunes.id) as Array<{ date: string; volume: number; e1rm: number | null; sets: unknown[]; weight: number; reps: number }>;
+    const row = hist.find((h) => h.date === day)!;
+    // 4 × 60 × 10; the warm-up does not count.
+    expect(row.volume).toBe(2400);
+    expect(row.sets).toHaveLength(5);
+    expect(row).toMatchObject({ weight: 60, reps: 10 });
+    expect(row.e1rm).toBeCloseTo(80, 6);
+    // A toggle from another view (no sets argument) keeps them.
+    api.ex_mark(day, lunes.id, false, 60, 10, "");
+    api.ex_mark(day, lunes.id, true, 60, 10, "");
+    expect((api.ex_history(lunes.id) as Array<{ date: string; sets: unknown[] }>).find((h) => h.date === day)!.sets).toHaveLength(5);
+  });
+
+  it("ex_mark rechaza series que no son una lista", () => {
+    seedWeek();
+    const ex = (api.ex_list() as Array<{ id: string }>)[0]!;
+    expect(() => api.ex_mark(todayIso(new Date()), ex.id, true, 0, 0, "", "60x10" as never)).toThrow(ApiError);
+  });
+
   it("ex_history de un ejercicio inexistente es vacío", () => {
     expect(api.ex_history("no-existe")).toEqual([]);
   });

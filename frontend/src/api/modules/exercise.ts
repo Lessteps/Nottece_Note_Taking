@@ -9,6 +9,7 @@ import {
 import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js";
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
+import { bestSet, e1rm, entrySets, setsVolume, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { clampInt, oneLine, optDate } from "../common.js";
@@ -243,12 +244,17 @@ export function exerciseApi(app: AppState) {
       done: boolean,
       weight: unknown = 0,
       reps: unknown = 0,
-      notes = ""
+      notes = "",
+      sets?: unknown,
     ) {
       const d = exDate(day);
       const m = mgr();
       if (!m.exercises().some((e) => e.id === exerciseId)) {
         throw new ApiError("Ese ejercicio ya no existe.");
+      }
+      // Without `sets` the stored ones survive: other views call this only to toggle `done`.
+      if (sets !== undefined && sets !== null && !Array.isArray(sets)) {
+        throw new ApiError("Las series tienen que ser una lista.");
       }
       m.markDone(
         d,
@@ -256,7 +262,8 @@ export function exerciseApi(app: AppState) {
         Boolean(done),
         num(weight, 0, 2000),
         Math.trunc(num(reps, 0, 10000)),
-        oneLine(notes, 300)
+        oneLine(notes, 300),
+        sets ?? undefined,
       );
       return { ok: true, pct: m.dayPct(d) };
     },
@@ -403,7 +410,8 @@ export function exerciseApi(app: AppState) {
     },
 
     /**
-     * Sesiones hechas de un ejercicio: fecha, kg, reps, volumen y 1RM (Epley).
+     * Sesiones hechas de un ejercicio: fecha, series, mejor serie (kg × reps),
+     * volumen de todas las series de trabajo y 1RM (Epley) de la mejor.
      * Solo las marcadas como hechas; el año por defecto es el actual.
      */
     ex_history(exerciseId: string, year = 0) {
@@ -415,20 +423,22 @@ export function exerciseApi(app: AppState) {
       const target = DAY_KEYS.indexOf(ex.day);
       if (target === -1) return [];
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const out: Array<{ date: string; weight: number; reps: number; volume: number; e1rm: number | null }> = [];
+      const out: Array<{ date: string; weight: number; reps: number; volume: number; e1rm: number | null; sets: ExerciseSet[] }> = [];
       for (let d = new Date(y, 0, 1); d <= midnight && d.getFullYear() <= y; d = addDays(d, 1)) {
         if (weekday(d) !== target) continue;
         const iso = todayIso(d);
         const entry = m.getLog(d).entries[String(exerciseId)];
         if (!entry?.done) continue;
-        const reps = entry.reps > 0 ? entry.reps : 0;
-        const weight = entry.weight > 0 ? entry.weight : 0;
+        const sets = entrySets(entry);
+        const best = bestSet(sets);
         out.push({
           date: iso,
-          weight,
-          reps,
-          volume: reps > 0 ? (weight > 0 ? weight * reps : reps) : 1,
-          e1rm: weight > 0 && reps > 0 ? weight * (1 + reps / 30) : null,
+          weight: best?.weight ?? 0,
+          reps: best?.reps ?? 0,
+          // Marked without numbers still counts as one set.
+          volume: sets.length > 0 ? setsVolume(sets) : 1,
+          e1rm: best ? e1rm(best.weight, best.reps) : null,
+          sets,
         });
       }
       return out;

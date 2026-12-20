@@ -77,3 +77,15 @@ describe("volumeSeries", () => {
     expect(Object.keys(s.values)).toEqual([]);
   });
 });
+describe("volumeSeries con series", () => {
+  test("cuenta las reps de todas las series de trabajo, no solo una", () => {
+    const list = [{ id: "a", name: "Press", muscles: { primary: ["pectoral"], secondary: [] } }];
+    const days = [{
+      date: "2026-01-05",
+      exercises: [{ id: "a", name: "Press" }],
+      log: { a: { done: true, reps: 10, sets: [{ weight: 20, reps: 15, kind: "warmup" as const }, { weight: 60, reps: 10 }, { weight: 60, reps: 8 }] } },
+    }];
+    const out = volumeSeries(list, days, ["Pecho"]);
+    expect(out.values.Pecho).toEqual([18]);
+  });
+});

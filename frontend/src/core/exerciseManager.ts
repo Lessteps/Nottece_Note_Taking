@@ -12,12 +12,16 @@ import * as path from "node:path";
 import { parseIsoDate, todayIso, weekday } from "./dates";
 import { writeText } from "./store";
 import { LAYOUT } from "./vaultFormat";
+import { sanitizeSets, summarizeSets, type ExerciseSet } from "../lib/exerciseSets.js";
 
 export interface ExerciseEntry {
   done: boolean;
+  /** Best set, kept for readers that predate `sets`. */
   weight: number;
   reps: number;
   notes: string;
+  /** Every set of the day. Absent on entries logged before sets existed. */
+  sets?: ExerciseSet[];
 }
 
 export class ExerciseLog {
@@ -35,6 +39,8 @@ export class ExerciseLog {
           reps: typeof v.reps === "number" ? v.reps : 0,
           notes: String(v.notes || ""),
         };
+        const sets = sanitizeSets(v.sets);
+        if (sets.length > 0) this.entries[k]!.sets = sets;
       }
     }
   }
@@ -505,6 +511,11 @@ export class ExerciseManager {
     this.saveLog(log);
   }
 
+  /**
+   * Writes one exercise of the day. `sets` replaces the stored sets (an empty list clears them)
+   * and `weight`/`reps` become the best of them. Without `sets` the stored ones are kept as they
+   * are: the grid, the muscle map and the Home widget call this only to toggle `done`.
+   */
   markDone(
     d: Date | string,
     exerciseId: string,
@@ -512,14 +523,24 @@ export class ExerciseManager {
     weight = 0.0,
     reps = 0,
     notes = "",
+    sets?: unknown,
   ): void {
     const log = this.getLog(d);
-    log.entries[exerciseId] = {
-      done,
-      weight,
-      reps,
-      notes,
-    };
+    const previous = log.entries[exerciseId];
+    const entry: ExerciseEntry = { done, weight, reps, notes };
+    if (sets !== undefined) {
+      const clean = sanitizeSets(sets);
+      const best = summarizeSets(clean);
+      entry.weight = best.weight;
+      entry.reps = best.reps;
+      if (clean.length > 0) entry.sets = clean;
+    } else if (previous?.sets?.length) {
+      const best = summarizeSets(previous.sets);
+      entry.weight = best.weight;
+      entry.reps = best.reps;
+      entry.sets = previous.sets;
+    }
+    log.entries[exerciseId] = entry;
     this.saveLog(log);
   }
   mark_done(

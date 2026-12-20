@@ -337,7 +337,7 @@ describe("la fila de un ejercicio", () => {
       expect(weightInput.value).toBe("75");
       expect(repsInput.value).toBe("8");
 
-      expect(invoke).toHaveBeenCalledWith("ex_mark", ["2026-10-01", "e1", false, "75", "8", ""]);
+      expect(invoke).toHaveBeenCalledWith("ex_mark", ["2026-10-01", "e1", false, "75", "8", "", null]);
     } finally {
       cleanup();
     }

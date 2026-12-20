@@ -202,9 +202,31 @@ Registro del día, indexado por id de ejercicio:
 
 ```json
 {
-  "lunes_1": {"done": true, "weight": 60.0, "reps": 5, "notes": "fácil"}
+  "lunes_1": {
+    "done": true,
+    "weight": 62.5,
+    "reps": 8,
+    "notes": "fácil",
+    "sets": [
+      {"weight": 20.0, "reps": 10, "kind": "warmup"},
+      {"weight": 60.0, "reps": 10},
+      {"weight": 62.5, "reps": 8, "kind": "failure"}
+    ]
+  }
 }
 ```
+
+- `sets` (opcional) son las series del día, en orden, hasta 30. `kind` es
+  `warmup`, `failure` o `drop`; si falta, es una serie normal. Una serie sin
+  peso ni reps no se guarda.
+- `weight` y `reps` son la **mejor** serie (mayor 1RM estimado, Epley; sin
+  peso, la de más reps), sin contar el calentamiento. Se mantienen para los
+  lectores que no conocen `sets`.
+- Un registro sin `sets` (el formato anterior) se lee como una sola serie
+  `weight` × `reps`.
+- Marcar o desmarcar `done` sin enviar series conserva las que había.
+- El volumen de un día es la suma de `weight × reps` de cada serie que no sea
+  de calentamiento (`reps` si no hay peso).
 
 ## Tareas
 

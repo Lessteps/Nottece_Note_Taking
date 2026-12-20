@@ -60,6 +60,49 @@ describe("ExerciseManager", () => {
     expect(em.get_exercise(ex.id)).toBeNull();
   });
 
+  describe("series por ejercicio", () => {
+    const d = "2026-09-14";
+
+    it("guarda cada serie y deja en weight/reps la mejor, para los lectores antiguos", () => {
+      em.markDone(d, "lunes_1", true, 0, 0, "", [
+        { weight: 20, reps: 10, kind: "warmup" },
+        { weight: 60, reps: 10 },
+        { weight: 70, reps: 5 },
+      ]);
+      const raw = JSON.parse(fs.readFileSync(em.day_path(d), "utf-8"));
+      expect(raw.lunes_1.sets).toEqual([{ weight: 20, reps: 10, kind: "warmup" }, { weight: 60, reps: 10 }, { weight: 70, reps: 5 }]);
+      expect(raw.lunes_1).toMatchObject({ done: true, weight: 70, reps: 5 });
+    });
+
+    it("marcar o desmarcar sin pasar series conserva las que había", () => {
+      em.markDone(d, "lunes_1", true, 0, 0, "bien", [{ weight: 60, reps: 10 }, { weight: 60, reps: 9 }]);
+      // Lo que hacen la rejilla, el mapa muscular y el widget del Home: solo cambiar `done`.
+      em.markDone(d, "lunes_1", false, 60, 10, "bien");
+      const fresh = new ExerciseManager(tempDir);
+      expect(fresh.getLog(d).entries.lunes_1).toMatchObject({
+        done: false,
+        notes: "bien",
+        sets: [{ weight: 60, reps: 10 }, { weight: 60, reps: 9 }],
+      });
+    });
+
+    it("una lista de series vacía las borra a propósito", () => {
+      em.markDone(d, "lunes_1", true, 0, 0, "", [{ weight: 60, reps: 10 }]);
+      em.markDone(d, "lunes_1", true, 0, 0, "", []);
+      const raw = JSON.parse(fs.readFileSync(em.day_path(d), "utf-8"));
+      expect(raw.lunes_1.sets).toBeUndefined();
+      expect(raw.lunes_1).toMatchObject({ weight: 0, reps: 0 });
+    });
+
+    it("lee un día guardado con el formato anterior sin perder nada", () => {
+      const p = em.day_path(d);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, JSON.stringify({ lunes_1: { done: true, weight: 60.0, reps: 5, notes: "fácil" } }));
+      const entry = new ExerciseManager(tempDir).getLog(d).entries.lunes_1;
+      expect(entry).toEqual({ done: true, weight: 60, reps: 5, notes: "fácil" });
+    });
+  });
+
   describe("Golden byte conformance", () => {
     it("matches golden exercise day JSON byte-for-byte", () => {
       const goldenPath = path.resolve(

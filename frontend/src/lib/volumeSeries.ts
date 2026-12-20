@@ -13,6 +13,7 @@
  *   desaparecería de la gráfica solo por no haber apuntado el número.
  */
 
+import { entrySets, workingSets, type ExerciseSet } from "./exerciseSets";
 import { granularGroup, muscleById } from "./muscles";
 
 /**
@@ -32,7 +33,7 @@ export interface VolumeExercise {
 export interface VolumeDay {
   date: string;
   exercises: Array<{ id: string; name: string }>;
-  log: Record<string, { done?: boolean; reps?: number } | undefined>;
+  log: Record<string, { done?: boolean; weight?: number; reps?: number; sets?: ExerciseSet[] } | undefined>;
 }
 
 export interface VolumeSeries {
@@ -59,8 +60,9 @@ export function volumeSeries(
       if (!entry?.done) continue;
       const ex = byId.get(done.id);
       if (!ex) continue;
-      // Sin reps apuntadas, la marca pesa como una serie.
-      const share = entry.reps && entry.reps > 0 ? entry.reps : 1;
+      // Las reps de todas las series de trabajo; sin reps apuntadas, la marca pesa como una serie.
+      const reps = workingSets(entrySets(entry)).reduce((acc, set) => acc + set.reps, 0);
+      const share = reps > 0 ? reps : 1;
       for (const id of [...ex.muscles.primary, ...ex.muscles.secondary]) {
         const group = groupOf(id);
         if (!group || !wanted.has(group)) continue;
