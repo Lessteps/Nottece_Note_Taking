@@ -27,6 +27,8 @@ import type { LibraryUserEntry } from "../../lib/libraryTypes.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { DAY_KEYS } from "./exercise.js";
+import type { ExerciseManager } from "../../core/exerciseManager.js";
+import { bestSet, e1rm, entrySets, setsVolume, type ExerciseSet } from "../../lib/exerciseSets.js";
 
 export interface CoachContextResult {
   profile: BodyProfile;
@@ -35,6 +37,55 @@ export interface CoachContextResult {
   goal: ExerciseGoal;
   recentSessionsCount?: number;
   customLibraryCount?: number;
+}
+
+/** "C 40×10, 60×10, 62.5×8": every set, warm-ups marked, as the coach reads it. */
+function setsLine(sets: ExerciseSet[]): string {
+  const tag: Record<string, string> = { warmup: "C ", failure: "F ", drop: "D " };
+  return sets.map((s) => `${s.kind ? tag[s.kind] ?? "" : ""}${s.weight > 0 ? `${s.weight}×${s.reps}` : `PC×${s.reps}`}`).join(", ");
+}
+
+/**
+ * The last 30 days of training for the coach: per exercise, its latest logged day with every set,
+ * the best set, its estimated 1RM and the real volume; plus how many of the last 14 days trained.
+ */
+export function recentTraining(
+  mgr: ExerciseManager,
+  today: Date,
+): { recentPerformances: ExercisePerformanceEntry[]; recentCompletedSessions: number } {
+  const recentPerformances: ExercisePerformanceEntry[] = [];
+  const seen = new Set<string>();
+  const names = new Map(mgr.exercises().map((e) => [String(e.id), String(e.name || e.id)]));
+  let recentCompletedSessions = 0;
+  try {
+    for (let i = 0; i < 30; i++) {
+      const d = addDays(today, -i);
+      let dayHasDone = false;
+      for (const [exId, entry] of Object.entries(mgr.getLog(d).entries)) {
+        const sets = entrySets(entry);
+        if (!entry?.done && sets.length === 0) continue;
+        dayHasDone = true;
+        if (seen.has(exId)) continue;
+        seen.add(exId);
+        const best = bestSet(sets);
+        const value = best ? e1rm(best.weight, best.reps) : null;
+        recentPerformances.push({
+          exerciseId: exId,
+          name: names.get(exId) ?? exId,
+          date: todayIso(d),
+          weight: best?.weight ?? 0,
+          reps: best?.reps ?? 0,
+          e1rm: value === null ? undefined : Math.round(value * 10) / 10,
+          sets: sets.length > 1 || sets.some((s) => s.kind) ? setsLine(sets) : undefined,
+          volume: sets.length > 0 ? Math.round(setsVolume(sets) * 10) / 10 : undefined,
+        });
+      }
+      if (dayHasDone && i < 14) recentCompletedSessions += 1;
+    }
+  } catch {
+    /* sin historial de cargas */
+  }
+  return { recentPerformances, recentCompletedSessions };
 }
 
 const MAX_HISTORY = 40;
@@ -229,47 +280,8 @@ export function exerciseCoachApi(app: AppState) {
         /* sin racha calculada */
       }
 
-      // Progreso profundo: recopilar últimas cargas levantadas por ejercicio y sesiones recientes
-      const recentPerformances: ExercisePerformanceEntry[] = [];
-      const seenExercises = new Set<string>();
-      let recentCompletedSessions = 0;
-
-      try {
-        for (let i = 0; i < 30; i++) {
-          const d = addDays(today, -i);
-          const log = mgr.getLog(d);
-          const entries = log.entries;
-          let dayHasDone = false;
-
-          for (const [exId, entry] of Object.entries(entries)) {
-            const e = entry as { done?: boolean; weight?: number; reps?: number };
-            if (e && (e.done || (Number(e.weight) > 0 && Number(e.reps) > 0))) {
-              dayHasDone = true;
-              if (!seenExercises.has(exId)) {
-                seenExercises.add(exId);
-                const exDef = exercises.find((item) => item.id === exId);
-                const name = String(exDef?.name || exId);
-                const weight = Number(e.weight) || 0;
-                const reps = Number(e.reps) || 0;
-                const e1rm = weight > 0 && reps > 0 ? Math.round(weight * (1 + reps / 30) * 10) / 10 : undefined;
-                recentPerformances.push({
-                  exerciseId: exId,
-                  name,
-                  date: todayIso(d),
-                  weight,
-                  reps,
-                  e1rm,
-                });
-              }
-            }
-          }
-          if (dayHasDone && i < 14) {
-            recentCompletedSessions += 1;
-          }
-        }
-      } catch {
-        /* sin historial de cargas */
-      }
+      // Progreso profundo: últimas cargas levantadas por ejercicio y sesiones recientes.
+      const { recentPerformances, recentCompletedSessions } = recentTraining(mgr, today);
 
       // Biblioteca: catálogo Workout Guide + biblioteca propia
       const librarySummary: string[] = [

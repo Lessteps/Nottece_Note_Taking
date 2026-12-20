@@ -13,6 +13,10 @@ export interface ExercisePerformanceEntry {
   weight: number;
   reps: number;
   e1rm?: number;
+  /** Every set of that day ("C 40×10, 60×10, 62.5×8"), when there is more than one. */
+  sets?: string;
+  /** Volume of the working sets, kg × reps. */
+  volume?: number;
 }
 
 export interface WeeklyVolumeReportItem {
@@ -107,7 +111,10 @@ export function buildCoachSystemPrompt(data: CoachContextData): string {
       lines.push("- Últimas cargas y marcas registradas en el diario:");
       for (const p of data.recentPerformances) {
         const e1rmStr = p.e1rm ? ` · 1RM estimado: ~${p.e1rm} kg` : "";
-        lines.push(`  • ${p.name}: ${p.weight} kg x ${p.reps} reps (el ${p.date}${e1rmStr})`);
+        const setsStr = p.sets ? ` · series: ${p.sets}` : "";
+        const volumeStr = p.volume ? ` · volumen ${p.volume} kg` : "";
+        const head = p.sets ? `mejor serie ${p.weight} kg x ${p.reps} reps` : `${p.weight} kg x ${p.reps} reps`;
+        lines.push(`  • ${p.name}: ${head}${setsStr}${volumeStr} (el ${p.date}${e1rmStr})`);
       }
     }
     progressText = `\n${lines.join("\n")}\n`;
