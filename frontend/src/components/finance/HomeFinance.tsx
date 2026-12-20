@@ -1,6 +1,7 @@
-import { ChevronRight, Minus, MinusCircle, PiggyBank, Plus, PlusCircle, Wallet } from "lucide-react";
+import { Check, ChevronRight, MinusCircle, PiggyBank, PlusCircle, Target, Wallet } from "lucide-react";
 import { formatMoney } from "../../lib/money";
 import type { FinGoal, FinPace, HomeOverview } from "../../lib/types";
+import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { cn } from "../ui";
 
 type Props = {
@@ -11,238 +12,184 @@ type Props = {
   openModule: () => void;
 };
 
+const MINT = "var(--nv-mint)";
+const DANGER = "var(--nv-danger)";
+const SAVINGS = "var(--nv-warn, #ff9632)";
+
+function Stat({ label, value, colour }: { label: string; value: string; colour: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface px-3 py-2">
+      <span className="block text-[11px] text-dim">{label}</span>
+      <span className="font-mono text-[15px] font-semibold" style={{ color: colour }}>{value}</span>
+    </div>
+  );
+}
+
 export default function HomeFinance({ finance: f, finGoalsList, open, toggle, openModule }: Props) {
   const monthBalance = f.month.balance;
+  const goalCount = finGoalsList.length || f.checks.length;
   return (
-    <section
-      id="finanzas-section"
-      className="bg-card border border-line rounded-xl overflow-hidden transition shadow-sm"
-    >
-      {/* Cabecera colapsable */}
+    <section id="finanzas-section" className="overflow-hidden rounded-xl border border-line bg-card shadow-sm transition">
       <div
         onClick={() => toggle()}
-        className="p-5 flex items-center justify-between cursor-pointer hover:bg-surface transition select-none"
+        className="flex cursor-pointer select-none items-center justify-between gap-3 p-5 transition hover:bg-surface"
       >
-        <div className="flex items-center space-x-3">
-          <ChevronRight
-            size={16}
-            className={cn(
-              "text-accent transition-transform duration-200",
-              open && "rotate-90"
-            )}
-          />
-          <div className="w-8 h-8 rounded-lg bg-accent-soft border border-accent/40 flex items-center justify-center text-accent">
-            <Wallet size={16} />
-          </div>
-          <div>
+        <div className="flex min-w-0 items-center gap-3">
+          <ChevronRight size={16} className={cn("flex-none text-accent transition-transform duration-200", open && "rotate-90")} />
+          <IconChip><Wallet size={16} /></IconChip>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-text tracking-tight">Finanzas &amp; Balance de Ahorro</h2>
-              <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full">
-                {formatMoney(monthBalance)} Balance
+              <h2 className="text-sm font-bold tracking-tight text-text">Finanzas</h2>
+              <span
+                className="rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold"
+                style={{
+                  color: monthBalance < 0 ? DANGER : MINT,
+                  background: `color-mix(in srgb, ${monthBalance < 0 ? DANGER : MINT} 14%, transparent)`,
+                }}
+              >
+                {formatMoney(monthBalance)} balance
               </span>
             </div>
-            <p className="text-xs text-dim">Control de gastos, ingresos y metas de ahorro del módulo de Finanzas</p>
+            <p className="truncate text-xs text-dim">Gastos, ingresos y metas de ahorro del mes</p>
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-none items-center gap-2">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openModule();
-            }}
-            className="px-3 py-1.5 rounded-lg bg-surface hover:bg-hover border border-line-strong text-text text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            onClick={(e) => { e.stopPropagation(); openModule(); }}
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-accent-strong"
           >
-            <MinusCircle size={14} className="text-accent" />
+            <MinusCircle size={14} />
             <span>Registrar Gasto</span>
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openModule();
-            }}
-            className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-strong text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+            onClick={(e) => { e.stopPropagation(); openModule(); }}
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-text transition hover:bg-hover"
           >
-            <PlusCircle size={14} />
+            <PlusCircle size={14} style={{ color: MINT }} />
             <span>Registrar Ingreso</span>
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openModule();
-            }}
-            className="px-3 py-1.5 rounded-lg bg-surface hover:bg-hover border border-line-strong text-text text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            onClick={(e) => { e.stopPropagation(); openModule(); }}
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-text transition hover:bg-hover"
           >
-            <PiggyBank size={14} className="text-amber-400" />
+            <PiggyBank size={14} style={{ color: SAVINGS }} />
             <span>Registrar Ahorro</span>
           </button>
         </div>
       </div>
 
-      {/* Contenido Desplegable */}
       {open && (
-        <div className="p-5 pt-0 space-y-6 border-t border-line">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4">
-            {/* Columna Izquierda (6 cols): Tarjetas de Saldo y Resumen */}
-            <div className="lg:col-span-6 space-y-4">
-              {/* Card Saldo Mes */}
-              <div className="p-4 rounded-xl bg-gradient-to-r from-surface via-card to-elevated border border-accent/30 flex items-center justify-between shadow-sm">
-                <div>
-                  <span className="text-[11px] font-mono text-dim">Balance del mes actual</span>
-                  <div className="text-2xl font-bold text-text tracking-tight font-mono">{formatMoney(monthBalance)}</div>
-                </div>
-                <div className="text-right space-y-0.5 text-xs font-mono">
-                  <div className="text-emerald-400">▲ Ingresos: {formatMoney(f.month.ingreso)}</div>
-                  <div className="text-dim">▼ Gastos: {formatMoney(f.month.gasto)}</div>
-                  <div className="text-amber-400">★ Ahorros: {formatMoney(f.month.ahorro)}</div>
-                </div>
-              </div>
-
-              {/* Botones de Acción Rápida hacia Finanzas */}
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => openModule()}
-                  className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex flex-col items-center justify-center space-y-1 cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-full bg-accent-soft border border-accent/40 text-accent flex items-center justify-center text-xs">
-                    <Minus size={14} />
-                  </div>
-                  <span className="text-[11px] font-medium text-text">Registrar Gasto</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openModule()}
-                  className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex flex-col items-center justify-center space-y-1 cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-full bg-accent text-white font-bold flex items-center justify-center text-xs shadow-sm">
-                    <Plus size={14} strokeWidth={2.5} />
-                  </div>
-                  <span className="text-[11px] font-medium text-text">Registrar Ingreso</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openModule()}
-                  className="p-3 rounded-xl bg-surface border border-line hover:border-neutral-500 transition flex flex-col items-center justify-center space-y-1 cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xs">
-                    <PiggyBank size={14} />
-                  </div>
-                  <span className="text-[11px] font-medium text-text">Registrar Ahorro</span>
-                </button>
-              </div>
-
-              {/* Resumen Diario y Comparativa */}
-              <div className="p-4 rounded-xl bg-surface border border-line space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-line">
-                  <span className="text-xs font-semibold text-text uppercase font-mono tracking-wider">
-                    Flujo Diario &amp; Comparativo
+        <div className="grid grid-cols-1 gap-6 border-t border-line p-5 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-6">
+            <div className="rounded-2xl border border-line bg-surface p-4">
+              <span className="text-[11px] text-dim">Balance del mes actual</span>
+              <div className="font-mono text-2xl font-bold tracking-tight text-text">{formatMoney(monthBalance)}</div>
+              {f.month.ingreso > 0 && (
+                <div className="mt-3">
+                  <ProgressBar value={f.month.gasto} max={f.month.ingreso} height={6} label="Gasto frente a ingresos del mes" />
+                  <span className="mt-1 block text-[11px] text-faint">
+                    Gastado: {Math.round((f.month.gasto / f.month.ingreso) * 100)}% de tus ingresos del mes
                   </span>
+                </div>
+              )}
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <Stat label="Ingresos" value={formatMoney(f.month.ingreso)} colour={MINT} />
+                <Stat label="Gastos" value={formatMoney(f.month.gasto)} colour={DANGER} />
+                <Stat label="Ahorros" value={formatMoney(f.month.ahorro)} colour={SAVINGS} />
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-text">Hoy</span>
+                <button
+                  type="button"
+                  onClick={() => openModule()}
+                  className="cursor-pointer text-[11px] text-accent hover:underline"
+                >
+                  Abrir Finanzas →
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label="Ingresos hoy" value={formatMoney(f.day.ingreso)} colour={MINT} />
+                <Stat label="Gastos hoy" value={formatMoney(f.day.gasto)} colour={DANGER} />
+                <Stat label="Ahorros hoy" value={formatMoney(f.day.ahorro)} colour={SAVINGS} />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 lg:col-span-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-text">Metas de ahorro ({goalCount})</h3>
+              <button
+                type="button"
+                onClick={() => openModule()}
+                className="cursor-pointer text-[11px] text-accent hover:underline"
+              >
+                Gestionar metas
+              </button>
+            </div>
+
+            {finGoalsList.length > 0 ? (
+              finGoalsList.map((g) => {
+                const saved = g.pace?.saved ?? 0;
+                const target = Math.max(1, g.target_cents);
+                const pct = Math.min(100, Math.round((saved / target) * 100));
+                const colour = g.colour || "var(--nv-accent)";
+                return (
+                  <div key={g.id} className="space-y-2 rounded-xl border border-line bg-surface p-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <IconChip colour={colour} size={28}><Target size={15} /></IconChip>
+                        <div className="min-w-0">
+                          <h4 className="truncate text-xs font-semibold text-text">{g.name}</h4>
+                          <span className="font-mono text-[11px] text-dim">{formatMoney(saved)} / {formatMoney(target)}</span>
+                        </div>
+                      </div>
+                      <span className="font-mono text-xs font-bold text-text">{pct}%</span>
+                    </div>
+                    <ProgressBar value={saved} max={target} colour={colour} height={6} label={`Progreso ${g.name}`} />
+                  </div>
+                );
+              })
+            ) : f.checks.length > 0 ? (
+              f.checks.map((c) => (
+                <div key={c.goal.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <IconChip colour={c.goal.colour} size={28}><Target size={15} /></IconChip>
+                    <div className="min-w-0">
+                      <h4 className="truncate text-xs font-semibold text-text">{c.goal.name}</h4>
+                      <span className="font-mono text-[11px] text-dim">Sugerido: {formatMoney(c.goal.suggested_cents)}</span>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1 font-mono text-xs font-semibold"
+                    style={{ color: c.checked ? MINT : "var(--nv-faint, var(--nv-dim))" }}
+                  >
+                    {c.checked && <Check size={13} aria-hidden />}
+                    {c.checked ? "Aportado" : "Pendiente"}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <EmptyState
+                icon={<Wallet size={20} />}
+                title="No tienes metas de ahorro configuradas en tu módulo de Finanzas."
+                action={(
                   <button
                     type="button"
                     onClick={() => openModule()}
-                    className="text-[11px] text-accent font-mono hover:underline cursor-pointer"
+                    className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-strong"
                   >
-                    Módulo Finanzas →
+                    Crear meta de ahorro
                   </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-xs font-mono">
-                  <div className="p-2.5 rounded-lg bg-card border border-line space-y-1">
-                    <span className="text-[10px] text-dim block">Ingresos Hoy</span>
-                    <span className="text-sm font-bold text-emerald-400">{formatMoney(f.day.ingreso)}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-card border border-line space-y-1">
-                    <span className="text-[10px] text-dim block">Gastos Hoy</span>
-                    <span className="text-sm font-bold text-rose-400">{formatMoney(f.day.gasto)}</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-card border border-line space-y-1">
-                    <span className="text-[10px] text-dim block">Ahorros Hoy</span>
-                    <span className="text-sm font-bold text-amber-400">{formatMoney(f.day.ahorro)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Columna Derecha (6 cols): Metas de Ahorro Reales */}
-            <div className="lg:col-span-6 space-y-4">
-              <div className="flex items-center justify-between pb-1">
-                <h3 className="text-xs font-semibold text-text uppercase font-mono tracking-wider">
-                  Metas de Ahorro ({finGoalsList.length || f.checks.length})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => openModule()}
-                  className="text-[11px] text-accent font-mono hover:underline cursor-pointer"
-                >
-                  + Gestionar metas
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {finGoalsList.length > 0 ? (
-                  finGoalsList.map((g) => {
-                    const saved = g.pace?.saved ?? 0;
-                    const target = Math.max(1, g.target_cents);
-                    const pct = Math.min(100, Math.round((saved / target) * 100));
-
-                    return (
-                      <div key={g.id} className="p-3.5 rounded-xl bg-surface border border-line space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2.5">
-                            <span className="text-lg">{g.icon || "🎯"}</span>
-                            <div>
-                              <h4 className="text-xs font-semibold text-text">{g.name}</h4>
-                              <span className="text-[10px] text-dim font-mono">
-                                {formatMoney(saved)} / {formatMoney(target)}
-                              </span>
-                            </div>
-                          </div>
-                          <span className="text-xs font-bold text-accent font-mono">{pct}%</span>
-                        </div>
-                        <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden">
-                          <div className="bg-accent h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : f.checks.length > 0 ? (
-                  f.checks.map((c) => (
-                    <div key={c.goal.id} className="p-3.5 rounded-xl bg-surface border border-line flex items-center justify-between">
-                      <div className="flex items-center space-x-2.5">
-                        <span className="text-lg">{c.goal.icon || "💰"}</span>
-                        <div>
-                          <h4 className="text-xs font-semibold text-text">{c.goal.name}</h4>
-                          <span className="text-[10px] text-dim font-mono">
-                            Sugerido: {formatMoney(c.goal.suggested_cents)}
-                          </span>
-                        </div>
-                      </div>
-                      <span className={cn("text-xs font-mono font-semibold", c.checked ? "text-emerald-400" : "text-faint")}>
-                        {c.checked ? "✓ Aportado" : "Pendiente"}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="py-8 text-center text-xs text-faint space-y-2 border border-dashed border-line rounded-xl">
-                    <Wallet size={24} className="mx-auto text-dim opacity-40" />
-                    <p>No tienes metas de ahorro configuradas en tu módulo de Finanzas.</p>
-                    <button
-                      type="button"
-                      onClick={() => openModule()}
-                      className="mt-2 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-strong transition cursor-pointer"
-                    >
-                      Crear meta de ahorro
-                    </button>
-                  </div>
                 )}
-              </div>
-            </div>
+              />
+            )}
           </div>
         </div>
       )}

@@ -41,11 +41,11 @@ const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
 
 const SUGGESTIONS = [
-  "📊 ¿Cómo viene mi ritmo de gasto este mes vs presupuesto?",
-  "🛒 Gasté $15.000 en el supermercado hoy, anótalo",
-  "💡 ¿En qué categoría estoy gastando más dinero este mes?",
-  "🎯 ¿Cómo van mis metas de ahorro y cuánto me falta?",
-  "💰 Ajustá mi presupuesto mensual a $80.000",
+  "¿Cómo viene mi ritmo de gasto este mes vs presupuesto?",
+  "Gasté $15.000 en el supermercado hoy, anótalo",
+  "¿En qué categoría estoy gastando más dinero este mes?",
+  "¿Cómo van mis metas de ahorro y cuánto me falta?",
+  "Ajustá mi presupuesto mensual a $80.000",
 ];
 
 export function FinanceCoachAssistant() {

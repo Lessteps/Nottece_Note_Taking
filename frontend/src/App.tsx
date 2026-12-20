@@ -321,6 +321,8 @@ export function App() {
   useVaultContentListener();
   // Clicking a review notification opens the Repaso calendar.
   useEffect(() => api.onOpenReview(() => useReviewCalendar.getState().set(true)), []);
+  // Clicking a finance alert opens Finanzas.
+  useEffect(() => api.onOpenModule((m) => { if (m === "finanzas") useApp.getState().setModule("finanzas"); }), []);
   // Screenshots: the global shortcut and the "saved" toast.
   useEffect(() => listenForCaptures(), []);
   useWindowNoteParam();

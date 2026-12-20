@@ -241,7 +241,7 @@ describe("CategoryTrend", () => {
     const cat = { id: "c1", name: "Supermercado", icon: "🛒", colour: "#4ade80", kind: "gasto" as const, budget_month_cents: 0, order: 0, archived: false };
     await mount(<CategoryTrend category={cat} anchor="2026-10-15" />);
     const text = host!.textContent ?? "";
-    expect(text).toContain("Evolución de 🛒 Supermercado · Últimos 6 meses");
+    expect(text).toContain("Evolución de Supermercado · Últimos 6 meses");
     expect(text).toContain("Promedio mensual");
     expect(text).toContain("Mes pico");
   });
@@ -273,7 +273,7 @@ describe("CategoryTrend", () => {
       await Promise.resolve();
     });
     const text = host!.textContent ?? "";
-    expect(text).toContain("Evolución de 🍎 Alimentación · Últimos 6 meses");
+    expect(text).toContain("Evolución de Alimentación · Últimos 6 meses");
   });
 });
 

@@ -180,4 +180,39 @@ Se ejecutará periódicamente.`;
     expect(res.action).toBeNull();
     expect(res.text).toBe(raw);
   });
+
+  it("parsea transfer, set_category_budget y create_goal", () => {
+    const wrap = (j: string) => "Listo.\n```finance-action\n" + j + "\n```";
+    const t = splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"Banco","to":"Efectivo","amount":50000}}'));
+    expect(t.action).toEqual({ action: "transfer", transfer: { from: "Banco", to: "Efectivo", amount: 50000, date: undefined, what: undefined } });
+    expect(t.text).toBe("Listo.");
+    const b = splitFinanceAction(wrap('{"action":"set_category_budget","category_budget":{"category":"Comida","budget":90000}}'));
+    expect(b.action).toEqual({ action: "set_category_budget", category_budget: { category: "Comida", budget: 90000 } });
+    const g = splitFinanceAction(wrap('{"action":"create_goal","goal":{"name":"Viaje","target":1200000,"deadline":"2027-12-01"}}'));
+    expect(g.action?.action).toBe("create_goal");
+  });
+
+  it("rechaza transfer sin importe válido o cuentas", () => {
+    const wrap = (j: string) => "x\n```finance-action\n" + j + "\n```";
+    expect(splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"A","to":"B","amount":0}}')).action).toBeNull();
+    expect(splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"A","amount":10}}')).action).toBeNull();
+  });
+
+  it("extrae una acción edit_movement con solo los cambios indicados", () => {
+    const msg = 'Listo, lo paso a Comida.\n```finance-action\n{"action":"edit_movement","target":{"movement_id":"mv7","day":"2026-12-19","what":"Carrefour"},"changes":{"category":"Comida","amount":"14500"}}\n```';
+    const { text, action } = splitFinanceAction(msg);
+    expect(text).toBe("Listo, lo paso a Comida.");
+    expect(action).toEqual({
+      action: "edit_movement",
+      target: { movement_id: "mv7", day: "2026-12-19", what: "Carrefour", amount: undefined },
+      changes: { category: "Comida", amount: 14500 },
+    });
+  });
+
+  it("descarta edit_movement sin cambios, sin identificar el movimiento o con importe inválido", () => {
+    const wrap = (o: unknown) => "```finance-action\n" + JSON.stringify(o) + "\n```";
+    expect(splitFinanceAction(wrap({ action: "edit_movement", target: { what: "x" }, changes: {} })).action).toBeNull();
+    expect(splitFinanceAction(wrap({ action: "edit_movement", target: {}, changes: { what: "y" } })).action).toBeNull();
+    expect(splitFinanceAction(wrap({ action: "edit_movement", target: { what: "x" }, changes: { amount: -5 } })).action).toBeNull();
+  });
 });

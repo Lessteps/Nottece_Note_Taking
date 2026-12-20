@@ -74,7 +74,48 @@ export interface FinanceActionCreateRecurring {
   recurring: CoachRecurringItem;
 }
 
+export interface FinanceActionTransfer {
+  action: "transfer";
+  transfer: { from: string; to: string; amount: number; date?: string; what?: string };
+}
+
+export interface FinanceActionSetCategoryBudget {
+  action: "set_category_budget";
+  category_budget: { category: string; budget: number };
+}
+
+export interface FinanceActionCreateGoal {
+  action: "create_goal";
+  goal: { name: string; target: number; deadline?: string; colour?: string };
+}
+
+export interface CoachEditTarget {
+  movement_id?: string;
+  /** Day the movement is on, `YYYY-MM-DD`; defaults to today. */
+  day?: string;
+  what?: string;
+  amount?: number;
+}
+
+export interface CoachMovementChanges {
+  amount?: number;
+  what?: string;
+  category?: string;
+  /** Move the movement to this day, `YYYY-MM-DD`. */
+  date?: string;
+}
+
+export interface FinanceActionEditMovement {
+  action: "edit_movement";
+  target: CoachEditTarget;
+  changes: CoachMovementChanges;
+}
+
 export type FinanceAction =
+  | FinanceActionEditMovement
+  | FinanceActionTransfer
+  | FinanceActionSetCategoryBudget
+  | FinanceActionCreateGoal
   | FinanceActionAddMovement
   | FinanceActionSetBudget
   | FinanceActionCreateCategory
@@ -191,6 +232,81 @@ export function splitFinanceAction(content: string): SplitFinanceActionResult {
             },
           },
         };
+      } else if (parsed.action === "edit_movement" && parsed.target && typeof parsed.target === "object"
+        && parsed.changes && typeof parsed.changes === "object") {
+        const t = parsed.target;
+        const c = parsed.changes;
+        const target: CoachEditTarget = {
+          movement_id: t.movement_id ? String(t.movement_id).trim() : undefined,
+          day: t.day ? String(t.day).trim() : undefined,
+          what: t.what ? String(t.what).trim() : undefined,
+          amount: t.amount ? Number(t.amount) : undefined,
+        };
+        const changes: CoachMovementChanges = {};
+        if (c.amount !== undefined && c.amount !== null && c.amount !== "") {
+          const amount = Number(c.amount);
+          if (Number.isNaN(amount) || amount <= 0) return { text: content, action: null };
+          changes.amount = amount;
+        }
+        if (c.what) changes.what = String(c.what).trim();
+        if (c.category) changes.category = String(c.category).trim();
+        if (c.date) changes.date = String(c.date).trim();
+        // Without an identifying hint the target could be the wrong movement; without a change there is nothing to apply.
+        const identified = Boolean(target.movement_id || target.what || target.amount);
+        if (identified && Object.keys(changes).length > 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: { action: "edit_movement", target, changes },
+          };
+        }
+      } else if (parsed.action === "transfer" && parsed.transfer && typeof parsed.transfer === "object") {
+        const rawT = parsed.transfer;
+        const from = String(rawT.from || "").trim();
+        const to = String(rawT.to || "").trim();
+        const amount = Number(rawT.amount);
+        if (from && to && !Number.isNaN(amount) && amount > 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: {
+              action: "transfer",
+              transfer: {
+                from,
+                to,
+                amount,
+                date: rawT.date ? String(rawT.date).trim() : undefined,
+                what: rawT.what ? String(rawT.what).trim() : undefined,
+              },
+            },
+          };
+        }
+      } else if (parsed.action === "set_category_budget" && parsed.category_budget && typeof parsed.category_budget === "object") {
+        const rawB = parsed.category_budget;
+        const category = String(rawB.category || "").trim();
+        const budget = Number(rawB.budget);
+        if (category && !Number.isNaN(budget) && budget >= 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: { action: "set_category_budget", category_budget: { category, budget } },
+          };
+        }
+      } else if (parsed.action === "create_goal" && parsed.goal && typeof parsed.goal === "object") {
+        const rawG = parsed.goal;
+        const name = String(rawG.name || "").trim();
+        const target = Number(rawG.target);
+        if (name && !Number.isNaN(target) && target > 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: {
+              action: "create_goal",
+              goal: {
+                name,
+                target,
+                deadline: rawG.deadline ? String(rawG.deadline).trim() : undefined,
+                colour: rawG.colour ? String(rawG.colour).trim() : undefined,
+              },
+            },
+          };
+        }
       } else if (parsed.action === "create_recurring" && parsed.recurring && typeof parsed.recurring === "object") {
         const rawR = parsed.recurring;
         const what = String(rawR.what || "").trim();

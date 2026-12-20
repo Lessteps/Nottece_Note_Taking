@@ -13,6 +13,11 @@ function fmt(cents: number, curr = "$"): string {
   return `${curr}${formatted}`;
 }
 
+/** Receipt lines are small amounts, so they keep their cents (the rest of the prompt rounds to whole units). */
+function fmtExact(cents: number, curr = "$"): string {
+  return `${curr}${(cents / 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export function buildFinanceCoachPrompt(data: FinanceContextData): string {
   const { currency, monthLabel, monthTotals, budget_cents, pace, categories, goals, recurrents } = data;
 
@@ -62,14 +67,38 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
     recText = `- Compromisos y recurrentes fijos:\n${lines.join("\n")}`;
   }
 
-  // Movimientos y transacciones del periodo
+  // Historial mensual (hasta 12 meses)
+  let historyText = "";
+  if (data.monthlyHistory && data.monthlyHistory.length > 1) {
+    const lines = data.monthlyHistory.map((h) => {
+      const tops = h.top_categories.length > 0
+        ? ` · top: ${h.top_categories.map((c) => `${c.name} ${fmt(c.spent_cents, currency)}`).join(", ")}`
+        : "";
+      const rec = h.receipt_count > 0 ? ` · facturas: ${h.receipt_count}` : "";
+      return `  • ${h.month}: ingresos ${fmt(h.income_cents, currency)}, gastos ${fmt(h.spent_cents, currency)}, ahorro ${fmt(h.saved_cents, currency)}, balance ${fmt(h.balance_cents, currency)}${rec}${tops}`;
+    });
+    historyText = `- Historial mensual (${data.monthlyHistory.length} meses, el último es el mes en curso):\n${lines.join("\n")}`;
+  }
+
+  // Movimientos y transacciones recientes (ventana móvil)
   let movsText = "- Movimientos del periodo: Aún no hay movimientos registrados.";
   if (data.movements && data.movements.length > 0) {
     const lines = data.movements.map((m) => {
       const cat = m.category ? ` (${m.category})` : "";
-      return `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}`;
+      const acc = m.account ? ` @${m.account}` : "";
+      const rec = m.receipt ? " [factura adjunta]" : "";
+      const id = m.id ? ` {id:${m.id}}` : "";
+      const head = `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}${acc}${rec}${id}`;
+      if (!m.items || m.items.length === 0) return head;
+      const items = m.items.map((it) => `      - ${it.name}: ${fmtExact(it.amount_cents, currency)}${it.category ? ` (${it.category})` : ""}`);
+      return `${head}\n${items.join("\n")}`;
     });
-    movsText = `- Registro de transacciones del periodo (${data.movements.length} movimientos):\n${lines.join("\n")}`;
+    const w = data.movementsWindow;
+    const range = w ? ` del ${w.from} al ${w.to}` : "";
+    const cut = w?.truncated ? ", solo los más recientes: el resto no está visible" : "";
+    const withReceipt = data.movements.filter((m) => m.receipt).length;
+    const recNote = withReceipt > 0 ? `, ${withReceipt} con factura adjunta` : "";
+    movsText = `- Registro de transacciones${range} (${data.movements.length} movimientos${recNote}${cut}):\n${lines.join("\n")}`;
   }
 
   // Cuentas y patrimonio
@@ -110,6 +139,13 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
       safeText += `\n- Deuda activa total: ${fmt(data.debtSummary.total_debt_cents, currency)} (Avalancha: ${data.debtSummary.avalanche_months} meses, intereses: ${fmt(data.debtSummary.avalanche_interest_cents, currency)}, ahorro vs bola de nieve: ${fmt(data.debtSummary.interest_saved_cents, currency)})`;
     }
   }
+  if (data.wealthTrend) {
+    const w = data.wealthTrend;
+    safeText += `\n- Patrimonio neto (${w.months} meses): de ${fmt(w.from_cents, currency)} a ${fmt(w.to_cents, currency)}${w.delta_pct !== null ? ` (${w.delta_pct}%)` : ""}`;
+  }
+  if (data.anomalies && data.anomalies.length > 0) {
+    safeText += `\n- Gastos inusuales detectados: ${data.anomalies.map((a) => `${a.title} (${a.detail})`).join("; ")}`;
+  }
   if (data.executive) {
     const parts: string[] = [];
     if (data.executive.savings_rate_pct !== null) {
@@ -133,6 +169,8 @@ ESTILO Y TONO:
 - Usá markdown limpio (viñetas, tablas comparativas, negritas).
 - Enfocate en detectar gastos hormiga, fugas de dinero, evaluar si el usuario alcanzará sus metas de ahorro y ayudarlo a no pasarse de su presupuesto mensual.
 - CAPACIDAD DE BÚSQUEDA Y ANÁLISIS DE PERIODO: Tenés acceso a cada transacción del periodo. Si el usuario te pide buscar compras en un comercio, gastos en un rango de fechas, filtrar por categoría o encontrar sus gastos más altos, analizá este registro y dale respuestas exactas con fechas, importes y sumatorias.
+- HISTORIAL Y COMPARACIONES: tenés el resumen de hasta 12 meses y las transacciones de los últimos 90 días. Usalos para comparar meses, detectar tendencias y estacionalidad; si te piden algo fuera de esa ventana, decilo claramente en vez de inventar.
+- FACTURAS: los movimientos marcados con [factura adjunta] tienen un recibo o factura guardado (imagen o PDF). Ves su comercio, importe, fecha, categoría y cuenta. Las facturas escaneadas con detalle muestran sus ítems en líneas con guion debajo del movimiento; úsalas para responder en qué se gastó dentro de una compra. Si un movimiento no trae ítems (factura anterior o sin detalle), NO ves la imagen: no inventes líneas de la factura. Podés listar, sumar y buscar facturas, y señalar gastos grandes que no tienen factura.
 - Estás EXCLUSIVAMENTE en el módulo de Finanzas de NoteVault.
 
 ESTADO FINANCIERO ACTUAL (${monthLabel}):
@@ -149,7 +187,7 @@ ${goalsText}
 
 ${recText}
 
-${movsText}
+${historyText ? historyText + "\n\n" : ""}${movsText}
 
 ACCIONES DISPONIBLES:
 Si el usuario te pide registrar un movimiento (gasto, ingreso o ahorro), por ejemplo: "gasté 15000 en el super", "cobré 120000 de sueldo", "guardá 20000 para el fondo de emergencia", explicá brevemente tu confirmación y AL FINAL de tu respuesta generá un bloque de acción con este formato JSON exacto:
@@ -172,14 +210,13 @@ Si te pide ajustar o definir el presupuesto mensual general ("mi presupuesto est
   "budget": 80000
 }
 \`\`\`
-Si te pide crear una categoría nueva para organizar sus gastos o ingresos (por ejemplo: "creame la categoría Comida con icono 🍽"):
+Si te pide crear una categoría nueva para organizar sus gastos o ingresos (por ejemplo: "creame la categoría Comida y tope 50000"):
 \`\`\`finance-action
 {
   "action": "create_category",
   "category": {
     "name": "Comida",
     "kind": "gasto" | "ingreso",
-    "icon": "🍽",
     "budget": 50000
   }
 }
@@ -206,6 +243,14 @@ Si te pide borrar, anular o eliminar un gasto/ingreso registrado por error:
   }
 }
 \`\`\`
+Si te pide CORREGIR un movimiento que ya existe (cambiar su importe, descripción, categoría o fecha; por ejemplo "el súper de ayer lo puse en Ocio, pasalo a Comida"), usá edit_movement. En "target" identificá el movimiento con su id del registro de transacciones ("movement_id") y su día, o con descripción e importe; en "changes" poné SOLO lo que cambia. Si hay más de un movimiento posible, preguntá cuál antes de proponer la acción:
+\`\`\`finance-action
+{
+  "action": "edit_movement",
+  "target": { "movement_id": "id-del-registro", "day": "YYYY-MM-DD", "what": "Carrefour", "amount": 15000 },
+  "changes": { "category": "Comida", "amount": 14500, "what": "Descripción nueva", "date": "YYYY-MM-DD" }
+}
+\`\`\`
 Si te pide programar un gasto o ingreso fijo recurrente (suscripción mensual, alquiler, sueldo):
 \`\`\`finance-action
 {
@@ -219,6 +264,28 @@ Si te pide programar un gasto o ingreso fijo recurrente (suscripción mensual, a
   }
 }
 \`\`\`
+Si te pide mover plata entre sus cuentas ("pasá 50000 de Banco a Efectivo"), usá los nombres exactos de las cuentas:
+\`\`\`finance-action
+{
+  "action": "transfer",
+  "transfer": { "from": "Nombre cuenta origen", "to": "Nombre cuenta destino", "amount": 50000, "date": "YYYY-MM-DD" }
+}
+\`\`\`
+Si te pide cambiar el tope mensual de UNA categoría ("subí el tope de Comida a 90000"):
+\`\`\`finance-action
+{
+  "action": "set_category_budget",
+  "category_budget": { "category": "Nombre exacto de la categoría", "budget": 90000 }
+}
+\`\`\`
+Si te pide crear una meta de ahorro nueva ("quiero juntar 1200000 para un viaje antes de diciembre"):
+\`\`\`finance-action
+{
+  "action": "create_goal",
+  "goal": { "name": "Viaje", "target": 1200000, "deadline": "YYYY-MM-DD" }
+}
+\`\`\`
+Incluí UN solo bloque finance-action por respuesta.
 Esto le mostrará al usuario una tarjeta interactiva para impactar el movimiento o presupuesto directamente en su vault con un solo clic. Si solo hace una pregunta analítica o consulta de finanzas, no incluyas el bloque finance-action.
 
 Respondé siempre en el mismo idioma en que te hable el usuario (por defecto español).`;

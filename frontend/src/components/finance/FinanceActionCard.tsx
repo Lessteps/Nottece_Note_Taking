@@ -3,7 +3,7 @@
 // Permite registrar gastos, ingresos o ahorros propuestos por el Coach,
 // o ajustar el presupuesto mensual, con un solo clic a través de `api.finAdd` y `api.finBudgetSet`.
 
-import { ArrowUpRight, Check, Loader2, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Check, Loader2, Pencil, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import type { FinanceAction } from "../../lib/financeCoachActions";
 import { api } from "../../lib/bridge";
@@ -73,7 +73,7 @@ export function FinanceActionCard({
         await api.finCategorySave("", {
           name: c.name,
           kind: c.kind,
-          icon: c.icon || "🏷️",
+          icon: "",
           colour: c.colour || "#4f46e5",
           budget_month_cents: c.budget ? Math.round(c.budget * 100) : 0,
         });
@@ -138,6 +138,115 @@ export function FinanceActionCard({
         await changed();
         setApplied(true);
         toast("info", "Movimiento eliminado de tu Diario");
+      } else if (action.action === "edit_movement") {
+        const { target, changes } = action;
+        const day = target.day || todayIso();
+        // `finUpdate` rewrites the whole movement, so start from the stored one and overlay only the changes.
+        const dayMovs = await api.finRange(day, day);
+        let current = target.movement_id ? dayMovs.find((item) => item.id === target.movement_id) : undefined;
+        if (!current && !target.movement_id) {
+          const what = (target.what ?? "").toLowerCase().trim();
+          const matches = dayMovs.filter((item) => {
+            const itemWhat = String(item.what || "").toLowerCase();
+            const okWhat = what ? itemWhat.includes(what) || what.includes(itemWhat) : true;
+            const okAmount = target.amount ? Math.abs(item.amount_cents - target.amount * 100) < 50 : true;
+            return okWhat && okAmount;
+          });
+          if (matches.length > 1) {
+            throw new Error(`Hay ${matches.length} movimientos que coinciden el ${day}; indica cuál con más detalle.`);
+          }
+          current = matches[0];
+        }
+        if (!current?.id) throw new Error(`No se encontró el movimiento a corregir el ${day}.`);
+        const hasSplits = Array.isArray(current.splits) && current.splits.length > 0;
+        if (hasSplits && (changes.amount !== undefined || changes.category)) {
+          throw new Error("Este movimiento está dividido en categorías; edítalo desde el Diario para no desajustar la división.");
+        }
+
+        let categoryId = current.category ?? "";
+        if (changes.category) {
+          if (current.type !== "gasto" && current.type !== "ingreso") {
+            throw new Error("Solo los gastos e ingresos tienen categoría.");
+          }
+          const norm = changes.category.toLowerCase().trim();
+          const found = categories.find((c) => c.name.toLowerCase().trim() === norm || c.id === changes.category);
+          if (!found) throw new Error(`No se encontró la categoría «${changes.category}».`);
+          categoryId = found.id;
+        }
+        const fields = {
+          type: current.type,
+          amount_cents: changes.amount !== undefined ? Math.round(changes.amount * 100) : current.amount_cents,
+          what: changes.what ?? current.what ?? "",
+          reason: current.reason ?? "",
+          time: current.time ?? "",
+          category: categoryId,
+          goal: current.goal ?? "",
+          account_id: current.account_id ?? "",
+          to_account_id: current.to_account_id ?? "",
+          tags: current.tags ?? [],
+          attachments: current.attachments ?? [],
+          ...(hasSplits ? { splits: current.splits } : {}),
+        };
+        await api.finUpdate(day, current.id, fields, changes.date && changes.date !== day ? changes.date : "");
+        await changed();
+        setApplied(true);
+        toast("info", "Movimiento corregido");
+      } else if (action.action === "transfer") {
+        const t = action.transfer;
+        const accounts = (await api.finAccounts?.())?.accounts ?? [];
+        const find = (name: string) => {
+          const n = name.toLowerCase().trim();
+          return accounts.find((a) => a.name.toLowerCase().trim() === n)
+            ?? accounts.find((a) => a.name.toLowerCase().includes(n) || n.includes(a.name.toLowerCase()));
+        };
+        const from = find(t.from);
+        const to = find(t.to);
+        if (!from) throw new Error(`No se encontró la cuenta «${t.from}».`);
+        if (!to) throw new Error(`No se encontró la cuenta «${t.to}».`);
+        if (from.id === to.id) throw new Error("La cuenta de origen y la de destino son la misma.");
+        const amountCents = Math.round(t.amount * 100);
+        await api.finAdd(t.date || todayIso(), {
+          type: "transferencia",
+          amount_cents: amountCents,
+          what: t.what || `Transferencia ${from.name} a ${to.name}`,
+          category: "",
+          reason: "",
+          account_id: from.id,
+          to_account_id: to.id,
+        });
+        await changed();
+        setApplied(true);
+        toast("info", `Transferencia de ${formatMoney(amountCents)} de ${from.name} a ${to.name}`);
+      } else if (action.action === "set_category_budget") {
+        const b = action.category_budget;
+        const n = b.category.toLowerCase().trim();
+        const cat = categories.find((c) => c.id === b.category || c.name.toLowerCase().trim() === n)
+          ?? categories.find((c) => c.name.toLowerCase().includes(n) || n.includes(c.name.toLowerCase()));
+        if (!cat) throw new Error(`No se encontró la categoría «${b.category}».`);
+        const cents = Math.round(b.budget * 100);
+        await api.finCategorySave(cat.id, { ...cat, budget_month_cents: cents });
+        await changed();
+        setApplied(true);
+        toast("info", `Tope de «${cat.name}» ajustado a ${formatMoney(cents)}`);
+      } else if (action.action === "create_goal") {
+        const g = action.goal;
+        const cents = Math.round(g.target * 100);
+        await api.finGoalSave("", {
+          name: g.name,
+          icon: "",
+          target_cents: cents,
+          suggested_cents: 0,
+          start: todayIso(),
+          deadline: g.deadline || "",
+          colour: g.colour || "#38bdf8",
+          show_in_daily: true,
+          cadence: { mode: "rule", rule: "daily" },
+          status: "Activa",
+          notes: "",
+        });
+        await changed();
+        setApplied(true);
+        toast("info", `Meta «${g.name}» creada por ${formatMoney(cents)}`);
       } else if (action.action === "create_recurring") {
         const r = action.recurring;
         const amountCents = Math.round(r.amount * 100);
@@ -377,6 +486,79 @@ export function FinanceActionCard({
     );
   }
 
+  if (action.action === "edit_movement" || action.action === "transfer" || action.action === "set_category_budget" || action.action === "create_goal") {
+    let title = "";
+    let lines: Array<[string, string]> = [];
+    let doneLabel = "";
+    let Icon = ArrowUpRight;
+    if (action.action === "edit_movement") {
+      const { target, changes } = action;
+      title = "Corregir movimiento";
+      doneLabel = "Movimiento corregido";
+      Icon = Pencil;
+      lines = [
+        ["Movimiento", [target.what, target.amount ? formatMoney(Math.round(target.amount * 100)) : "", target.day || "Hoy"].filter(Boolean).join(" · ")],
+        ...(changes.what ? [["Nueva descripción", changes.what] as [string, string]] : []),
+        ...(changes.amount !== undefined ? [["Nuevo importe", formatMoney(Math.round(changes.amount * 100))] as [string, string]] : []),
+        ...(changes.category ? [["Nueva categoría", changes.category] as [string, string]] : []),
+        ...(changes.date ? [["Nueva fecha", changes.date] as [string, string]] : []),
+      ];
+    } else if (action.action === "transfer") {
+      const t = action.transfer;
+      title = "Transferencia entre cuentas";
+      doneLabel = "Transferencia registrada";
+      Icon = ArrowLeftRight;
+      lines = [["Desde", t.from], ["Hacia", t.to], ["Importe", formatMoney(Math.round(t.amount * 100))], ["Fecha", t.date || "Hoy"]];
+    } else if (action.action === "set_category_budget") {
+      const b = action.category_budget;
+      title = "Ajustar tope de categoría";
+      doneLabel = "Tope actualizado";
+      Icon = Tag;
+      lines = [["Categoría", b.category], ["Nuevo tope mensual", formatMoney(Math.round(b.budget * 100))]];
+    } else {
+      const g = action.goal;
+      title = "Nueva meta de ahorro";
+      doneLabel = "Meta creada";
+      Icon = Target;
+      lines = [["Meta", g.name], ["Objetivo", formatMoney(Math.round(g.target * 100))], ["Fecha límite", g.deadline || "Sin fecha"]];
+    }
+    return (
+      <div className="mt-2.5 rounded-lg border border-accent/40 bg-surface p-3 shadow-sm">
+        <div className="flex items-center justify-between border-b border-line/60 pb-2">
+          <div className="flex items-center gap-1.5 text-accent-text">
+            <Icon size={14} />
+            <span className="text-[12px] font-semibold text-text">{title}</span>
+          </div>
+          {applied && (
+            <span className="flex items-center gap-1 text-[11px] font-medium text-mint">
+              <Check size={12} /> {doneLabel}
+            </span>
+          )}
+        </div>
+        <div className="my-2.5 space-y-1 rounded bg-panel/70 p-2.5 text-[12px]">
+          {lines.map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-3">
+              <span className="text-faint">{k}</span>
+              <span className="font-medium text-text">{v}</span>
+            </div>
+          ))}
+        </div>
+        {!applied && (
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setDiscarded(true)} disabled={applying}
+              className="flex items-center gap-1 rounded px-2.5 py-1 text-[11px] text-faint transition-colors hover:bg-hover hover:text-text disabled:opacity-50">
+              Descartar
+            </button>
+            <button type="button" onClick={() => void handleApply()} disabled={applying}
+              className="flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-[11.5px] font-medium text-white transition-colors hover:bg-accent/80 disabled:opacity-60">
+              {applying ? (<><Loader2 size={12} className="animate-spin" /> Aplicando…</>) : (<><Check size={12} /> Aplicar</>)}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (action.action === "create_category") {
     const c = action.category;
     return (
@@ -397,7 +579,6 @@ export function FinanceActionCard({
 
         <div className="my-2.5 rounded bg-panel/70 p-2.5 text-[12px]">
           <div className="flex items-center gap-2">
-            <span className="text-[16px]">{c.icon || "🏷️"}</span>
             <span className="font-semibold text-text">{c.name}</span>
             <span className="rounded bg-hover px-1.5 py-0.5 text-[10px] text-dim capitalize">
               {c.kind}

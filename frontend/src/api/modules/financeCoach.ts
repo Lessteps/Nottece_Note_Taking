@@ -24,14 +24,21 @@ import { ApiError } from "../../core/errors.js";
 import { computeBudgetOverview } from "../../core/financeBudget.js";
 import { computeExecutiveDashboard } from "../../core/financeExecutive.js";
 import { computeWealthForecast } from "../../core/financeForecast.js";
-import { FinanceManager } from "../../core/financeManager.js";
+import { FinanceManager, sanitizeReceiptItems, totals as totalsOf } from "../../core/financeManager.js";
 import { buildFinanceCoachPrompt } from "../../core/financeCoachPrompt.js";
-import type { FinanceContextData } from "../../lib/financeCoachTypes.js";
+import type { FinanceContextData, FinanceMonthSummary, FinanceMovementSummary } from "../../lib/financeCoachTypes.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 
 const MAX_HISTORY = 40;
 const MAX_TEXT = 60_000;
+/** Days of movements and months of history handed to the coach. */
+const MOVEMENT_WINDOW_DAYS = 90;
+const MAX_COACH_MOVEMENTS = 400;
+const HISTORY_MONTHS = 12;
+/** Receipt line items shown to the coach: per movement and across the whole window. */
+const MAX_ITEMS_PER_MOVEMENT = 15;
+const MAX_COACH_RECEIPT_ITEMS = 150;
 const MONTH_NAMES = [
   "Enero",
   "Febrero",
@@ -157,13 +164,61 @@ export function financeCoachApi(app: AppState) {
       frequency: r.rule?.frequency || "mensual",
     }));
 
-    const movements = monthPairs.map(([d, m]) => ({
-      date: todayIso(d),
-      type: String(m.type || "gasto"),
-      what: String(m.what || "Movimiento"),
-      amount_cents: Number(m.amount_cents) || 0,
-      category: m.category ? (catMap.get(m.category) || m.category) : undefined,
-    }));
+    const accountNames = new Map(fm.accounts(true).map((a) => [a.id, String(a.name || "")]));
+    const hasReceipt = (m: Record<string, any>): boolean => Array.isArray(m.attachments) && m.attachments.length > 0;
+
+    // Rolling window so the coach can search purchases across recent months.
+    const windowStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (MOVEMENT_WINDOW_DAYS - 1));
+    const windowPairs = fm.range(windowStart, today);
+    const newestFirst = [...windowPairs].sort(([a], [b]) => b.getTime() - a.getTime());
+    const truncated = newestFirst.length > MAX_COACH_MOVEMENTS;
+    let itemBudget = MAX_COACH_RECEIPT_ITEMS;
+    const itemsOf = (m: Record<string, any>): FinanceMovementSummary["items"] => {
+      const raw = sanitizeReceiptItems(m.receipt_items).slice(0, MAX_ITEMS_PER_MOVEMENT);
+      if (raw.length === 0 || itemBudget <= 0) return undefined;
+      const kept = raw.slice(0, itemBudget);
+      itemBudget -= kept.length;
+      return kept.map((it) => ({
+        name: it.name,
+        amount_cents: it.amount_cents,
+        ...(it.category ? { category: catMap.get(it.category) || it.category } : {}),
+      }));
+    };
+    const movements: FinanceMovementSummary[] = newestFirst.slice(0, MAX_COACH_MOVEMENTS).map(([d, m]) => {
+      const items = itemsOf(m); // consumes the shared item budget, so call it once per movement
+      return {
+        ...(m.id ? { id: String(m.id) } : {}),
+        date: todayIso(d),
+        type: String(m.type || "gasto"),
+        what: String(m.what || "Movimiento"),
+        amount_cents: Number(m.amount_cents) || 0,
+        category: m.category ? (catMap.get(m.category) || m.category) : undefined,
+        account: m.account_id ? accountNames.get(String(m.account_id)) || undefined : undefined,
+        ...(hasReceipt(m) ? { receipt: true } : {}),
+        ...(items ? { items } : {}),
+      };
+    });
+
+    const monthlyHistory: FinanceMonthSummary[] = [];
+    for (let i = HISTORY_MONTHS - 1; i >= 0; i--) {
+      const ref = new Date(year, monthIndex - i, 1);
+      const pairs = fm.month(ref.getFullYear(), ref.getMonth() + 1);
+      if (i > 0 && pairs.length === 0) continue;
+      const t = totalsOf(pairs.map(([, m]) => m));
+      const spentBy = FinanceManager.byCategory(pairs, "gasto");
+      monthlyHistory.push({
+        month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, "0")}`,
+        income_cents: t.ingreso,
+        spent_cents: t.gasto,
+        saved_cents: t.ahorro,
+        balance_cents: t.balance,
+        receipt_count: pairs.reduce((n, [, m]) => n + (Array.isArray(m.attachments) ? m.attachments.length : 0), 0),
+        top_categories: Object.entries(spentBy)
+          .sort(([, a], [, b]) => b - a)
+          .slice(0, 5)
+          .map(([id, spent]) => ({ name: catMap.get(id) || id, spent_cents: spent })),
+      });
+    }
 
     const accBal = fm.accountBalances(false);
     const accounts = accBal.accounts.map((a) => ({
@@ -199,6 +254,8 @@ export function financeCoachApi(app: AppState) {
       goals,
       recurrents,
       movements,
+      movementsWindow: { from: todayIso(windowStart), to: todayIso(today), truncated },
+      monthlyHistory,
       netWorth: {
         assets_cents: accBal.summary.assets_cents,
         liabilities_cents: accBal.summary.liabilities_cents,
@@ -231,6 +288,19 @@ export function financeCoachApi(app: AppState) {
               avalanche_interest_cents: forecast.debt_plan.avalanche.total_interest_cents,
               interest_saved_cents: forecast.debt_plan.interest_saved_cents,
               ...(forecast.debt_plan.avalanche.unpayable ? { unpayable: true } : {}),
+            },
+          }
+        : {}),
+      ...(execDash.anomalies.length > 0
+        ? { anomalies: execDash.anomalies.slice(0, 3).map((a) => ({ title: a.title, detail: a.detail })) }
+        : {}),
+      ...(forecast.net_worth_history.has_accounts && forecast.net_worth_history.points.length > 1
+        ? {
+            wealthTrend: {
+              months: forecast.net_worth_history.points.length,
+              from_cents: forecast.net_worth_history.points[0]!.net_worth_cents,
+              to_cents: forecast.net_worth_history.current_net_worth_cents,
+              delta_pct: forecast.net_worth_history.delta_pct,
             },
           }
         : {}),

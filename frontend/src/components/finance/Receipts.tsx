@@ -1,6 +1,6 @@
 // Receipts gallery view (Facturas): browse, filter, preview images/PDFs, jump to edit, and delete.
 
-import { Camera, ExternalLink, FileText, Pencil, Trash2, X } from "lucide-react";
+import { Camera, ExternalLink, FileText, Pencil, Receipt, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { formatMoney } from "../../lib/money";
@@ -8,6 +8,7 @@ import type { FinReceiptEntry } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { accountOf, categoryOf, useFinance } from "../../store/finance";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
+import { EmptyState, IconChip } from "../common/kit";
 import { cn, confirmAction } from "../ui";
 import { TYPE_COLOURS } from "./parts";
 
@@ -47,14 +48,14 @@ function ReceiptCard({
   const acc = accountOf(meta, entry.account_id);
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-card" data-testid="receipt-card">
+    <div className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition hover:border-line-strong" data-testid="receipt-card">
       <button
         type="button"
         onClick={() => {
           if (entry.kind === "pdf") onOpenPdf();
           else if (thumb) onOpenImage(thumb, entry.what || entry.filename);
         }}
-        className="relative grid h-40 w-full place-items-center overflow-hidden border-b border-line bg-surface/70 hover:opacity-95"
+        className="relative grid h-28 w-full place-items-center overflow-hidden border-b border-line bg-surface/70 hover:opacity-95"
       >
         {entry.kind === "pdf" ? (
           <div className="flex flex-col items-center gap-1.5 px-3 text-center">
@@ -73,13 +74,13 @@ function ReceiptCard({
         )}
       </button>
 
-      <div className="flex flex-1 flex-col gap-2 p-3">
+      <div className="flex flex-1 flex-col gap-1.5 p-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="truncate text-[13px] font-semibold text-text">
               {entry.what || entry.filename}
             </div>
-            <div className="text-[11px] font-mono text-faint">{entry.date}</div>
+            <div className="font-mono text-[11px] text-faint">{entry.date} · {entry.kind === "pdf" ? "PDF" : "Imagen"}</div>
           </div>
           <span
             className="flex-none font-mono text-[13px] font-semibold"
@@ -92,12 +93,12 @@ function ReceiptCard({
         <div className="flex flex-wrap gap-1 text-[10.5px] text-dim">
           {cat && (
             <span className="rounded bg-elevated px-1.5 py-0.5">
-              {cat.icon} {cat.name}
+              {cat.name}
             </span>
           )}
           {acc && (
             <span className="rounded bg-elevated px-1.5 py-0.5">
-              {acc.icon ? `${acc.icon} ` : ""}{acc.name}
+              {acc.name}
             </span>
           )}
           {entry.tags.slice(0, 2).map((tag) => (
@@ -107,7 +108,7 @@ function ReceiptCard({
           ))}
         </div>
 
-        <div className="mt-auto flex items-center gap-1 border-t border-line/60 pt-2">
+        <div className="mt-auto flex items-center gap-1 border-t border-line/60 pt-1.5">
           <GhostButton
             onClick={() => {
               if (entry.kind === "pdf") onOpenPdf();
@@ -183,6 +184,14 @@ export function Receipts() {
 
   const cats = meta?.categories ?? [];
   const accounts = meta?.accounts ?? [];
+  const baseCur = meta?.currency;
+  const spendTotal = filtered
+    .filter((e) => e.type === "gasto" && (!baseCur || e.currency === baseCur))
+    .reduce((a, e) => a + e.amount_cents, 0);
+  const pdfCount = filtered.filter((e) => e.kind === "pdf").length;
+  const imgCount = filtered.length - pdfCount;
+  const uncategorised = filtered.filter((e) => !e.category).length;
+  const biggest = filtered.reduce<FinReceiptEntry | null>((m, e) => (!m || e.amount_cents > m.amount_cents ? e : m), null);
   const sel = cn(inputBase, "py-1 text-[12px]");
 
   const handleEditMovement = async (entry: FinReceiptEntry) => {
@@ -220,20 +229,40 @@ export function Receipts() {
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[21px] font-semibold text-text">Facturas</h1>
-        <span className="text-[12.5px] text-faint">
-          {filtered.length} {filtered.length === 1 ? "archivo" : "archivos"}
-        </span>
+        <IconChip colour="var(--nv-accent)"><Receipt size={16} /></IconChip>
+        <div>
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Facturas</h1>
+          <span className="text-[12.5px] text-faint">
+            {filtered.length} {filtered.length === 1 ? "archivo" : "archivos"}
+          </span>
+        </div>
         <span className="flex-1" />
         <PrimaryButton onClick={() => setReceiptScannerOpen(true)}>
           <Camera size={14} /> Escanear factura
         </PrimaryButton>
       </div>
 
+      {filtered.length > 0 && (
+        <div data-receipts-summary className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm lg:grid-cols-4">
+          {[
+            { label: "Gasto facturado", value: formatMoney(spendTotal, baseCur), sub: "en moneda base", colour: TYPE_COLOURS.gasto },
+            { label: "Mayor factura", value: biggest ? formatMoney(biggest.amount_cents, biggest.currency) : "—", sub: biggest ? biggest.what || biggest.filename : "", colour: undefined },
+            { label: "Archivos", value: `${imgCount} img · ${pdfCount} PDF`, sub: "tipos adjuntos", colour: undefined },
+            { label: "Sin categoría", value: String(uncategorised), sub: uncategorised ? "conviene clasificarlas" : "todo clasificado", colour: uncategorised ? "var(--nv-warn)" : "var(--nv-mint)" },
+          ].map((t) => (
+            <div key={t.label} className="bg-card px-4 py-2.5">
+              <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{t.label}</div>
+              <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: t.colour } : undefined}>{t.value}</div>
+              <div className="truncate text-[11px] text-faint">{t.sub}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           className={cn(sel, "w-60")}
-          placeholder="🔎 Buscar comercio, archivo o #etiqueta…"
+          placeholder="Buscar comercio, archivo o #etiqueta…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -250,13 +279,13 @@ export function Receipts() {
         {cats.length > 0 && (
           <select aria-label="Filtrar por categoría" className={sel} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
             <option value="">Categoría: todas</option>
-            {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
         {accounts.length > 0 && (
           <select aria-label="Filtrar por cuenta" className={sel} value={accFilter} onChange={(e) => setAccFilter(e.target.value)}>
             <option value="">Cuenta: todas</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon ? `${a.icon} ` : ""}{a.name}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
       </div>
@@ -264,18 +293,18 @@ export function Receipts() {
       {loading ? (
         <div className="p-8 text-center text-[13px] text-faint">Cargando facturas…</div>
       ) : !filtered.length ? (
-        <div className="rounded-xl border border-line bg-card p-8 text-center space-y-3">
-          <p className="text-[14px] text-dim">
-            {entries.length ? "No hay facturas que coincidan con el filtro." : "Todavía no tenés facturas adjuntas."}
-          </p>
-          {!entries.length && (
+        <EmptyState
+          icon={<Receipt size={22} />}
+          title={entries.length ? "No hay facturas que coincidan con el filtro." : "Todavía no tenés facturas adjuntas."}
+          hint={entries.length ? "Probá quitando algún filtro." : "Escaneá una factura y queda ligada a su movimiento."}
+          action={!entries.length ? (
             <PrimaryButton onClick={() => setReceiptScannerOpen(true)}>
               <Camera size={14} /> Escanear primera factura
             </PrimaryButton>
-          )}
-        </div>
+          ) : undefined}
+        />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
           {filtered.map((entry) => (
             <ReceiptCard
               key={`${entry.movement_id}:${entry.ref}`}

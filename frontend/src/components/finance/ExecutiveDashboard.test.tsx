@@ -10,12 +10,14 @@ const finFxRatesSet = vi.fn<(rates: Record<string, number>) => Promise<unknown>>
   fx_rates: rates,
 }));
 const finCurrencySet = vi.fn<(currency: string) => Promise<{ currency: string }>>(async (currency) => ({ currency }));
+const finWealthForecast = vi.fn<(opts?: unknown) => Promise<unknown>>();
 
 vi.mock("../../lib/bridge", () => ({
   api: {
     finExecutiveDashboard: (day?: string) => finExecutiveDashboard(day),
     finFxRatesSet: (rates: Record<string, number>) => finFxRatesSet(rates),
     finCurrencySet: (currency: string) => finCurrencySet(currency),
+    finWealthForecast: (opts?: unknown) => finWealthForecast(opts),
     finMeta: vi.fn(),
     finSidebar: vi.fn(),
     finRecurringRun: vi.fn(async () => ({ created: 0 })),
@@ -144,6 +146,8 @@ describe("ExecutiveDashboard view (Resumen ejecutivo)", () => {
     finExecutiveDashboard.mockReset();
     finFxRatesSet.mockClear();
     finCurrencySet.mockClear();
+    finWealthForecast.mockReset();
+    finWealthForecast.mockRejectedValue(new Error("no history"));
     finExecutiveDashboard.mockResolvedValue(DASH);
     useFinance.setState({
       meta: META,
@@ -160,6 +164,44 @@ describe("ExecutiveDashboard view (Resumen ejecutivo)", () => {
     });
     host.remove();
     vi.unstubAllGlobals();
+  });
+
+  it("shows the net-worth hero with its trend and delta when history loads, and degrades without it", async () => {
+    finWealthForecast.mockResolvedValue({
+      net_worth_history: {
+        has_accounts: true,
+        months: 12,
+        points: [
+          { month: "2026-10", label: "Oct", assets_cents: 100, liabilities_cents: 0, net_worth_cents: 100 },
+          { month: "2026-11", label: "Nov", assets_cents: 120, liabilities_cents: 0, net_worth_cents: 120 },
+          { month: "2026-12", label: "Dic", assets_cents: 150, liabilities_cents: 0, net_worth_cents: 150 },
+        ],
+        current_net_worth_cents: 150,
+        delta_cents: 50,
+        delta_pct: 50,
+        prev_month_delta_cents: 30,
+      },
+    });
+    await act(async () => {
+      root.render(<ExecutiveDashboard />);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.querySelector("[data-networth-trend]")).not.toBeNull();
+    expect(host.textContent).toContain("▲");
+    expect(host.textContent).toContain("Flujo del mes");
+  });
+
+  it("renders the hero without a trend curve when history is unavailable", async () => {
+    await act(async () => {
+      root.render(<ExecutiveDashboard />);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain("Patrimonio consolidado");
+    expect(host.querySelector("[data-networth-trend]")).toBeNull();
   });
 
   it("renders KPI tiles, anomalies, top merchants, and multi-currency missing rate banner", async () => {

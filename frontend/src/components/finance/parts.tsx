@@ -6,6 +6,7 @@ import { formatMoney, parseMoney } from "../../lib/money";
 import { todayIso } from "../../lib/tasks";
 import type { FinTotals, Movement } from "../../lib/types";
 import { categoryOf, goalOf, accountOf, useFinance } from "../../store/finance";
+import { EmptyState } from "../common/kit";
 import { StatTile } from "../common/StatTile";
 import { cn } from "../ui";
 import { inputBase } from "../common/forms";
@@ -134,10 +135,10 @@ export function categoryText(m: Movement): string {
   }
   if (m.goal) {
     const g = goalOf(meta, m.goal);
-    return g ? `${g.icon} ${g.name}` : "Meta";
+    return g ? `${g.name}` : "Meta";
   }
   const c = categoryOf(meta, m.category);
-  if (c) return `${c.icon} ${c.name}`.trim();
+  if (c) return `${c.name}`.trim();
   return m.type === "gasto" || m.type === "ingreso" ? "—" : "Ahorro general";
 }
 
@@ -155,9 +156,9 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
     ? "grid-cols-[88px_minmax(0,1fr)_150px_110px_30px_24px]"
     : "grid-cols-[minmax(0,1fr)_150px_110px_30px_24px]";
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-card">
-      <div className={cn("grid border-b border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-faint", cols)}>
-        {withDate && <span>Fecha</span>}<span>Detalle</span><span>Categoría</span><span className="text-right">Importe</span><span>📎</span><span />
+    <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <div className={cn("grid border-b border-line bg-elevated/40 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-faint", cols)}>
+        {withDate && <span>Fecha</span>}<span>Detalle</span><span>Categoría</span><span className="text-right">Importe</span><span aria-label="Adjunto"><Paperclip size={12} /></span><span />
       </div>
       {rows.map((r, i) => {
         if (r.kind === "group") return <div key={i} className="bg-elevated/60 px-3 py-1 text-[11.5px] font-semibold text-dim">{r.label}</div>;
@@ -179,7 +180,10 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
               title="Ver detalle"
               className={cn("group grid w-full items-center px-3 py-1.5 text-left text-[12.5px] hover:bg-hover", cols)}>
               {withDate && <span className="text-[11.5px] text-faint">{m.date.slice(5)}</span>}
-              <span className="truncate text-text"><span className="sr-only">{TYPE_LABELS[m.type]} </span>{detail || "—"}</span>
+              <span className="flex min-w-0 items-center gap-2 text-text">
+                <i aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: TYPE_COLOURS[m.type] }} />
+                <span className="truncate"><span className="sr-only">{TYPE_LABELS[m.type]} </span>{detail || "—"}</span>
+              </span>
               <span className="truncate text-dim">{categoryText(m)}</span>
               <span className="text-right font-mono" style={{ color: TYPE_COLOURS[m.type] }}>
                 {m.type === "transferencia" ? formatMoney(m.amount_cents, curr) : formatMoney(signed(m), curr, true)}
@@ -205,7 +209,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                     const acc = accountOf(meta, m.account_id);
                     return acc ? (
                       <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] text-dim">
-                        {acc.icon ? `${acc.icon} ` : ""}{acc.name}
+                        {acc.name}
                       </span>
                     ) : null;
                   })()}
@@ -218,7 +222,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                       return (
                         <div key={idx} className="flex items-center justify-between gap-2">
                           <span className="truncate">
-                            {c ? `${c.icon} ${c.name}` : "Sin categoría"}
+                            {c ? `${c.name}` : "Sin categoría"}
                             {s.note ? ` · ${s.note}` : ""}
                           </span>
                           <span className="font-mono text-text">{formatMoney(s.amount_cents, curr)}</span>
@@ -259,7 +263,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
           </div>
         );
       })}
-      {!rows.length && <div className="p-6 text-center text-[13px] text-faint">Sin movimientos.</div>}
+      {!rows.length && <EmptyState className="m-4 border-0" icon={<Paperclip size={18} />} title="Sin movimientos." hint="Registra uno con el registro rápido o escanea una factura." />}
     </div>
   );
 }

@@ -229,7 +229,7 @@ describe("Forecast view (Proyección y Patrimonio)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders net worth history, negative cash flow alert, and Avalanche vs Snowball cards", async () => {
+  it("renders one combined wealth chart, negative cash flow alert and no debt planner", async () => {
     await act(async () => {
       root.render(<Forecast />);
     });
@@ -242,12 +242,15 @@ describe("Forecast view (Proyección y Patrimonio)", () => {
     expect(text).toContain("Patrimonio neto histórico");
     expect(text).toContain("Flujo de caja proyectado");
     expect(host.querySelector("[data-negative-alert]")).not.toBeNull();
-    expect(text).toContain("Avalancha (menor interés)");
-    expect(text).toContain("Bola de nieve (victorias rápidas)");
-    expect(text).toContain("Recomendado");
-    expect(host.querySelector("[data-savings-badge]")).not.toBeNull();
-    expect(text).toContain("(estimado)");
-    expect(host.querySelectorAll("svg[role='img']").length).toBeGreaterThanOrEqual(3);
+    // One large chart holds history and projection together.
+    const chart = host.querySelector("[data-wealth-chart]");
+    expect(chart).not.toBeNull();
+    expect(chart!.textContent).toContain("Patrimonio histórico");
+    expect(chart!.textContent).toContain("Patrimonio proyectado");
+    expect(host.querySelectorAll("svg[role='img']").length).toBe(1);
+    // The debt planner card is gone.
+    expect(text).not.toContain("Planificador de deudas");
+    expect(text).not.toContain("Avalancha");
   });
 
   it("switches range (6M/24M) and cash flow horizon (90 días)", async () => {
@@ -277,7 +280,7 @@ describe("Forecast view (Proyección y Patrimonio)", () => {
     expect(finWealthForecast).toHaveBeenLastCalledWith(expect.objectContaining({ months: 24, horizon_days: 90 }));
   });
 
-  it("renders clean empty states when there are no accounts or debts", async () => {
+  it("renders a clean empty state when there are no accounts", async () => {
     finWealthForecast.mockResolvedValue({
       ...FORECAST,
       net_worth_history: {
@@ -309,6 +312,6 @@ describe("Forecast view (Proyección y Patrimonio)", () => {
 
     const text = host.textContent ?? "";
     expect(text).toContain("Ir a Cuentas");
-    expect(text).toContain("Sin deudas activas registradas");
+    expect(host.querySelector("[data-wealth-chart]")).toBeNull();
   });
 });

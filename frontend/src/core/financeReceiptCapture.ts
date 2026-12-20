@@ -143,11 +143,11 @@ function mobileCaptureHtml(uploadPath: string): string {
   <h1>Enviar factura a NoteVault</h1>
   <p>Toma una foto del recibo o elige una imagen o PDF desde tu celular.</p>
   <label class="pick">
-    📷 Tomar foto
+    Tomar foto
     <input id="cam" type="file" accept="image/*" capture="environment" />
   </label>
   <label class="pick2">
-    📄 Elegir imagen o PDF
+    Elegir imagen o PDF
     <input id="file" type="file" accept="image/*,application/pdf,.pdf" />
   </label>
   <img id="preview" alt="Vista previa" />
@@ -167,7 +167,7 @@ async function onPicked(f){
     if(isPdf){
       const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result||""));r.onerror=()=>rej(new Error("No se pudo leer el PDF"));r.readAsDataURL(f)});
       payload={dataUrl,filename:(f.name||"factura.pdf").replace(/\\.[^.]+$/,"")+".pdf"};
-      pdfBadge.textContent="📄 "+payload.filename;pdfBadge.style.display="block";sendBtn.style.display="block";msg.textContent="PDF listo para enviar.";
+      pdfBadge.textContent=payload.filename;pdfBadge.style.display="block";sendBtn.style.display="block";msg.textContent="PDF listo para enviar.";
       return;
     }
     const img=await new Promise((res,rej)=>{const u=URL.createObjectURL(f);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("No se pudo leer"))};i.src=u});

@@ -68,7 +68,7 @@ async function gotoDiario() {
 test("NV-F-003 ingreso con formulario aparece en tabla y en disco", async () => {
   await gotoDiario();
   const what = `E2E Salario ${Date.now()}`;
-  await win.getByRole("button", { name: "+ Nuevo movimiento" }).click();
+  await win.getByRole("button", { name: "Nuevo movimiento" }).click();
   const dialog = win.getByRole("dialog", { name: "Nuevo gasto" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Ingreso" }).click();
@@ -110,7 +110,8 @@ test("NV-F-004 eliminar movimiento lo saca de la tabla y del disco", async () =>
 });
 
 test("NV-F-005 categorías nacen vacías y se puede crear una", async () => {
-  await side().getByRole("button", { name: "Categorías" }).click();
+  await side().getByRole("button", { name: "Presupuesto" }).click();
+  await win.getByRole("tab", { name: "Categorías" }).click();
   await expect(win.getByRole("heading", { name: /Categorías/ })).toBeVisible({ timeout: 15_000 });
   // Un vault nuevo no trae catálogo: las categorías las crea la persona.
   await expect(win.getByText("Aún no hay categorías")).toBeVisible({ timeout: 15_000 });
@@ -142,7 +143,8 @@ test("NV-F-005 categorías nacen vacías y se puede crear una", async () => {
 });
 
 test("NV-F-011 categorías se reordenan con las flechas", async () => {
-  await side().getByRole("button", { name: "Categorías" }).click();
+  await side().getByRole("button", { name: "Presupuesto" }).click();
+  await win.getByRole("tab", { name: "Categorías" }).click();
   await expect(win.getByRole("heading", { name: /Categorías/ })).toBeVisible({ timeout: 15_000 });
 
   const a = `E2E Uno ${Date.now()}`;
@@ -220,7 +222,8 @@ test("NV-F-008 periodo cambia a año y muestra balance acumulado", async () => {
 });
 
 test("NV-F-009 recurrente se crea y queda en disco", async () => {
-  await side().getByRole("button", { name: "Recurrentes" }).click();
+  await side().getByRole("button", { name: "Presupuesto" }).click();
+  await win.getByRole("tab", { name: "Recurrentes" }).click();
   await expect(win.getByRole("heading", { name: "Recurrentes" })).toBeVisible({ timeout: 15_000 });
   const what = `E2E Arriendo ${Date.now()}`;
   await win.getByRole("button", { name: "Nuevo recurrente" }).click();

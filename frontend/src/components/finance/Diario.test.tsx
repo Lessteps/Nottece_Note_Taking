@@ -67,6 +67,8 @@ describe("Diario", () => {
     expect(text).toContain("Ahorro");
     expect(text).not.toContain("Balance");
     expect(text).not.toContain("Ingresos");
+    expect(host!.querySelector("[data-diario-summary]")?.textContent).toContain("Mayor gasto");
+    expect(host!.querySelector("[data-diario-headline]")?.textContent).toMatch(/movimiento|sin movimientos/);
   });
 
   it("el registro rápido guarda con el tipo elegido", async () => {

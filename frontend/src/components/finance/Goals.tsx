@@ -1,6 +1,6 @@
 // Metas financieras: savings goals kept apart from Metas; board and detail.
 
-import { ChevronLeft, Minus, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, Minus, Pencil, PiggyBank, Plus, Target, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { daysBetween } from "../../lib/habits";
@@ -12,6 +12,7 @@ import { useFinance } from "../../store/finance";
 import { LineChart } from "../common/charts";
 import { Chip, ColourRow, Field, GhostButton, input, Label, Modal, PrimaryButton } from "../common/forms";
 import { RepeatPicker } from "../common/RepeatPicker";
+import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { StatTile } from "../common/StatTile";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput, MovementTable } from "./parts";
@@ -54,7 +55,7 @@ export function FinGoalDialog() {
   useEffect(() => {
     if (editing === null) return;
     const g = editing ? meta?.goals.find((x) => x.id === editing) : undefined;
-    setF(g ? { ...g } : { name: "", icon: "💰", target_cents: 0, suggested_cents: 0, start: todayIso(), deadline: "",
+    setF(g ? { ...g } : { name: "", icon: "", target_cents: 0, suggested_cents: 0, start: todayIso(), deadline: "",
       colour: GOAL_COLOURS[0], show_in_daily: true, cadence: { mode: "rule", rule: "daily" }, status: "Activa", notes: "" });
     setStep(1);
     setTouchedSuggested(false);
@@ -73,7 +74,7 @@ export function FinGoalDialog() {
     try {
       if (isNew) {
         await api.finGoalSave("", {
-          name: f.name.trim(), icon: f.icon || "💰", target_cents: f.target_cents, suggested_cents: finalSuggested,
+          name: f.name.trim(), icon: "", target_cents: f.target_cents, suggested_cents: finalSuggested,
           start: f.start || todayIso(), deadline: f.deadline || "", colour: f.colour ?? GOAL_COLOURS[0]!,
           show_in_daily: f.show_in_daily ?? true, cadence: f.cadence ?? { mode: "rule", rule: "daily" },
           status: "Activa", notes: "",
@@ -104,8 +105,7 @@ export function FinGoalDialog() {
         <p className="mb-3 font-mono text-[10.5px] uppercase tracking-wider text-faint">Paso {step} de 2</p>
         {step === 1 ? (
           <>
-            <div className="grid grid-cols-[70px_1fr] gap-3">
-              <Field label="Icono"><input className={input} value={f.icon ?? ""} onChange={(e) => set({ icon: e.target.value })} /></Field>
+            <div className="grid gap-3">
               <Field label="Nombre"><input autoFocus className={input} value={f.name ?? ""} placeholder="p. ej. Moto" onChange={(e) => set({ name: e.target.value })} /></Field>
             </div>
             <Field label="Objetivo"><MoneyInput label="Objetivo" value={f.target_cents || null} onChange={(c) => set({ target_cents: c ?? 0 })} className="w-full" /></Field>
@@ -142,8 +142,7 @@ export function FinGoalDialog() {
   return (
     <Modal title={editing ? "Editar meta de ahorro" : "Nueva meta de ahorro"} onClose={() => setEditing(null)} width={560}
       footer={<><span className="flex-1" /><GhostButton onClick={() => setEditing(null)}>Cancelar</GhostButton><PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton></>}>
-      <div className="grid grid-cols-[70px_1fr] gap-3">
-        <Field label="Icono"><input className={input} value={f.icon ?? ""} onChange={(e) => set({ icon: e.target.value })} /></Field>
+      <div className="grid gap-3">
         <Field label="Nombre"><input autoFocus className={input} value={f.name ?? ""} placeholder="p. ej. Moto" onChange={(e) => set({ name: e.target.value })} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -209,30 +208,24 @@ function GoalDetail({ id }: { id: string }) {
         }}><Trash2 size={13} /> Eliminar</GhostButton>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-[30px]">{g.icon}</span>
+        <Target size={26} style={{ color: g.colour }} />
         <h1 className="text-[23px] font-semibold text-text">{g.name}</h1>
         <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
         <span className="text-[12px] text-faint">{cadenceText(g)}</span>
       </div>
-      {/* Barra de progreso continua y realista */}
-      <div className="space-y-1.5" data-goal-progress>
-        <div className="flex items-center justify-between text-[12.5px]">
-          <span className="font-medium text-dim">Progreso acumulado</span>
-          <span className="font-mono text-[13px] font-bold text-text">
+      <div className="space-y-1.5 rounded-2xl border border-line bg-card p-4 shadow-sm" data-goal-progress>
+        <div className="flex items-end justify-between">
+          <div>
+            <div className="font-mono text-[28px] font-semibold leading-none text-text">{formatMoney(p.saved)}</div>
+            <div className="mt-1 text-[12px] text-faint">de {formatMoney(g.target_cents)}</div>
+          </div>
+          <span className="font-mono text-[22px] font-bold" style={{ color: g.colour || "var(--nv-mint)" }}>
             {g.target_cents ? Math.min(100, Math.round((100 * p.saved) / g.target_cents)) : 0} %
           </span>
         </div>
-        <div className="relative h-3 w-full overflow-hidden rounded-full bg-hover/80 border border-line">
-          <div
-            className="h-full rounded-full transition-all duration-500 ease-out shadow-xs"
-            style={{
-              width: `${g.target_cents ? Math.min(100, Math.max(0, Math.round((100 * p.saved) / g.target_cents))) : 0}%`,
-              backgroundColor: g.colour || "var(--nv-mint)",
-            }}
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-between text-[11.5px] text-faint pt-0.5">
-          <span>📅 Inicio: {shortDate(g.start)}</span>
+        <ProgressBar value={p.saved} max={g.target_cents} colour={g.colour || "var(--nv-mint)"} height={12} label="Progreso acumulado" />
+        <div className="flex flex-wrap items-center justify-between pt-0.5 text-[11.5px] text-faint">
+          <span>Inicio: {shortDate(g.start)}</span>
           {g.deadline ? (
             <span className="font-medium text-dim">
               ⏰ Límite: {shortDate(g.deadline)} {p.days_left !== null ? `(quedan ${p.days_left} días)` : ""}
@@ -250,7 +243,7 @@ function GoalDetail({ id }: { id: string }) {
       </div>
       {paceLine(p) && <p className="text-[12px] text-dim">{paceLine(p)}{p.days_left !== null ? ` · faltan ${p.days_left} días` : ""}</p>}
       {data.days.length > 1 && (
-        <section className="rounded-xl border border-line bg-card p-4">
+        <section className="rounded-2xl border border-line bg-card p-4 shadow-sm">
           <Label>Ahorro acumulado</Label>
           <LineChart labels={data.days.map((d) => shortDate(d.date))} series={[{ name: "Acumulado", values: cumulative, colour: g.colour }]} format={formatMoney} />
         </section>
@@ -293,50 +286,73 @@ export function FinGoals() {
   };
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-[21px] font-semibold text-text">Metas financieras</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <IconChip colour="var(--nv-mint)"><Target size={16} /></IconChip>
+        <div>
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Metas financieras</h1>
+          <p className="text-[12px] text-faint">Separadas de las metas generales. Actívalas en Diario para ver su casilla «Ahorro …» cada día, semana o mes.</p>
+        </div>
         <span className="flex-1" />
         <PrimaryButton onClick={() => setEditing("")}><Plus size={14} /> Nueva meta</PrimaryButton>
       </div>
-      <p className="text-[12px] text-faint">Separadas de las metas generales. Actívalas en Diario para ver su casilla «Ahorro …» cada día, semana o mes.</p>
-      {data && !data.goals.length && <p className="py-10 text-center text-[13px] text-faint">Aún no hay metas de ahorro. Crea una, por ejemplo «Moto».</p>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3.5">
-        {data?.goals.map((g) => (
-          <button key={g.id} type="button" onClick={() => openGoal(g.id)} className="rounded-xl border border-line bg-card p-4 text-left hover:border-line-strong" style={{ borderTop: `3px solid ${g.colour}` }}>
-            <div className="flex items-center gap-2.5">
-              <span className="text-[22px]">{g.icon}</span>
-              <span className="flex-1 text-[15px] font-semibold text-text">{g.name}</span>
-              <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
-            </div>
-            {/* Barra de progreso continua y realista */}
-            <div className="mt-3">
-              <div className="mb-1 flex items-center justify-between text-[11.5px]">
-                <span className="text-[12px] text-text font-medium">
-                  {formatMoney(g.pace.saved)} de {formatMoney(g.target_cents)}
-                </span>
-                <span className="font-mono font-bold text-text">
-                  {g.target_cents ? Math.min(100, Math.round((100 * g.pace.saved) / g.target_cents)) : 0} %
-                </span>
+      {data && data.goals.length > 0 && (() => {
+        const totalSaved = data.goals.reduce((a, g) => a + g.pace.saved, 0);
+        const totalTarget = data.goals.reduce((a, g) => a + g.target_cents, 0);
+        const done = data.goals.filter((g) => g.target_cents > 0 && g.pace.saved >= g.target_cents).length;
+        const monthly = data.goals.filter((g) => g.status === "Activa").reduce((a, g) => a + (g.pace.per_month || 0), 0);
+        return (
+          <div data-goals-summary className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm lg:grid-cols-4">
+            {[
+              { label: "Ahorrado", value: formatMoney(totalSaved), sub: `de ${formatMoney(totalTarget)}`, colour: "var(--nv-mint)" },
+              { label: "Avance global", value: `${totalTarget ? Math.round((100 * totalSaved) / totalTarget) : 0} %`, sub: `${data.goals.length} ${data.goals.length === 1 ? "meta" : "metas"}`, colour: undefined },
+              { label: "Para llegar / mes", value: monthly ? formatMoney(monthly) : "—", sub: "suma de ritmos necesarios", colour: undefined },
+              { label: "Cumplidas", value: `${done} / ${data.goals.length}`, sub: data.general > 0 ? `${formatMoney(data.general)} sin asignar` : "todo asignado", colour: undefined },
+            ].map((t) => (
+              <div key={t.label} className="bg-card px-4 py-2.5">
+                <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{t.label}</div>
+                <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: t.colour } : undefined}>{t.value}</div>
+                <div className="truncate text-[11px] text-faint">{t.sub}</div>
               </div>
-              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-hover/80 border border-line/60">
-                <div
-                  className="h-full rounded-full transition-all duration-500 ease-out"
-                  style={{
-                    width: `${g.target_cents ? Math.min(100, Math.max(0, Math.round((100 * g.pace.saved) / g.target_cents))) : 0}%`,
-                    backgroundColor: g.colour || "var(--nv-accent)",
-                  }}
-                />
+            ))}
+          </div>
+        );
+      })()}
+      {data && !data.goals.length && (
+        <EmptyState icon={<PiggyBank size={22} />} title="Aún no hay metas de ahorro." hint="Crea una, por ejemplo «Moto»." />
+      )}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
+        {data?.goals.map((g) => {
+          const pct = g.target_cents ? Math.min(100, Math.round((100 * g.pace.saved) / g.target_cents)) : 0;
+          const late = Boolean(g.deadline && g.projection && g.projection > g.deadline);
+          return (
+            <button key={g.id} type="button" onClick={() => openGoal(g.id)} className="rounded-2xl border border-line bg-card p-3.5 text-left shadow-sm transition hover:border-line-strong" style={{ borderTop: `3px solid ${g.colour}` }}>
+              <div className="flex items-center gap-2.5">
+                <Target size={17} style={{ color: g.colour }} />
+                <span className="flex-1 truncate text-[14.5px] font-semibold text-text">{g.name}</span>
+                <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
               </div>
-            </div>
-            <div className="mt-2 text-[12px] text-dim">Falta {formatMoney(g.pace.remaining)}</div>
-            {paceLine(g.pace) && <div className="mt-1 text-[11px] text-dim">{paceLine(g.pace)}</div>}
-            <div className="mt-1 text-[11px] text-faint">{g.projection ? `Proyección: ${shortDate(g.projection)}` : "Sin ritmo reciente para proyectar"}</div>
-            <div className="mt-2 flex text-[11px] text-faint">
-              <span>{cadenceText(g)}</span>
-              {g.deadline ? <span className="ml-auto">⏰ {shortDate(g.deadline)}</span> : <span className="ml-auto">📅 {shortDate(g.start)}</span>}
-            </div>
-          </button>
-        ))}
+              <div className="mt-2.5 flex items-end justify-between">
+                <span className="font-mono text-[18px] font-semibold text-text">{formatMoney(g.pace.saved)}</span>
+                <span className="font-mono text-[13px] font-bold" style={{ color: g.colour }}>{pct} %</span>
+              </div>
+              <div className="mb-1 text-[11.5px] text-faint">de {formatMoney(g.target_cents)} · falta {formatMoney(g.pace.remaining)}</div>
+              <ProgressBar value={g.pace.saved} max={g.target_cents} colour={g.colour || "var(--nv-accent)"} height={8} label={`Progreso ${g.name}`} />
+              {paceLine(g.pace) && <div className="mt-2 text-[11px] text-dim">{paceLine(g.pace)}</div>}
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-faint">
+                <span>{g.projection ? `Proyección: ${shortDate(g.projection)}` : "Sin ritmo reciente para proyectar"}</span>
+                {g.deadline && g.projection && (
+                  <span className="rounded-full px-1.5 py-px text-[10px] font-medium" style={{ color: late ? "var(--nv-warn)" : "var(--nv-mint)", background: `color-mix(in srgb, ${late ? "var(--nv-warn)" : "var(--nv-mint)"} 14%, transparent)` }}>
+                    {late ? "Atrasada" : "A tiempo"}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1.5 flex text-[11px] text-faint">
+                <span>{cadenceText(g)}</span>
+                {g.deadline ? <span className="ml-auto">{shortDate(g.deadline)}</span> : <span className="ml-auto">{shortDate(g.start)}</span>}
+              </div>
+            </button>
+          );
+        })}
       </div>
       {data && data.general > 0 && (
         <section aria-label="Ahorro sin asignar" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card px-4 py-3">
@@ -345,7 +361,7 @@ export function FinGoals() {
             <>
               <select aria-label="Meta destino" className={input} value={assignGoal} onChange={(e) => setAssignGoal(e.target.value)}>
                 <option value="">Elige meta…</option>
-                {data.goals.map((g) => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
+                {data.goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
               <PrimaryButton disabled={!assignGoal} onClick={() => void assignAll()}>Asignar todo</PrimaryButton>
             </>
