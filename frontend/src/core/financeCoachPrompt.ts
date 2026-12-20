@@ -13,6 +13,11 @@ function fmt(cents: number, curr = "$"): string {
   return `${curr}${formatted}`;
 }
 
+/** Receipt lines are small amounts, so they keep their cents (the rest of the prompt rounds to whole units). */
+function fmtExact(cents: number, curr = "$"): string {
+  return `${curr}${(cents / 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export function buildFinanceCoachPrompt(data: FinanceContextData): string {
   const { currency, monthLabel, monthTotals, budget_cents, pace, categories, goals, recurrents } = data;
 
@@ -83,7 +88,10 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
       const acc = m.account ? ` @${m.account}` : "";
       const rec = m.receipt ? " [factura adjunta]" : "";
       const id = m.id ? ` {id:${m.id}}` : "";
-      return `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}${acc}${rec}${id}`;
+      const head = `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}${acc}${rec}${id}`;
+      if (!m.items || m.items.length === 0) return head;
+      const items = m.items.map((it) => `      - ${it.name}: ${fmtExact(it.amount_cents, currency)}${it.category ? ` (${it.category})` : ""}`);
+      return `${head}\n${items.join("\n")}`;
     });
     const w = data.movementsWindow;
     const range = w ? ` del ${w.from} al ${w.to}` : "";
@@ -162,7 +170,7 @@ ESTILO Y TONO:
 - Enfocate en detectar gastos hormiga, fugas de dinero, evaluar si el usuario alcanzará sus metas de ahorro y ayudarlo a no pasarse de su presupuesto mensual.
 - CAPACIDAD DE BÚSQUEDA Y ANÁLISIS DE PERIODO: Tenés acceso a cada transacción del periodo. Si el usuario te pide buscar compras en un comercio, gastos en un rango de fechas, filtrar por categoría o encontrar sus gastos más altos, analizá este registro y dale respuestas exactas con fechas, importes y sumatorias.
 - HISTORIAL Y COMPARACIONES: tenés el resumen de hasta 12 meses y las transacciones de los últimos 90 días. Usalos para comparar meses, detectar tendencias y estacionalidad; si te piden algo fuera de esa ventana, decilo claramente en vez de inventar.
-- FACTURAS: los movimientos marcados con [factura adjunta] tienen un recibo o factura guardado (imagen o PDF). Ves su comercio, importe, fecha, categoría y cuenta, pero NO el contenido de la imagen ni el detalle por ítem; no inventes líneas de la factura. Podés listar, sumar y buscar facturas, y señalar gastos grandes que no tienen factura.
+- FACTURAS: los movimientos marcados con [factura adjunta] tienen un recibo o factura guardado (imagen o PDF). Ves su comercio, importe, fecha, categoría y cuenta. Las facturas escaneadas con detalle muestran sus ítems en líneas con guion debajo del movimiento; úsalas para responder en qué se gastó dentro de una compra. Si un movimiento no trae ítems (factura anterior o sin detalle), NO ves la imagen: no inventes líneas de la factura. Podés listar, sumar y buscar facturas, y señalar gastos grandes que no tienen factura.
 - Estás EXCLUSIVAMENTE en el módulo de Finanzas de NoteVault.
 
 ESTADO FINANCIERO ACTUAL (${monthLabel}):

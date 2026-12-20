@@ -13,6 +13,8 @@ export interface FinanceMovementSummary {
   account?: string;
   /** True when the movement has an invoice/receipt attached (image or PDF). */
   receipt?: boolean;
+  /** Line items read from the scanned receipt, when it was scanned with item detail. */
+  items?: Array<{ name: string; amount_cents: number; category?: string }>;
 }
 
 /** One closed or running month of the rolling history shown to the coach. */

@@ -149,6 +149,32 @@ export function sanitizeSplits(
   return out;
 }
 
+/** Line items read from a scanned receipt, kept on the movement so they can be consulted later. */
+export interface ReceiptLineItem {
+  name: string;
+  amount_cents: number;
+  category?: string;
+}
+
+const MAX_RECEIPT_ITEMS = 60;
+
+export function sanitizeReceiptItems(raw: unknown): ReceiptLineItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReceiptLineItem[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_RECEIPT_ITEMS) break;
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const name = String(r.name ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!name) continue;
+    const entry: ReceiptLineItem = { name, amount_cents: Math.abs(cleanInt(r.amount_cents)) };
+    const category = String(r.category ?? "").trim();
+    if (category) entry.category = category;
+    out.push(entry);
+  }
+  return out;
+}
+
 export function sanitizeAccount(
   raw: Record<string, any>,
   fallbackId = "",
@@ -237,6 +263,10 @@ export function sanitizeMovement(raw: Record<string, any>): Record<string, any> 
   const splits = sanitizeSplits(r.splits);
   if (splits.length > 0) {
     out.splits = splits;
+  }
+  const receiptItems = sanitizeReceiptItems(r.receipt_items);
+  if (receiptItems.length > 0) {
+    out.receipt_items = receiptItems;
   }
   const atts = Array.isArray(r.attachments) ? r.attachments : [];
   out.attachments = atts.filter(Boolean).map(String);

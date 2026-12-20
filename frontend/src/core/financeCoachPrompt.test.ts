@@ -122,4 +122,24 @@ describe("financeCoachPrompt", () => {
     });
     expect(prompt).not.toContain("Historial mensual (");
   });
+  it("muestra los ítems de una factura escaneada bajo su movimiento", () => {
+    const prompt = buildFinanceCoachPrompt({
+      currency: "$",
+      monthLabel: "Diciembre",
+      monthTotals: { spent_cents: 0, income_cents: 0, saved_cents: 0, balance_cents: 0 },
+      budget_cents: 0,
+      categories: [],
+      goals: [],
+      recurrents: [],
+      movements: [
+        { date: "2026-12-18", type: "gasto", what: "Carrefour", amount_cents: 1500, receipt: true,
+          items: [{ name: "Leche", amount_cents: 500, category: "Comida" }, { name: "Jabón", amount_cents: 1000 }] },
+        { date: "2026-12-17", type: "gasto", what: "Kiosco", amount_cents: 200 },
+      ],
+    });
+
+    expect(prompt).toContain("      - Leche: $5,00 (Comida)");
+    expect(prompt).toContain("      - Jabón: $10,00");
+    expect(prompt).toMatch(/Kiosco[^\n]*\n(?!      - )/);
+  });
 });

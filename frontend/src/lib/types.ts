@@ -753,6 +753,8 @@ export interface Movement {
   to_account_id?: string;
   tags?: string[];
   splits?: MovementSplit[];
+  /** Line items read from a scanned receipt. */
+  receipt_items?: Array<{ name: string; amount_cents: number; category?: string }>;
   what?: string;
   reason?: string;
   time?: string;

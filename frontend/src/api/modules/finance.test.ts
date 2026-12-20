@@ -36,6 +36,30 @@ describe("financeApi", () => {
     }
   }
 
+  it("keeps the line items of a scanned receipt, trimmed and bounded, through add and a full update", () => {
+    const m = api.fin_add(today, {
+      type: "gasto",
+      amount_cents: 1500,
+      what: "Carrefour",
+      receipt_items: [
+        { name: "  Leche   entera ", amount_cents: 500 },
+        { name: "", amount_cents: 99 },
+        { name: "Pan", amount_cents: 1000, category: "x" },
+        ...Array.from({ length: 80 }, (_, i) => ({ name: `Item ${i}`, amount_cents: 1 })),
+      ],
+    }) as { id: string; receipt_items?: Array<{ name: string; amount_cents: number }> };
+
+    expect(m.receipt_items).toHaveLength(60);
+    expect(m.receipt_items?.[0]).toEqual({ name: "Leche entera", amount_cents: 500 });
+    expect(m.receipt_items?.[1]).toMatchObject({ name: "Pan", amount_cents: 1000 });
+
+    // An edit that does not mention the items (the Diario dialog, the advisor) must not lose them.
+    api.fin_update(today, m.id, { type: "gasto", amount_cents: 1500, what: "Carrefour Express" });
+    const stored = app.mgrs().finances.get(today, m.id);
+    expect(stored?.what).toBe("Carrefour Express");
+    expect(stored?.receipt_items).toHaveLength(60);
+  });
+
   it("starts with no categories and creates expenses", () => {
     expect(api.fin_meta().categories).toEqual([]);
     seed(["Comida", "gasto"], ["Transporte", "gasto"], ["Salario", "ingreso"]);

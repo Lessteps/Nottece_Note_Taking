@@ -13,6 +13,7 @@ import {
   FinanceManager,
   GASTO,
   INGRESO,
+  sanitizeReceiptItems,
   sanitizeSplits,
   sanitizeTags,
   TRANSFERENCIA,
@@ -218,6 +219,9 @@ export function financeApi(app: AppState) {
     if (f.tags !== undefined) {
       const tags = sanitizeTags(f.tags);
       out.tags = tags;
+    }
+    if (f.receipt_items !== undefined) {
+      out.receipt_items = sanitizeReceiptItems(f.receipt_items);
     }
     const refs = f.attachments || [];
     if (!Array.isArray(refs)) {

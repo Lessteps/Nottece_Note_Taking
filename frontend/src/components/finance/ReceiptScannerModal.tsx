@@ -462,6 +462,9 @@ export function ReceiptScannerModal() {
         tags,
         ...(fxReason ? { reason: fxReason } : {}),
         ...(useSplits && candidateSplits ? { splits: candidateSplits } : {}),
+        ...(items.length > 0
+          ? { receipt_items: items.map((it) => ({ name: it.name, amount_cents: it.amount_cents, category: it.category_id })) }
+          : {}),
         attachments,
       });
 

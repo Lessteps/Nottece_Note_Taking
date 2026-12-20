@@ -77,6 +77,26 @@ describe("financeCoachApi", () => {
     expect(ctx.movementsWindow?.truncated).toBe(false);
   });
 
+  it("entrega al asesor el detalle por ítem de las facturas escaneadas, acotado", () => {
+    const fm = appState.mgrs().finances;
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    fm.add(day, "gasto", 1500, {
+      what: "Carrefour",
+      attachments: ["finance/receipts/a.pdf"],
+      receipt_items: Array.from({ length: 20 }, (_, i) => ({ name: `Producto ${i}`, amount_cents: 75 })),
+    });
+    fm.add(day, "gasto", 300, { what: "Kiosco" });
+
+    const ctx = api.fin_coach_context();
+    const carrefour = ctx.movements?.find((m) => m.what === "Carrefour");
+    const kiosco = ctx.movements?.find((m) => m.what === "Kiosco");
+
+    expect(carrefour?.items).toHaveLength(15);
+    expect(carrefour?.items?.[0]).toEqual({ name: "Producto 0", amount_cents: 75 });
+    expect(kiosco?.items).toBeUndefined();
+  });
+
   it("gestiona el ciclo de vida de conversaciones del coach de forma aislada", () => {
     expect(api.fin_coach_conversations()).toEqual([]);
 
