@@ -186,7 +186,7 @@ export function Forecast() {
         <IconChip colour="var(--nv-accent)"><TrendingUp size={16} /></IconChip>
         <div>
           <h1 className="text-[21px] font-semibold leading-tight text-text">Proyección y Patrimonio</h1>
-          {nw && cf && (
+          {nw && cf && nw.has_accounts && (
             <p data-forecast-headline className="text-[12px] text-faint">
               {nw.delta_cents >= 0 ? "Tu patrimonio creció" : "Tu patrimonio bajó"} {formatMoney(Math.abs(nw.delta_cents), curr)} en {nw.months} meses
               {cf.goes_negative ? " · ojo: el saldo proyectado se vuelve negativo." : ` · saldo proyectado a ${cf.horizon_days} días: ${formatMoney(cf.ending_balance_cents, curr, cf.ending_balance_cents < 0)}.`}
@@ -258,11 +258,19 @@ export function Forecast() {
             }
           >
             {!nw.has_accounts ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 py-2">
-                <p className="max-w-xl text-[13px] text-dim">
-                  Crea tus cuentas de banco, efectivo o tarjetas para seguir cómo evoluciona tu patrimonio neto mes a mes.
-                </p>
-                <PrimaryButton onClick={() => setView("cuentas")}>Ir a Cuentas</PrimaryButton>
+              <div data-forecast-empty className="relative overflow-hidden rounded-xl border border-dashed border-line">
+                <svg viewBox="0 0 1000 260" className="h-[260px] w-full opacity-30" aria-hidden="true">
+                  {[50, 110, 170, 230].map((yy) => <line key={yy} x1="0" x2="1000" y1={yy} y2={yy} stroke="var(--nv-line)" />)}
+                  <path d="M0,210 C120,200 200,170 320,150 S520,120 620,100" fill="none" stroke="var(--nv-mint)" strokeWidth="3" />
+                  <path d="M620,100 C720,85 820,70 1000,40" fill="none" stroke="#38bdf8" strokeWidth="3" strokeDasharray="8 6" />
+                  <line x1="620" x2="620" y1="10" y2="250" stroke="var(--nv-line-strong)" strokeDasharray="3 4" />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+                  <p className="max-w-md text-[13px] text-dim">
+                    Crea tus cuentas de banco, efectivo o tarjetas para seguir cómo evoluciona tu patrimonio neto mes a mes.
+                  </p>
+                  <PrimaryButton onClick={() => setView("cuentas")}>Ir a Cuentas</PrimaryButton>
+                </div>
               </div>
             ) : (
               <div className="space-y-4">
@@ -310,6 +318,7 @@ export function Forecast() {
           </Panel>
 
           {/* Section 2: 30 / 90-day Projected Cash Flow */}
+          {nw.has_accounts && (
           <Panel title="Flujo de caja proyectado" subtitle={`Saldo de cuentas líquidas a ${cf.horizon_days} días`}
           >
             <div className="space-y-4">
@@ -423,6 +432,7 @@ export function Forecast() {
               )}
             </div>
           </Panel>
+          )}
         </>
       )}
     </div>
