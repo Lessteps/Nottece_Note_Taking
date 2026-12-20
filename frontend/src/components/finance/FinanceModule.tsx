@@ -37,6 +37,7 @@ export function FinanceModule() {
   }, [load]);
 
   const m = sidebar?.month;
+  const meta = useFinance((s) => s.meta);
   return (
     <div className="flex min-w-0 flex-1">
       <ModuleSidebar title="Finanzas" active={view} onSelect={(id) => setView(id as FinView)}
@@ -63,7 +64,7 @@ export function FinanceModule() {
                   className="text-[18px] font-semibold hover:opacity-80"
                   style={{ color: sidebar.accounts_summary.net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}
                 >
-                  {formatMoney(sidebar.accounts_summary.net_worth_cents, undefined, true)}
+                  {formatMoney(sidebar.accounts_summary.net_worth_cents, meta?.currency, true)}
                 </button>
                 <div className="text-[11px] text-faint">
                   {sidebar.accounts_summary.account_count} {sidebar.accounts_summary.account_count === 1 ? "cuenta" : "cuentas"}
@@ -72,13 +73,13 @@ export function FinanceModule() {
             )}
             <div>
               <div className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">Ahorro total</div>
-              <div className="text-[18px] font-semibold text-text">{formatMoney(sidebar!.total_saved)}</div>
+              <div className="text-[18px] font-semibold text-text">{formatMoney(sidebar!.total_saved, meta?.currency)}</div>
               {sidebar!.goals.map((g) => (
                 <button key={g.id} type="button" onClick={() => openGoal(g.id)} className="block w-full truncate text-left text-[11.5px] text-dim hover:text-text">
-                  {g.icon} {g.name}: {formatMoney(g.saved)}
+                  {g.icon} {g.name}: {formatMoney(g.saved, meta?.currency)}
                 </button>
               ))}
-              {sidebar!.general !== 0 && <div className="text-[11.5px] text-faint">General: {formatMoney(sidebar!.general)}</div>}
+              {sidebar!.general !== 0 && <div className="text-[11.5px] text-faint">General: {formatMoney(sidebar!.general, meta?.currency)}</div>}
             </div>
           </div>
         )}

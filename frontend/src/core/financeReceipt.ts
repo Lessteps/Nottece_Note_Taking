@@ -22,6 +22,10 @@ export interface ScannedReceipt {
   items: ScannedReceiptItem[];
   confidence: "high" | "medium" | "low";
   notes: string;
+  original_currency?: string;
+  original_total_cents?: number;
+  fx_rate_applied?: number;
+  fx_missing?: boolean;
 }
 
 export const RECEIPT_SCAN_SYSTEM_PROMPT = `Eres un extractor estructurado de facturas, tickets y recibos de compra para NoteVault Finanzas.

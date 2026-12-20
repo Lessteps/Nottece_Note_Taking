@@ -210,9 +210,9 @@ export function Categories() {
                   {c.budget_month_cents ? (
                     <>
                       <BlockProgress value={Math.min(1, u / c.budget_month_cents)} colour={u > c.budget_month_cents ? "var(--nv-danger)" : c.colour} />
-                      <span className="font-mono text-[12px]" style={{ color: u > c.budget_month_cents ? "var(--nv-danger)" : "var(--nv-dim)" }}>{formatMoney(u)} / {formatMoney(c.budget_month_cents)}</span>
+                      <span className="font-mono text-[12px]" style={{ color: u > c.budget_month_cents ? "var(--nv-danger)" : "var(--nv-dim)" }}>{formatMoney(u, meta?.currency)} / {formatMoney(c.budget_month_cents, meta?.currency)}</span>
                     </>
-                  ) : <span className="font-mono text-[12px] text-dim">{formatMoney(u)}</span>}
+                  ) : <span className="font-mono text-[12px] text-dim">{formatMoney(u, meta?.currency)}</span>}
                   <span className="flex-1" />
                   <GhostButton onClick={() => setEditing({ id: c.id, kind: c.kind })} className="py-0.5">Editar</GhostButton>
                 </div>
