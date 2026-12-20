@@ -12,6 +12,7 @@ const mockApi = vi.hoisted(() => ({
   finCategorySave: vi.fn().mockResolvedValue({ id: "cat2", name: "Comida" }),
   finGoals: vi.fn().mockResolvedValue({ goals: [{ id: "g1", name: "Fondo de emergencia" }] }),
   finDelete: vi.fn().mockResolvedValue({ ok: true }),
+  finUpdate: vi.fn().mockResolvedValue({ id: "mv5" }),
   finRange: vi.fn().mockResolvedValue([{ id: "mv99", what: "Cena restaurante", amount_cents: 1800000 }]),
   finRecurringSave: vi.fn().mockResolvedValue({ id: "rc1" }),
   finAccounts: vi.fn().mockResolvedValue({ accounts: [{ id: "a1", name: "Banco" }, { id: "a2", name: "Efectivo" }] }),
@@ -184,6 +185,56 @@ describe("FinanceActionCard", () => {
     }));
     expect(mockChanged).toHaveBeenCalled();
     expect(host.textContent).toContain("Ahorro registrado");
+  });
+
+  it("corrige un movimiento existente: categoría, importe y fecha", async () => {
+    const action: FinanceAction = {
+      action: "edit_movement",
+      target: { movement_id: "mv5", day: "2026-10-13", what: "Carrefour" },
+      changes: { category: "Supermercado", amount: 145.5, date: "2026-10-12" },
+    };
+    await act(async () => { root.render(<FinanceActionCard action={action} />); });
+
+    expect(host.textContent).toContain("Corregir movimiento");
+    expect(host.textContent).toContain("Nueva categoría");
+    const apply = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Aplicar"));
+    await act(async () => { apply?.click(); });
+
+    expect(mockApi.finUpdate).toHaveBeenCalledWith("2026-10-13", "mv5", { amount_cents: 14550, category: "cat1" }, "2026-10-12");
+    expect(mockChanged).toHaveBeenCalled();
+    expect(host.textContent).toContain("Movimiento corregido");
+  });
+
+  it("no corrige nada si varios movimientos coinciden con la descripción", async () => {
+    mockApi.finRange.mockResolvedValueOnce([
+      { id: "a", what: "Café", amount_cents: 300 },
+      { id: "b", what: "Café", amount_cents: 350 },
+    ]);
+    const action: FinanceAction = {
+      action: "edit_movement",
+      target: { day: "2026-10-13", what: "Café" },
+      changes: { category: "Supermercado" },
+    };
+    await act(async () => { root.render(<FinanceActionCard action={action} />); });
+    const apply = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Aplicar"));
+    await act(async () => { apply?.click(); });
+
+    expect(mockApi.finUpdate).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith("error", expect.stringContaining("2 movimientos"));
+  });
+
+  it("rechaza una categoría que no existe sin tocar el movimiento", async () => {
+    const action: FinanceAction = {
+      action: "edit_movement",
+      target: { movement_id: "mv5", day: "2026-10-13" },
+      changes: { category: "Inventada" },
+    };
+    await act(async () => { root.render(<FinanceActionCard action={action} />); });
+    const apply = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Aplicar"));
+    await act(async () => { apply?.click(); });
+
+    expect(mockApi.finUpdate).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith("error", expect.stringContaining("Inventada"));
   });
 
   it("renderiza y ejecuta la acción remove_movement para borrar un gasto", async () => {

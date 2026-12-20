@@ -82,7 +82,8 @@ export function buildFinanceCoachPrompt(data: FinanceContextData): string {
       const cat = m.category ? ` (${m.category})` : "";
       const acc = m.account ? ` @${m.account}` : "";
       const rec = m.receipt ? " [factura adjunta]" : "";
-      return `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}${acc}${rec}`;
+      const id = m.id ? ` {id:${m.id}}` : "";
+      return `  • ${m.date} · [${m.type.toUpperCase()}] ${m.what}: ${fmt(m.amount_cents, currency)}${cat}${acc}${rec}${id}`;
     });
     const w = data.movementsWindow;
     const range = w ? ` del ${w.from} al ${w.to}` : "";
@@ -232,6 +233,14 @@ Si te pide borrar, anular o eliminar un gasto/ingreso registrado por error:
     "amount": 15000,
     "day": "YYYY-MM-DD"
   }
+}
+\`\`\`
+Si te pide CORREGIR un movimiento que ya existe (cambiar su importe, descripción, categoría o fecha; por ejemplo "el súper de ayer lo puse en Ocio, pasalo a Comida"), usá edit_movement. En "target" identificá el movimiento con su id del registro de transacciones ("movement_id") y su día, o con descripción e importe; en "changes" poné SOLO lo que cambia. Si hay más de un movimiento posible, preguntá cuál antes de proponer la acción:
+\`\`\`finance-action
+{
+  "action": "edit_movement",
+  "target": { "movement_id": "id-del-registro", "day": "YYYY-MM-DD", "what": "Carrefour", "amount": 15000 },
+  "changes": { "category": "Comida", "amount": 14500, "what": "Descripción nueva", "date": "YYYY-MM-DD" }
 }
 \`\`\`
 Si te pide programar un gasto o ingreso fijo recurrente (suscripción mensual, alquiler, sueldo):

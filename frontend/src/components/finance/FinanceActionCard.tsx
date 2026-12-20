@@ -3,7 +3,7 @@
 // Permite registrar gastos, ingresos o ahorros propuestos por el Coach,
 // o ajustar el presupuesto mensual, con un solo clic a través de `api.finAdd` y `api.finBudgetSet`.
 
-import { ArrowLeftRight, ArrowUpRight, Check, Loader2, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Check, Loader2, Pencil, PiggyBank, Plus, Repeat, Tag, Target, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import type { FinanceAction } from "../../lib/financeCoachActions";
 import { api } from "../../lib/bridge";
@@ -138,6 +138,39 @@ export function FinanceActionCard({
         await changed();
         setApplied(true);
         toast("info", "Movimiento eliminado de tu Diario");
+      } else if (action.action === "edit_movement") {
+        const { target, changes } = action;
+        const day = target.day || todayIso();
+        let targetId = target.movement_id;
+        if (!targetId) {
+          const dayMovs = await api.finRange(day, day);
+          const what = (target.what ?? "").toLowerCase().trim();
+          const matches = dayMovs.filter((item) => {
+            const itemWhat = String(item.what || "").toLowerCase();
+            const okWhat = what ? itemWhat.includes(what) || what.includes(itemWhat) : true;
+            const okAmount = target.amount ? Math.abs(item.amount_cents - target.amount * 100) < 50 : true;
+            return okWhat && okAmount;
+          });
+          if (matches.length > 1) {
+            throw new Error(`Hay ${matches.length} movimientos que coinciden el ${day}; indica cuál con más detalle.`);
+          }
+          targetId = matches[0]?.id;
+        }
+        if (!targetId) throw new Error(`No se encontró el movimiento a corregir el ${day}.`);
+
+        const fields: Record<string, unknown> = {};
+        if (changes.amount !== undefined) fields.amount_cents = Math.round(changes.amount * 100);
+        if (changes.what) fields.what = changes.what;
+        if (changes.category) {
+          const norm = changes.category.toLowerCase().trim();
+          const found = categories.find((c) => c.name.toLowerCase().trim() === norm || c.id === changes.category);
+          if (!found) throw new Error(`No se encontró la categoría «${changes.category}».`);
+          fields.category = found.id;
+        }
+        await api.finUpdate(day, targetId, fields, changes.date && changes.date !== day ? changes.date : "");
+        await changed();
+        setApplied(true);
+        toast("info", "Movimiento corregido");
       } else if (action.action === "transfer") {
         const t = action.transfer;
         const accounts = (await api.finAccounts?.())?.accounts ?? [];
@@ -433,12 +466,24 @@ export function FinanceActionCard({
     );
   }
 
-  if (action.action === "transfer" || action.action === "set_category_budget" || action.action === "create_goal") {
+  if (action.action === "edit_movement" || action.action === "transfer" || action.action === "set_category_budget" || action.action === "create_goal") {
     let title = "";
     let lines: Array<[string, string]> = [];
     let doneLabel = "";
     let Icon = ArrowUpRight;
-    if (action.action === "transfer") {
+    if (action.action === "edit_movement") {
+      const { target, changes } = action;
+      title = "Corregir movimiento";
+      doneLabel = "Movimiento corregido";
+      Icon = Pencil;
+      lines = [
+        ["Movimiento", [target.what, target.amount ? formatMoney(Math.round(target.amount * 100)) : "", target.day || "Hoy"].filter(Boolean).join(" · ")],
+        ...(changes.what ? [["Nueva descripción", changes.what] as [string, string]] : []),
+        ...(changes.amount !== undefined ? [["Nuevo importe", formatMoney(Math.round(changes.amount * 100))] as [string, string]] : []),
+        ...(changes.category ? [["Nueva categoría", changes.category] as [string, string]] : []),
+        ...(changes.date ? [["Nueva fecha", changes.date] as [string, string]] : []),
+      ];
+    } else if (action.action === "transfer") {
       const t = action.transfer;
       title = "Transferencia entre cuentas";
       doneLabel = "Transferencia registrada";

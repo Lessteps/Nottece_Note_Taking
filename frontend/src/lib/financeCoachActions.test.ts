@@ -197,4 +197,22 @@ Se ejecutará periódicamente.`;
     expect(splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"A","to":"B","amount":0}}')).action).toBeNull();
     expect(splitFinanceAction(wrap('{"action":"transfer","transfer":{"from":"A","amount":10}}')).action).toBeNull();
   });
+
+  it("extrae una acción edit_movement con solo los cambios indicados", () => {
+    const msg = 'Listo, lo paso a Comida.\n```finance-action\n{"action":"edit_movement","target":{"movement_id":"mv7","day":"2026-12-19","what":"Carrefour"},"changes":{"category":"Comida","amount":"14500"}}\n```';
+    const { text, action } = splitFinanceAction(msg);
+    expect(text).toBe("Listo, lo paso a Comida.");
+    expect(action).toEqual({
+      action: "edit_movement",
+      target: { movement_id: "mv7", day: "2026-12-19", what: "Carrefour", amount: undefined },
+      changes: { category: "Comida", amount: 14500 },
+    });
+  });
+
+  it("descarta edit_movement sin cambios, sin identificar el movimiento o con importe inválido", () => {
+    const wrap = (o: unknown) => "```finance-action\n" + JSON.stringify(o) + "\n```";
+    expect(splitFinanceAction(wrap({ action: "edit_movement", target: { what: "x" }, changes: {} })).action).toBeNull();
+    expect(splitFinanceAction(wrap({ action: "edit_movement", target: {}, changes: { what: "y" } })).action).toBeNull();
+    expect(splitFinanceAction(wrap({ action: "edit_movement", target: { what: "x" }, changes: { amount: -5 } })).action).toBeNull();
+  });
 });

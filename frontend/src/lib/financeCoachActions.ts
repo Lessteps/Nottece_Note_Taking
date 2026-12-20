@@ -89,7 +89,30 @@ export interface FinanceActionCreateGoal {
   goal: { name: string; target: number; deadline?: string; colour?: string };
 }
 
+export interface CoachEditTarget {
+  movement_id?: string;
+  /** Day the movement is on, `YYYY-MM-DD`; defaults to today. */
+  day?: string;
+  what?: string;
+  amount?: number;
+}
+
+export interface CoachMovementChanges {
+  amount?: number;
+  what?: string;
+  category?: string;
+  /** Move the movement to this day, `YYYY-MM-DD`. */
+  date?: string;
+}
+
+export interface FinanceActionEditMovement {
+  action: "edit_movement";
+  target: CoachEditTarget;
+  changes: CoachMovementChanges;
+}
+
 export type FinanceAction =
+  | FinanceActionEditMovement
   | FinanceActionTransfer
   | FinanceActionSetCategoryBudget
   | FinanceActionCreateGoal
@@ -209,6 +232,33 @@ export function splitFinanceAction(content: string): SplitFinanceActionResult {
             },
           },
         };
+      } else if (parsed.action === "edit_movement" && parsed.target && typeof parsed.target === "object"
+        && parsed.changes && typeof parsed.changes === "object") {
+        const t = parsed.target;
+        const c = parsed.changes;
+        const target: CoachEditTarget = {
+          movement_id: t.movement_id ? String(t.movement_id).trim() : undefined,
+          day: t.day ? String(t.day).trim() : undefined,
+          what: t.what ? String(t.what).trim() : undefined,
+          amount: t.amount ? Number(t.amount) : undefined,
+        };
+        const changes: CoachMovementChanges = {};
+        if (c.amount !== undefined && c.amount !== null && c.amount !== "") {
+          const amount = Number(c.amount);
+          if (Number.isNaN(amount) || amount <= 0) return { text: content, action: null };
+          changes.amount = amount;
+        }
+        if (c.what) changes.what = String(c.what).trim();
+        if (c.category) changes.category = String(c.category).trim();
+        if (c.date) changes.date = String(c.date).trim();
+        // Without an identifying hint the target could be the wrong movement; without a change there is nothing to apply.
+        const identified = Boolean(target.movement_id || target.what || target.amount);
+        if (identified && Object.keys(changes).length > 0) {
+          return {
+            text: content.replace(FINANCE_ACTION_RE, "").trim(),
+            action: { action: "edit_movement", target, changes },
+          };
+        }
       } else if (parsed.action === "transfer" && parsed.transfer && typeof parsed.transfer === "object") {
         const rawT = parsed.transfer;
         const from = String(rawT.from || "").trim();

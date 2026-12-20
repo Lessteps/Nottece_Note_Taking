@@ -2,6 +2,8 @@
 // para el Coach Financiero IA, en un archivo aparte sin dependencias externas.
 
 export interface FinanceMovementSummary {
+  /** Movement id, so the advisor can point at an exact record when correcting it. */
+  id?: string;
   date: string;
   type: string;
   what: string;

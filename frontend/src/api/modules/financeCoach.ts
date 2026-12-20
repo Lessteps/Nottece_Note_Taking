@@ -170,6 +170,7 @@ export function financeCoachApi(app: AppState) {
     const newestFirst = [...windowPairs].sort(([a], [b]) => b.getTime() - a.getTime());
     const truncated = newestFirst.length > MAX_COACH_MOVEMENTS;
     const movements = newestFirst.slice(0, MAX_COACH_MOVEMENTS).map(([d, m]) => ({
+      ...(m.id ? { id: String(m.id) } : {}),
       date: todayIso(d),
       type: String(m.type || "gasto"),
       what: String(m.what || "Movimiento"),

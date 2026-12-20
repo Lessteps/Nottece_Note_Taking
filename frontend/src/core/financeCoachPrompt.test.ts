@@ -89,7 +89,7 @@ describe("financeCoachPrompt", () => {
       ],
       movementsWindow: { from: "2026-09-22", to: "2026-12-20", truncated: true },
       movements: [
-        { date: "2026-12-18", type: "gasto", what: "Carrefour", amount_cents: 1000, category: "Super", account: "Visa", receipt: true },
+        { id: "mv42", date: "2026-12-18", type: "gasto", what: "Carrefour", amount_cents: 1000, category: "Super", account: "Visa", receipt: true },
         { date: "2026-12-17", type: "gasto", what: "Kiosco", amount_cents: 200 },
       ],
     });
@@ -102,7 +102,8 @@ describe("financeCoachPrompt", () => {
     expect(prompt).toContain("1 con factura adjunta");
     expect(prompt).toContain("solo los más recientes");
     expect(prompt).toContain("Carrefour");
-    expect(prompt).toContain("@Visa [factura adjunta]");
+    expect(prompt).toContain("@Visa [factura adjunta] {id:mv42}");
+    expect(prompt).toContain("edit_movement");
     expect(prompt).not.toMatch(/Kiosco[^\n]*\[factura adjunta\]/);
   });
 
