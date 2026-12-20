@@ -441,6 +441,57 @@ describe("la fila de un ejercicio", () => {
     }
   });
 
+  it("sugiere la próxima carga y al tocarla completa las series pendientes", async () => {
+    invoke.mockImplementation(async (method: string): Promise<unknown> => {
+      if (method === "ex_history") return [{ date: "2026-09-24", weight: 60, reps: 8, sets: [{ weight: 60, reps: 8 }, { weight: 60, reps: 8 }] }];
+      return { ok: true, pct: 0, record: null };
+    });
+    const ex = { ...SIN_VIDEO, series_reps: "2x6-8", rest: "" } as unknown as Exercise;
+    const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={ex} entry={{}} onChanged={() => undefined} />);
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const chip = host.querySelector('[data-suggestion="up"]')!;
+      expect(chip.textContent).toContain("62.5kg × 6");
+      await act(async () => {
+        chip.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const mark = invoke.mock.calls.filter((c) => c[0] === "ex_mark").at(-1)! as unknown[];
+      expect(mark[1]).toEqual(["2026-10-01", "e2", false, 62.5, 6, "", [{ weight: 62.5, reps: 6 }, { weight: 62.5, reps: 6 }]]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("avisa en la fila cuando la serie guardada es un récord", async () => {
+    invoke.mockImplementation(async (method: string): Promise<unknown> => {
+      if (method === "ex_mark") return { ok: true, pct: 0, record: { id: "e2", name: "Pull-ups", weight: 20, reps: 6, e1rm: 24, previous: 22.5 } };
+      return [];
+    });
+    const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={SIN_VIDEO} entry={{}} onChanged={() => undefined} />);
+    try {
+      const kg = host.querySelector('input[aria-label="Peso serie 1: Pull-ups"]') as HTMLInputElement;
+      const reps = host.querySelector('input[aria-label="Reps serie 1: Pull-ups"]') as HTMLInputElement;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        setter.call(kg, "20");
+        kg.dispatchEvent(new Event("input", { bubbles: true }));
+        setter.call(reps, "6");
+        reps.dispatchEvent(new Event("input", { bubbles: true }));
+        reps.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(host.querySelector("[data-row-record]")!.textContent).toContain("Nuevo récord");
+    } finally {
+      cleanup();
+    }
+  });
+
   it("renderiza las 3 imágenes de ejecución y los pasos de técnica ordenados", () => {
     const exWithSteps = {
       ...CON_VIDEO,

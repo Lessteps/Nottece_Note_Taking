@@ -21,6 +21,9 @@ import { entrySets, summarizeSets, type ExerciseSet } from "../../lib/exerciseSe
 import { parseExerciseSets } from "../../lib/exerciseScheduler";
 import { onSetsSaved } from "../../lib/exerciseEvents";
 import { SetList, type SetDraft } from "./SetList";
+import { parseSeries } from "../../lib/exercisePrescription";
+import { suggestNext } from "../../lib/exerciseProgression";
+import type { SetRecord } from "../../lib/exerciseTypes";
 
 /** Un pitido corto al terminar el descanso. Sin audio, la línea avisa igual. */
 function beep() {
@@ -109,6 +112,11 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
   const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string } | null>(null);
+  const [record, setRecord] = useState<SetRecord | null>(null);
+  const suggestion = useMemo(
+    () => (lastSession ? suggestNext(lastSession.sets, parseSeries(ex.series_reps)) : null),
+    [lastSession, ex.series_reps],
+  );
   const directFrames = useMemo(() => directExerciseFramesUrls(ex.source), [ex.source]);
   const [fallbackFrames, setFallbackFrames] = useState<string[]>([]);
   useEffect(() => {
@@ -140,6 +148,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     setStatus("idle");
     setError("");
     setLastSession(null);
+    setRecord(null);
     // Cargar la sesión previa completada para sobrecarga progresiva.
     let alive = true;
     void api.exHistory(ex.id)
@@ -197,7 +206,10 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
       const sets = draftsToSets(w.drafts);
       const best = summarizeSets(sets);
       try {
-        await api.exMark(day, ex.id, w.done, best.weight, best.reps, w.notes, sets);
+        const res = await api.exMark(day, ex.id, w.done, best.weight, best.reps, w.notes, sets);
+        // The record stays on screen until another day or exercise is shown, or a later save
+        // stops being one (a set was corrected down).
+        setRecord(res?.record ?? null);
         setStatus("saved");
         onChanged();
       } catch (e) {
@@ -231,6 +243,21 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     if (ex.rest && filled < Math.max(1, planned)) {
       useRestTimer.getState().start(ex.name, parseRestSeconds(ex.rest));
     }
+  };
+  /** Fills the lines still empty with the suggested load and reps, and saves. */
+  const applySuggestion = () => {
+    if (future || !suggestion) return;
+    const fill: SetDraft = {
+      weight: suggestion.weight > 0 ? String(suggestion.weight) : "",
+      reps: String(suggestion.reps),
+      kind: "normal",
+    };
+    const current = latest.current.drafts;
+    const hasEmpty = current.some((d) => d.weight.trim() === "" && d.reps.trim() === "" && d.kind !== "warmup");
+    const next = hasEmpty
+      ? current.map((d) => (d.weight.trim() === "" && d.reps.trim() === "" && d.kind !== "warmup" ? { ...fill } : d))
+      : [...current, { ...fill }];
+    void save({ drafts: next });
   };
   const addSet = () => {
     const last = latest.current.drafts[latest.current.drafts.length - 1];
@@ -450,6 +477,24 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
             </button>
           );
         })()}
+        {suggestion && (
+          <button
+            type="button"
+            data-suggestion={suggestion.kind}
+            disabled={future}
+            onClick={applySuggestion}
+            title={`${suggestion.reason} Clic para completar las series pendientes.`}
+            className={cn(
+              "flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] transition-colors",
+              suggestion.kind === "up"
+                ? "border-mint/40 bg-mint/10 text-mint hover:bg-mint/20"
+                : "border-line text-dim hover:bg-hover hover:text-text",
+            )}
+          >
+            {suggestion.kind === "up" ? "↗ " : "→ "}
+            {suggestion.weight > 0 ? `${suggestion.weight}kg` : "PC"} × {suggestion.reps}
+          </button>
+        )}
         {/* Lo que se ve del guardado: nada en reposo, «···» mientras escribe,
             «✓» al confirmar y «Reintentar» si falla. Sin esto la fila guardaba
             en silencio y un fallo solo salía en un toast global. */}
@@ -524,6 +569,12 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
       ) : ex.how_to ? (
         <p className="pl-7 text-[12px] leading-relaxed text-faint">{ex.how_to}</p>
       ) : null}
+      {record && (
+        <p data-row-record className="pl-7 text-[12.5px] font-semibold text-amber-400">
+          🏆 ¡Nuevo récord! {record.weight > 0 ? `${record.weight} kg` : "Peso corporal"} × {record.reps} · 1RM est.{" "}
+          {Math.round(record.e1rm * 10) / 10} kg (antes {Math.round(record.previous * 10) / 10} kg)
+        </p>
+      )}
       {error && <p data-row-error className="mt-1 pl-7 text-[11.5px] text-danger">{error}</p>}
       {timerOpen && (
         <div data-rest-countdown className="mt-1.5 flex flex-wrap items-center gap-2 pl-7">
