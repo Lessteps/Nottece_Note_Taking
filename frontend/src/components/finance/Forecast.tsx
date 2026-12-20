@@ -10,6 +10,7 @@ import type { FinWealthForecast } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useFinance } from "../../store/finance";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
+import { DeltaBadge, IconChip, ProgressBar } from "../common/kit";
 import { Panel, StatTile } from "../common/StatTile";
 import { cn } from "../ui";
 import { MoneyInput, TYPE_COLOURS } from "./parts";
@@ -217,8 +218,16 @@ export function Forecast() {
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
       <div className="flex flex-wrap items-center gap-3">
-        <TrendingUp size={20} className="text-accent" />
-        <h1 className="text-[21px] font-semibold text-text">Proyección y Patrimonio</h1>
+        <IconChip colour="var(--nv-accent)"><TrendingUp size={16} /></IconChip>
+        <div>
+          <h1 className="text-[21px] font-semibold leading-tight text-text">Proyección y Patrimonio</h1>
+          {nw && cf && (
+            <p data-forecast-headline className="text-[12px] text-faint">
+              {nw.delta_cents >= 0 ? "Tu patrimonio creció" : "Tu patrimonio bajó"} {formatMoney(Math.abs(nw.delta_cents), curr)} en {nw.months} meses
+              {cf.goes_negative ? " · ojo: el saldo proyectado se vuelve negativo." : ` · saldo proyectado a ${cf.horizon_days} días: ${formatMoney(cf.ending_balance_cents, curr, cf.ending_balance_cents < 0)}.`}
+            </p>
+          )}
+        </div>
         <span className="flex-1" />
         <GhostButton onClick={() => setView("cuentas")}>Gestionar cuentas</GhostButton>
       </div>
@@ -260,31 +269,28 @@ export function Forecast() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <StatTile
-                    value={formatMoney(nw.current_net_worth_cents, curr, true)}
-                    label="Patrimonio actual"
-                    colour={nw.current_net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)"}
-                  />
-                  <StatTile
-                    value={
-                      <span>
+                <div data-forecast-hero className="flex flex-wrap items-end justify-between gap-4 rounded-xl bg-surface/60 px-4 py-3">
+                  <div>
+                    <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Patrimonio actual</div>
+                    <div className="font-mono text-[32px] font-semibold leading-tight" style={{ color: nw.current_net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
+                      {formatMoney(nw.current_net_worth_cents, curr, true)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-6">
+                    <div>
+                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{`Cambio en ${nw.months}M`}</div>
+                      <div className="flex items-center gap-1.5 font-mono text-[16px] font-semibold" style={{ color: nw.delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
                         {formatMoney(nw.delta_cents, curr, true)}
-                        {nw.delta_pct !== null && (
-                          <span className="ml-1.5 font-mono text-[12px] text-dim">
-                            ({nw.delta_pct >= 0 ? "+" : ""}{nw.delta_pct}%)
-                          </span>
-                        )}
-                      </span>
-                    }
-                    label={`Cambio en ${nw.months}M`}
-                    colour={nw.delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)"}
-                  />
-                  <StatTile
-                    value={formatMoney(nw.prev_month_delta_cents, curr, true)}
-                    label="Último mes"
-                    colour={nw.prev_month_delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)"}
-                  />
+                        {nw.delta_pct !== null && <DeltaBadge value={nw.delta_pct} />}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">Último mes</div>
+                      <div className="font-mono text-[16px] font-semibold" style={{ color: nw.prev_month_delta_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>
+                        {formatMoney(nw.prev_month_delta_cents, curr, true)}
+                      </div>
+                    </div>
+                  </div>
                 </div>
                 <SignedLineChart
                   labels={nw.points.map((p) => p.label)}
@@ -386,6 +392,13 @@ export function Forecast() {
                   colour={cf.ending_balance_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)"}
                 />
               </div>
+
+              {cf.total_inflows_cents > 0 && (
+                <div data-forecast-burn className="flex items-center gap-3 text-[11.5px] text-faint">
+                  <span className="whitespace-nowrap">Egresos = {Math.round((100 * cf.total_outflows_cents) / cf.total_inflows_cents)}% de los ingresos</span>
+                  <ProgressBar value={cf.total_outflows_cents} max={cf.total_inflows_cents} height={6} label="Egresos sobre ingresos proyectados" className="flex-1" />
+                </div>
+              )}
 
               <SignedLineChart
                 labels={cf.points.map((p) => p.date.slice(5))}
