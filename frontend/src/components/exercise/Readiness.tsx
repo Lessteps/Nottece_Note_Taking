@@ -46,13 +46,15 @@ function Scale({ label, names, value, onPick }: { label: string; names: string[]
   );
 }
 
-function CheckInForm({ onSave }: { onSave: (c: { sleep_h: number; energy: number; soreness: number }) => void }) {
+function CheckInForm({ onSave, withFood }: { onSave: (c: { sleep_h: number; energy: number; soreness: number }) => void; withFood: boolean }) {
   const [sleep, setSleep] = useState(7);
   const [energy, setEnergy] = useState(0);
   const [soreness, setSoreness] = useState(0);
   return (
     <div data-checkin-form className="space-y-2">
-      <p className="text-[12.5px] text-dim">¿Cómo llegas hoy? Con esto, tu comida de ayer y tu calendario, ajusto la sesión.</p>
+      <p className="text-[12.5px] text-dim">
+        ¿Cómo llegas hoy? Con esto, {withFood ? "tu comida de ayer, " : ""}tu calendario y tus últimos entrenamientos ajusto la sesión.
+      </p>
       <label className="flex items-center gap-1.5 text-[12px] text-dim">
         <span className="w-28">Horas de sueño</span>
         <select aria-label="Horas de sueño" value={sleep} onChange={(e) => setSleep(Number(e.target.value))}
@@ -95,7 +97,7 @@ export function ReadinessCard({ readiness, onSave }: {
         )}
       </div>
       {!checkin || editing ? (
-        <CheckInForm onSave={(c) => {
+        <CheckInForm withFood={readiness.sources?.nutrition !== false} onSave={(c) => {
           setEditing(false);
           onSave(c);
         }} />

@@ -711,7 +711,7 @@ export const api = {
   exRoutines: () => call<Routine[]>("ex_routines"),
   exReadiness: (day?: string) => call<DayReadiness>("ex_readiness", day),
   exMissed: () => call<MissedSession | null>("ex_missed"),
-  exInsights: () => call<Insights & { training_days: number; records: number }>("ex_insights"),
+  exInsights: () => call<Insights & { training_days: number; records: number; sources?: { nutrition: boolean } }>("ex_insights"),
   exReschedule: (from: string, to: string, start: string | null) => call<ExerciseMove>("ex_reschedule", from, to, start),
   exRescheduleUndo: (from: string) => call<boolean>("ex_reschedule_undo", from),
   exCheckinSave: (day: string, fields: Partial<DayCheckIn>) => call<DayReadiness>("ex_checkin_save", day, fields),
@@ -1370,6 +1370,8 @@ export interface DayReadiness {
     nutrition: { protein: number; protein_target: number; calories: number; calories_target: number } | null;
     calendar: { busy_min: number; events: Array<{ title: string; start: string | null }> };
   };
+  /** Optional modules the day was built from (Alimentación can be uninstalled). */
+  sources?: { nutrition: boolean };
 }
 
 /** A session missed lately and the nearest free hour to make it up (`ex_missed`). */

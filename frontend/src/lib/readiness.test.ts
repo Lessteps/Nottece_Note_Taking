@@ -40,6 +40,7 @@ describe("readiness", () => {
   });
 
   it("a normal day without check-in is the full session", () => {
+    expect(computeReadiness({ ...base, checkin: { sleep_h: 6.5, energy: 3, soreness: 1 } }).factors[0]).toEqual({ key: "sleep", text: "dormiste 6,5 h", impact: -5 });
     expect(computeReadiness(base)).toMatchObject({ score: 70, level: "normal", plan: "full", advice: "Haz la sesión completa." });
     expect(computeReadiness({ ...base, deloadWeek: true }).plan).toBe("reduced");
     expect(computeReadiness({ ...base, load: { acute: 20000, chronic: 10000 } }).factors[0]!.impact).toBe(-10);

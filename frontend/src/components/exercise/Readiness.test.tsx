@@ -83,6 +83,17 @@ describe("ReadinessCard", () => {
     }
   });
 
+  it("without Alimentación installed, the check-in does not promise to use your food", async () => {
+    const { host, cleanup } = await render(<ReadinessCard readiness={{ ...empty, sources: { nutrition: false } }} onSave={() => undefined} />);
+    try {
+      expect(host.querySelector("[data-checkin-form] p")?.textContent).toBe(
+        "¿Cómo llegas hoy? Con esto, tu calendario y tus últimos entrenamientos ajusto la sesión.",
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
   it("lets you pick another session than the suggested one", async () => {
     const { host, cleanup } = await render(<ReadinessCard readiness={reduced} onSave={(f) => void invoke("ex_checkin_save", ["2026-12-16", f])} />);
     try {

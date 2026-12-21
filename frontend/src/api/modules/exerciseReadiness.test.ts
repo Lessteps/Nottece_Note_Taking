@@ -155,3 +155,25 @@ describe("training facts for insights", () => {
     ]);
   });
 });
+
+describe("without Alimentación installed", () => {
+  let tmp: string;
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  it("the adaptive day still works from the check-in, the calendar and training, and says food is out", () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nv_nonutri_"));
+    const app = new AppState(tmp);
+    app.setNutritionProvider(null);
+    const ex = exerciseApi(app);
+    const api = exerciseReadinessApi(app);
+    const day = new Date(2026, 11, 16);
+    const date = todayIso(day);
+    ex.ex_save("", { day: DAY_KEYS[weekday(day)]!, name: "Sentadilla", series_reps: "5x5" });
+    const r = api.ex_checkin_save(date, { sleep_h: 4.5, energy: 2, soreness: 3 });
+    expect(r).toMatchObject({ plan: "reduced", sources: { nutrition: false }, inputs: { nutrition: null } });
+    expect(r.readiness.advice).toBe("Dormiste 4,5 h y tienes poca energía: hoy haz solo las series principales, sin las accesorias.");
+    app.mgrs().schedule.addEvent(day, { title: "Entrega del proyecto", start: "09:00" });
+    expect(api.ex_readiness(date).plan).toBe("express");
+    expect(api.ex_insights()).toMatchObject({ sources: { nutrition: false }, missing: { protein: 0 } });
+  });
+});

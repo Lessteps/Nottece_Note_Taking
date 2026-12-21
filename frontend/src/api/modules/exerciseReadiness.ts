@@ -28,6 +28,16 @@ function dateOf(value: unknown): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
+/** Whether Alimentación is installed: without it the adaptive day leaves food out, and says so. */
+export function nutritionAvailable(app: AppState): boolean {
+  try {
+    app.mgrs().nutrition;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Yesterday's intake against its targets, or null when nothing was logged or the module is off. */
 export function nutritionInput(app: AppState, day: Date): ReadinessInput["nutrition"] {
   try {
@@ -118,6 +128,7 @@ export function readinessFor(app: AppState, day: Date) {
     plan,
     adapted: adaptSession(plan, planned),
     inputs: { nutrition: input.nutrition, calendar: input.calendar },
+    sources: { nutrition: nutritionAvailable(app) },
   };
 }
 
@@ -249,7 +260,11 @@ export function exerciseReadinessApi(app: AppState) {
     /** What came with your records in the last six months (sleep, protein), or what data is missing. */
     ex_insights() {
       const facts = trainingFacts(app, new Date());
-      return { ...findInsights(facts), training_days: facts.length, records: facts.filter((f) => f.record).length };
+      const nutrition = nutritionAvailable(app);
+      const found = findInsights(facts);
+      // Without Alimentación there is no protein to wait for: only sleep can say something.
+      if (!nutrition) found.missing.protein = 0;
+      return { ...found, training_days: facts.length, records: facts.filter((f) => f.record).length, sources: { nutrition } };
     },
 
     /** The latest missed session and the nearest free hour to make it up, or null. */

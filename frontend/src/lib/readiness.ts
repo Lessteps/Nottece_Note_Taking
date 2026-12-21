@@ -55,11 +55,8 @@ export function computeReadiness(input: ReadinessInput): Readiness {
   const c = input.checkin;
   if (c) {
     const s = c.sleep_h;
-    if (s < 5) add("sleep", `dormiste ${s} h`, -25);
-    else if (s < 6) add("sleep", `dormiste ${s} h`, -15);
-    else if (s < 7) add("sleep", `dormiste ${s} h`, -5);
-    else if (s >= 8) add("sleep", `dormiste ${s} h`, 10);
-    else add("sleep", `dormiste ${s} h`, 5);
+    const slept = `dormiste ${String(s).replace(".", ",")} h`;
+    add("sleep", slept, s < 5 ? -25 : s < 6 ? -15 : s < 7 ? -5 : s >= 8 ? 10 : 5);
     if (c.energy !== 3) add("energy", c.energy < 3 ? "tienes poca energía" : "tienes mucha energía", (c.energy - 3) * 8);
     if (c.soreness >= 4) add("soreness", c.soreness === 5 ? "tienes mucho dolor muscular" : "tienes dolor muscular", c.soreness === 5 ? -20 : -10);
   }
