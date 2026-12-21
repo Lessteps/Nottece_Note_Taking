@@ -85,7 +85,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.13",
     "@electric-sql/pglite": "^0.6.3",
-    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@lezer/highlight": "^1.2.4",
     "@milkdown/kit": "^7.26.1",
@@ -100,7 +100,7 @@
     "markdown-it": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zustand": "^5.0.15"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -112,14 +112,14 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "electron": "^44.4.5",
+    "electron": "^45.8.2",
     "electron-builder": "^26.15.3",
     "jsdom": "^30.1.1",
     "playwright": "^1.63.0",
     "tailwindcss": "^4.3.4",
     "typescript": "5.9",
     "vite": "^8.3.1",
-    "vite-plugin-electron": "^1.1.2",
+    "vite-plugin-electron": "^1.2.0",
     "vitest": "^5.0.1"
   },
   "homepage": "https://lessteps.com/",
