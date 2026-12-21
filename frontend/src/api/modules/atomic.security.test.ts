@@ -86,6 +86,24 @@ describe("Block A security & detached IPC regression tests", () => {
     await expect(atomic_portfolio_sync({ targetDir: path.parse(root).root, push: false })).rejects.toThrow(/root/i);
   });
 
+  it.skipIf(process.platform === "win32")("portfolio publish does not run hooks or fsmonitor planted in the vault's .git", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
+    git("init", "-q");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "T");
+    const planted = path.join(outside, "planted.sh");
+    fs.writeFileSync(planted, `#!/bin/sh\necho "$0" >> "${path.join(outside, "ran")}"\nexit 0\n`, { mode: 0o755 });
+    fs.copyFileSync(planted, path.join(root, ".git", "hooks", "pre-commit"));
+    fs.chmodSync(path.join(root, ".git", "hooks", "pre-commit"), 0o755);
+    git("config", "core.fsmonitor", planted);
+
+    const res = await atomicApi(app).atomic_portfolio_sync({ space: "Programación", push: true });
+
+    expect(res.committed).toBe(true);
+    expect(fs.existsSync(path.join(outside, "ran"))).toBe(false);
+  });
+
   it("calls detached ladder_give_up and mentor_plan_folder_sync without `this` TypeError", async () => {
     const { ladder_give_up } = ladderApi(app);
     // Should fail with normal ApiError (missing note), NOT TypeError on undefined `this`
