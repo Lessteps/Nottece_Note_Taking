@@ -74,6 +74,15 @@ describe("ExerciseManager", () => {
       expect(raw.lunes_1).toMatchObject({ done: true, weight: 70, reps: 5 });
     });
 
+    it("guarda el RPE y las series de cardio con tiempo y distancia", () => {
+      em.markDone(d, "lunes_2", true, 0, 0, "", [{ weight: 100, reps: 5, rpe: 8.5 }]);
+      em.markDone(d, "lunes_3", true, 0, 0, "", [{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }]);
+      const raw = JSON.parse(fs.readFileSync(em.day_path(d), "utf-8"));
+      expect(raw.lunes_2.sets).toEqual([{ weight: 100, reps: 5, rpe: 8.5 }]);
+      expect(raw.lunes_3.sets).toEqual([{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }]);
+      expect(new ExerciseManager(tempDir).getLog(d).entries.lunes_3!.sets).toEqual(raw.lunes_3.sets);
+    });
+
     it("marcar o desmarcar sin pasar series conserva las que había", () => {
       em.markDone(d, "lunes_1", true, 0, 0, "bien", [{ weight: 60, reps: 10 }, { weight: 60, reps: 9 }]);
       // Lo que hacen la rejilla, el mapa muscular y el widget del Home: solo cambiar `done`.

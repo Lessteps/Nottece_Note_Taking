@@ -53,6 +53,8 @@ function SummaryStats({ summary }: { summary: WorkoutSummary }) {
       <Stat label="Series" value={String(summary.sets)} />
       <Stat label="Volumen" value={kg(summary.volume)} />
       <Stat label="Récords" value={String(summary.records.length)} />
+      {(summary.cardio_min ?? 0) > 0 && <Stat label="Cardio" value={`${summary.cardio_min} min`} />}
+      {(summary.cardio_km ?? 0) > 0 && <Stat label="Distancia" value={`${summary.cardio_km} km`} />}
     </div>
   );
 }

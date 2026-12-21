@@ -218,7 +218,18 @@ Registro del día, indexado por id de ejercicio:
 
 - `sets` (opcional) son las series del día, en orden, hasta 30. `kind` es
   `warmup`, `failure` o `drop`; si falta, es una serie normal. Una serie sin
-  peso ni reps no se guarda.
+  peso, reps, tiempo ni distancia no se guarda.
+- `rpe` (opcional) es el esfuerzo percibido, de 6 a 10 en medios puntos. Las
+  repeticiones en reserva no se guardan: RIR = 10 − RPE.
+- Cardio: `duration_sec` (segundos) y `distance_km` (km), ambos opcionales,
+  con `weight` y `reps` a 0. El ritmo se calcula (`duration_sec / distance_km`)
+  y no se guarda. Un ejercicio es de cardio cuando su `series_reps` es por
+  tiempo (`"30 min"`).
+
+```json
+{"done": true, "weight": 0.0, "reps": 0, "notes": "",
+ "sets": [{"weight": 0.0, "reps": 0, "duration_sec": 1560, "distance_km": 5}]}
+```
 - `weight` y `reps` son la **mejor** serie (mayor 1RM estimado, Epley; sin
   peso, la de más reps), sin contar el calentamiento. Se mantienen para los
   lectores que no conocen `sets`.

@@ -20,11 +20,19 @@ export interface ExerciseSet {
   reps: number;
   /** Omitted means a normal working set. */
   kind?: SetKind;
+  /** Rate of perceived exertion, 6–10 in half steps (RIR = 10 − RPE). Omitted when not noted. */
+  rpe?: number;
+  /** Cardio: time of the bout, in seconds. */
+  duration_sec?: number;
+  /** Cardio: distance of the bout, in km. */
+  distance_km?: number;
 }
 
 export const MAX_SETS = 30;
 const MAX_WEIGHT = 2000;
 const MAX_REPS = 10000;
+const MAX_DURATION_SEC = 24 * 3600;
+const MAX_DISTANCE_KM = 1000;
 
 function clampNumber(v: unknown, max: number): number {
   const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
@@ -42,13 +50,56 @@ export function sanitizeSets(raw: unknown): ExerciseSet[] {
     const r = item as Record<string, unknown>;
     const weight = Math.round(clampNumber(r.weight, MAX_WEIGHT) * 100) / 100;
     const reps = Math.trunc(clampNumber(r.reps, MAX_REPS));
-    if (weight <= 0 && reps <= 0) continue;
+    const duration = Math.round(clampNumber(r.duration_sec, MAX_DURATION_SEC));
+    const distance = Math.round(clampNumber(r.distance_km, MAX_DISTANCE_KM) * 1000) / 1000;
+    if (weight <= 0 && reps <= 0 && duration <= 0 && distance <= 0) continue;
     const set: ExerciseSet = { weight, reps };
     const kind = String(r.kind ?? "");
     if ((SET_KINDS as readonly string[]).includes(kind) && kind !== "normal") set.kind = kind as SetKind;
+    const rpe = normalizeRpe(r.rpe);
+    if (rpe !== null) set.rpe = rpe;
+    if (duration > 0) set.duration_sec = duration;
+    if (distance > 0) set.distance_km = distance;
     out.push(set);
   }
   return out;
+}
+
+/** RPE 6–10 in half steps; anything else is "not noted". */
+export function normalizeRpe(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = typeof raw === "number" ? raw : Number(String(raw).replace(",", "."));
+  if (!Number.isFinite(n) || n < 6 || n > 10) return null;
+  return Math.round(n * 2) / 2;
+}
+
+/** Reps in reserve for an RPE: 10 − RPE. */
+export function rirOf(rpe: number): number {
+  return Math.max(0, 10 - rpe);
+}
+
+/** Cardio pace in seconds per km, or null without both time and distance. */
+export function paceSecPerKm(set: Pick<ExerciseSet, "duration_sec" | "distance_km">): number | null {
+  const t = set.duration_sec ?? 0;
+  const d = set.distance_km ?? 0;
+  return t > 0 && d > 0 ? t / d : null;
+}
+
+/** "5:12 /km". */
+export function formatPace(secPerKm: number): string {
+  const total = Math.round(secPerKm);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")} /km`;
+}
+
+/** Total time and distance of the cardio sets. */
+export function cardioTotals(sets: ExerciseSet[]): { duration_sec: number; distance_km: number } {
+  return sets.reduce(
+    (acc, s) => ({
+      duration_sec: acc.duration_sec + (s.duration_sec ?? 0),
+      distance_km: Math.round((acc.distance_km + (s.distance_km ?? 0)) * 1000) / 1000,
+    }),
+    { duration_sec: 0, distance_km: 0 },
+  );
 }
 
 /** The sets of a stored entry. An entry from before sets existed counts as one set. */

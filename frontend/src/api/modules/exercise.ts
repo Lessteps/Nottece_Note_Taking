@@ -10,7 +10,7 @@ import {
 import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js";
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
-import { bestSet, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
+import { bestSet, cardioTotals, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
@@ -86,15 +86,28 @@ export function daySummary(m: ExerciseManager, date: string, session: WorkoutSes
   const doneIds = m.exercises().filter((e) => entries[e.id]?.done).map((e) => String(e.id));
   let sets = 0;
   let volume = 0;
+  let cardioSec = 0;
+  let cardioKm = 0;
   for (const id of doneIds) {
     const all = entrySets(entries[id]);
     sets += workingSets(all).length;
     volume += setsVolume(all);
+    const cardio = cardioTotals(all);
+    cardioSec += cardio.duration_sec;
+    cardioKm += cardio.distance_km;
   }
   const records = doneIds.map((id) => recordOn(m, id, date)).filter((r): r is SetRecord => r !== null);
   const duration_min =
     session?.end ? Math.max(0, Math.round((Date.parse(session.end) - Date.parse(session.start)) / 60000)) : null;
-  return { exercises: doneIds.length, sets, volume: Math.round(volume * 100) / 100, duration_min, records };
+  return {
+    exercises: doneIds.length,
+    sets,
+    volume: Math.round(volume * 100) / 100,
+    duration_min,
+    records,
+    cardio_min: Math.round(cardioSec / 60),
+    cardio_km: Math.round(cardioKm * 100) / 100,
+  };
 }
 
 /**

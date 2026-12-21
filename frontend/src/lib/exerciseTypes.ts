@@ -64,6 +64,9 @@ export interface WorkoutSummary {
   /** Null while the session is open or when there is none. */
   duration_min: number | null;
   records: SetRecord[];
+  /** Cardio done that day: minutes and km (0 when none). */
+  cardio_min?: number;
+  cardio_km?: number;
 }
 
 export interface WorkoutSessionState {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSet, e1rm, entrySets, sanitizeSets, setsVolume, summarizeSets } from "./exerciseSets";
+import { bestSet, cardioTotals, e1rm, entrySets, formatPace, paceSecPerKm, rirOf, sanitizeSets, setsVolume, summarizeSets } from "./exerciseSets";
 
 describe("exerciseSets", () => {
   it("keeps well-formed sets, clamps numbers, drops empty ones and normal kinds", () => {
@@ -45,5 +45,30 @@ describe("exerciseSets", () => {
     expect(summarizeSets([])).toEqual({ weight: 0, reps: 0 });
     expect(e1rm(60, 10)).toBeCloseTo(80);
     expect(e1rm(0, 10)).toBeNull();
+  });
+
+  it("keeps RPE in half steps between 6 and 10 and derives RIR", () => {
+    expect(sanitizeSets([
+      { weight: 100, reps: 5, rpe: 8 },
+      { weight: 100, reps: 5, rpe: "8,7" },
+      { weight: 100, reps: 5, rpe: 11 },
+      { weight: 100, reps: 5, rpe: "" },
+    ])).toEqual([
+      { weight: 100, reps: 5, rpe: 8 },
+      { weight: 100, reps: 5, rpe: 8.5 },
+      { weight: 100, reps: 5 },
+      { weight: 100, reps: 5 },
+    ]);
+    expect(rirOf(8)).toBe(2);
+    expect(rirOf(10)).toBe(0);
+  });
+
+  it("keeps cardio bouts with time and distance, computes the pace, and adds nothing to kg volume", () => {
+    const sets = sanitizeSets([{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }, { duration_sec: 600 }]);
+    expect(sets).toEqual([{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }, { weight: 0, reps: 0, duration_sec: 600 }]);
+    expect(formatPace(paceSecPerKm(sets[0]!)!)).toBe("5:12 /km");
+    expect(paceSecPerKm(sets[1]!)).toBeNull();
+    expect(cardioTotals(sets)).toEqual({ duration_sec: 2160, distance_km: 5 });
+    expect(setsVolume(sets)).toBe(0);
   });
 });

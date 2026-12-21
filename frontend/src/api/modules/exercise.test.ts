@@ -286,6 +286,13 @@ describe("exerciseApi", () => {
     expect(api.ex_deload_week()).toEqual({ due: true, streak: 6 });
   });
 
+  it("el resumen del día suma los minutos y km de cardio", () => {
+    const run = api.ex_save("", { day: "lunes", name: "Correr", series_reps: "30 min" }) as { id: string };
+    api.ex_mark(today, run.id, true, 0, 0, "", [{ weight: 0, reps: 0, duration_sec: 1800, distance_km: 5.2 }]);
+    const { summary } = api.ex_session(today) as { summary: { cardio_min: number; cardio_km: number; volume: number } };
+    expect(summary).toMatchObject({ cardio_min: 30, cardio_km: 5.2, volume: 0 });
+  });
+
   it("terminar sin haber empezado avisa con un error claro", () => {
     expect(() => api.ex_session_finish()).toThrow(ApiError);
   });
