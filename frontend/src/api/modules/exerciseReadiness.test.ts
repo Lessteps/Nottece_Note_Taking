@@ -7,7 +7,7 @@ import { ApiError } from "../../core/errors.js";
 import { streakBefore } from "../../core/exerciseReminders.js";
 import { AppState } from "../appState.js";
 import { DAY_KEYS, exerciseApi } from "./exercise.js";
-import { exerciseReadinessApi, missedSession } from "./exerciseReadiness.js";
+import { exerciseReadinessApi, missedSession, trainingFacts } from "./exerciseReadiness.js";
 import { weekday } from "../../core/dates.js";
 
 describe("exercise readiness API", () => {
@@ -129,5 +129,29 @@ describe("missed sessions", () => {
     expect(() => api.ex_reschedule("2026-12-16", "2026-12-17", null)).toThrow("Ese día no tenía sesión que mover.");
     expect(() => api.ex_reschedule(tuesday, tuesday, null)).toThrow(ApiError);
     expect(() => api.ex_reschedule(tuesday, "2026-12-17", "25:00")).toThrow("Hora inválida.");
+  });
+});
+
+describe("training facts for insights", () => {
+  let tmp: string;
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  it("marks record days with a running best per movement, with that morning's sleep and the day before's protein", () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nv_facts_"));
+    const app = new AppState(tmp);
+    const ex = exerciseApi(app);
+    const api = exerciseReadinessApi(app);
+    const squat = (ex.ex_save("", { day: "lunes", name: "Sentadilla" }) as { id: string }).id;
+    const log = (date: string, weight: number) => ex.ex_mark(date, squat, true, 0, 0, "", [{ weight, reps: 5 }]);
+    log("2026-12-01", 100);
+    log("2026-12-03", 105);
+    log("2026-12-05", 100);
+    api.ex_checkin_save("2026-12-03", { sleep_h: 8, energy: 4, soreness: 1 });
+    app.mgrs().nutrition.addMealItem("2026-12-02", "cena", { name: "Pollo", calories: 600, protein: 150 });
+    expect(trainingFacts(app, new Date(2026, 11, 10))).toEqual([
+      { date: "2026-12-01", record: false, sleep_h: null, protein: null },
+      { date: "2026-12-03", record: true, sleep_h: 8, protein: 150 },
+      { date: "2026-12-05", record: false, sleep_h: null, protein: null },
+    ]);
   });
 });

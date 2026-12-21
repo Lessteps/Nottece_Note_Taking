@@ -21,11 +21,13 @@ const reduced: DayReadiness = {
 };
 const empty: DayReadiness = { ...reduced, checkin: null, plan: "full", suggested_plan: "full" };
 
+let insights: unknown = null;
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   if (method === "ex_readiness") return empty;
   if (method === "ex_missed") return { missed: { date: "2026-12-15", day: "martes", names: ["Sentadilla", "Prensa"] }, slot: { date: "2026-12-16", start: "18:00" } };
   if (method === "ex_reschedule") return { from: args[0], to: args[1], start: args[2] };
   if (method === "ex_reschedule_undo") return true;
+  if (method === "ex_insights") return insights;
   if (method === "ex_checkin_save") {
     const f = args[1] as Record<string, unknown>;
     return f.plan ? { ...reduced, plan: f.plan } : reduced;
@@ -34,7 +36,7 @@ const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unkno
 });
 (window as unknown as { nv: unknown }).nv = { invoke };
 
-import { MissedSessionBanner, MovedNote, ReadinessCard, useReadiness } from "./Readiness";
+import { MissedSessionBanner, MovedNote, ReadinessCard, useReadiness, WhatWorks } from "./Readiness";
 
 function Harness() {
   const { readiness, save } = useReadiness("2026-12-16", true);
@@ -130,6 +132,39 @@ describe("missed sessions", () => {
       await flush();
       expect(invoke).toHaveBeenCalledWith("ex_reschedule_undo", ["2026-12-15"]);
       expect(onUndone).toHaveBeenCalled();
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("WhatWorks", () => {
+  it("shows the headline and its evidence", async () => {
+    insights = {
+      insights: [{ factor: "sleep", threshold: 7, above: { days: 5, records: 4 }, below: { days: 5, records: 0 }, text: "Tus récords llegan cuando duermes 7 h o más: récord en 4 de 5." }],
+      headline: "Tus récords llegan cuando duermes 7 h o más.",
+      missing: { sleep: 0, protein: 8 },
+      training_days: 10,
+      records: 4,
+    };
+    const { host, cleanup } = await render(<WhatWorks />);
+    try {
+      await flush();
+      expect(host.querySelector("[data-what-works-headline]")?.textContent).toBe("Tus récords llegan cuando duermes 7 h o más.");
+      expect(host.textContent).toContain("10 entrenamientos, 4 con récord");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("without a pattern, says what data is missing", async () => {
+    insights = { insights: [], headline: null, missing: { sleep: 5, protein: 0 }, training_days: 3, records: 1 };
+    const { host, cleanup } = await render(<WhatWorks />);
+    try {
+      await flush();
+      expect(host.querySelector("[data-what-works-empty]")?.textContent).toBe(
+        "Todavía no se ve un patrón. Anota el chequeo de la mañana en 5 entrenamientos más para ver cómo te afecta el sueño.",
+      );
     } finally {
       cleanup();
     }

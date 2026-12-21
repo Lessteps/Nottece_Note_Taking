@@ -14,6 +14,7 @@ import type { LibraryUserEntry } from "./libraryTypes";
 import type { BodyProfile, DayCheckIn, Routine, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
 import type { AdaptedExercise, Readiness, SessionPlan } from "./readiness";
 import type { ExerciseMove } from "./exerciseTypes";
+import type { Insights } from "./insights";
 import type { ExerciseSet } from "./exerciseSets";
 import type { FinanceContextData } from "./financeCoachTypes";
 
@@ -710,6 +711,7 @@ export const api = {
   exRoutines: () => call<Routine[]>("ex_routines"),
   exReadiness: (day?: string) => call<DayReadiness>("ex_readiness", day),
   exMissed: () => call<MissedSession | null>("ex_missed"),
+  exInsights: () => call<Insights & { training_days: number; records: number }>("ex_insights"),
   exReschedule: (from: string, to: string, start: string | null) => call<ExerciseMove>("ex_reschedule", from, to, start),
   exRescheduleUndo: (from: string) => call<boolean>("ex_reschedule_undo", from),
   exCheckinSave: (day: string, fields: Partial<DayCheckIn>) => call<DayReadiness>("ex_checkin_save", day, fields),

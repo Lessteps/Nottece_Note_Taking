@@ -11,6 +11,7 @@ import type { DayCheckIn } from "../../lib/exerciseTypes.js";
 import { adaptSession, computeReadiness, type ReadinessInput, type SessionPlan } from "../../lib/readiness.js";
 import { deloadWeekDue } from "../../lib/exerciseProgression.js";
 import { freeSlot } from "../../lib/reschedule.js";
+import { findInsights, type TrainingDayFact } from "../../lib/insights.js";
 import type { AppState } from "../appState.js";
 import { optDate } from "../common.js";
 import { DAY_KEYS, dayExerciseIds, movementIds, trainingWeeks } from "./exercise.js";
@@ -174,11 +175,81 @@ function calendarBusy(app: AppState, d: Date) {
   }
 }
 
+/** The window insights read, and the history before it that sets the first bests. */
+const INSIGHT_DAYS = 180;
+const INSIGHT_BASELINE_DAYS = 365;
+
+/**
+ * Every training day of the last 180 days: whether it brought a record (a best estimated 1RM, or
+ * more weight than ever for some reps, per movement), that morning's sleep and the protein of the
+ * day before. One chronological pass with running bests, so a first time sets a baseline.
+ */
+export function trainingFacts(app: AppState, now: Date): TrainingDayFact[] {
+  const m = app.mgrs().exercise;
+  const all = m.exercises();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const groupOf = new Map<string, string>();
+  for (const e of all) groupOf.set(String(e.id), movementIds(all, String(e.id)).sort().join("|"));
+  const bestE1rm = new Map<string, number>();
+  const atReps = new Map<string, Map<number, number>>();
+  const checkins = new Map<number, Record<string, DayCheckIn>>();
+  const checkinOf = (d: Date) => {
+    const y = d.getFullYear();
+    if (!checkins.has(y)) checkins.set(y, m.checkinsOfYear(y));
+    return checkins.get(y)![todayIso(d)] ?? null;
+  };
+  let nutrition: ReturnType<AppState["mgrs"]>["nutrition"] | null = null;
+  try {
+    nutrition = app.mgrs().nutrition;
+  } catch {
+    nutrition = null;
+  }
+  const out: TrainingDayFact[] = [];
+  for (let i = INSIGHT_DAYS + INSIGHT_BASELINE_DAYS; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const entries = m.getLog(d).entries;
+    let trained = false;
+    let record = false;
+    for (const [id, e] of Object.entries(entries)) {
+      if (!e?.done || !groupOf.has(id)) continue;
+      trained = true;
+      const g = groupOf.get(id)!;
+      const reps = atReps.get(g) ?? new Map<number, number>();
+      let dayBest = 0;
+      for (const s of workingSets(entrySets(e))) {
+        if (!(s.weight > 0 && s.reps > 0)) continue;
+        dayBest = Math.max(dayBest, e1rm(s.weight, s.reps) ?? 0);
+        const before = reps.get(s.reps);
+        if (before !== undefined && s.weight > before + 1e-9) record = true;
+        reps.set(s.reps, Math.max(before ?? 0, s.weight));
+      }
+      atReps.set(g, reps);
+      const prev = bestE1rm.get(g);
+      if (dayBest > 0 && prev !== undefined && dayBest > prev + 1e-9) record = true;
+      if (dayBest > 0) bestE1rm.set(g, Math.max(prev ?? 0, dayBest));
+    }
+    if (!trained || i > INSIGHT_DAYS) continue;
+    let protein: number | null = null;
+    if (nutrition) {
+      const s = nutrition.daySummary(addDays(d, -1));
+      if (s.totals.calories > 0 || s.totals.protein > 0) protein = s.totals.protein;
+    }
+    out.push({ date: todayIso(d), record, sleep_h: checkinOf(d)?.sleep_h ?? null, protein });
+  }
+  return out;
+}
+
 export function exerciseReadinessApi(app: AppState) {
   return {
     /** Today's readiness, the suggested session and how each exercise changes. */
     ex_readiness(day?: string) {
       return readinessFor(app, dateOf(day ?? todayIso()));
+    },
+
+    /** What came with your records in the last six months (sleep, protein), or what data is missing. */
+    ex_insights() {
+      const facts = trainingFacts(app, new Date());
+      return { ...findInsights(facts), training_days: facts.length, records: facts.filter((f) => f.record).length };
     },
 
     /** The latest missed session and the nearest free hour to make it up, or null. */

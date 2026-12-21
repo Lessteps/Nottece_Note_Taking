@@ -199,3 +199,39 @@ export function MovedNote({ day, today, onUndone }: {
     </span>
   );
 }
+
+/** "What works for you": the sleep and protein that come with your records, from your own data. */
+export function WhatWorks() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.exInsights>> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.exInsights().then((d) => alive && setData(d)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!data || !Array.isArray(data.insights)) return null;
+  const { insights, headline, missing, training_days, records } = data;
+  return (
+    <section data-what-works className="rounded-2xl border border-sky-500/30 bg-card p-4">
+      <div className="mb-1 text-[13px] font-semibold text-text">Lo que te funciona</div>
+      <p className="mb-2 text-[11.5px] text-faint">
+        De tus últimos 6 meses: {training_days} entrenamientos, {records} con récord. Sale solo de tus datos.
+      </p>
+      {headline ? (
+        <>
+          <p data-what-works-headline className="text-[14px] font-semibold text-sky-200">{headline}</p>
+          <ul className="mt-2 space-y-1 text-[12.5px] text-dim">
+            {insights.map((i) => <li key={i.factor}>{i.text}</li>)}
+          </ul>
+        </>
+      ) : (
+        <p data-what-works-empty className="text-[12.5px] text-dim">
+          Todavía no se ve un patrón.
+          {missing.sleep > 0 && ` Anota el chequeo de la mañana en ${missing.sleep} entrenamientos más para ver cómo te afecta el sueño.`}
+          {missing.protein > 0 && ` Registra tu comida en Alimentación el día antes de ${missing.protein} entrenamientos más para ver cómo te afecta la proteína.`}
+        </p>
+      )}
+    </section>
+  );
+}
