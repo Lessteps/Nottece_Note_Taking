@@ -150,6 +150,7 @@ export class ExerciseManager {
             weight_history: validList,
             measurements,
             photos,
+            reminders: data.reminders !== false,
             health_limitations: typeof data.health_limitations === "string" ? data.health_limitations : "",
             gender: typeof data.gender === "string" ? (data.gender as any) : "",
             age: typeof data.age === "number" && Number.isFinite(data.age) ? data.age : null,
@@ -159,7 +160,7 @@ export class ExerciseManager {
         // En caso de corrupción o fallo, devolvemos default
       }
     }
-    return { ...DEFAULT_BODY_PROFILE, weight_history: [], measurements: [], photos: [] };
+    return { ...DEFAULT_BODY_PROFILE, weight_history: [], measurements: [], photos: [], reminders: true };
   }
 
   saveProfile(updates: Partial<BodyProfile>): BodyProfile {
@@ -170,6 +171,7 @@ export class ExerciseManager {
       weight_history: updates.weight_history ?? current.weight_history,
       measurements: updates.measurements ?? current.measurements ?? [],
       photos: updates.photos ?? current.photos ?? [],
+      reminders: updates.reminders ?? current.reminders ?? true,
       health_limitations: updates.health_limitations !== undefined ? String(updates.health_limitations) : (current.health_limitations ?? ""),
       gender: updates.gender !== undefined ? updates.gender : (current.gender ?? ""),
       age: updates.age !== undefined ? updates.age : (current.age ?? null),

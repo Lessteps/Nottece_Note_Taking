@@ -264,6 +264,8 @@ Perfil corporal: objetivo, pesajes, medidas y fotos de progreso.
   opcionales; solo se guardan números positivos.
 - `photos` (opcional): `file` es solo el nombre del fichero dentro de
   `ejercicio/fotos/`, nunca una ruta. Quitar una foto borra también su copia.
+- `reminders` (opcional): `false` apaga los avisos de escritorio de día de
+  entreno y de racha en riesgo. Si falta, están encendidos.
 - Una entrada mal formada se ignora al leer; nunca es un error.
 
 ### `.notevault/ejercicio/sesiones/YYYY.json`

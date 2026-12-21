@@ -44,6 +44,8 @@ export interface BodyProfile {
   weight_history: WeightRecord[];
   measurements?: MeasurementRecord[];
   photos?: ProgressPhoto[];
+  /** Desktop reminders on training days and when the streak is at risk; on unless set to false. */
+  reminders?: boolean;
   health_limitations?: string;
   gender?: ExerciseGender;
   age?: number | null;
@@ -56,6 +58,7 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
   weight_history: [],
   measurements: [],
   photos: [],
+  reminders: true,
   health_limitations: "",
   gender: "",
   age: null,

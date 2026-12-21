@@ -1034,6 +1034,9 @@ export function exerciseApi(app: AppState) {
       if (typeof updates.gender === "string") {
         valid.gender = updates.gender;
       }
+      if (typeof updates.reminders === "boolean") {
+        valid.reminders = updates.reminders;
+      }
       if (updates.age !== undefined) {
         const a = updates.age === null || updates.age === "" ? null : Number(updates.age);
         valid.age = a !== null && Number.isFinite(a) && a > 0 && a < 130 ? Math.round(a) : null;

@@ -179,6 +179,7 @@ describe("ExerciseManager", () => {
         weight_history: [],
         measurements: [],
         photos: [],
+        reminders: true,
         health_limitations: "",
         gender: "",
         age: null,
