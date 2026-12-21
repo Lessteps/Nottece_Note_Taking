@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { NutritionManager } from "../src/core/nutritionManager";
-import { sandboxEnv } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -30,6 +30,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
     await expect(section).toHaveCount(0);
     await expect(call("nutri_water_set", day, 500)).rejects.toThrow(/método/i);
     expect(existsSync(manager.dayPath(day))).toBe(false);
+    await expectPaletteGoTo(page, "Alimentación", false);
 
     const manifest = JSON.parse(readFileSync(join(delivery!, "dist-electron", "nutrition-catalog.json"), "utf8"));
     const official = join(delivery!, "modules", manifest.assetName);
@@ -60,6 +61,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
     await expect(card.getByRole("alert")).toContainText("integridad");
     expect(existsSync(local)).toBe(false);
     await install();
+    await expectPaletteGoTo(page, "Alimentación", true);
     await expect(rail.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
     await nutrition.click();
     await expect(page.getByTestId("nutrition-module")).toBeVisible();
@@ -80,6 +82,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
     await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
     expect(existsSync(local)).toBe(false);
     await expect(call("nutri_item_add", day, "desayuno", meal)).rejects.toThrow(/método/i);
+    await expectPaletteGoTo(page, "Alimentación", false);
     expect(readFileSync(manager.dayPath(day))).toEqual(diary);
     await manage();
     await install();

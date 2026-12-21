@@ -1,3 +1,4 @@
+import { expect, type Page } from "@playwright/test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,4 +8,17 @@ import { join } from "node:path";
 export function sandboxEnv() {
   const home = mkdtempSync(join(tmpdir(), "nv-e2e-home-"));
   return { ...process.env, NV_E2E_HOME: home } as Record<string, string> & { NV_E2E_HOME: string };
+}
+
+/** Opens the command palette and checks whether it offers to go to a module, then closes it. */
+export async function expectPaletteGoTo(page: Page, label: string, offered: boolean) {
+  const palette = page.getByRole("dialog", { name: "Paleta de comandos" });
+  const goTo = (name: string) => palette.getByRole("button", { name: new RegExp(`^ir a\\s*${name}$`, "i") });
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  // The list fills after the palette opens: an entry that is always there shows it is ready.
+  await expect(goTo("Vista General")).toBeVisible();
+  await palette.getByRole("textbox").fill(label);
+  await expect(goTo(label)).toHaveCount(offered ? 1 : 0);
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
 }
