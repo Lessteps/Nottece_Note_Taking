@@ -263,6 +263,30 @@ describe("writeGenerated", () => {
 });
 
 describe("generateConcept", () => {
+  it("does not take the home folder for the vault when home is reached by another path", () => {
+    // On Windows os.tmpdir() spells home with its short 8.3 name (RUNNER~1) and os.homedir() with
+    // the long one; a symlink reproduces the same "two paths, one folder" anywhere.
+    const real = fs.mkdtempSync(path.join(os.tmpdir(), "kbhome-"));
+    tmpRoots.push(real);
+    const alias = `${real}-alias`;
+    fs.symlinkSync(real, alias, "dir");
+    tmpRoots.push(alias);
+    fs.mkdirSync(path.join(real, ".notevault"));
+    const vault = path.join(real, "docs", "vault");
+    fs.mkdirSync(path.join(vault, ".notevault"), { recursive: true });
+    fs.mkdirSync(path.join(vault, "concepto"));
+    const before = process.env.HOME;
+    const beforeProfile = process.env.USERPROFILE;
+    process.env.HOME = alias;
+    process.env.USERPROFILE = alias;
+    try {
+      expect(findVaultRoot(path.join(vault, "concepto"))).toBe(vault);
+    } finally {
+      process.env.HOME = before;
+      process.env.USERPROFILE = beforeProfile;
+    }
+  });
+
   it("finds the vault root and the prerequisite note", () => {
     const { root, concepto } = makeVault();
     expect(findVaultRoot(concepto)).toBe(root);
