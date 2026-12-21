@@ -29,6 +29,7 @@ import type { Exercise, ExerciseDay } from "../../lib/types";
 import { ExerciseRow } from "./ExerciseRow";
 import { blockLabel, exerciseBlocks } from "../../lib/supersets";
 import { DeloadWeekBanner, SessionPanel } from "./Sessions";
+import { ReadinessCard, useReadiness } from "./Readiness";
 import { MuscleMap } from "./MuscleMap";
 import { ORANGE, StreakLine, useFail } from "./parts";
 
@@ -67,6 +68,18 @@ export function Overview({
   }, [date]);
 
   const byId = useMemo(() => new Map(list.map((e) => [e.id, e])), [list]);
+  const hasExercises = Boolean(day?.exercises.length);
+  const { readiness, save: saveCheckin } = useReadiness(date, isToday && hasExercises);
+  // Only rows whose prescription changes today get the chip.
+  const todayPlan = useMemo(() => {
+    const out = new Map<string, { sets: number; skip: boolean }>();
+    if (!readiness?.checkin || readiness.plan === "full" || readiness.plan === "push") return out;
+    for (const a of readiness.adapted) {
+      const planned = byId.get(a.id);
+      if (planned) out.set(a.id, { sets: a.sets, skip: a.skip });
+    }
+    return out;
+  }, [readiness, byId]);
   const total = day?.exercises.length ?? 0;
   const done = day ? day.exercises.filter((e) => day.log[e.id]?.done).length : 0;
   const pending = Math.max(0, total - done);
@@ -133,6 +146,7 @@ export function Overview({
         {/* La racha, sola en su tarjeta: los cuatro anillos se mudaron al
             sidebar, donde se ven desde cualquier pantalla del módulo y no
             solo desde esta. */}
+        {isToday && readiness && <ReadinessCard readiness={readiness} onSave={(f) => void saveCheckin(f)} />}
         {isToday && <DeloadWeekBanner />}
         <SessionPanel date={date} isToday={isToday} version={version} onChanged={() => void load()} />
 
@@ -195,7 +209,8 @@ export function Overview({
                   const full = byId.get(ex.id);
                   return full ? (
                     <ExerciseRow key={ex.id} day={date} ex={full} entry={day.log[ex.id] ?? {}}
-                      onVideo={onVideo} onChanged={reload} restAfterSet={i === block.items.length - 1} />
+                      onVideo={onVideo} onChanged={reload} restAfterSet={i === block.items.length - 1}
+                      today={todayPlan.get(ex.id)} />
                   ) : (
                     <div key={ex.id} className="rounded-2xl border border-line px-3 py-2 text-[13px] text-dim">
                       {ex.name}
