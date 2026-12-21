@@ -7,6 +7,8 @@ import { APP_DATA_DIR } from "../src/api/appConfig";
 import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
 import { ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
 import { ApiError } from "../src/core/errors";
+import { captureDir } from "./screenCapture";
+import { isFileInside } from "./urlPolicy";
 import { appIndexFileUrl } from "./windowFactory";
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png" } as const;
@@ -20,7 +22,13 @@ function installAssetProtocol() {
   const base = path.dirname(fileURLToPath(appIndexFileUrl()));
   protocol.handle("file", (request) => {
     const url = new URL(request.url);
-    if (!url.host && !url.search && request.method === "GET") {
+    // file: serves the app itself, never the rest of the disk: a page that ran injected
+    // script could otherwise read ~/.ssh or the settings file through it.
+    const capture = captureDir();
+    if (url.host || !isFileInside(fileURLToPath(url), capture ? [base, capture] : [base])) {
+      return new Response("", { status: 403 });
+    }
+    if (!url.search && request.method === "GET") {
       const key = path.relative(base, fileURLToPath(url)).split(path.sep).join("/");
       const bytes = served.get(key);
       if (bytes) {

@@ -1,4 +1,14 @@
 // Pure URL rules shared by every app window. No Electron import, so they are unit-testable.
+import path from "node:path";
+
+/** True when `filePath` is one of `roots` or lies under it (after resolving `..`). */
+export function isFileInside(filePath: string, roots: readonly string[]): boolean {
+  const target = path.resolve(filePath);
+  return roots.some((root) => {
+    const rel = path.relative(path.resolve(root), target);
+    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  });
+}
 
 /** Escape text before interpolating into HTML templates. */
 export function escapeHtml(s: string): string {
