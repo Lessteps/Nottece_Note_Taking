@@ -263,7 +263,17 @@ describe("writeGenerated", () => {
 });
 
 describe("generateConcept", () => {
-  it("does not take the home folder for the vault when home is reached by another path", () => {
+  // Needs no vault marker above the temp folder: this test points HOME elsewhere, so a real home
+  // that holds a .notevault (Windows CI, where temp lives inside home) would become a higher vault.
+  // There the previous scenario is covered by the next test, whose temp path spells home short.
+  const markedAboveTmp = (() => {
+    for (let dir = path.dirname(path.resolve(os.tmpdir())); ; dir = path.dirname(dir)) {
+      if (fs.existsSync(path.join(dir, ".notevault")) || fs.existsSync(path.join(dir, ".obsidian"))) return true;
+      if (path.dirname(dir) === dir) return false;
+    }
+  })();
+
+  it.skipIf(markedAboveTmp)("does not take the home folder for the vault when home is reached by another path", () => {
     // On Windows os.tmpdir() spells home with its short 8.3 name (RUNNER~1) and os.homedir() with
     // the long one; a symlink reproduces the same "two paths, one folder" anywhere.
     const real = fs.mkdtempSync(path.join(os.tmpdir(), "kbhome-"));
