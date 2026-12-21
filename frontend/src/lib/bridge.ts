@@ -728,6 +728,11 @@ export const api = {
     call<BodyProfile>("ex_weight_add", date, weight),
   exWeightRemove: (date: string) =>
     call<BodyProfile>("ex_weight_remove", date),
+  exMeasureAdd: (values: Record<string, string | number>) => call<BodyProfile>("ex_measure_add", values),
+  exMeasureRemove: (date: string) => call<BodyProfile>("ex_measure_remove", date),
+  exPhotoPick: (date: string) => call<{ ok: boolean; profile?: BodyProfile }>("ex_photo_pick", date),
+  exPhotoData: (file: string) => call<{ url: string }>("ex_photo_data", file),
+  exPhotoRemove: (file: string) => call<BodyProfile>("ex_photo_remove", file),
   exCoachContext: () =>
     call<{ profile: BodyProfile; exercisesCount: number; currentWeight: number | null; goal: string }>("ex_coach_context"),
   exCoachConversations: () => call<ConversationMeta[]>("ex_coach_conversations"),

@@ -4,6 +4,7 @@ import { addDays, todayIso, weekday } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
 import {
   ExerciseManager,
+  PHOTO_EXTS,
   VIDEO_EXTS,
   type WorkoutSession,
 } from "../../core/exerciseManager.js";
@@ -1055,6 +1056,60 @@ export function exerciseApi(app: AppState) {
     ex_weight_remove(date: string) {
       const iso = String(date || "").trim();
       return mgr().removeWeightEntry(iso);
+    },
+
+    ex_measure_add(values: Record<string, unknown> = {}) {
+      try {
+        return mgr().addMeasurement(values);
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    ex_measure_remove(date: string) {
+      return mgr().removeMeasurement(String(date || "").trim());
+    },
+
+    /** Picks an image and stores it as a progress photo of `date`. */
+    ex_photo_pick(date: string) {
+      const iso = String(date || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new ApiError("Fecha inválida.");
+      if (app.window === null || app.window === undefined) {
+        throw new ApiError("Solo disponible en la app de escritorio.");
+      }
+      let chosen: string | null = null;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const electron = require("electron") as {
+          dialog: { showOpenDialogSync(opts: unknown): string[] | undefined };
+        };
+        const res = electron.dialog.showOpenDialogSync({
+          properties: ["openFile"],
+          filters: [{ name: "Imágenes", extensions: PHOTO_EXTS.map((e) => e.slice(1)) }],
+        });
+        if (res && res.length) chosen = res[0]!;
+      } catch {
+        chosen = null;
+      }
+      if (!chosen) return { ok: false as const };
+      try {
+        return { ok: true as const, profile: mgr().addPhoto(iso, path.resolve(chosen)) };
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    /** A recorded photo as a data URL the renderer can show without file access. */
+    ex_photo_data(file: string) {
+      const abs = mgr().photoPath(String(file || ""));
+      if (!abs) throw new ApiError("Esa foto ya no existe.");
+      const ext = path.extname(abs).toLowerCase().slice(1);
+      const mime = ext === "jpg" ? "jpeg" : ext;
+      return { url: `data:image/${mime};base64,${fs.readFileSync(abs).toString("base64")}` };
+    },
+
+    ex_photo_remove(file: string) {
+      return mgr().removePhoto(String(file || ""));
     },
   };
 }

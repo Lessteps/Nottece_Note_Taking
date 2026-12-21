@@ -79,8 +79,25 @@ const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export const VIDEO_EXTS = [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] as const;
 
-import type { ExerciseGoal, WeightRecord, BodyProfile } from "../lib/exerciseTypes.js";
-import { DEFAULT_BODY_PROFILE } from "../lib/exerciseTypes.js";
+import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto } from "../lib/exerciseTypes.js";
+import { DEFAULT_BODY_PROFILE, MEASUREMENT_FIELDS } from "../lib/exerciseTypes.js";
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const PHOTO_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".heic"] as const;
+
+/** One day's measurements with only the fields that are positive numbers (cm, or % for body fat). */
+export function sanitizeMeasurement(raw: unknown): MeasurementRecord | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const date = String(r.date ?? "");
+  if (!ISO_DATE.test(date)) return null;
+  const out: MeasurementRecord = { date };
+  for (const f of MEASUREMENT_FIELDS) {
+    const v = typeof r[f] === "number" ? (r[f] as number) : Number(String(r[f] ?? "").replace(",", "."));
+    if (r[f] === undefined || r[f] === null || r[f] === "" || !Number.isFinite(v) || v <= 0 || v > 500) continue;
+    out[f] = Math.round(v * 10) / 10;
+  }
+  return Object.keys(out).length > 1 ? out : null;
+}
 export type { ExerciseGoal, WeightRecord, BodyProfile };
 export { DEFAULT_BODY_PROFILE };
 
@@ -90,6 +107,7 @@ export class ExerciseManager {
   _configPath: string;
   _profilePath: string;
   videosDir: string;
+  photosDir: string;
   private _exercises: Record<string, any>[] | null = null;
   private _exercisesMtime = -1;
   private _logCache: Map<string, ExerciseLog> = new Map();
@@ -100,6 +118,7 @@ export class ExerciseManager {
     this._configPath = path.join(this.vaultRoot, LAYOUT.exercises);
     this._profilePath = path.join(this.vaultRoot, LAYOUT.exercise_profile);
     this.videosDir = path.join(this.vaultRoot, LAYOUT.exercise_videos_dir);
+    this.photosDir = path.join(this.vaultRoot, LAYOUT.exercise_photos_dir);
   }
 
   getProfile(): BodyProfile {
@@ -117,10 +136,20 @@ export class ExerciseManager {
             }))
             .sort((a: WeightRecord, b: WeightRecord) => a.date.localeCompare(b.date));
 
+          const measurements = (Array.isArray(data.measurements) ? data.measurements : [])
+            .map(sanitizeMeasurement)
+            .filter((m: MeasurementRecord | null): m is MeasurementRecord => m !== null)
+            .sort((a: MeasurementRecord, b: MeasurementRecord) => a.date.localeCompare(b.date));
+          const photos: ProgressPhoto[] = (Array.isArray(data.photos) ? data.photos : [])
+            .filter((p: any) => p && ISO_DATE.test(String(p.date)) && typeof p.file === "string" && p.file === path.basename(p.file))
+            .map((p: any) => ({ date: String(p.date), file: String(p.file) }))
+            .sort((a: ProgressPhoto, b: ProgressPhoto) => a.date.localeCompare(b.date) || a.file.localeCompare(b.file));
           return {
             goal: typeof data.goal === "string" ? (data.goal as ExerciseGoal) : DEFAULT_BODY_PROFILE.goal,
             goal_note: typeof data.goal_note === "string" ? data.goal_note : "",
             weight_history: validList,
+            measurements,
+            photos,
             health_limitations: typeof data.health_limitations === "string" ? data.health_limitations : "",
             gender: typeof data.gender === "string" ? (data.gender as any) : "",
             age: typeof data.age === "number" && Number.isFinite(data.age) ? data.age : null,
@@ -130,7 +159,7 @@ export class ExerciseManager {
         // En caso de corrupción o fallo, devolvemos default
       }
     }
-    return { ...DEFAULT_BODY_PROFILE, weight_history: [] };
+    return { ...DEFAULT_BODY_PROFILE, weight_history: [], measurements: [], photos: [] };
   }
 
   saveProfile(updates: Partial<BodyProfile>): BodyProfile {
@@ -139,6 +168,8 @@ export class ExerciseManager {
       goal: updates.goal ?? current.goal,
       goal_note: updates.goal_note !== undefined ? String(updates.goal_note) : current.goal_note,
       weight_history: updates.weight_history ?? current.weight_history,
+      measurements: updates.measurements ?? current.measurements ?? [],
+      photos: updates.photos ?? current.photos ?? [],
       health_limitations: updates.health_limitations !== undefined ? String(updates.health_limitations) : (current.health_limitations ?? ""),
       gender: updates.gender !== undefined ? updates.gender : (current.gender ?? ""),
       age: updates.age !== undefined ? updates.age : (current.age ?? null),
@@ -160,6 +191,49 @@ export class ExerciseManager {
     const current = this.getProfile();
     const history = current.weight_history.filter((w) => w.date !== date);
     return this.saveProfile({ weight_history: history });
+  }
+
+  /** Saves a day's measurements; a day already measured is replaced. */
+  addMeasurement(raw: unknown): BodyProfile {
+    const m = sanitizeMeasurement(raw);
+    if (!m) throw new Error("Anota al menos una medida válida.");
+    const list = (this.getProfile().measurements ?? []).filter((x) => x.date !== m.date);
+    list.push(m);
+    list.sort((a, b) => a.date.localeCompare(b.date));
+    return this.saveProfile({ measurements: list });
+  }
+
+  removeMeasurement(date: string): BodyProfile {
+    return this.saveProfile({ measurements: (this.getProfile().measurements ?? []).filter((x) => x.date !== date) });
+  }
+
+  /** Copies an image into `ejercicio/fotos/` as `<date>[-n].<ext>` and records it. */
+  addPhoto(date: string, sourcePath: string): BodyProfile {
+    if (!ISO_DATE.test(date)) throw new Error("Fecha inválida.");
+    const ext = path.extname(sourcePath).toLowerCase();
+    if (!(PHOTO_EXTS as readonly string[]).includes(ext)) throw new Error("Eso no es una imagen.");
+    if (!fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isFile()) throw new Error("No encuentro la imagen.");
+    fs.mkdirSync(this.photosDir, { recursive: true });
+    let file = `${date}${ext}`;
+    for (let n = 2; fs.existsSync(path.join(this.photosDir, file)); n++) file = `${date}-${n}${ext}`;
+    fs.copyFileSync(sourcePath, path.join(this.photosDir, file));
+    const photos = [...(this.getProfile().photos ?? []), { date, file }];
+    photos.sort((a, b) => a.date.localeCompare(b.date) || a.file.localeCompare(b.file));
+    return this.saveProfile({ photos });
+  }
+
+  /** Absolute path of a recorded photo, or null when the name is not one of them. */
+  photoPath(file: string): string | null {
+    if (file !== path.basename(file) || !(this.getProfile().photos ?? []).some((p) => p.file === file)) return null;
+    const abs = path.join(this.photosDir, file);
+    return fs.existsSync(abs) ? abs : null;
+  }
+
+  /** Forgets a photo and deletes its copy in the vault. */
+  removePhoto(file: string): BodyProfile {
+    const abs = this.photoPath(file);
+    if (abs) fs.rmSync(abs, { force: true });
+    return this.saveProfile({ photos: (this.getProfile().photos ?? []).filter((p) => p.file !== file) });
   }
 
   exercises(): Record<string, any>[] {

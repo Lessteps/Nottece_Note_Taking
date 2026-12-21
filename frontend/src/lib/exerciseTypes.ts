@@ -16,10 +16,34 @@ export interface WeightRecord {
   weight: number; // in kg (e.g. 74.5)
 }
 
+/** Body measurements of a day, in cm (body fat in %). Every field is optional. */
+export const MEASUREMENT_FIELDS = ["waist", "chest", "arm", "thigh", "hips", "neck", "body_fat"] as const;
+export type MeasurementField = (typeof MEASUREMENT_FIELDS)[number];
+
+export const MEASUREMENT_LABELS: Record<MeasurementField, string> = {
+  waist: "Cintura",
+  chest: "Pecho",
+  arm: "Brazo",
+  thigh: "Muslo",
+  hips: "Cadera",
+  neck: "Cuello",
+  body_fat: "% grasa",
+};
+
+export type MeasurementRecord = { date: string } & Partial<Record<MeasurementField, number>>;
+
+/** A progress photo: the file lives in `ejercicio/fotos/`. */
+export interface ProgressPhoto {
+  date: string;
+  file: string;
+}
+
 export interface BodyProfile {
   goal: ExerciseGoal;
   goal_note: string;
   weight_history: WeightRecord[];
+  measurements?: MeasurementRecord[];
+  photos?: ProgressPhoto[];
   health_limitations?: string;
   gender?: ExerciseGender;
   age?: number | null;
@@ -30,6 +54,8 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
   goal: "salud",
   goal_note: "",
   weight_history: [],
+  measurements: [],
+  photos: [],
   health_limitations: "",
   gender: "",
   age: null,

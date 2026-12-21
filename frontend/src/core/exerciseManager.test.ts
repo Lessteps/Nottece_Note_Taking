@@ -177,10 +177,42 @@ describe("ExerciseManager", () => {
         goal: "salud",
         goal_note: "",
         weight_history: [],
+        measurements: [],
+        photos: [],
         health_limitations: "",
         gender: "",
         age: null,
       });
+    });
+
+    it("guarda medidas por día, solo las válidas, y reemplaza un día ya medido", () => {
+      em.addMeasurement({ date: "2026-05-10", waist: "82,5", arm: 36, chest: "", body_fat: -3 });
+      em.addMeasurement({ date: "2026-05-01", waist: 84 });
+      em.addMeasurement({ date: "2026-05-10", waist: 82, hips: 98 });
+      expect(new ExerciseManager(tempDir).getProfile().measurements).toEqual([
+        { date: "2026-05-01", waist: 84 },
+        { date: "2026-05-10", waist: 82, hips: 98 },
+      ]);
+      expect(() => em.addMeasurement({ date: "2026-05-11", waist: "" })).toThrow("al menos una medida");
+      expect(em.removeMeasurement("2026-05-01").measurements).toEqual([{ date: "2026-05-10", waist: 82, hips: 98 }]);
+    });
+
+    it("copia las fotos de progreso a la vault con nombre por fecha y las borra al quitarlas", () => {
+      const src = path.join(tempDir, "selfie.JPG");
+      fs.writeFileSync(src, "jpeg-bytes");
+      em.addPhoto("2026-05-10", src);
+      const profile = em.addPhoto("2026-05-10", src);
+      expect(profile.photos).toEqual([
+        { date: "2026-05-10", file: "2026-05-10-2.jpg" },
+        { date: "2026-05-10", file: "2026-05-10.jpg" },
+      ]);
+      const abs = em.photoPath("2026-05-10.jpg")!;
+      expect(fs.readFileSync(abs, "utf-8")).toBe("jpeg-bytes");
+      expect(em.photoPath("../exercises.json")).toBeNull();
+      expect(() => em.addPhoto("2026-05-10", path.join(tempDir, "notes.txt"))).toThrow("imagen");
+      em.removePhoto("2026-05-10.jpg");
+      expect(fs.existsSync(abs)).toBe(false);
+      expect(em.getProfile().photos).toEqual([{ date: "2026-05-10", file: "2026-05-10-2.jpg" }]);
     });
 
     it("guarda y actualiza el objetivo del perfil y limitaciones de salud", () => {

@@ -36,6 +36,7 @@ vault/
 │   ├── ejercicio/
 │   │   ├── exercises.json                 ⚠ global
 │   │   ├── videos/<archivo>.mp4           demostraciones de cada ejercicio
+│   │   ├── fotos/<YYYY-MM-DD>[-n].<ext>   fotos de progreso (copias dentro de la vault)
 │   │   └── YYYY/MM/YYYY-MM-DD.json        un archivo por día
 │   ├── tareas/
 │   │   └── <task-id>.md                   un archivo por tarea
@@ -238,6 +239,32 @@ Registro del día, indexado por id de ejercicio:
 - Marcar o desmarcar `done` sin enviar series conserva las que había.
 - El volumen de un día es la suma de `weight × reps` de cada serie que no sea
   de calentamiento (`reps` si no hay peso).
+
+### `.notevault/ejercicio/perfil.json`
+
+Perfil corporal: objetivo, pesajes, medidas y fotos de progreso.
+
+```json
+{
+  "goal": "hipertrofia",
+  "goal_note": "",
+  "weight_history": [{"date": "2026-05-01", "weight": 76.0}],
+  "measurements": [{"date": "2026-05-01", "waist": 84, "arm": 36, "body_fat": 18.5}],
+  "photos": [{"date": "2026-05-01", "file": "2026-05-01.jpg"}],
+  "health_limitations": "",
+  "gender": "",
+  "age": null
+}
+```
+
+- `weight_history`: un pesaje por día, en kg con un decimal, ordenado por fecha.
+  La media móvil de 7 días se calcula y no se guarda.
+- `measurements` (opcional): una entrada por día. Los campos `waist`, `chest`,
+  `arm`, `thigh`, `hips` y `neck` van en cm, y `body_fat` en %. Todos son
+  opcionales; solo se guardan números positivos.
+- `photos` (opcional): `file` es solo el nombre del fichero dentro de
+  `ejercicio/fotos/`, nunca una ruta. Quitar una foto borra también su copia.
+- Una entrada mal formada se ignora al leer; nunca es un error.
 
 ### `.notevault/ejercicio/sesiones/YYYY.json`
 
