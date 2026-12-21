@@ -3,9 +3,8 @@
 // vault: the main process decides when to show them and remembers which ones were announced
 // (see electron/exerciseNotifier.ts).
 
-import { addDays, todayIso, weekday } from "./dates";
+import { addDays, todayIso } from "./dates";
 import type { ExerciseManager } from "./exerciseManager";
-import { WEEKDAY_KEYS } from "./vaultFormat";
 
 export type ExerciseReminderKind = "training_day" | "streak_at_risk";
 
@@ -24,8 +23,7 @@ export const STREAK_REMINDER_HOUR = 20;
 /** A streak this long is worth protecting. */
 const MIN_STREAK = 2;
 
-const dueIds = (m: ExerciseManager, d: Date): string[] =>
-  m.exercisesForDay(WEEKDAY_KEYS[weekday(d)]!).map((e) => String(e.id));
+const dueIds = (m: ExerciseManager, d: Date): string[] => m.exercisesOn(d).map((e) => String(e.id));
 
 /** Training days in a row before today, rest days skipped (the rule of the module's streak). */
 export function streakBefore(m: ExerciseManager, today: Date): number {
@@ -42,7 +40,7 @@ export function streakBefore(m: ExerciseManager, today: Date): number {
 export function computeExerciseReminders(m: ExerciseManager, now: Date): ExerciseReminder[] {
   if (m.getProfile().reminders === false) return [];
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const due = m.exercisesForDay(WEEKDAY_KEYS[weekday(today)]!);
+  const due = m.exercisesOn(today);
   if (due.length === 0 || m.dayPct(today) > 0) return [];
   const date = todayIso(today);
   const hour = now.getHours();

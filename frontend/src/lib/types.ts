@@ -1148,6 +1148,9 @@ export interface ExerciseDay {
   day: string;
   /** The named routine started that day, if any; its exercises lead the list. */
   routine?: { id: string; name: string } | null;
+  /** The date whose session was moved to this day, or the day this one's went to. */
+  moved_from?: string | null;
+  moved_to?: string | null;
   exercises: Exercise[];
   log: Record<string, ExerciseEntry>;
   pct: number;

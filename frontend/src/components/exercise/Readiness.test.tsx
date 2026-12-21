@@ -23,6 +23,9 @@ const empty: DayReadiness = { ...reduced, checkin: null, plan: "full", suggested
 
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   if (method === "ex_readiness") return empty;
+  if (method === "ex_missed") return { missed: { date: "2026-12-15", day: "martes", names: ["Sentadilla", "Prensa"] }, slot: { date: "2026-12-16", start: "18:00" } };
+  if (method === "ex_reschedule") return { from: args[0], to: args[1], start: args[2] };
+  if (method === "ex_reschedule_undo") return true;
   if (method === "ex_checkin_save") {
     const f = args[1] as Record<string, unknown>;
     return f.plan ? { ...reduced, plan: f.plan } : reduced;
@@ -31,7 +34,7 @@ const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unkno
 });
 (window as unknown as { nv: unknown }).nv = { invoke };
 
-import { ReadinessCard, useReadiness } from "./Readiness";
+import { MissedSessionBanner, MovedNote, ReadinessCard, useReadiness } from "./Readiness";
 
 function Harness() {
   const { readiness, save } = useReadiness("2026-12-16", true);
@@ -88,6 +91,45 @@ describe("ReadinessCard", () => {
         select.dispatchEvent(new Event("change", { bubbles: true }));
       });
       expect(invoke).toHaveBeenLastCalledWith("ex_checkin_save", ["2026-12-16", { plan: "full" }]);
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("missed sessions", () => {
+  it("offers the nearest free hour and moves the session there in one click", async () => {
+    const onMoved = vi.fn();
+    const { host, cleanup } = await render(<MissedSessionBanner today="2026-12-16" onMoved={onMoved} />);
+    try {
+      await flush();
+      expect(host.textContent).toContain("El martes no entrenaste (Sentadilla, Prensa).");
+      expect(host.textContent).toContain("hoy a las 18:00");
+      await act(async () => (host.querySelector("[data-missed-move]") as HTMLButtonElement).click());
+      await flush();
+      expect(invoke).toHaveBeenCalledWith("ex_reschedule", ["2026-12-15", "2026-12-16", "18:00"]);
+      expect(onMoved).toHaveBeenCalled();
+      expect(host.querySelector("[data-missed-session]")).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("marks where a session came from and lets you undo a move from the original day", async () => {
+    const onUndone = vi.fn();
+    const { host, cleanup } = await render(
+      <>
+        <MovedNote day={{ date: "2026-12-16", moved_from: "2026-12-15" }} today="2026-12-16" onUndone={onUndone} />
+        <MovedNote day={{ date: "2026-12-15", moved_to: "2026-12-17" }} today="2026-12-16" onUndone={onUndone} />
+      </>,
+    );
+    try {
+      expect(host.querySelector("[data-moved-from]")?.textContent).toBe("Sesión movida del 15/12");
+      expect(host.querySelector("[data-moved-to]")?.textContent).toContain("Movida a mañana");
+      await act(async () => (host.querySelector("[data-moved-to] button") as HTMLButtonElement).click());
+      await flush();
+      expect(invoke).toHaveBeenCalledWith("ex_reschedule_undo", ["2026-12-15"]);
+      expect(onUndone).toHaveBeenCalled();
     } finally {
       cleanup();
     }

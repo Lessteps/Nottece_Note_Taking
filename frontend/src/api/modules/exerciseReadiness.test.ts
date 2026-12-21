@@ -4,9 +4,10 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addDays, todayIso } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
+import { streakBefore } from "../../core/exerciseReminders.js";
 import { AppState } from "../appState.js";
 import { DAY_KEYS, exerciseApi } from "./exercise.js";
-import { exerciseReadinessApi } from "./exerciseReadiness.js";
+import { exerciseReadinessApi, missedSession } from "./exerciseReadiness.js";
 import { weekday } from "../../core/dates.js";
 
 describe("exercise readiness API", () => {
@@ -65,5 +66,68 @@ describe("exercise readiness API", () => {
   it("rejects an incomplete check-in", () => {
     expect(() => api.ex_checkin_save(date, { sleep_h: 7, energy: 9, soreness: 1 })).toThrow(ApiError);
     expect(() => api.ex_checkin_save(date, { energy: 3, soreness: 1 })).toThrow("Anota horas de sueño");
+  });
+});
+
+describe("missed sessions", () => {
+  let tmp: string;
+  let app: AppState;
+  let ex: ReturnType<typeof exerciseApi>;
+  let api: ReturnType<typeof exerciseReadinessApi>;
+  // Wednesday 16 Dec 2026, 10:00. Monday and Tuesday have a session, Wednesday and Thursday do not.
+  const now = new Date(2026, 11, 16, 10, 0);
+  const tuesday = "2026-12-15";
+  let squat = "";
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nv_missed_"));
+    app = new AppState(tmp);
+    ex = exerciseApi(app);
+    api = exerciseReadinessApi(app);
+    const press = ex.ex_save("", { day: "lunes", name: "Press" }) as { id: string };
+    squat = (ex.ex_save("", { day: "martes", name: "Sentadilla" }) as { id: string }).id;
+    ex.ex_mark("2026-12-14", press.id, true, 60, 8);
+  });
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  it("finds yesterday's missed session and the nearest free hour today, around the calendar", () => {
+    app.mgrs().schedule.addEvent(now, { title: "Clase", start: "11:00", duration_min: 300 });
+    expect(missedSession(app, now)).toEqual({
+      missed: { date: tuesday, day: "martes", names: ["Sentadilla"] },
+      slot: { date: "2026-12-16", start: "16:00" },
+    });
+  });
+
+  it("moving it makes yesterday a rest day (the streak survives) and puts the session today", () => {
+    api.ex_reschedule(tuesday, "2026-12-16", "16:00");
+    expect(missedSession(app, now)).toBeNull();
+    const [tue, wed] = ex.ex_days(tuesday, "2026-12-16") as Array<{ exercises: Array<{ id: string }>; moved_from: string | null; moved_to: string | null }>;
+    expect(tue).toMatchObject({ exercises: [], moved_to: "2026-12-16" });
+    expect(wed).toMatchObject({ moved_from: tuesday });
+    expect(wed!.exercises.map((e) => e.id)).toEqual([squat]);
+    ex.ex_mark("2026-12-16", squat, true, 100, 5);
+    expect(app.mgrs().exercise.dayPct(new Date(2026, 11, 16))).toBe(1);
+    // Monday trained, Tuesday moved away (no longer due), Wednesday trained: a streak of 2.
+    expect(streakBefore(app.mgrs().exercise, new Date(2026, 11, 17))).toBe(2);
+    const cal = app.mgrs().schedule.day(new Date(2026, 11, 16)).find((o) => o.id === "exercise_2026-12-16");
+    expect(cal).toMatchObject({ title: "Ejercicio (sesión movida)", start: "16:00", duration_min: 60 });
+    const file = path.join(tmp, ".notevault", "ejercicio", "reprogramadas.json");
+    expect(JSON.parse(fs.readFileSync(file, "utf-8"))).toEqual({ moves: [{ from: tuesday, to: "2026-12-16", start: "16:00" }] });
+    expect(api.ex_reschedule_undo(tuesday)).toBe(true);
+    expect((ex.ex_days(tuesday, tuesday) as Array<{ exercises: unknown[] }>)[0]!.exercises).toHaveLength(1);
+  });
+
+  it("offers nothing to someone who has not trained lately, nor for a day without session", () => {
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "nv_missed_"));
+    try {
+      const a2 = new AppState(fresh);
+      exerciseApi(a2).ex_save("", { day: "martes", name: "Sentadilla" });
+      expect(missedSession(a2, now)).toBeNull();
+    } finally {
+      fs.rmSync(fresh, { recursive: true, force: true });
+    }
+    expect(() => api.ex_reschedule("2026-12-16", "2026-12-17", null)).toThrow("Ese día no tenía sesión que mover.");
+    expect(() => api.ex_reschedule(tuesday, tuesday, null)).toThrow(ApiError);
+    expect(() => api.ex_reschedule(tuesday, "2026-12-17", "25:00")).toThrow("Hora inválida.");
   });
 });

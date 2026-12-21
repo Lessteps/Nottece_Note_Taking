@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseIsoDate, todayIso, weekday } from "./dates";
 import { writeText } from "./store";
-import { LAYOUT } from "./vaultFormat";
+import { LAYOUT, WEEKDAY_KEYS } from "./vaultFormat";
 import { sanitizeSets, summarizeSets, type ExerciseSet } from "../lib/exerciseSets.js";
 
 export interface ExerciseEntry {
@@ -81,10 +81,11 @@ const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export const VIDEO_EXTS = [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] as const;
 
-import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto, Routine, DayCheckIn } from "../lib/exerciseTypes.js";
+import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto, Routine, DayCheckIn, ExerciseMove } from "../lib/exerciseTypes.js";
 import { DEFAULT_BODY_PROFILE, MEASUREMENT_FIELDS } from "../lib/exerciseTypes.js";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const PHOTO_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".heic"] as const;
 
 const PLANS = ["full", "reduced", "express", "push"];
@@ -275,6 +276,72 @@ export class ExerciseManager {
 
   exercisesForDay(dayKey: string): Record<string, any>[] {
     return this.exercises().filter((e) => e.day === dayKey);
+  }
+
+  /**
+   * The exercises due on a date: its weekday's, unless that session was moved away, plus the
+   * sessions moved to it. Every "what was due that day" (percentage, streak, calendar) reads this.
+   */
+  exercisesOn(d: Date): Record<string, any>[] {
+    const date = todayIso(d);
+    const moves = this.moves();
+    const own = moves.some((m) => m.from === date) ? [] : this.exercisesForDay(WEEKDAY_KEYS[weekday(d)]!);
+    const out = [...own];
+    for (const m of moves) {
+      if (m.to !== date) continue;
+      const from = parseIsoDate(m.from);
+      if (!from) continue;
+      for (const e of this.exercisesForDay(WEEKDAY_KEYS[weekday(from)]!)) {
+        if (!out.some((x) => x.id === e.id)) out.push(e);
+      }
+    }
+    return out;
+  }
+
+  private _movesPath(): string {
+    return path.join(this.vaultRoot, LAYOUT.exercise_moves);
+  }
+
+  /** Moved sessions; a broken file or entry reads as none. */
+  moves(): ExerciseMove[] {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(fs.readFileSync(this._movesPath(), "utf-8"));
+    } catch {
+      return [];
+    }
+    const list = (raw as { moves?: unknown } | null)?.moves;
+    if (!Array.isArray(list)) return [];
+    const out: ExerciseMove[] = [];
+    for (const m of list as Array<Record<string, unknown>>) {
+      const from = String(m?.from ?? "");
+      const to = String(m?.to ?? "");
+      if (!ISO_DATE.test(from) || !ISO_DATE.test(to) || from === to || out.some((x) => x.from === from)) continue;
+      const start = typeof m.start === "string" && HHMM.test(m.start) ? m.start : null;
+      out.push({ from, to, start });
+    }
+    return out;
+  }
+
+  /** Moves the session of `from` (which must have its own exercises) to `to`, replacing an earlier move of it. */
+  saveMove(from: string, to: string, start: string | null = null): ExerciseMove {
+    const f = parseIsoDate(from);
+    if (!f || !ISO_DATE.test(from) || !ISO_DATE.test(to) || !parseIsoDate(to)) throw new Error("Fecha inválida.");
+    if (from === to) throw new Error("Elige otro día para la sesión.");
+    if (!this.exercisesForDay(WEEKDAY_KEYS[weekday(f)]!).length) throw new Error("Ese día no tenía sesión que mover.");
+    if (start !== null && !HHMM.test(start)) throw new Error("Hora inválida.");
+    const move: ExerciseMove = { from, to, start };
+    const moves = [...this.moves().filter((m) => m.from !== from), move].sort((a, b) => a.from.localeCompare(b.from));
+    writeText(this._movesPath(), JSON.stringify({ moves }, null, 2));
+    return move;
+  }
+
+  removeMove(from: string): boolean {
+    const moves = this.moves();
+    const left = moves.filter((m) => m.from !== from);
+    if (left.length === moves.length) return false;
+    writeText(this._movesPath(), JSON.stringify({ moves: left }, null, 2));
+    return true;
   }
 
   private _loadExercises(): Record<string, any>[] {
@@ -829,12 +896,7 @@ export class ExerciseManager {
 
   dayPct(d: Date | string): number {
     const dateObj = typeof d === "string" ? parseIsoDate(d) || new Date() : d;
-    const dayKeys = [
-      "lunes", "martes", "miercoles", "jueves",
-      "viernes", "sabado", "domingo",
-    ];
-    const key = dayKeys[weekday(dateObj)]!;
-    const ids = this.exercisesForDay(key).map((e) => e.id);
+    const ids = this.exercisesOn(dateObj).map((e) => e.id);
     if (!ids.length) return 0.0;
     return this.getLog(dateObj).completionPct(ids);
   }

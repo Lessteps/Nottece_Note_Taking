@@ -2,7 +2,7 @@
 // recent training) and turns it into today's session with `lib/readiness`.
 
 import { ApiError } from "../../core/errors.js";
-import { addDays, todayIso } from "../../core/dates.js";
+import { addDays, todayIso, weekday } from "../../core/dates.js";
 import type { ExerciseManager } from "../../core/exerciseManager.js";
 import { DEFAULT_SETS, parseSeries } from "../../lib/exercisePrescription.js";
 import { isStalled } from "../../lib/exerciseProgression.js";
@@ -10,9 +10,10 @@ import { e1rm, entrySets, setsVolume, workingSets } from "../../lib/exerciseSets
 import type { DayCheckIn } from "../../lib/exerciseTypes.js";
 import { adaptSession, computeReadiness, type ReadinessInput, type SessionPlan } from "../../lib/readiness.js";
 import { deloadWeekDue } from "../../lib/exerciseProgression.js";
+import { freeSlot } from "../../lib/reschedule.js";
 import type { AppState } from "../appState.js";
 import { optDate } from "../common.js";
-import { dayExerciseIds, movementIds, trainingWeeks } from "./exercise.js";
+import { DAY_KEYS, dayExerciseIds, movementIds, trainingWeeks } from "./exercise.js";
 
 /** Calendar kinds that are not commitments competing with the workout. */
 const NOT_BUSY = new Set(["exercise", "habit", "routine"]);
@@ -119,11 +120,83 @@ export function readinessFor(app: AppState, day: Date) {
   };
 }
 
+const DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+/** How far back a missed session is still worth moving, and how far ahead to look for room. */
+const MISSED_LOOKBACK_DAYS = 2;
+const MAKEUP_LOOKAHEAD_DAYS = 3;
+/** Only someone who trained lately gets the offer: a routine nobody follows is not "missed". */
+const ACTIVE_WINDOW_DAYS = 14;
+
+export interface MissedSession {
+  missed: { date: string; day: string; names: string[] };
+  slot: { date: string; start: string } | null;
+}
+
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+/**
+ * The latest session missed in the last two days (its weekday had exercises, nothing was done and
+ * it was not moved yet) and the nearest free hour to make it up: today or the next three days, on
+ * a day without its own session, around the calendar.
+ */
+export function missedSession(app: AppState, now: Date): MissedSession | null {
+  const m = app.mgrs().exercise;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let active = false;
+  for (let i = 1; i <= ACTIVE_WINDOW_DAYS && !active; i++) active = m.dayPct(addDays(today, -i)) > 0;
+  if (!active) return null;
+  const moved = new Set(m.moves().map((x) => x.from));
+  for (let i = 1; i <= MISSED_LOOKBACK_DAYS; i++) {
+    const d = addDays(today, -i);
+    const date = todayIso(d);
+    const own = m.exercisesForDay(DAY_KEYS[weekday(d)]!);
+    if (!own.length || moved.has(date) || m.dayPct(d) > 0) continue;
+    const missed = { date, day: DAY_NAMES[weekday(d)]!, names: own.map((e) => String(e.name)) };
+    for (let j = 0; j <= MAKEUP_LOOKAHEAD_DAYS; j++) {
+      const c = addDays(today, j);
+      if (m.exercisesOn(c).length) continue;
+      const busy = calendarBusy(app, c);
+      const soon = new Date(now.getTime() + 30 * 60_000);
+      const from = j === 0 ? (soon.getDate() === now.getDate() ? hhmm(soon) : "23:59") : "07:00";
+      const start = freeSlot(busy, { from: from < "07:00" ? "07:00" : from });
+      if (start) return { missed, slot: { date: todayIso(c), start } };
+    }
+    return { missed, slot: null };
+  }
+  return null;
+}
+
+function calendarBusy(app: AppState, d: Date) {
+  try {
+    return app.mgrs().schedule.day(d).filter((o) => !NOT_BUSY.has(o.kind)).map((o) => ({ start: o.start, duration_min: o.duration_min }));
+  } catch {
+    return [];
+  }
+}
+
 export function exerciseReadinessApi(app: AppState) {
   return {
     /** Today's readiness, the suggested session and how each exercise changes. */
     ex_readiness(day?: string) {
       return readinessFor(app, dateOf(day ?? todayIso()));
+    },
+
+    /** The latest missed session and the nearest free hour to make it up, or null. */
+    ex_missed() {
+      return missedSession(app, new Date());
+    },
+
+    /** Moves a missed session to another day (and hour); the original day stops counting. */
+    ex_reschedule(from: string, to: string, start: string | null = null) {
+      try {
+        return app.mgrs().exercise.saveMove(String(from), String(to), start ? String(start) : null);
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    ex_reschedule_undo(from: string) {
+      return app.mgrs().exercise.removeMove(String(from));
     },
 
     /** Saves the morning check-in (or just a chosen `plan`) and returns the new readiness. */

@@ -119,3 +119,83 @@ export function ReadinessCard({ readiness, onSave }: {
     </section>
   );
 }
+
+const shortDay = (iso: string, today: string) => {
+  if (iso === today) return "hoy";
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const date = new Date(y, m - 1, d);
+  const t = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)));
+  if ((date.getTime() - t.getTime()) / 86_400_000 === 1) return "mañana";
+  return ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"][date.getDay()]!;
+};
+
+/** "You missed Tuesday's session: move it to the nearest free hour?" One click, and it is undoable. */
+export function MissedSessionBanner({ today, onMoved }: { today: string; onMoved: () => void }) {
+  const fail = useFail();
+  const [missed, setMissed] = useState<Awaited<ReturnType<typeof api.exMissed>>>(null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.exMissed().then((m) => alive && setMissed(m)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [today]);
+  if (!missed?.missed || hidden) return null;
+  const { missed: m, slot } = missed;
+  const names = m.names.slice(0, 3).join(", ") + (m.names.length > 3 ? ` y ${m.names.length - 3} más` : "");
+  const move = () => {
+    if (!slot) return;
+    api.exReschedule(m.date, slot.date, slot.start).then(() => {
+      setMissed(null);
+      onMoved();
+    }).catch(fail);
+  };
+  return (
+    <section data-missed-session={m.date} className="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-[12.5px] text-text">
+      <span className="min-w-0 flex-1">
+        El {m.day} no entrenaste ({names}).{" "}
+        {slot ? (
+          <>Tu hueco libre más cercano: <b>{shortDay(slot.date, today)} a las {slot.start}</b>. Muévela ahí y tu racha sigue.</>
+        ) : (
+          <>No encuentro un hueco libre en los próximos días del calendario.</>
+        )}
+      </span>
+      {slot && (
+        <button type="button" data-missed-move onClick={move}
+          className="rounded-md bg-sky-500/80 px-3 py-1 text-[12.5px] font-semibold text-white">
+          Moverla ahí
+        </button>
+      )}
+      <button type="button" onClick={() => setHidden(true)} className="text-[12px] text-dim hover:text-text">
+        Ahora no
+      </button>
+    </section>
+  );
+}
+
+/** On a day with a moved session: where it came from or went, with undo for the latter. */
+export function MovedNote({ day, today, onUndone }: {
+  day: { date: string; moved_from?: string | null; moved_to?: string | null };
+  today: string;
+  onUndone: () => void;
+}) {
+  const fail = useFail();
+  if (day.moved_from) {
+    return (
+      <span data-moved-from className="rounded-full border border-sky-500/40 px-2 py-0.5 text-[11.5px] text-sky-300">
+        Sesión movida del {day.moved_from.slice(8, 10)}/{day.moved_from.slice(5, 7)}
+      </span>
+    );
+  }
+  if (!day.moved_to) return null;
+  return (
+    <span data-moved-to className="flex items-center gap-1.5 rounded-full border border-sky-500/40 px-2 py-0.5 text-[11.5px] text-sky-300">
+      Movida a {shortDay(day.moved_to, today)}
+      <button type="button" className="underline hover:text-text"
+        onClick={() => api.exRescheduleUndo(day.date).then(onUndone).catch(fail)}>
+        Deshacer
+      </button>
+    </span>
+  );
+}

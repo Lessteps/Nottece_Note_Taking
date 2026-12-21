@@ -26,7 +26,6 @@ import type { BodyProfile, ExerciseGoal } from "../../lib/exerciseTypes.js";
 import type { LibraryUserEntry } from "../../lib/libraryTypes.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
-import { DAY_KEYS } from "./exercise.js";
 import type { ExerciseManager } from "../../core/exerciseManager.js";
 import { bestSet, e1rm, entrySets, setsVolume, type ExerciseSet } from "../../lib/exerciseSets.js";
 
@@ -266,7 +265,7 @@ export function exerciseCoachApi(app: AppState) {
       let streak = 0;
       const today = new Date();
       try {
-        const dueIds = (d: Date) => mgr.exercisesForDay(DAY_KEYS[weekday(d)]!).map((e) => e.id);
+        const dueIds = (d: Date) => mgr.exercisesOn(d).map((e) => e.id);
         for (let i = 0; i < 30; i++) {
           const d = addDays(today, -i);
           const due = dueIds(d);

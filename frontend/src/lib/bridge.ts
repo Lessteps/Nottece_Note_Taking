@@ -13,6 +13,7 @@ import type {
 import type { LibraryUserEntry } from "./libraryTypes";
 import type { BodyProfile, DayCheckIn, Routine, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
 import type { AdaptedExercise, Readiness, SessionPlan } from "./readiness";
+import type { ExerciseMove } from "./exerciseTypes";
 import type { ExerciseSet } from "./exerciseSets";
 import type { FinanceContextData } from "./financeCoachTypes";
 
@@ -708,6 +709,9 @@ export const api = {
     routine === undefined ? call<WorkoutSessionState>("ex_session_start") : call<WorkoutSessionState>("ex_session_start", routine),
   exRoutines: () => call<Routine[]>("ex_routines"),
   exReadiness: (day?: string) => call<DayReadiness>("ex_readiness", day),
+  exMissed: () => call<MissedSession | null>("ex_missed"),
+  exReschedule: (from: string, to: string, start: string | null) => call<ExerciseMove>("ex_reschedule", from, to, start),
+  exRescheduleUndo: (from: string) => call<boolean>("ex_reschedule_undo", from),
   exCheckinSave: (day: string, fields: Partial<DayCheckIn>) => call<DayReadiness>("ex_checkin_save", day, fields),
   exRoutineSave: (fields: { id?: string; name: string; exercise_ids: string[] }) => call<Routine>("ex_routine_save", fields),
   exRoutineRemove: (id: string) => call<{ ok: boolean }>("ex_routine_remove", id),
@@ -1364,4 +1368,10 @@ export interface DayReadiness {
     nutrition: { protein: number; protein_target: number; calories: number; calories_target: number } | null;
     calendar: { busy_min: number; events: Array<{ title: string; start: string | null }> };
   };
+}
+
+/** A session missed lately and the nearest free hour to make it up (`ex_missed`). */
+export interface MissedSession {
+  missed: { date: string; day: string; names: string[] };
+  slot: { date: string; start: string } | null;
 }

@@ -29,7 +29,7 @@ import type { Exercise, ExerciseDay } from "../../lib/types";
 import { ExerciseRow } from "./ExerciseRow";
 import { blockLabel, exerciseBlocks } from "../../lib/supersets";
 import { DeloadWeekBanner, SessionPanel } from "./Sessions";
-import { ReadinessCard, useReadiness } from "./Readiness";
+import { MissedSessionBanner, MovedNote, ReadinessCard, useReadiness } from "./Readiness";
 import { MuscleMap } from "./MuscleMap";
 import { ORANGE, StreakLine, useFail } from "./parts";
 
@@ -146,6 +146,7 @@ export function Overview({
         {/* La racha, sola en su tarjeta: los cuatro anillos se mudaron al
             sidebar, donde se ven desde cualquier pantalla del módulo y no
             solo desde esta. */}
+        {isToday && <MissedSessionBanner today={date} onMoved={reload} />}
         {isToday && readiness && <ReadinessCard readiness={readiness} onSave={(f) => void saveCheckin(f)} />}
         {isToday && <DeloadWeekBanner />}
         <SessionPanel date={date} isToday={isToday} version={version} onChanged={() => void load()} />
@@ -164,6 +165,7 @@ export function Overview({
                 Rutina: <b className="text-text">{day.routine.name}</b>
               </span>
             )}
+            {day && <MovedNote day={day} today={todayIso()} onUndone={reload} />}
             <span className="flex-1" />
             {total > 0 && (
               <button type="button" onClick={() => setMap(true)} title="Mapa muscular del día"

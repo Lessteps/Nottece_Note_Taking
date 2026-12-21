@@ -151,7 +151,7 @@ export function dayExerciseIds(m: ExerciseManager, d: Date): { ids: string[]; ro
     if (!ids.includes(id)) ids.push(id);
   };
   routine?.exercise_ids.forEach(add);
-  m.exercisesForDay(DAY_KEYS[weekday(d)]!).forEach((e) => add(String(e.id)));
+  m.exercisesOn(d).forEach((e) => add(String(e.id)));
   for (const [id, entry] of Object.entries(m.getLog(d).entries)) {
     if (entry?.done && all.some((e) => e.id === id)) add(id);
   }
@@ -397,9 +397,11 @@ export function exerciseApi(app: AppState) {
       const m = mgr();
       const out: Array<Record<string, unknown>> = [];
       const all = m.exercises();
+      const moves = m.moves();
       let curr = new Date(a);
       while (curr <= b) {
         const dk = dayKey(curr);
+        const iso = todayIso(curr);
         const log = m.getLog(curr);
         const { ids, routine } = dayExerciseIds(m, curr);
         const exs = ids.map((id) => all.find((e) => e.id === id)!).filter(Boolean);
@@ -407,6 +409,8 @@ export function exerciseApi(app: AppState) {
           date: todayIso(curr),
           day: dk,
           routine: routine ? { id: routine.id, name: routine.name } : null,
+          moved_from: moves.find((x) => x.to === iso)?.from ?? null,
+          moved_to: moves.find((x) => x.from === iso)?.to ?? null,
           exercises: exs.map((e) => exDict(m, e)),
           log: Object.fromEntries(
             exs.map((e) => [e.id, log.entries[e.id] ?? {}])
@@ -770,7 +774,7 @@ export function exerciseApi(app: AppState) {
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const y = clampInt(year || now.getFullYear(), 1970, 3000, now.getFullYear());
 
-      const dueIds = (d: Date) => m.exercisesForDay(DAY_KEYS[weekday(d)]!).map((e) => e.id);
+      const dueIds = (d: Date) => m.exercisesOn(d).map((e) => e.id);
       const doneOn = (d: Date) => {
         const ids = dueIds(d);
         const log = m.getLog(d);

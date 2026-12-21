@@ -80,6 +80,13 @@ export interface DayCheckIn {
   plan?: "full" | "reduced" | "express" | "push";
 }
 
+/** A missed session moved to another day (and, optionally, an hour on it). */
+export interface ExerciseMove {
+  from: string;
+  to: string;
+  start: string | null;
+}
+
 /** A named workout (Push, Pull, Legs…) that can be started on any day. */
 export interface Routine {
   id: string;
