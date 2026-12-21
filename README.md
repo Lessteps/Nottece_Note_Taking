@@ -80,6 +80,7 @@ cd frontend
 npm run typecheck    # TypeScript types
 npx vitest run       # unit tests
 npm run test:e2e     # end-to-end tests with Electron (needs npx vite build)
+npm run test:e2e:local -- <spec>  # Linux: build, then e2e in xvfb at 1440x900 like CI (tiling WMs shrink the window)
 npm run electron:build   # builds the installer into frontend/release/
 ```
 
