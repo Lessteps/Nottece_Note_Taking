@@ -6,7 +6,7 @@ import { WorkoutImport } from "./WorkoutImport";
 import { useExercise } from "../../store/exercise";
 import type { Exercise } from "../../lib/types";
 
-const invoke = vi.fn(async (method: string): Promise<unknown> => {
+const invoke = vi.fn(async (method: string, _args: unknown[] = []): Promise<unknown> => {
   if (method === "ex_import_preview") {
     return {
       source: "strong", workouts: 2, first: "2024-01-15", last: "2024-01-17", skipped_rows: 0,
