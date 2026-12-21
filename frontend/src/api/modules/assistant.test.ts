@@ -228,4 +228,15 @@ describe("assistant api", () => {
     expect(() => api.ai_settings_save({ claude_path: "C:\\Windows\\System32\\cmd.exe" })).toThrow(ApiError);
     expect(() => api.ai_settings_save({ claude_path: "/usr/local/bin/claude" })).not.toThrow();
   });
+
+  it("does not run a claude executable that came inside the vault", () => {
+    const api = withWindow([]);
+    fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "tools", "claude"), "#!/bin/sh\n", { mode: 0o755 });
+
+    expect(() => api.ai_settings_save({ claude_path: path.join(dir, "tools", "claude") })).toThrow(/vault/i);
+    expect(() => api.ai_settings_save({ claude_path: path.join("tools", "claude") })).toThrow(ApiError);
+    expect(() => api.ai_settings_save({ claude_path: "claude" })).not.toThrow();
+    expect(() => api.ai_settings_save({ claude_path: "" })).not.toThrow();
+  });
 });
