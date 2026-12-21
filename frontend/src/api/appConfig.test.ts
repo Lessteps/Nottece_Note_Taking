@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AppConfig,
   DEFAULT_RENDERING,
+  _setSafeStorageForTest,
   _setSettingsFileForTest,
 } from "./appConfig";
+import { linuxPasswordStore } from "../../electron/passwordStore";
 
 describe("AppConfig rendering settings", () => {
   let tmpDir: string;
@@ -96,5 +98,64 @@ describe("AppConfig settings file safety", () => {
     AppConfig.set_ai_config({ provider: "openai", api_key: "sk-secret" });
     const mode = fs.statSync(tmpFile).mode & 0o777;
     expect(mode).toBe(0o600);
+  });
+});
+
+describe("AppConfig AI key at rest", () => {
+  let tmpDir: string;
+  let tmpFile: string;
+  // Reversible stand-in for Electron's safeStorage.
+  const fakeStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (plain: string) => Buffer.from(`enc:${plain}`),
+    decryptString: (buf: Buffer) => buf.toString().replace(/^enc:/, ""),
+  };
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_config_key_"));
+    tmpFile = path.join(tmpDir, "settings.json");
+    _setSettingsFileForTest(tmpFile);
+  });
+
+  afterEach(() => {
+    _setSafeStorageForTest(undefined);
+    _setSettingsFileForTest(null);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("encrypts a key left in plain text once secure storage is available", () => {
+    fs.writeFileSync(tmpFile, JSON.stringify({ theme: "dark", ai: { provider: "openai", api_key: "sk-old" } }));
+    _setSafeStorageForTest(fakeStorage);
+
+    expect(AppConfig.get_ai_config()).toMatchObject({ provider: "openai", api_key: "sk-old" });
+
+    const stored = JSON.parse(fs.readFileSync(tmpFile, "utf-8"));
+    expect(stored.ai.api_key).toBeUndefined();
+    expect(Buffer.from(stored.ai.api_key_enc, "base64").toString()).toBe("enc:sk-old");
+    expect(stored.theme).toBe("dark");
+    expect(AppConfig.get_ai_config()).toMatchObject({ api_key: "sk-old" });
+  });
+
+  it("keeps a plain-text key as it is when there is no secure storage", () => {
+    fs.writeFileSync(tmpFile, JSON.stringify({ ai: { provider: "openai", api_key: "sk-old" } }));
+    _setSafeStorageForTest(null);
+
+    expect(AppConfig.get_ai_config()).toMatchObject({ api_key: "sk-old" });
+    expect(JSON.parse(fs.readFileSync(tmpFile, "utf-8")).ai).toEqual({ provider: "openai", api_key: "sk-old" });
+  });
+});
+
+describe("linuxPasswordStore", () => {
+  it("asks for libsecret on Linux desktops Electron would leave on plain text", () => {
+    expect(linuxPasswordStore("linux", { XDG_CURRENT_DESKTOP: "Hyprland" }, false)).toBe("gnome-libsecret");
+    expect(linuxPasswordStore("linux", { XDG_CURRENT_DESKTOP: "sway" }, false)).toBe("gnome-libsecret");
+    expect(linuxPasswordStore("linux", {}, false)).toBe("gnome-libsecret");
+  });
+
+  it("leaves KDE, other platforms and an explicit --password-store alone", () => {
+    expect(linuxPasswordStore("linux", { XDG_CURRENT_DESKTOP: "KDE" }, false)).toBeNull();
+    expect(linuxPasswordStore("linux", { XDG_CURRENT_DESKTOP: "Hyprland" }, true)).toBeNull();
+    expect(linuxPasswordStore("win32", {}, false)).toBeNull();
+    expect(linuxPasswordStore("darwin", {}, false)).toBeNull();
   });
 });

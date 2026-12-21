@@ -52,11 +52,21 @@ function getSettingsPath(): string {
 
 type Settings = Record<string, any>;
 
-function getSafeStorage(): {
+interface SafeStorage {
   isEncryptionAvailable(): boolean;
   encryptString(plain: string): Buffer;
   decryptString(buf: Buffer): string;
-} | null {
+}
+
+let safeStorageOverride: SafeStorage | null | undefined;
+
+/** Tests only: stand in for Electron's safeStorage (`undefined` restores the real one). */
+export function _setSafeStorageForTest(ss: SafeStorage | null | undefined): void {
+  safeStorageOverride = ss;
+}
+
+function getSafeStorage(): SafeStorage | null {
+  if (safeStorageOverride !== undefined) return safeStorageOverride;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as {
@@ -260,9 +270,23 @@ export const AppConfig = {
 
   // ── AI assistant ───────────────────────────────────────────────────────────
   get_ai_config(): Record<string, unknown> {
-    const raw = { ...(read().ai ?? {}) } as Record<string, unknown>;
+    const settings = read();
+    const raw = { ...(settings.ai ?? {}) } as Record<string, unknown>;
+    // A key saved while secure storage was missing stays in plain text until it is saved again:
+    // encrypt it as soon as storage is there.
+    const ss = getSafeStorage();
+    if (typeof raw.api_key === "string" && raw.api_key && ss) {
+      try {
+        const { api_key: _plain, ...rest } = raw;
+        settings.ai = { ...rest, api_key_enc: ss.encryptString(raw.api_key).toString("base64") };
+        write(settings);
+        delete raw.api_key_enc;
+        return raw;
+      } catch {
+        /* keyring refused: keep the key as it was */
+      }
+    }
     if (typeof raw.api_key_enc === "string" && raw.api_key_enc && !raw.api_key) {
-      const ss = getSafeStorage();
       if (ss) {
         try {
           raw.api_key = ss.decryptString(Buffer.from(raw.api_key_enc, "base64"));
