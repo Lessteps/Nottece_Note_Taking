@@ -312,6 +312,16 @@ export function assistantApi(app: AppState) {
         if (cp && !/^claude(\.(exe|cmd|bat))?$/i.test(path.basename(cp.replace(/\\/g, "/")))) {
           throw new ApiError("Ruta de Claude Code inválida: debe apuntar al ejecutable claude.");
         }
+        // The app runs this file: it may be "claude" (found on PATH) or an absolute path, but never
+        // one inside the vault, whose content can arrive from someone else through a sync.
+        if (cp && /[\\/]/.test(cp)) {
+          if (!path.isAbsolute(cp)) throw new ApiError("Ruta de Claude Code inválida: usa una ruta absoluta o solo «claude».");
+          const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+          const rel = path.relative(real(app.root), real(cp));
+          if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+            throw new ApiError("Claude Code no puede ejecutarse desde dentro del vault.");
+          }
+        }
         cfg.claude_path = cp;
       }
       if ("claude_timeout_s" in f) {

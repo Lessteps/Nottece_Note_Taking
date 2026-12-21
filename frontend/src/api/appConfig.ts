@@ -52,11 +52,21 @@ function getSettingsPath(): string {
 
 type Settings = Record<string, any>;
 
-function getSafeStorage(): {
+interface SafeStorage {
   isEncryptionAvailable(): boolean;
   encryptString(plain: string): Buffer;
   decryptString(buf: Buffer): string;
-} | null {
+}
+
+let safeStorageOverride: SafeStorage | null | undefined;
+
+/** Tests only: stand in for Electron's safeStorage (`undefined` restores the real one). */
+export function _setSafeStorageForTest(ss: SafeStorage | null | undefined): void {
+  safeStorageOverride = ss;
+}
+
+function getSafeStorage(): SafeStorage | null {
+  if (safeStorageOverride !== undefined) return safeStorageOverride;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as {
@@ -260,9 +270,23 @@ export const AppConfig = {
 
   // ── AI assistant ───────────────────────────────────────────────────────────
   get_ai_config(): Record<string, unknown> {
-    const raw = { ...(read().ai ?? {}) } as Record<string, unknown>;
+    const settings = read();
+    const raw = { ...(settings.ai ?? {}) } as Record<string, unknown>;
+    // A key saved while secure storage was missing stays in plain text until it is saved again:
+    // encrypt it as soon as storage is there.
+    const ss = getSafeStorage();
+    if (typeof raw.api_key === "string" && raw.api_key && ss) {
+      try {
+        const { api_key: _plain, ...rest } = raw;
+        settings.ai = { ...rest, api_key_enc: ss.encryptString(raw.api_key).toString("base64") };
+        write(settings);
+        delete raw.api_key_enc;
+        return raw;
+      } catch {
+        /* keyring refused: keep the key as it was */
+      }
+    }
     if (typeof raw.api_key_enc === "string" && raw.api_key_enc && !raw.api_key) {
-      const ss = getSafeStorage();
       if (ss) {
         try {
           raw.api_key = ss.decryptString(Buffer.from(raw.api_key_enc, "base64"));
@@ -394,45 +418,76 @@ export const AppConfig = {
   },
 
   // ── Machine-local trusted paths (never stored inside syncable vaults) ─────
-  get_trusted_folders(): string[] {
-    const raw = read().trusted_folders;
-    return Array.isArray(raw) ? raw.map((p) => String(p)).filter(Boolean) : [];
+  // Each entry is bound to the vault that trusted it: a vault synced from someone else must not
+  // reach a folder you picked for another vault.
+  get_trusted_folders(vault: string): string[] {
+    return trustedFor("trusted_folders", vault);
   },
-  add_trusted_folder(p: string): void {
-    const abs = path.resolve(String(p || ""));
-    if (!abs) return;
-    const s = read();
-    const cur = Array.isArray(s.trusted_folders) ? s.trusted_folders.map((x: unknown) => String(x)) : [];
-    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
-    if (!cur.some((x: string) => norm(x) === norm(abs))) {
-      s.trusted_folders = [...cur, abs];
-      write(s);
-    }
+  add_trusted_folder(p: string, vault: string): void {
+    addTrusted("trusted_folders", p, vault);
   },
-  is_trusted_folder(p: string): boolean {
-    const abs = path.resolve(String(p || ""));
-    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
-    return AppConfig.get_trusted_folders().some((x) => norm(x) === norm(abs));
+  is_trusted_folder(p: string, vault: string): boolean {
+    return isTrusted("trusted_folders", p, vault);
   },
 
-  get_trusted_files(): string[] {
-    const raw = read().trusted_files;
-    return Array.isArray(raw) ? raw.map((p) => String(p)).filter(Boolean) : [];
+  get_trusted_files(vault: string): string[] {
+    return trustedFor("trusted_files", vault);
   },
-  add_trusted_file(p: string): void {
-    const abs = path.resolve(String(p || ""));
-    if (!abs) return;
-    const s = read();
-    const cur = Array.isArray(s.trusted_files) ? s.trusted_files.map((x: unknown) => String(x)) : [];
-    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
-    if (!cur.some((x: string) => norm(x) === norm(abs))) {
-      s.trusted_files = [...cur, abs];
-      write(s);
-    }
+  add_trusted_file(p: string, vault: string): void {
+    addTrusted("trusted_files", p, vault);
   },
-  is_trusted_file(p: string): boolean {
-    const abs = path.resolve(String(p || ""));
-    const norm = (v: string) => (process.platform === "win32" ? path.resolve(v).toLowerCase() : path.resolve(v));
-    return AppConfig.get_trusted_files().some((x) => norm(x) === norm(abs));
+  is_trusted_file(p: string, vault: string): boolean {
+    return isTrusted("trusted_files", p, vault);
   },
 };
+
+type TrustKey = "trusted_folders" | "trusted_files";
+interface TrustEntry { path: string; vault: string }
+
+const samePath = (a: string, b: string): boolean =>
+  process.platform === "win32" ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+
+/**
+ * The entries of `key`, each with its vault. Plain paths saved before trust was bound to a vault
+ * are bound to the vault active now, and that binding is written back so it does not follow
+ * later vault switches; without an active vault they are dropped.
+ */
+function trustEntries(key: TrustKey): TrustEntry[] {
+  const s = read();
+  const raw: unknown[] = Array.isArray(s[key]) ? s[key] : [];
+  const active = typeof s.active_vault === "string" && s.active_vault ? path.resolve(s.active_vault) : "";
+  let migrated = false;
+  const out: TrustEntry[] = [];
+  for (const item of raw) {
+    if (typeof item === "string") {
+      migrated = true;
+      if (item && active) out.push({ path: path.resolve(item), vault: active });
+    } else if (item && typeof item === "object") {
+      const { path: p, vault } = item as Record<string, unknown>;
+      if (typeof p === "string" && p && typeof vault === "string" && vault) out.push({ path: p, vault });
+    }
+  }
+  if (migrated) {
+    s[key] = out;
+    write(s);
+  }
+  return out;
+}
+
+function trustedFor(key: TrustKey, vault: string): string[] {
+  return trustEntries(key).filter((e) => samePath(e.vault, vault)).map((e) => e.path);
+}
+
+function isTrusted(key: TrustKey, p: string, vault: string): boolean {
+  if (!p || !vault) return false;
+  return trustedFor(key, vault).some((x) => samePath(x, p));
+}
+
+function addTrusted(key: TrustKey, p: string, vault: string): void {
+  if (!p || !vault) return;
+  const entries = trustEntries(key);
+  if (entries.some((e) => samePath(e.path, p) && samePath(e.vault, vault))) return;
+  const s = read();
+  s[key] = [...entries, { path: path.resolve(p), vault: path.resolve(vault) }];
+  write(s);
+}

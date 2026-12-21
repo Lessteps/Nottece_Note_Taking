@@ -150,6 +150,11 @@ export async function startCapture(requester: WebContents, folderRel: string): P
   return { ok: true };
 }
 
+/** The folder holding the running capture's overlay page and screenshot, if any. */
+export function captureDir(): string | null {
+  return session?.dir ?? null;
+}
+
 /** True when `wc` is the capture overlay of the running capture session. */
 export function isCaptureOverlay(wc: Electron.WebContents): boolean {
   return !!session && !session.overlay.isDestroyed() && session.overlay.webContents.id === wc.id;

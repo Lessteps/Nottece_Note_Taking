@@ -76,7 +76,7 @@ export function projectFoldersApi(app: AppState) {
     if (app.window === null || app.window === undefined) return true;
     if (insideRoot(realOf(app.root), realOf(abs))) return true;
     if (pickedProjectFolders.has(normKey(abs))) return true;
-    return AppConfig.is_trusted_folder(abs);
+    return AppConfig.is_trusted_folder(abs, app.root);
   };
 
   /** The project's linked folders, normalised (older records may lack the field). */
@@ -253,7 +253,7 @@ export function projectFoldersApi(app: AppState) {
       if (res.canceled || !res.filePaths.length) return { path: null };
       const chosen = path.resolve(res.filePaths[0]!);
       pickedProjectFolders.add(normKey(chosen));
-      AppConfig.add_trusted_folder(chosen);
+      AppConfig.add_trusted_folder(chosen, app.root);
       return { path: chosen };
     },
 
@@ -300,7 +300,7 @@ export function projectFoldersApi(app: AppState) {
 
       const folder: LinkedFolder = { id: newId("f"), path: abs, name: path.basename(abs) || abs, target: false };
       const next = store(pid, [...list, folder]);
-      if (app.window !== null && app.window !== undefined) AppConfig.add_trusted_folder(abs);
+      if (app.window !== null && app.window !== undefined) AppConfig.add_trusted_folder(abs, app.root);
       return { folder: next.find((f) => f.id === folder.id)!, folders: next, warning };
     },
 

@@ -355,7 +355,7 @@ export function exerciseApi(app: AppState) {
     try { realHit = fs.realpathSync(abs); } catch { /* fallback */ }
     const rel = path.relative(realRoot, realHit);
     const insideVault = Boolean(rel) && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
-    if (!insideVault && !AppConfig.is_trusted_file(abs)) {
+    if (!insideVault && !AppConfig.is_trusted_file(abs, app.root)) {
       throw new ApiError("Solo se permiten videos dentro del vault.");
     }
     return realHit;

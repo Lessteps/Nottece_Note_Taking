@@ -47,6 +47,8 @@ try {
       app.commandLine.appendSwitch("ozone-platform", "x11");
     }
   }
+  const passwordStore = linuxPasswordStore(process.platform, process.env, app.commandLine.hasSwitch("password-store"));
+  if (passwordStore) app.commandLine.appendSwitch("password-store", passwordStore);
   const rendering = AppConfig.get_rendering();
   if (rendering.mode === "software") {
     app.disableHardwareAcceleration();
@@ -89,6 +91,7 @@ import { createVaultChangeNotifier } from "../src/core/vaultChange";
 import { isMentorPlanPath } from "../src/core/vaultFormat";
 import { invalidateVaultCaches } from "../src/api/vaultInvalidate";
 import { isOwnSaveEcho } from "../src/core/ownWrites";
+import { linuxPasswordStore } from "./passwordStore";
 
 let win: BrowserWindow | null = null;
 let fileWatcher: FileWatcherService | null = null;
