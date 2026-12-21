@@ -29,6 +29,7 @@ export const LAYOUT = {
   exercise_videos_dir: `${DATA_DIR}/ejercicio/videos`,
   exercise_photos_dir: `${DATA_DIR}/ejercicio/fotos`,
   exercise_sessions: `${DATA_DIR}/ejercicio/sesiones/{year}.json`,
+  exercise_routines: `${DATA_DIR}/ejercicio/rutinas.json`,
   tasks_dir: `${DATA_DIR}/tareas`,
   task: `${DATA_DIR}/tareas/{id}.md`,
   projects_dir: `${DATA_DIR}/proyectos`,

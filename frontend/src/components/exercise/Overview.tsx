@@ -134,7 +134,7 @@ export function Overview({
             sidebar, donde se ven desde cualquier pantalla del módulo y no
             solo desde esta. */}
         {isToday && <DeloadWeekBanner />}
-        <SessionPanel date={date} isToday={isToday} version={version} />
+        <SessionPanel date={date} isToday={isToday} version={version} onChanged={() => void load()} />
 
         <StreakLine />
 
@@ -145,6 +145,11 @@ export function Overview({
               {meta ? `${meta.glyph} ${meta.name}` : "Hoy"}
             </span>
             {meta?.subtitle && <span className="text-[12px] text-faint">· {meta.subtitle}</span>}
+            {day?.routine && (
+              <span data-day-routine className="rounded-full border border-line px-2 py-0.5 text-[11.5px] text-dim">
+                Rutina: <b className="text-text">{day.routine.name}</b>
+              </span>
+            )}
             <span className="flex-1" />
             {total > 0 && (
               <button type="button" onClick={() => setMap(true)} title="Mapa muscular del día"

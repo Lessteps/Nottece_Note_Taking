@@ -68,6 +68,16 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
 export interface WorkoutSession {
   start: string;
   end: string | null;
+  /** The routine started that day, when it was not the weekday's own. */
+  routine?: string;
+}
+
+/** A named workout (Push, Pull, Legs…) that can be started on any day. */
+export interface Routine {
+  id: string;
+  name: string;
+  /** Routine exercise ids, in the order they are done. */
+  exercise_ids: string[];
 }
 
 /**

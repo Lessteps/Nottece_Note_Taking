@@ -12,6 +12,7 @@ import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js"
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
 import { parseWorkoutCsv, type ParsedWorkoutCsv } from "../../lib/workoutCsv.js";
+import { SUPERSET_LETTERS } from "../../lib/supersets.js";
 import { bestSet, cardioTotals, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
@@ -203,12 +204,11 @@ function exDict(mgr: ExerciseManager, e: Record<string, any>): Record<string, un
     muscles: normalizeMuscles(e.muscles),
     source: e.source || "",
     sourceFp: e.sourceFp || "",
-    ...(SUPERSET_LETTERS.includes(e.superset) ? { superset: e.superset } : {}),
+    ...((SUPERSET_LETTERS as readonly string[]).includes(e.superset) ? { superset: e.superset } : {}),
   };
 }
 
-/** Letters that link exercises of a day into a superset (2) or a circuit (3+). */
-export const SUPERSET_LETTERS = ["A", "B", "C", "D"];
+
 
 function exFields(fields: unknown) {
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
@@ -245,7 +245,9 @@ function exFields(fields: unknown) {
     how_to: String(f.how_to || "").slice(0, 4000),
     muscles: normalizeMuscles(f.muscles),
     // "" = not grouped.
-    superset: SUPERSET_LETTERS.includes(String(f.superset ?? "").toUpperCase()) ? String(f.superset).toUpperCase() : "",
+    superset: (SUPERSET_LETTERS as readonly string[]).includes(String(f.superset ?? "").toUpperCase())
+      ? String(f.superset).toUpperCase()
+      : "",
   };
 }
 
@@ -356,14 +358,29 @@ export function exerciseApi(app: AppState) {
       }
       const m = mgr();
       const out: Array<Record<string, unknown>> = [];
+      const all = m.exercises();
+      const routines = m.routines();
       let curr = new Date(a);
       while (curr <= b) {
         const dk = dayKey(curr);
-        const exs = m.exercisesForDay(dk);
         const log = m.getLog(curr);
+        // The day's list: the routine started that day (in its order), then the weekday's
+        // exercises, then anything else logged that day (another day's exercise, an import).
+        const routine = routines.find((r) => r.id === m.getSession(todayIso(curr))?.routine) ?? null;
+        const ids: string[] = [];
+        const add = (id: string) => {
+          if (!ids.includes(id)) ids.push(id);
+        };
+        routine?.exercise_ids.forEach(add);
+        m.exercisesForDay(dk).forEach((e) => add(String(e.id)));
+        for (const [id, entry] of Object.entries(log.entries)) {
+          if (entry?.done && all.some((e) => e.id === id)) add(id);
+        }
+        const exs = ids.map((id) => all.find((e) => e.id === id)!).filter(Boolean);
         out.push({
           date: todayIso(curr),
           day: dk,
+          routine: routine ? { id: routine.id, name: routine.name } : null,
           exercises: exs.map((e) => exDict(m, e)),
           log: Object.fromEntries(
             exs.map((e) => [e.id, log.entries[e.id] ?? {}])
@@ -439,11 +456,15 @@ export function exerciseApi(app: AppState) {
       return { session, summary: daySummary(m, date, session) };
     },
 
-    /** Starts today's workout; an open one keeps its start, a finished one resumes. */
-    ex_session_start() {
+    /**
+     * Starts today's workout; an open one keeps its start, a finished one resumes. `routine`
+     * names the routine done today (any day of the week); "" goes back to the weekday's.
+     */
+    ex_session_start(routine?: string) {
       const date = todayIso();
       const m = mgr();
-      const session = m.startSession(date, new Date().toISOString());
+      if (routine && !m.routines().some((r) => r.id === routine)) throw new ApiError("Esa rutina ya no existe.");
+      const session = m.startSession(date, new Date().toISOString(), routine === undefined || routine === null ? undefined : routine);
       return { session, summary: daySummary(m, date, session) };
     },
 
@@ -1162,6 +1183,26 @@ export function exerciseApi(app: AppState) {
         if (days.has(w.date) && w.start && m.importSession(w.date, w.start, w.end)) sessions += 1;
       }
       return { imported, kept, days: days.size, sessions, created };
+    },
+
+    ex_routines() {
+      return mgr().routines();
+    },
+
+    ex_routine_save(fields: Record<string, unknown> = {}) {
+      try {
+        return mgr().saveRoutine({
+          id: typeof fields.id === "string" ? fields.id : undefined,
+          name: String(fields.name ?? ""),
+          exercise_ids: Array.isArray(fields.exercise_ids) ? fields.exercise_ids.map(String) : [],
+        });
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    ex_routine_remove(id: string) {
+      return { ok: mgr().deleteRoutine(String(id || "")) };
     },
 
     ex_measure_add(values: Record<string, unknown> = {}) {

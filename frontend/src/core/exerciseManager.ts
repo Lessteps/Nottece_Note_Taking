@@ -73,13 +73,15 @@ export class ExerciseLog {
 export interface WorkoutSession {
   start: string;
   end: string | null;
+  /** The named routine started that day, when there is one. */
+  routine?: string;
 }
 
 const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export const VIDEO_EXTS = [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] as const;
 
-import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto } from "../lib/exerciseTypes.js";
+import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto, Routine } from "../lib/exerciseTypes.js";
 import { DEFAULT_BODY_PROFILE, MEASUREMENT_FIELDS } from "../lib/exerciseTypes.js";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -544,6 +546,7 @@ export class ExerciseManager {
     for (const [date, v] of Object.entries(sessions as Record<string, any>)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !v || typeof v.start !== "string" || !ISO_TS.test(v.start)) continue;
       out[date] = { start: v.start, end: typeof v.end === "string" && ISO_TS.test(v.end) ? v.end : null };
+      if (typeof v.routine === "string" && v.routine) out[date]!.routine = v.routine;
     }
     return out;
   }
@@ -557,12 +560,17 @@ export class ExerciseManager {
     return this.sessionsOfYear(Number(date.slice(0, 4)))[date] ?? null;
   }
 
-  /** Opens the day's session. An open one keeps its start; a finished one is resumed. */
-  startSession(date: string, nowIso: string): WorkoutSession {
+  /**
+   * Opens the day's session. An open one keeps its start; a finished one is resumed. `routine`
+   * records which named routine is done today; without it, the one already recorded stays.
+   */
+  startSession(date: string, nowIso: string, routine?: string | null): WorkoutSession {
     const year = Number(date.slice(0, 4));
     const all = this.sessionsOfYear(year);
     const current = all[date];
     const next: WorkoutSession = current ? { start: current.start, end: null } : { start: nowIso, end: null };
+    const chosen = routine === undefined ? current?.routine : routine || undefined;
+    if (chosen) next.routine = chosen;
     all[date] = next;
     this._saveSessions(year, all);
     return next;
@@ -574,9 +582,62 @@ export class ExerciseManager {
     const current = all[date];
     if (!current) throw new Error(`No workout session on ${date}`);
     const next: WorkoutSession = { start: current.start, end: current.end ?? nowIso };
+    if (current.routine) next.routine = current.routine;
     all[date] = next;
     this._saveSessions(year, all);
     return next;
+  }
+
+  private get _routinesPath(): string {
+    return path.join(this.vaultRoot, LAYOUT.exercise_routines);
+  }
+
+  /** Named routines, keeping only exercise ids that still exist. */
+  routines(): Routine[] {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(fs.readFileSync(this._routinesPath, "utf-8"));
+    } catch {
+      return [];
+    }
+    const list = (raw as { routines?: unknown } | null)?.routines;
+    if (!Array.isArray(list)) return [];
+    const known = new Set(this.exercises().map((e) => String(e.id)));
+    return list
+      .filter((r: any) => r && typeof r.id === "string" && typeof r.name === "string" && r.name.trim())
+      .map((r: any) => ({
+        id: r.id,
+        name: r.name.trim(),
+        exercise_ids: (Array.isArray(r.exercise_ids) ? r.exercise_ids : []).map(String).filter((id: string) => known.has(id)),
+      }));
+  }
+
+  /** Creates (no id) or updates a routine. */
+  saveRoutine(input: { id?: string; name: string; exercise_ids: string[] }): Routine {
+    const name = String(input.name ?? "").trim().slice(0, 60);
+    if (!name) throw new Error("Ponle un nombre a la rutina.");
+    const known = new Set(this.exercises().map((e) => String(e.id)));
+    const ids = [...new Set((input.exercise_ids ?? []).map(String))].filter((id) => known.has(id));
+    if (ids.length === 0) throw new Error("Elige al menos un ejercicio para la rutina.");
+    const list = this.routines();
+    let id = input.id && list.some((r) => r.id === input.id) ? input.id : "";
+    if (!id) {
+      const base = `r_${name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "") || "rutina"}`;
+      id = base;
+      for (let n = 2; list.some((r) => r.id === id); n++) id = `${base}${n}`;
+    }
+    const routine: Routine = { id, name, exercise_ids: ids };
+    const next = list.some((r) => r.id === id) ? list.map((r) => (r.id === id ? routine : r)) : [...list, routine];
+    writeText(this._routinesPath, JSON.stringify({ routines: next }, null, 2));
+    return routine;
+  }
+
+  deleteRoutine(id: string): boolean {
+    const list = this.routines();
+    const next = list.filter((r) => r.id !== id);
+    if (next.length === list.length) return false;
+    writeText(this._routinesPath, JSON.stringify({ routines: next }, null, 2));
+    return true;
   }
 
   /** Records a past session (from an import) unless the day already has one. */

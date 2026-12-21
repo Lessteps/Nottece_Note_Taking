@@ -10,6 +10,7 @@ import { fmtClock } from "../../lib/practiceTimer";
 import { ORANGE, useFail } from "./parts";
 import { recordDetail } from "../../lib/exerciseProgression";
 import { WorkoutImport } from "./WorkoutImport";
+import { RoutinePicker } from "./Routines";
 
 const kg = (n: number) => `${n.toLocaleString("es", { maximumFractionDigits: 1 })} kg`;
 
@@ -71,10 +72,17 @@ function useElapsed(start: string | null): number {
   return start ? Math.max(0, Math.floor((now - Date.parse(start)) / 1000)) : 0;
 }
 
-export function SessionPanel({ date, isToday, version }: { date: string; isToday: boolean; version: number }) {
+export function SessionPanel({ date, isToday, version, onChanged }: {
+  date: string;
+  isToday: boolean;
+  version: number;
+  /** After starting (a routine changes the day's list) or discarding. */
+  onChanged?: () => void;
+}) {
   const fail = useFail();
   const [state, setState] = useState<WorkoutSessionState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [routine, setRoutine] = useState("");
   useEffect(() => {
     let alive = true;
     api.exSession(date).then((s) => alive && setState(s)).catch(fail);
@@ -92,6 +100,7 @@ export function SessionPanel({ date, isToday, version }: { date: string; isToday
     setBusy(true);
     fn()
       .then((r) => ("summary" in r ? setState(r) : api.exSession(date).then(setState)))
+      .then(() => onChanged?.())
       .catch(fail)
       .finally(() => setBusy(false));
   };
@@ -107,11 +116,12 @@ export function SessionPanel({ date, isToday, version }: { date: string; isToday
           <div className="min-w-0 flex-1 text-[12.5px] text-dim">
             Empieza el entrenamiento para medir la duración y ver el resumen al terminar.
           </div>
+          <RoutinePicker value={routine} onChange={setRoutine} />
           <button
             type="button"
             data-session-start
             disabled={busy}
-            onClick={() => run(api.exSessionStart)}
+            onClick={() => run(() => (routine ? api.exSessionStart(routine) : api.exSessionStart()))}
             className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-black"
             style={{ background: ORANGE }}
           >

@@ -1146,6 +1146,8 @@ export interface ExerciseEntry {
 export interface ExerciseDay {
   date: string;
   day: string;
+  /** The named routine started that day, if any; its exercises lead the list. */
+  routine?: { id: string; name: string } | null;
   exercises: Exercise[];
   log: Record<string, ExerciseEntry>;
   pct: number;

@@ -332,6 +332,41 @@ describe("exerciseApi", () => {
     expect((api.ex_save(e.id, { superset: "" }) as { superset?: string }).superset).toBeUndefined();
   });
 
+  it("una rutina con nombre se empieza cualquier día y sus ejercicios encabezan el día", () => {
+    const wd = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"][(new Date().getDay() + 6) % 7]!;
+    const other = wd === "lunes" ? "martes" : "lunes";
+    const own = api.ex_save("", { day: wd, name: "Del día" }) as { id: string };
+    const press = api.ex_save("", { day: other, name: "Press" }) as { id: string };
+    const fly = api.ex_save("", { day: other, name: "Aperturas" }) as { id: string };
+    expect(() => api.ex_routine_save({ name: "", exercise_ids: [press.id] })).toThrow("nombre");
+    expect(() => api.ex_routine_save({ name: "Push", exercise_ids: ["nope"] })).toThrow("al menos un ejercicio");
+    const push = api.ex_routine_save({ name: "Push", exercise_ids: [fly.id, press.id, "nope"] });
+    expect(push).toEqual({ id: "r_push", name: "Push", exercise_ids: [fly.id, press.id] });
+    expect(api.ex_routines()).toEqual([push]);
+
+    const ids = () => (api.ex_days(today, today)[0]!.exercises as Array<{ id: string }>).map((e) => e.id);
+    expect(ids()).toEqual([own.id]);
+    expect(api.ex_session_start("r_push").session.routine).toBe("r_push");
+    expect(api.ex_days(today, today)[0]!.routine).toEqual({ id: "r_push", name: "Push" });
+    expect(ids()).toEqual([fly.id, press.id, own.id]);
+    // Resuming without a routine keeps it; finishing keeps it too.
+    expect(api.ex_session_start().session.routine).toBe("r_push");
+    expect(api.ex_session_finish().session.routine).toBe("r_push");
+    expect(() => api.ex_session_start("r_gone")).toThrow("ya no existe");
+    expect(api.ex_routine_remove("r_push")).toEqual({ ok: true });
+    expect(ids()).toEqual([own.id]);
+  });
+
+  it("un ejercicio de otro día anotado hoy aparece en la lista de hoy", () => {
+    const wd = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"][(new Date().getDay() + 6) % 7]!;
+    const other = wd === "lunes" ? "martes" : "lunes";
+    const ex = api.ex_save("", { day: other, name: "Remo" }) as { id: string };
+    api.ex_mark(today, ex.id, true, 0, 0, "", [{ weight: 50, reps: 10 }]);
+    const day = api.ex_days(today, today)[0]!;
+    expect((day.exercises as Array<{ id: string }>).map((e) => e.id)).toEqual([ex.id]);
+    expect((day.log as Record<string, { done?: boolean }>)[ex.id]!.done).toBe(true);
+  });
+
   it("terminar sin haber empezado avisa con un error claro", () => {
     expect(() => api.ex_session_finish()).toThrow(ApiError);
   });

@@ -11,7 +11,7 @@ import type {
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
 import type { LibraryUserEntry } from "./libraryTypes";
-import type { BodyProfile, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
+import type { BodyProfile, Routine, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
 import type { ExerciseSet } from "./exerciseSets";
 import type { FinanceContextData } from "./financeCoachTypes";
 
@@ -703,7 +703,11 @@ export const api = {
     call<{ ok: boolean; pct: number; record: SetRecord | null }>("ex_mark", day, id, done, weight, reps, notes, sets ?? null),
   exDeloadWeek: () => call<{ due: boolean; streak: number }>("ex_deload_week"),
   exSession: (day: string) => call<WorkoutSessionState>("ex_session", day),
-  exSessionStart: () => call<WorkoutSessionState>("ex_session_start"),
+  exSessionStart: (routine?: string) =>
+    routine === undefined ? call<WorkoutSessionState>("ex_session_start") : call<WorkoutSessionState>("ex_session_start", routine),
+  exRoutines: () => call<Routine[]>("ex_routines"),
+  exRoutineSave: (fields: { id?: string; name: string; exercise_ids: string[] }) => call<Routine>("ex_routine_save", fields),
+  exRoutineRemove: (id: string) => call<{ ok: boolean }>("ex_routine_remove", id),
   exSessionFinish: () => call<WorkoutSessionState>("ex_session_finish"),
   exSessionDiscard: () => call<{ ok: boolean }>("ex_session_discard"),
   exSessions: (year = 0) => call<Array<WorkoutSession & { date: string; summary: WorkoutSummary }>>("ex_sessions", year),

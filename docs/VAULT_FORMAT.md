@@ -288,7 +288,24 @@ para no mezclar otra forma de dato en el mapa `id → registro`.
   sigue abierta. Reanudar una sesión terminada conserva su `start`.
 - El resumen (duración, series, volumen, récords) no se guarda: se calcula
   desde el registro de cada día.
+- `routine` (opcional) es el id de la rutina empezada ese día. Sus ejercicios
+  encabezan la lista del día, delante de los del día de la semana.
+- Una sesión importada de Strong o Hevy guarda la hora local sin zona
+  (`2024-01-15T08:30:00`).
 - Fichero ilegible o entradas mal formadas = sin sesiones; nunca es un error.
+
+### `.notevault/ejercicio/rutinas.json`
+
+Rutinas con nombre que no dependen del día de la semana (Push, Pull, Piernas…).
+
+```json
+{"routines": [{"id": "r_push", "name": "Push", "exercise_ids": ["jueves_aperturas", "lunes_press"]}]}
+```
+
+- `exercise_ids` va en el orden en que se hacen. Un id que ya no existe en
+  `exercises.json` se ignora al leer.
+- La lista de un día incluye también cualquier ejercicio marcado como hecho
+  ese día, aunque sea de otro día de la semana.
 
 ## Tareas
 
