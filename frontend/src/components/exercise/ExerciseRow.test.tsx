@@ -493,6 +493,33 @@ describe("la fila de un ejercicio", () => {
     }
   });
 
+  it("dentro de una superserie, registrar una serie no arranca el descanso salvo en el último", async () => {
+    invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
+    const { useRestTimer } = await import("../../store/restTimer");
+    const start = vi.spyOn(useRestTimer.getState(), "start");
+    const ex = { ...SIN_VIDEO, series_reps: "3x10", rest: "60s" } as unknown as Exercise;
+    for (const restAfterSet of [false, true]) {
+      start.mockClear();
+      const { host, cleanup } = render(
+        <ExerciseRow day="2026-10-01" ex={ex} entry={{}} onChanged={() => undefined} restAfterSet={restAfterSet} />,
+      );
+      try {
+        const reps = host.querySelector('input[aria-label="Reps serie 1: Pull-ups"]') as HTMLInputElement;
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reps, "10");
+          reps.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await act(async () => {
+          (host.querySelector('[aria-label="Registrar serie 1: Pull-ups"]') as HTMLButtonElement).click();
+          await Promise.resolve();
+        });
+        expect(start).toHaveBeenCalledTimes(restAfterSet ? 1 : 0);
+      } finally {
+        cleanup();
+      }
+    }
+  });
+
   it("el RPE de una serie se guarda y muestra su RIR", async () => {
     invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
     const { host, cleanup } = render(

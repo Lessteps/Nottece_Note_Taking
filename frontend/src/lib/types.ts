@@ -1129,6 +1129,8 @@ export interface Exercise {
    * marca como desfasado. Solo lo escribe la biblioteca, nunca tú.
    */
   sourceFp?: string;
+  /** "A"–"D": exercises of a day with the same letter are done back to back (superset or circuit). */
+  superset?: string;
 }
 
 export interface ExerciseEntry {

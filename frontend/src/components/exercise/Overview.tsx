@@ -27,6 +27,7 @@ import { useExercise } from "../../store/exercise";
 import { useWorkoutTimer } from "../../store/workoutTimer";
 import type { Exercise, ExerciseDay } from "../../lib/types";
 import { ExerciseRow } from "./ExerciseRow";
+import { blockLabel, exerciseBlocks } from "../../lib/supersets";
 import { DeloadWeekBanner, SessionPanel } from "./Sessions";
 import { MuscleMap } from "./MuscleMap";
 import { ORANGE, StreakLine, useFail } from "./parts";
@@ -184,14 +185,26 @@ export function Overview({
                     : "Ese día no hay ejercicios programados."}
               </p>
             ) : (
-              day.exercises.map((ex) => {
-                const full = byId.get(ex.id);
-                return full ? (
-                  <ExerciseRow key={ex.id} day={date} ex={full} entry={day.log[ex.id] ?? {}}
-                    onVideo={onVideo} onChanged={reload} />
-                ) : (
-                  <div key={ex.id} className="rounded-2xl border border-line px-3 py-2 text-[13px] text-dim">
-                    {ex.name}
+              exerciseBlocks(day.exercises.map((ex) => byId.get(ex.id) ?? ex)).map((block) => {
+                const rows = block.items.map((ex, i) => {
+                  const full = byId.get(ex.id);
+                  return full ? (
+                    <ExerciseRow key={ex.id} day={date} ex={full} entry={day.log[ex.id] ?? {}}
+                      onVideo={onVideo} onChanged={reload} restAfterSet={i === block.items.length - 1} />
+                  ) : (
+                    <div key={ex.id} className="rounded-2xl border border-line px-3 py-2 text-[13px] text-dim">
+                      {ex.name}
+                    </div>
+                  );
+                });
+                if (!block.letter) return rows;
+                return (
+                  <div key={`block-${block.letter}`} data-superset={block.letter}
+                    className="space-y-2 rounded-2xl border-l-2 pl-2" style={{ borderColor: ORANGE }}>
+                    <div className="px-1 text-[11.5px] text-dim">
+                      <b className="text-text">{blockLabel(block)}</b> · una serie de cada uno seguido; descansa al terminar la ronda
+                    </div>
+                    {rows}
                   </div>
                 );
               })

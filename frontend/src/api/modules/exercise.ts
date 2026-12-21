@@ -203,8 +203,12 @@ function exDict(mgr: ExerciseManager, e: Record<string, any>): Record<string, un
     muscles: normalizeMuscles(e.muscles),
     source: e.source || "",
     sourceFp: e.sourceFp || "",
+    ...(SUPERSET_LETTERS.includes(e.superset) ? { superset: e.superset } : {}),
   };
 }
+
+/** Letters that link exercises of a day into a superset (2) or a circuit (3+). */
+export const SUPERSET_LETTERS = ["A", "B", "C", "D"];
 
 function exFields(fields: unknown) {
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
@@ -240,6 +244,8 @@ function exFields(fields: unknown) {
     rest: oneLine(f.rest, 60),
     how_to: String(f.how_to || "").slice(0, 4000),
     muscles: normalizeMuscles(f.muscles),
+    // "" = not grouped.
+    superset: SUPERSET_LETTERS.includes(String(f.superset ?? "").toUpperCase()) ? String(f.superset).toUpperCase() : "",
   };
 }
 
@@ -838,6 +844,9 @@ export function exerciseApi(app: AppState) {
         // Y el origen, cuando la copia viene de la biblioteca.
         if (source || sourceFp) {
           m.updateExercise(String(e.id), { source, sourceFp });
+        }
+        if (f.superset) {
+          m.updateExercise(String(e.id), { superset: f.superset });
         }
         return exDict(m, m.exercises().find((x) => x.id === e.id)!);
       }

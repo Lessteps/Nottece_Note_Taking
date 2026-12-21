@@ -324,6 +324,14 @@ describe("exerciseApi", () => {
     expect(() => api.ex_import_preview("a,b\n1,2")).toThrow("Strong");
   });
 
+  it("guarda la letra de superserie al crear y al editar, y la quita con vacío", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Curl", superset: "a" }) as { id: string; superset?: string };
+    expect(e.superset).toBe("A");
+    expect((api.ex_save(e.id, { superset: "Z" }) as { superset?: string }).superset).toBeUndefined();
+    expect((api.ex_save(e.id, { superset: "B" }) as { superset?: string }).superset).toBe("B");
+    expect((api.ex_save(e.id, { superset: "" }) as { superset?: string }).superset).toBeUndefined();
+  });
+
   it("terminar sin haber empezado avisa con un error claro", () => {
     expect(() => api.ex_session_finish()).toThrow(ApiError);
   });

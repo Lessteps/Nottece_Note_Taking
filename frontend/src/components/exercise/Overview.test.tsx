@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const DAYS_VISTOS: string[] = [];
 // El día que devuelve el backend, configurable por test: por defecto vacío.
-let MOCK_EXERCISES: Array<{ id: string; name: string }> = [];
+let MOCK_EXERCISES: Array<{ id: string; name: string; superset?: string }> = [];
 let MOCK_LOG: Record<string, { done?: boolean }> = {};
 
 const invoke = vi.fn(async (method: string, ...rest: unknown[]): Promise<unknown> => {
@@ -155,6 +155,28 @@ describe("Vista general con navegación de fechas", () => {
       });
       expect(host.querySelector("[data-overview-hero]")).not.toBeNull();
       expect(host.querySelector("[data-pending-pill]")).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("los ejercicios de una misma letra se muestran juntos como superserie", async () => {
+    MOCK_EXERCISES = [
+      { id: "a", name: "Curl", superset: "A" },
+      { id: "c", name: "Sentadilla" },
+      { id: "b", name: "Press francés", superset: "A" },
+    ];
+    const { host, cleanup } = render(<ExerciseModule />);
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const block = host.querySelector('[data-superset="A"]')!;
+      expect(block.textContent).toContain("Superserie A");
+      expect(block.textContent).toContain("Curl");
+      expect(block.textContent).toContain("Press francés");
+      expect(block.textContent).not.toContain("Sentadilla");
     } finally {
       cleanup();
     }

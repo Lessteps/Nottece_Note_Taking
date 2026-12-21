@@ -98,9 +98,11 @@ function draftValid(d: SetDraft): boolean {
 }
 
 /** One exercise row: tick and one line per set (saved on blur / log). */
-export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
+export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet = true }: {
   day: string; ex: Exercise; entry: { done?: boolean; weight?: number; reps?: number; notes?: string; sets?: ExerciseSet[] };
   onChanged: () => void; onVideo?: (ex: Exercise) => void;
+  /** False inside a superset or circuit except for its last exercise: the rest comes after the round. */
+  restAfterSet?: boolean;
 }) {
   const fail = useFail();
   const planned = plannedSets(ex);
@@ -257,7 +259,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     const nowDone = latest.current.done || filled >= Math.max(1, planned);
     setDone(nowDone);
     void save({ drafts: nextDrafts, done: nowDone });
-    if (ex.rest && filled < Math.max(1, planned)) {
+    if (restAfterSet && ex.rest && filled < Math.max(1, planned)) {
       useRestTimer.getState().start(ex.name, parseRestSeconds(ex.rest));
     }
   };

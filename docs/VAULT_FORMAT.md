@@ -186,6 +186,9 @@ Lista de definiciones de ejercicio:
   así la ruta absoluta de otro equipo no rompe la reproducción.
 - Toda rutina termina con un ejercicio cuyo nombre empieza por
   `Estiramientos`; si falta, se añade al cargar.
+- `superset` (opcional): `A`, `B`, `C` o `D`. Los ejercicios de un mismo día
+  con la misma letra se hacen seguidos: dos forman una superserie y tres o
+  más, un circuito. Se descansa solo al terminar la ronda.
 
 ### `.notevault/ejercicio/biblioteca.json`
 
