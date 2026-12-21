@@ -293,6 +293,37 @@ describe("exerciseApi", () => {
     expect(summary).toMatchObject({ cardio_min: 30, cardio_km: 5.2, volume: 0 });
   });
 
+  it("importa un CSV de Strong: empareja por nombre, crea lo que se pide y no pisa días ya anotados", () => {
+    const bench = api.ex_save("", { day: "lunes", name: "Bench Press (Barbell)" }) as { id: string };
+    const csv = [
+      "Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;Notes;Workout Notes;RPE",
+      "2024-01-15 08:30:00;Push;1h;Bench Press (Barbell);1;80;8;0;0;;;",
+      "2024-01-15 08:30:00;Push;1h;Bench Press (Barbell);2;80;7;0;0;;;",
+      "2024-01-15 08:30:00;Push;1h;Cable Fly;1;20;12;0;0;;;",
+      "2024-01-15 08:30:00;Push;1h;Plank;1;0;0;0;60;;;",
+      "2024-01-17 08:30:00;Push;1h;Bench Press (Barbell);1;82.5;6;0;0;;;",
+    ].join("\n");
+    const preview = api.ex_import_preview(csv);
+    expect(preview).toMatchObject({ source: "strong", workouts: 2, first: "2024-01-15", last: "2024-01-17" });
+    expect(preview.names).toEqual([
+      { name: "Bench Press (Barbell)", sets: 3, workouts: 2, match: bench.id },
+      { name: "Cable Fly", sets: 1, workouts: 1, match: null },
+      { name: "Plank", sets: 1, workouts: 1, match: null },
+    ]);
+    // A day already logged by hand stays as it is.
+    api.ex_mark("2024-01-17", bench.id, true, 0, 0, "", [{ weight: 85, reps: 5 }]);
+
+    const r = api.ex_import_apply(csv, "kg", { "Bench Press (Barbell)": bench.id, "Cable Fly": "new:lunes", Plank: "skip" });
+    expect(r).toEqual({ imported: 2, kept: 1, days: 1, sessions: 1, created: ["Cable Fly"] });
+    const fly = (api.ex_list() as Array<{ id: string; name: string; day: string }>).find((e) => e.name === "Cable Fly")!;
+    expect(fly.day).toBe("lunes");
+    const m = app.mgrs().exercise!;
+    expect(m.getLog("2024-01-15").entries[bench.id]).toMatchObject({ done: true, sets: [{ weight: 80, reps: 8 }, { weight: 80, reps: 7 }] });
+    expect(m.getLog("2024-01-17").entries[bench.id]!.sets).toEqual([{ weight: 85, reps: 5 }]);
+    expect(m.getSession("2024-01-15")).toEqual({ start: "2024-01-15T08:30:00", end: "2024-01-15T09:30:00" });
+    expect(() => api.ex_import_preview("a,b\n1,2")).toThrow("Strong");
+  });
+
   it("terminar sin haber empezado avisa con un error claro", () => {
     expect(() => api.ex_session_finish()).toThrow(ApiError);
   });

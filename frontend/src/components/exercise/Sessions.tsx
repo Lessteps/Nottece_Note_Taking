@@ -9,6 +9,7 @@ import type { WorkoutSession, WorkoutSessionState, WorkoutSummary } from "../../
 import { fmtClock } from "../../lib/practiceTimer";
 import { ORANGE, useFail } from "./parts";
 import { recordDetail } from "../../lib/exerciseProgression";
+import { WorkoutImport } from "./WorkoutImport";
 
 const kg = (n: number) => `${n.toLocaleString("es", { maximumFractionDigits: 1 })} kg`;
 
@@ -213,14 +214,18 @@ export function DeloadWeekBanner() {
 export function SessionHistory() {
   const fail = useFail();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof api.exSessions>> | null>(null);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     api.exSessions().then(setRows).catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [version]);
   if (!rows) return null;
   return (
     <section data-session-history className="rounded-2xl border border-line bg-card p-4">
-      <div className="mb-2 text-[13px] font-semibold text-text">Entrenamientos del año</div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-[13px] font-semibold text-text">Entrenamientos del año</span>
+        <WorkoutImport onImported={() => setVersion((v) => v + 1)} />
+      </div>
       {rows.length === 0 ? (
         <p className="text-[12.5px] text-faint">Todavía no hay sesiones: empieza una desde Vista general.</p>
       ) : (

@@ -728,6 +728,18 @@ export const api = {
     call<BodyProfile>("ex_weight_add", date, weight),
   exWeightRemove: (date: string) =>
     call<BodyProfile>("ex_weight_remove", date),
+  exImportPreview: (text: string, unit: "kg" | "lb") =>
+    call<{
+      source: "strong" | "hevy";
+      workouts: number;
+      first: string | null;
+      last: string | null;
+      skipped_rows: number;
+      names: Array<{ name: string; sets: number; workouts: number; match: string | null }>;
+    }>("ex_import_preview", text, unit),
+  exImportApply: (text: string, unit: "kg" | "lb", mapping: Record<string, string>) =>
+    call<{ imported: number; kept: number; days: number; sessions: number; created: string[] }>(
+      "ex_import_apply", text, unit, mapping),
   exMeasureAdd: (values: Record<string, string | number>) => call<BodyProfile>("ex_measure_add", values),
   exMeasureRemove: (date: string) => call<BodyProfile>("ex_measure_remove", date),
   exPhotoPick: (date: string) => call<{ ok: boolean; profile?: BodyProfile }>("ex_photo_pick", date),

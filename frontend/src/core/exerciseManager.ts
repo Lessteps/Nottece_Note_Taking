@@ -579,6 +579,16 @@ export class ExerciseManager {
     return next;
   }
 
+  /** Records a past session (from an import) unless the day already has one. */
+  importSession(date: string, start: string, end: string | null): boolean {
+    const year = Number(date.slice(0, 4));
+    const all = this.sessionsOfYear(year);
+    if (date in all || !ISO_TS.test(start) || (end !== null && !ISO_TS.test(end))) return false;
+    all[date] = { start, end };
+    this._saveSessions(year, all);
+    return true;
+  }
+
   discardSession(date: string): void {
     const year = Number(date.slice(0, 4));
     const all = this.sessionsOfYear(year);

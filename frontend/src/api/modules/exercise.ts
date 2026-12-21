@@ -11,6 +11,7 @@ import {
 import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js";
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
+import { parseWorkoutCsv, type ParsedWorkoutCsv } from "../../lib/workoutCsv.js";
 import { bestSet, cardioTotals, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
@@ -134,6 +135,15 @@ export function movementIds(all: Array<Record<string, any>>, id: string): string
     }
   }
   return [...group];
+}
+
+function readCsv(text: unknown, unit: unknown): ParsedWorkoutCsv {
+  if (typeof text !== "string" || !text.trim()) throw new ApiError("El archivo está vacío.");
+  try {
+    return parseWorkoutCsv(text, unit === "lb" ? "lb" : "kg");
+  } catch (e) {
+    throw new ApiError((e as Error).message);
+  }
 }
 
 export const DAY_KEYS = [
@@ -1059,6 +1069,90 @@ export function exerciseApi(app: AppState) {
     ex_weight_remove(date: string) {
       const iso = String(date || "").trim();
       return mgr().removeWeightEntry(iso);
+    },
+
+    /**
+     * What a Strong or Hevy CSV holds, before writing anything: how many workouts, the dates, and
+     * each exercise name with the routine exercise it matches by name (or null).
+     */
+    ex_import_preview(text: string, unit: "kg" | "lb" = "kg") {
+      const parsed = readCsv(text, unit);
+      const all = mgr().exercises();
+      const byName = new Map<string, { sets: number; workouts: number }>();
+      for (const w of parsed.workouts) {
+        for (const e of w.exercises) {
+          const cur = byName.get(e.name) ?? { sets: 0, workouts: 0 };
+          byName.set(e.name, { sets: cur.sets + e.sets.length, workouts: cur.workouts + 1 });
+        }
+      }
+      const names = [...byName.entries()]
+        .map(([name, n]) => {
+          const match = all.find((e) => normalizeLibraryName(String(e.name ?? "")) === normalizeLibraryName(name));
+          return { name, ...n, match: match ? String(match.id) : null };
+        })
+        .sort((a, b) => b.workouts - a.workouts || a.name.localeCompare(b.name));
+      const dates = parsed.workouts.map((w) => w.date);
+      return {
+        source: parsed.source,
+        workouts: parsed.workouts.length,
+        first: dates[0] ?? null,
+        last: dates[dates.length - 1] ?? null,
+        skipped_rows: parsed.skippedRows,
+        names,
+      };
+    },
+
+    /**
+     * Writes the CSV's history. `mapping` sends each name to a routine exercise id, to
+     * "new:<day>" (created on that weekday) or to "skip". A day that already has a logged entry
+     * for that exercise is left alone; sessions are added only where the day has none.
+     */
+    ex_import_apply(text: string, unit: "kg" | "lb" = "kg", mapping: Record<string, string> = {}) {
+      const m = mgr();
+      const parsed = readCsv(text, unit);
+      const ids = new Map<string, string>();
+      const created: string[] = [];
+      for (const [name, target] of Object.entries(mapping)) {
+        if (target.startsWith("new:")) {
+          const day = target.slice(4);
+          if (!(DAY_KEYS as readonly string[]).includes(day)) throw new ApiError(`Día inválido para «${name}».`);
+          ids.set(name, String(m.addExercise(name, day, "", "", "", "").id));
+          created.push(name);
+        } else if (target !== "skip" && m.exercises().some((e) => e.id === target)) {
+          ids.set(name, target);
+        }
+      }
+      // Several workouts of one day can share an exercise: their sets go together.
+      const perDay = new Map<string, { date: string; id: string; sets: ExerciseSet[]; notes: string[] }>();
+      for (const w of parsed.workouts) {
+        for (const e of w.exercises) {
+          const id = ids.get(e.name);
+          if (!id || e.sets.length === 0) continue;
+          const key = `${w.date}|${id}`;
+          const cur = perDay.get(key) ?? { date: w.date, id, sets: [], notes: [] };
+          cur.sets.push(...e.sets);
+          if (e.notes) cur.notes.push(e.notes);
+          perDay.set(key, cur);
+        }
+      }
+      let imported = 0;
+      let kept = 0;
+      const days = new Set<string>();
+      for (const d of perDay.values()) {
+        const existing = m.getLog(d.date).entries[d.id];
+        if (existing?.done || (existing?.sets?.length ?? 0) > 0) {
+          kept += 1;
+          continue;
+        }
+        m.markDone(d.date, d.id, true, 0, 0, d.notes.join(" · "), d.sets.slice(0, 30));
+        imported += 1;
+        days.add(d.date);
+      }
+      let sessions = 0;
+      for (const w of parsed.workouts) {
+        if (days.has(w.date) && w.start && m.importSession(w.date, w.start, w.end)) sessions += 1;
+      }
+      return { imported, kept, days: days.size, sessions, created };
     },
 
     ex_measure_add(values: Record<string, unknown> = {}) {
