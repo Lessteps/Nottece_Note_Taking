@@ -30,33 +30,19 @@ const vm = require("node:vm");
 const { parentPort, workerData } = require("node:worker_threads");
 
 const { userCode, fnName, args, timeoutMs } = workerData;
+// No host object may enter the context: from any of them, \`x.constructor.constructor\` is the
+// host Function, which reaches \`process\` and child_process. A new context brings its own Math,
+// JSON, Array, Map... and the arguments travel as a JSON string parsed inside it.
 const sandbox = Object.create(null);
-sandbox.Math = Math;
-sandbox.JSON = JSON;
-sandbox.Array = Array;
-sandbox.Object = Object;
-sandbox.Map = Map;
-sandbox.Set = Set;
-sandbox.RegExp = RegExp;
-sandbox.Date = Date;
-sandbox.Number = Number;
-sandbox.String = String;
-sandbox.Boolean = Boolean;
-sandbox.Error = Error;
-sandbox.TypeError = TypeError;
-sandbox.RangeError = RangeError;
-sandbox.parseInt = parseInt;
-sandbox.parseFloat = parseFloat;
-sandbox.isNaN = isNaN;
-sandbox.isFinite = isFinite;
-sandbox.Symbol = Symbol;
-sandbox.BigInt = BigInt;
-sandbox.__nv_args = args;
+sandbox.__nv_args_json = JSON.stringify(args);
 
 try {
-  const ctx = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } });
+  const ctx = vm.createContext(sandbox, {
+    codeGeneration: { strings: false, wasm: false },
+    microtaskMode: "afterEvaluate",
+  });
   const script = new vm.Script(
-    '"use strict";\\n' + userCode + '\\n;if (typeof ' + fnName + ' !== "function") { throw new Error("MISSING_FN"); } ' + fnName + '(...__nv_args);',
+    '"use strict";\\nconst __nv_args = JSON.parse(__nv_args_json);\\n' + userCode + '\\n;if (typeof ' + fnName + ' !== "function") { throw new Error("MISSING_FN"); } ' + fnName + '(...__nv_args);',
     { filename: "logic-gym.js" },
   );
   const raw = script.runInContext(ctx, { timeout: timeoutMs });
@@ -316,6 +302,8 @@ export function skillGymApi(app: AppState) {
           worker = new Worker(LOGIC_WORKER_SOURCE, {
             eval: true,
             workerData: { userCode, fnName, args: safeArgs, timeoutMs: LOGIC_TIMEOUT_MS },
+            // An allocation loop must die in the worker, not grow the app's memory until the timeout.
+            resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 32 },
           });
         } catch (err) {
           finish({ ok: false, error: err instanceof Error ? err.message : String(err) });
