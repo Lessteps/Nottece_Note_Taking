@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { normalizeReminderSettings, type ReminderSettings } from "../core/practice/reviewReminders.js";
 import { APP_DATA_DIR } from "./appConfig.js";
+import { writeText } from "../core/store.js";
 
 // Resolved when used (not at import): tests replace the app config module.
 const file = (): string => path.join(APP_DATA_DIR, "review-settings.json");
@@ -20,6 +21,6 @@ export function loadReviewSettings(): ReminderSettings {
 export function saveReviewSettings(raw: unknown): ReminderSettings {
   const settings = normalizeReminderSettings(raw);
   fs.mkdirSync(APP_DATA_DIR, { recursive: true });
-  fs.writeFileSync(file(), JSON.stringify(settings), "utf-8");
+  writeText(file(), JSON.stringify(settings));
   return settings;
 }

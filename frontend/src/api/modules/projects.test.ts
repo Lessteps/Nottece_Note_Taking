@@ -112,6 +112,21 @@ describe("projectsApi", () => {
     }
   });
 
+  it.runIf(process.platform !== "win32")("saves a project note by replacing the file, never by writing over it in place", () => {
+    const made = api.projects_note_create(p.id, "", "Atomica") as Record<string, any>;
+    api.projects_note_write(p.id, made.path, "# Atomica\n\nuno\n");
+    const abs = (fs.readdirSync(tmpDir, { recursive: true }) as string[])
+      .map((rel) => path.join(tmpDir, rel))
+      .find((f) => path.basename(f) === "Atomica.md")!;
+    const before = fs.statSync(abs).ino;
+
+    api.projects_note_write(p.id, made.path, "# Atomica\n\ndos\n");
+
+    expect(fs.statSync(abs).ino).not.toBe(before);
+    expect(fs.readFileSync(abs, "utf-8")).toBe("# Atomica\n\ndos\n");
+    expect(fs.readdirSync(path.dirname(abs)).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
   it("test_attachments", () => {
     const x = api.projects_issue_create(p.id, { title: "Captura" }) as Record<string, any>;
     const ref = (fApi.attach_add("proyectos", x.id, "shot.png", PNG) as Record<string, any>).ref;

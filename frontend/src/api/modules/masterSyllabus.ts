@@ -10,6 +10,7 @@ import { manifestsFromNotes } from "../../core/practice/topic.js";
 import { buildMasterSyllabus, type PlanRef, type VaultTopic } from "../../lib/masterSyllabus.js";
 import type { AppState } from "../appState.js";
 import { vaultScan } from "../vaultScan.js";
+import { writeText } from "../../core/store.js";
 
 export const MASTER_MD = "00 Master syllabus.md";
 export const MASTER_JSON = "00 Master syllabus.json";
@@ -25,7 +26,7 @@ function writeIfChanged(file: string, text: string): boolean {
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   markOwnWrite(file);
-  fs.writeFileSync(file, text, "utf-8");
+  writeText(file, text);
   return true;
 }
 

@@ -23,6 +23,7 @@ import {
   parseTopicManifest,
   type TopicManifest,
 } from "./topic.js";
+import { writeText } from "../store.js";
 
 export const VIEW_FILE_KINDS = ["teorica", "practica", "resumen", "ejercicios", "dibujo", "proyectos"] as const;
 export type ViewFileKind = (typeof VIEW_FILE_KINDS)[number];
@@ -329,7 +330,7 @@ function writeIfMissing(fileAbs: string, text: string, out: CreateResult, dryRun
   }
   if (!dryRun) {
     fs.mkdirSync(path.dirname(fileAbs), { recursive: true });
-    fs.writeFileSync(fileAbs, text, "utf-8");
+    writeText(fileAbs, text);
   }
   out.created.push(fileAbs);
 }
@@ -389,7 +390,7 @@ export function markTheoryNote(fileAbs: string, out: CreateResult, dryRun = fals
     out.skipped.push(fileAbs);
     return false;
   }
-  if (!dryRun) fs.writeFileSync(fileAbs, marked, "utf-8");
+  if (!dryRun) writeText(fileAbs, marked);
   return true;
 }
 

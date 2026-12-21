@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import type { Plan } from "./plan.js";
+import { writeText } from "../store.js";
 
 /** The explicitly required foundation is separate from later software engineering topics. */
 export function foundationProgress(plan: Pick<Plan, "subplans">) {
@@ -86,7 +87,7 @@ export function prepareDailyRepository(root: string, plan: Pick<Plan, "id" | "su
   if (!validLayout(repo)) throw new Error("No se pudo verificar la estructura principal del repositorio.");
   const file = configPath(root, plan.id);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ repo }, null, 2) + "\n", "utf8");
+  writeText(file, JSON.stringify({ repo }, null, 2) + "\n");
   return dailyFoundationStatus(root, plan);
 }
 

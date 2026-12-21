@@ -12,6 +12,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { StudyErrorManager } from "../studyErrorManager.js";
+import { writeText } from "../store.js";
 
 export interface LearningEntry {
   at: string;
@@ -67,7 +68,7 @@ export function readLearning(root: string, folderRel: string, skill: string): Le
 function write(root: string, rec: LearningRecord): void {
   const file = learningFile(root, rec.folder, rec.skill);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(rec, null, 2) + "\n", "utf-8");
+  writeText(file, JSON.stringify(rec, null, 2) + "\n");
 }
 
 const cut = (s: unknown, n = MAX_TEXT): string => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
