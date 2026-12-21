@@ -23,6 +23,7 @@ import { onSetsSaved } from "../../lib/exerciseEvents";
 import { draftFilled, minutesToSeconds, secondsToMinutes, SetList, setLabel, type SetDraft } from "./SetList";
 import { parseSeries } from "../../lib/exercisePrescription";
 import { recordDetail, suggestNext } from "../../lib/exerciseProgression";
+import { PlateCalculator } from "./PlateCalculator";
 import type { SetRecord } from "../../lib/exerciseTypes";
 
 /** Un pitido corto al terminar el descanso. Sin audio, la línea avisa igual. */
@@ -124,6 +125,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   const [error, setError] = useState("");
   const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string; bests: number[] } | null>(null);
   const [record, setRecord] = useState<SetRecord | null>(null);
+  const [platesOpen, setPlatesOpen] = useState(false);
   const suggestion = useMemo(
     () => (lastSession ? suggestNext(lastSession.sets, parseSeries(ex.series_reps), lastSession.bests) : null),
     [lastSession, ex.series_reps],
@@ -497,6 +499,17 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
             </button>
           );
         })()}
+        {!cardio && (
+          <button
+            type="button"
+            data-plates-toggle
+            onClick={() => setPlatesOpen((v) => !v)}
+            title="Calculadora de discos"
+            className="flex-none rounded-md border border-line px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text"
+          >
+            Discos
+          </button>
+        )}
         {suggestion && (
           <button
             type="button"
@@ -538,6 +551,12 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
             Antes vivía detrás de `compact`, que nadie activaba, así que
             nunca se vio. Ponerlo son tres líneas si algún día hace falta. */}
       </div>
+      {platesOpen && (
+        <PlateCalculator
+          initial={Math.max(0, ...drafts.map((d) => toNumber(d.weight)), suggestion?.weight ?? 0)}
+          onClose={() => setPlatesOpen(false)}
+        />
+      )}
       <SetList
         name={ex.name}
         cardio={cardio}
