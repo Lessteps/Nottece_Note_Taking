@@ -125,7 +125,29 @@ export function StreakLine({ compact }: { compact?: boolean }) {
         </div>
         <div className="text-[11.5px] text-faint">Racha actual · mejor del año: {best}</div>
       </div>
+      <ReminderToggle />
     </div>
+  );
+}
+
+/** Turns the desktop reminders (training day, streak at risk) on or off. */
+export function ReminderToggle() {
+  const on = useExercise((s) => s.profile?.reminders) !== false;
+  const saveProfile = useExercise((s) => s.saveProfile);
+  return (
+    <label
+      title="Avisa en el escritorio los días de entreno sin nada hecho (desde las 17:00) y si la racha está por romperse (desde las 20:00)"
+      className="ml-auto flex cursor-pointer items-center gap-1.5 text-[11.5px] text-dim"
+    >
+      <input
+        type="checkbox"
+        data-reminders-toggle
+        checked={on}
+        onChange={(e) => void saveProfile({ reminders: e.target.checked }).catch(() => undefined)}
+        className="accent-[var(--accent)]"
+      />
+      Recordatorios
+    </label>
   );
 }
 

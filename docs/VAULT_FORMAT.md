@@ -36,6 +36,7 @@ vault/
 │   ├── ejercicio/
 │   │   ├── exercises.json                 ⚠ global
 │   │   ├── videos/<archivo>.mp4           demostraciones de cada ejercicio
+│   │   ├── fotos/<YYYY-MM-DD>[-n].<ext>   fotos de progreso (copias dentro de la vault)
 │   │   └── YYYY/MM/YYYY-MM-DD.json        un archivo por día
 │   ├── tareas/
 │   │   └── <task-id>.md                   un archivo por tarea
@@ -185,6 +186,9 @@ Lista de definiciones de ejercicio:
   así la ruta absoluta de otro equipo no rompe la reproducción.
 - Toda rutina termina con un ejercicio cuyo nombre empieza por
   `Estiramientos`; si falta, se añade al cargar.
+- `superset` (opcional): `A`, `B`, `C` o `D`. Los ejercicios de un mismo día
+  con la misma letra se hacen seguidos: dos forman una superserie y tres o
+  más, un circuito. Se descansa solo al terminar la ronda.
 
 ### `.notevault/ejercicio/biblioteca.json`
 
@@ -218,7 +222,18 @@ Registro del día, indexado por id de ejercicio:
 
 - `sets` (opcional) son las series del día, en orden, hasta 30. `kind` es
   `warmup`, `failure` o `drop`; si falta, es una serie normal. Una serie sin
-  peso ni reps no se guarda.
+  peso, reps, tiempo ni distancia no se guarda.
+- `rpe` (opcional) es el esfuerzo percibido, de 6 a 10 en medios puntos. Las
+  repeticiones en reserva no se guardan: RIR = 10 − RPE.
+- Cardio: `duration_sec` (segundos) y `distance_km` (km), ambos opcionales,
+  con `weight` y `reps` a 0. El ritmo se calcula (`duration_sec / distance_km`)
+  y no se guarda. Un ejercicio es de cardio cuando su `series_reps` es por
+  tiempo (`"30 min"`).
+
+```json
+{"done": true, "weight": 0.0, "reps": 0, "notes": "",
+ "sets": [{"weight": 0.0, "reps": 0, "duration_sec": 1560, "distance_km": 5}]}
+```
 - `weight` y `reps` son la **mejor** serie (mayor 1RM estimado, Epley; sin
   peso, la de más reps), sin contar el calentamiento. Se mantienen para los
   lectores que no conocen `sets`.
@@ -227,6 +242,34 @@ Registro del día, indexado por id de ejercicio:
 - Marcar o desmarcar `done` sin enviar series conserva las que había.
 - El volumen de un día es la suma de `weight × reps` de cada serie que no sea
   de calentamiento (`reps` si no hay peso).
+
+### `.notevault/ejercicio/perfil.json`
+
+Perfil corporal: objetivo, pesajes, medidas y fotos de progreso.
+
+```json
+{
+  "goal": "hipertrofia",
+  "goal_note": "",
+  "weight_history": [{"date": "2026-05-01", "weight": 76.0}],
+  "measurements": [{"date": "2026-05-01", "waist": 84, "arm": 36, "body_fat": 18.5}],
+  "photos": [{"date": "2026-05-01", "file": "2026-05-01.jpg"}],
+  "health_limitations": "",
+  "gender": "",
+  "age": null
+}
+```
+
+- `weight_history`: un pesaje por día, en kg con un decimal, ordenado por fecha.
+  La media móvil de 7 días se calcula y no se guarda.
+- `measurements` (opcional): una entrada por día. Los campos `waist`, `chest`,
+  `arm`, `thigh`, `hips` y `neck` van en cm, y `body_fat` en %. Todos son
+  opcionales; solo se guardan números positivos.
+- `photos` (opcional): `file` es solo el nombre del fichero dentro de
+  `ejercicio/fotos/`, nunca una ruta. Quitar una foto borra también su copia.
+- `reminders` (opcional): `false` apaga los avisos de escritorio de día de
+  entreno y de racha en riesgo. Si falta, están encendidos.
+- Una entrada mal formada se ignora al leer; nunca es un error.
 
 ### `.notevault/ejercicio/sesiones/YYYY.json`
 
@@ -245,7 +288,24 @@ para no mezclar otra forma de dato en el mapa `id → registro`.
   sigue abierta. Reanudar una sesión terminada conserva su `start`.
 - El resumen (duración, series, volumen, récords) no se guarda: se calcula
   desde el registro de cada día.
+- `routine` (opcional) es el id de la rutina empezada ese día. Sus ejercicios
+  encabezan la lista del día, delante de los del día de la semana.
+- Una sesión importada de Strong o Hevy guarda la hora local sin zona
+  (`2024-01-15T08:30:00`).
 - Fichero ilegible o entradas mal formadas = sin sesiones; nunca es un error.
+
+### `.notevault/ejercicio/rutinas.json`
+
+Rutinas con nombre que no dependen del día de la semana (Push, Pull, Piernas…).
+
+```json
+{"routines": [{"id": "r_push", "name": "Push", "exercise_ids": ["jueves_aperturas", "lunes_press"]}]}
+```
+
+- `exercise_ids` va en el orden en que se hacen. Un id que ya no existe en
+  `exercises.json` se ignora al leer.
+- La lista de un día incluye también cualquier ejercicio marcado como hecho
+  ese día, aunque sea de otro día de la semana.
 
 ## Tareas
 

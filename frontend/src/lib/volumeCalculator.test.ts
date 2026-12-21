@@ -141,7 +141,8 @@ describe("volumeCalculator", () => {
       const chest = vol.groups.find((g) => g.group === "Pecho")!;
       expect(chest.plannedSets).toBe(7); // 4 + 3
       expect(chest.completedSets).toBe(4); // ex1 done, ex2 not done
-      expect(chest.level).toBe("minimo");
+      expect(chest.level).toBe("mantenimiento"); // judged on the 4 done, not the 7 planned
+      expect(chest.missingToTarget).toBe(6);
 
       const arms = vol.groups.find((g) => g.group === "Brazos")!;
       expect(arms.plannedSets).toBe(3); // ex2 secondary triceps
@@ -151,6 +152,27 @@ describe("volumeCalculator", () => {
       expect(legs.completedSets).toBe(4);
 
       expect(vol.topFocusedGroup).toBe("Pecho");
+    });
+
+    it("counts the sets actually logged, every day, and leaves out warm-ups", () => {
+      const days: ExerciseDay[] = [
+        {
+          date: "2026-10-12", day: "lu", exercises: [], pct: 100,
+          log: {
+            ex1: {
+              done: true, weight: 80, reps: 10, notes: "",
+              sets: [{ weight: 40, reps: 10, kind: "warmup" }, { weight: 80, reps: 10 }, { weight: 80, reps: 9 }],
+            },
+          },
+        },
+        {
+          date: "2026-10-15", day: "ju", exercises: [], pct: 100,
+          log: { ex1: { done: true, weight: 80, reps: 8, notes: "", sets: [{ weight: 80, reps: 8 }] } },
+        },
+      ];
+      const chest = calculateWeeklyVolume(mockExercises, days).groups.find((g) => g.group === "Pecho")!;
+      expect(chest.completedSets).toBe(3); // 2 working sets on Monday + 1 on Thursday
+      expect(chest.plannedSets).toBe(7);
     });
   });
 });

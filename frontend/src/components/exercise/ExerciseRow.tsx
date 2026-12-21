@@ -20,9 +20,10 @@ import { directExerciseFramesUrls, parseExerciseSteps } from "../../lib/exercise
 import { entrySets, summarizeSets, type ExerciseSet } from "../../lib/exerciseSets";
 import { parseExerciseSets } from "../../lib/exerciseScheduler";
 import { onSetsSaved } from "../../lib/exerciseEvents";
-import { SetList, type SetDraft } from "./SetList";
+import { draftFilled, minutesToSeconds, secondsToMinutes, SetList, setLabel, type SetDraft } from "./SetList";
 import { parseSeries } from "../../lib/exercisePrescription";
-import { suggestNext } from "../../lib/exerciseProgression";
+import { recordDetail, suggestNext } from "../../lib/exerciseProgression";
+import { PlateCalculator } from "./PlateCalculator";
 import type { SetRecord } from "../../lib/exerciseTypes";
 
 /** Un pitido corto al terminar el descanso. Sin audio, la línea avisa igual. */
@@ -55,9 +56,12 @@ const toDraft = (s: ExerciseSet): SetDraft => ({
   weight: s.weight > 0 ? String(s.weight) : "",
   reps: s.reps > 0 ? String(s.reps) : "",
   kind: s.kind ?? "normal",
+  rpe: s.rpe ? String(s.rpe) : "",
+  minutes: s.duration_sec ? secondsToMinutes(s.duration_sec) : "",
+  km: s.distance_km ? String(s.distance_km) : "",
 });
 
-const EMPTY_DRAFT: SetDraft = { weight: "", reps: "", kind: "normal" };
+const EMPTY_DRAFT: SetDraft = { weight: "", reps: "", kind: "normal", rpe: "", minutes: "", km: "" };
 
 /** The stored sets as drafts, padded with empty lines up to the planned count (at least one). */
 function draftsFor(sets: ExerciseSet[], planned: number): SetDraft[] {
@@ -77,22 +81,32 @@ const toNumber = (raw: string): number => Number(raw.trim().replace(",", ".")) |
 
 /** The drafts that carry a number, as sets. Empty lines are planned sets not done yet. */
 function draftsToSets(drafts: SetDraft[]): ExerciseSet[] {
-  return drafts
-    .filter((d) => d.weight.trim() !== "" || d.reps.trim() !== "")
-    .map((d) => {
-      const set: ExerciseSet = { weight: toNumber(d.weight), reps: Math.trunc(toNumber(d.reps)) };
-      if (d.kind !== "normal") set.kind = d.kind;
-      return set;
-    });
+  return drafts.filter(draftFilled).map((d) => {
+    const set: ExerciseSet = { weight: toNumber(d.weight), reps: Math.trunc(toNumber(d.reps)) };
+    if (d.kind !== "normal") set.kind = d.kind;
+    if (d.rpe) set.rpe = Number(d.rpe);
+    const secs = minutesToSeconds(d.minutes);
+    if (secs) set.duration_sec = secs;
+    if (d.km.trim()) set.distance_km = toNumber(d.km);
+    return set;
+  });
+}
+
+/** A draft whose numbers can be saved: kg/reps/km as numbers ≥ 0, minutes as "26", "26.5" or "26:30". */
+function draftValid(d: SetDraft): boolean {
+  return validNumber(d.weight) && validNumber(d.reps) && validNumber(d.km) && (d.minutes.trim() === "" || minutesToSeconds(d.minutes) !== null);
 }
 
 /** One exercise row: tick and one line per set (saved on blur / log). */
-export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
+export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet = true }: {
   day: string; ex: Exercise; entry: { done?: boolean; weight?: number; reps?: number; notes?: string; sets?: ExerciseSet[] };
   onChanged: () => void; onVideo?: (ex: Exercise) => void;
+  /** False inside a superset or circuit except for its last exercise: the rest comes after the round. */
+  restAfterSet?: boolean;
 }) {
   const fail = useFail();
   const planned = plannedSets(ex);
+  const cardio = Boolean(parseSeries(ex.series_reps)?.minutes);
   const [done, setDone] = useState(Boolean(entry.done));
   const [drafts, setDrafts] = useState<SetDraft[]>(() => draftsFor(entrySets(entry), planned));
   const [notes, setNotes] = useState(entry.notes ?? "");
@@ -111,10 +125,11 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   // ruido en la fila que más se mira.
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
-  const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string } | null>(null);
+  const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string; bests: number[] } | null>(null);
   const [record, setRecord] = useState<SetRecord | null>(null);
+  const [platesOpen, setPlatesOpen] = useState(false);
   const suggestion = useMemo(
-    () => (lastSession ? suggestNext(lastSession.sets, parseSeries(ex.series_reps)) : null),
+    () => (lastSession ? suggestNext(lastSession.sets, parseSeries(ex.series_reps), lastSession.bests) : null),
     [lastSession, ex.series_reps],
   );
   const directFrames = useMemo(() => directExerciseFramesUrls(ex.source), [ex.source]);
@@ -159,7 +174,11 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
           .sort((a, b) => a.date.localeCompare(b.date));
         if (past.length > 0) {
           const l = past[past.length - 1]!;
-          setLastSession({ sets: entrySets(l), date: l.date });
+          setLastSession({
+            sets: entrySets(l),
+            date: l.date,
+            bests: past.map((r) => r.e1rm ?? 0).filter((v) => v > 0),
+          });
         }
       })
       .catch(() => undefined);
@@ -195,8 +214,8 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     const v = latest.current;
     // Letras o negativos no viajan al backend: avisan en la fila y el dato
     // escrito se queda para corregirlo, no se pisa con un 0.
-    if (v.drafts.some((d) => !validNumber(d.weight) || !validNumber(d.reps))) {
-      setError("Solo números ≥ 0 en peso y reps.");
+    if (v.drafts.some((d) => !draftValid(d))) {
+      setError(cardio ? "Minutos como 26 o 26:30, y km con números ≥ 0." : "Solo números ≥ 0 en peso y reps.");
       return Promise.resolve();
     }
     setStatus("saving");
@@ -227,20 +246,20 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
     if (future) return;
     let d = latest.current.drafts[index];
     if (!d) return;
-    if (d.weight.trim() === "" && d.reps.trim() === "") {
+    if (!draftFilled(d)) {
       const prev = lastSession?.sets[index];
       if (!prev) {
-        setError("Anota el peso o las reps de la serie.");
+        setError(cardio ? "Anota los minutos o la distancia." : "Anota el peso o las reps de la serie.");
         return;
       }
-      d = { ...toDraft(prev), kind: d.kind };
+      d = { ...toDraft(prev), kind: d.kind, rpe: d.rpe };
     }
     const nextDrafts = latest.current.drafts.map((x, i) => (i === index ? d! : x));
-    const filled = nextDrafts.filter((x) => x.weight.trim() !== "" || x.reps.trim() !== "").length;
+    const filled = nextDrafts.filter(draftFilled).length;
     const nowDone = latest.current.done || filled >= Math.max(1, planned);
     setDone(nowDone);
     void save({ drafts: nextDrafts, done: nowDone });
-    if (ex.rest && filled < Math.max(1, planned)) {
+    if (restAfterSet && ex.rest && filled < Math.max(1, planned)) {
       useRestTimer.getState().start(ex.name, parseRestSeconds(ex.rest));
     }
   };
@@ -248,21 +267,22 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   const applySuggestion = () => {
     if (future || !suggestion) return;
     const fill: SetDraft = {
+      ...EMPTY_DRAFT,
       weight: suggestion.weight > 0 ? String(suggestion.weight) : "",
       reps: String(suggestion.reps),
-      kind: "normal",
     };
     const current = latest.current.drafts;
-    const hasEmpty = current.some((d) => d.weight.trim() === "" && d.reps.trim() === "" && d.kind !== "warmup");
+    const pending = (d: SetDraft) => !draftFilled(d) && d.kind !== "warmup";
+    const hasEmpty = current.some(pending);
     const next = hasEmpty
-      ? current.map((d) => (d.weight.trim() === "" && d.reps.trim() === "" && d.kind !== "warmup" ? { ...fill } : d))
+      ? current.map((d) => (pending(d) ? { ...fill } : d))
       : [...current, { ...fill }];
     void save({ drafts: next });
   };
   const addSet = () => {
     const last = latest.current.drafts[latest.current.drafts.length - 1];
     // A new line repeats the last one's load, the usual next set; reps are left to type.
-    change({ drafts: [...latest.current.drafts, { weight: last?.weight ?? "", reps: "", kind: "normal" }] });
+    change({ drafts: [...latest.current.drafts, { ...EMPTY_DRAFT, weight: last?.weight ?? "" }] });
   };
   const removeSet = (index: number) => {
     const next = latest.current.drafts.filter((_, i) => i !== index);
@@ -468,15 +488,30 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
                 void save({ drafts: draftsFor(lastSession.sets, planned) });
               }}
               title={`Última sesión (${lastSession.date}): ${lastSession.sets
-                .map((x) => `${x.weight ? `${x.weight} kg` : "peso corporal"} × ${x.reps}`)
+                .map((x) => setLabel(x))
                 .join(", ")}. Clic para copiar todas las series.`}
               className="flex-none rounded-md px-1.5 py-0.5 font-mono text-[11px] text-faint transition-colors hover:bg-hover hover:text-dim"
             >
-              prev: <b className="font-normal text-dim">{top.weight ? `${top.weight}kg` : "—"}</b> × {top.reps}
+              {cardio ? (
+                <>prev: <b className="font-normal text-dim">{setLabel(lastSession.sets[0]!)}</b></>
+              ) : (
+                <>prev: <b className="font-normal text-dim">{top.weight ? `${top.weight}kg` : "—"}</b> × {top.reps}</>
+              )}
               {lastSession.sets.length > 1 && <span> · {lastSession.sets.length} series</span>}
             </button>
           );
         })()}
+        {!cardio && (
+          <button
+            type="button"
+            data-plates-toggle
+            onClick={() => setPlatesOpen((v) => !v)}
+            title="Calculadora de discos"
+            className="flex-none rounded-md border border-line px-1.5 py-0.5 text-[11px] text-dim hover:bg-hover hover:text-text"
+          >
+            Discos
+          </button>
+        )}
         {suggestion && (
           <button
             type="button"
@@ -488,10 +523,12 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
               "flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] transition-colors",
               suggestion.kind === "up"
                 ? "border-mint/40 bg-mint/10 text-mint hover:bg-mint/20"
-                : "border-line text-dim hover:bg-hover hover:text-text",
+                : suggestion.kind === "deload"
+                  ? "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
+                  : "border-line text-dim hover:bg-hover hover:text-text",
             )}
           >
-            {suggestion.kind === "up" ? "↗ " : "→ "}
+            {suggestion.kind === "up" ? "↗ " : suggestion.kind === "deload" ? "↘ " : "→ "}
             {suggestion.weight > 0 ? `${suggestion.weight}kg` : "PC"} × {suggestion.reps}
           </button>
         )}
@@ -516,8 +553,15 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
             Antes vivía detrás de `compact`, que nadie activaba, así que
             nunca se vio. Ponerlo son tres líneas si algún día hace falta. */}
       </div>
+      {platesOpen && (
+        <PlateCalculator
+          initial={Math.max(0, ...drafts.map((d) => toNumber(d.weight)), suggestion?.weight ?? 0)}
+          onClose={() => setPlatesOpen(false)}
+        />
+      )}
       <SetList
         name={ex.name}
+        cardio={cardio}
         drafts={drafts}
         previous={lastSession?.sets ?? []}
         disabled={future}
@@ -571,8 +615,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
       ) : null}
       {record && (
         <p data-row-record className="pl-7 text-[12.5px] font-semibold text-amber-400">
-          🏆 ¡Nuevo récord! {record.weight > 0 ? `${record.weight} kg` : "Peso corporal"} × {record.reps} · 1RM est.{" "}
-          {Math.round(record.e1rm * 10) / 10} kg (antes {Math.round(record.previous * 10) / 10} kg)
+          🏆 ¡Nuevo récord! {record.weight} kg × {record.reps} · {recordDetail(record)}
         </p>
       )}
       {error && <p data-row-error className="mt-1 pl-7 text-[11.5px] text-danger">{error}</p>}

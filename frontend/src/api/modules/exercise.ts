@@ -4,13 +4,17 @@ import { addDays, todayIso, weekday } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
 import {
   ExerciseManager,
+  PHOTO_EXTS,
   VIDEO_EXTS,
   type WorkoutSession,
 } from "../../core/exerciseManager.js";
 import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js";
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
-import { bestSet, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
+import { parseWorkoutCsv, type ParsedWorkoutCsv } from "../../lib/workoutCsv.js";
+import { SUPERSET_LETTERS } from "../../lib/supersets.js";
+import { bestSet, cardioTotals, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
+import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { clampInt, oneLine, optDate } from "../common.js";
@@ -20,19 +24,22 @@ import { MediaServer } from "../media.js";
 const RECORD_LOOKBACK_DAYS = 730;
 
 export interface SetRecord {
+  /** "e1rm": best estimated 1RM ever; "reps": most weight ever lifted for that many reps. */
+  kind: "e1rm" | "reps";
   id: string;
   name: string;
   weight: number;
   reps: number;
   e1rm: number;
-  /** Best estimated 1RM of the same movement before that day. */
+  /** What it beat: the earlier best 1RM ("e1rm") or the earlier best load for those reps ("reps"). */
   previous: number;
 }
 
 /**
- * The day's best set of `id` when it beats every earlier session of the same movement (estimated
- * 1RM, warm-ups aside). Null when nothing beats it, when it has no load, or when there is no
- * earlier session to beat: the first time is a baseline, not a record.
+ * A record set of `id` on `date`, against every earlier session of the same movement (warm-ups
+ * aside): first the best estimated 1RM, otherwise the most weight for an exact rep count. Null
+ * when nothing beats its baseline; a first time (no earlier 1RM, or no earlier set with those
+ * reps) is a baseline, not a record.
  */
 export function recordOn(m: ExerciseManager, id: string, date: string): SetRecord | null {
   const all = m.exercises();
@@ -40,24 +47,40 @@ export function recordOn(m: ExerciseManager, id: string, date: string): SetRecor
   if (!ex) return null;
   const entry = m.getLog(date).entries[id];
   if (!entry?.done) return null;
-  const best = bestSet(entrySets(entry));
-  const value = best ? e1rm(best.weight, best.reps) : null;
-  if (!best || value === null) return null;
+  const today = workingSets(entrySets(entry)).filter((s) => s.weight > 0 && s.reps > 0);
+  if (today.length === 0) return null;
   const ids = movementIds(all, id);
   const day = new Date(`${date}T00:00:00`);
-  let previous: number | null = null;
+  let previousE1rm: number | null = null;
+  const previousAtReps = new Map<number, number>();
   for (let i = 1; i <= RECORD_LOOKBACK_DAYS; i++) {
     const entries = m.getLog(addDays(day, -i)).entries;
     for (const other of ids) {
       const e = entries[other];
       if (!e?.done) continue;
-      const b = bestSet(entrySets(e));
-      const v = b ? e1rm(b.weight, b.reps) : null;
-      if (v !== null && (previous === null || v > previous)) previous = v;
+      for (const s of workingSets(entrySets(e))) {
+        const v = e1rm(s.weight, s.reps);
+        if (v === null) continue;
+        if (previousE1rm === null || v > previousE1rm) previousE1rm = v;
+        previousAtReps.set(s.reps, Math.max(previousAtReps.get(s.reps) ?? 0, s.weight));
+      }
     }
   }
-  if (previous === null || value <= previous + 1e-9) return null;
-  return { id, name: String(ex.name ?? ""), weight: best.weight, reps: best.reps, e1rm: value, previous };
+  const name = String(ex.name ?? "");
+  const best = bestSet(today)!;
+  const value = e1rm(best.weight, best.reps)!;
+  if (previousE1rm !== null && value > previousE1rm + 1e-9) {
+    return { kind: "e1rm", id, name, weight: best.weight, reps: best.reps, e1rm: value, previous: previousE1rm };
+  }
+  let repRecord: SetRecord | null = null;
+  for (const s of today) {
+    const before = previousAtReps.get(s.reps);
+    if (before === undefined || s.weight <= before + 1e-9) continue;
+    if (!repRecord || s.weight - before > repRecord.weight - repRecord.previous) {
+      repRecord = { kind: "reps", id, name, weight: s.weight, reps: s.reps, e1rm: e1rm(s.weight, s.reps)!, previous: before };
+    }
+  }
+  return repRecord;
 }
 
 /** What a day's workout added up to; `duration_min` comes from its session, when there is one. */
@@ -66,15 +89,28 @@ export function daySummary(m: ExerciseManager, date: string, session: WorkoutSes
   const doneIds = m.exercises().filter((e) => entries[e.id]?.done).map((e) => String(e.id));
   let sets = 0;
   let volume = 0;
+  let cardioSec = 0;
+  let cardioKm = 0;
   for (const id of doneIds) {
     const all = entrySets(entries[id]);
     sets += workingSets(all).length;
     volume += setsVolume(all);
+    const cardio = cardioTotals(all);
+    cardioSec += cardio.duration_sec;
+    cardioKm += cardio.distance_km;
   }
   const records = doneIds.map((id) => recordOn(m, id, date)).filter((r): r is SetRecord => r !== null);
   const duration_min =
     session?.end ? Math.max(0, Math.round((Date.parse(session.end) - Date.parse(session.start)) / 60000)) : null;
-  return { exercises: doneIds.length, sets, volume: Math.round(volume * 100) / 100, duration_min, records };
+  return {
+    exercises: doneIds.length,
+    sets,
+    volume: Math.round(volume * 100) / 100,
+    duration_min,
+    records,
+    cardio_min: Math.round(cardioSec / 60),
+    cardio_km: Math.round(cardioKm * 100) / 100,
+  };
 }
 
 /**
@@ -100,6 +136,15 @@ export function movementIds(all: Array<Record<string, any>>, id: string): string
     }
   }
   return [...group];
+}
+
+function readCsv(text: unknown, unit: unknown): ParsedWorkoutCsv {
+  if (typeof text !== "string" || !text.trim()) throw new ApiError("El archivo está vacío.");
+  try {
+    return parseWorkoutCsv(text, unit === "lb" ? "lb" : "kg");
+  } catch (e) {
+    throw new ApiError((e as Error).message);
+  }
 }
 
 export const DAY_KEYS = [
@@ -159,8 +204,11 @@ function exDict(mgr: ExerciseManager, e: Record<string, any>): Record<string, un
     muscles: normalizeMuscles(e.muscles),
     source: e.source || "",
     sourceFp: e.sourceFp || "",
+    ...((SUPERSET_LETTERS as readonly string[]).includes(e.superset) ? { superset: e.superset } : {}),
   };
 }
+
+
 
 function exFields(fields: unknown) {
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
@@ -196,6 +244,10 @@ function exFields(fields: unknown) {
     rest: oneLine(f.rest, 60),
     how_to: String(f.how_to || "").slice(0, 4000),
     muscles: normalizeMuscles(f.muscles),
+    // "" = not grouped.
+    superset: (SUPERSET_LETTERS as readonly string[]).includes(String(f.superset ?? "").toUpperCase())
+      ? String(f.superset).toUpperCase()
+      : "",
   };
 }
 
@@ -306,14 +358,29 @@ export function exerciseApi(app: AppState) {
       }
       const m = mgr();
       const out: Array<Record<string, unknown>> = [];
+      const all = m.exercises();
+      const routines = m.routines();
       let curr = new Date(a);
       while (curr <= b) {
         const dk = dayKey(curr);
-        const exs = m.exercisesForDay(dk);
         const log = m.getLog(curr);
+        // The day's list: the routine started that day (in its order), then the weekday's
+        // exercises, then anything else logged that day (another day's exercise, an import).
+        const routine = routines.find((r) => r.id === m.getSession(todayIso(curr))?.routine) ?? null;
+        const ids: string[] = [];
+        const add = (id: string) => {
+          if (!ids.includes(id)) ids.push(id);
+        };
+        routine?.exercise_ids.forEach(add);
+        m.exercisesForDay(dk).forEach((e) => add(String(e.id)));
+        for (const [id, entry] of Object.entries(log.entries)) {
+          if (entry?.done && all.some((e) => e.id === id)) add(id);
+        }
+        const exs = ids.map((id) => all.find((e) => e.id === id)!).filter(Boolean);
         out.push({
           date: todayIso(curr),
           day: dk,
+          routine: routine ? { id: routine.id, name: routine.name } : null,
           exercises: exs.map((e) => exDict(m, e)),
           log: Object.fromEntries(
             exs.map((e) => [e.id, log.entries[e.id] ?? {}])
@@ -357,6 +424,30 @@ export function exerciseApi(app: AppState) {
       return { ok: true, pct: m.dayPct(d), record };
     },
 
+    /**
+     * Whether a whole deload week is due: the last ten weeks (Monday to Sunday, the current
+     * one last) with their trained days and volume, judged by `deloadWeekDue`.
+     */
+    ex_deload_week() {
+      const m = mgr();
+      const now = new Date();
+      const monday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -weekday(now));
+      const weeks: TrainingWeek[] = [];
+      for (let w = 9; w >= 0; w--) {
+        const start = addDays(monday, -7 * w);
+        let trainedDays = 0;
+        let volume = 0;
+        for (let i = 0; i < 7; i++) {
+          const entries = m.getLog(addDays(start, i)).entries;
+          const done = Object.values(entries).filter((e) => e?.done);
+          if (done.length > 0) trainedDays += 1;
+          for (const e of done) volume += setsVolume(entrySets(e));
+        }
+        weeks.push({ trainedDays, volume });
+      }
+      return deloadWeekDue(weeks);
+    },
+
     /** Today's (or a past day's) session and what the day added up to. */
     ex_session(day: string) {
       const date = todayIso(exDate(day));
@@ -365,11 +456,15 @@ export function exerciseApi(app: AppState) {
       return { session, summary: daySummary(m, date, session) };
     },
 
-    /** Starts today's workout; an open one keeps its start, a finished one resumes. */
-    ex_session_start() {
+    /**
+     * Starts today's workout; an open one keeps its start, a finished one resumes. `routine`
+     * names the routine done today (any day of the week); "" goes back to the weekday's.
+     */
+    ex_session_start(routine?: string) {
       const date = todayIso();
       const m = mgr();
-      const session = m.startSession(date, new Date().toISOString());
+      if (routine && !m.routines().some((r) => r.id === routine)) throw new ApiError("Esa rutina ya no existe.");
+      const session = m.startSession(date, new Date().toISOString(), routine === undefined || routine === null ? undefined : routine);
       return { session, summary: daySummary(m, date, session) };
     },
 
@@ -771,6 +866,9 @@ export function exerciseApi(app: AppState) {
         if (source || sourceFp) {
           m.updateExercise(String(e.id), { source, sourceFp });
         }
+        if (f.superset) {
+          m.updateExercise(String(e.id), { superset: f.superset });
+        }
         return exDict(m, m.exercises().find((x) => x.id === e.id)!);
       }
       if (!m.exercises().some((e) => e.id === exerciseId)) {
@@ -976,6 +1074,9 @@ export function exerciseApi(app: AppState) {
       if (typeof updates.gender === "string") {
         valid.gender = updates.gender;
       }
+      if (typeof updates.reminders === "boolean") {
+        valid.reminders = updates.reminders;
+      }
       if (updates.age !== undefined) {
         const a = updates.age === null || updates.age === "" ? null : Number(updates.age);
         valid.age = a !== null && Number.isFinite(a) && a > 0 && a < 130 ? Math.round(a) : null;
@@ -998,6 +1099,164 @@ export function exerciseApi(app: AppState) {
     ex_weight_remove(date: string) {
       const iso = String(date || "").trim();
       return mgr().removeWeightEntry(iso);
+    },
+
+    /**
+     * What a Strong or Hevy CSV holds, before writing anything: how many workouts, the dates, and
+     * each exercise name with the routine exercise it matches by name (or null).
+     */
+    ex_import_preview(text: string, unit: "kg" | "lb" = "kg") {
+      const parsed = readCsv(text, unit);
+      const all = mgr().exercises();
+      const byName = new Map<string, { sets: number; workouts: number }>();
+      for (const w of parsed.workouts) {
+        for (const e of w.exercises) {
+          const cur = byName.get(e.name) ?? { sets: 0, workouts: 0 };
+          byName.set(e.name, { sets: cur.sets + e.sets.length, workouts: cur.workouts + 1 });
+        }
+      }
+      const names = [...byName.entries()]
+        .map(([name, n]) => {
+          const match = all.find((e) => normalizeLibraryName(String(e.name ?? "")) === normalizeLibraryName(name));
+          return { name, ...n, match: match ? String(match.id) : null };
+        })
+        .sort((a, b) => b.workouts - a.workouts || a.name.localeCompare(b.name));
+      const dates = parsed.workouts.map((w) => w.date);
+      return {
+        source: parsed.source,
+        workouts: parsed.workouts.length,
+        first: dates[0] ?? null,
+        last: dates[dates.length - 1] ?? null,
+        skipped_rows: parsed.skippedRows,
+        names,
+      };
+    },
+
+    /**
+     * Writes the CSV's history. `mapping` sends each name to a routine exercise id, to
+     * "new:<day>" (created on that weekday) or to "skip". A day that already has a logged entry
+     * for that exercise is left alone; sessions are added only where the day has none.
+     */
+    ex_import_apply(text: string, unit: "kg" | "lb" = "kg", mapping: Record<string, string> = {}) {
+      const m = mgr();
+      const parsed = readCsv(text, unit);
+      const ids = new Map<string, string>();
+      const created: string[] = [];
+      for (const [name, target] of Object.entries(mapping)) {
+        if (target.startsWith("new:")) {
+          const day = target.slice(4);
+          if (!(DAY_KEYS as readonly string[]).includes(day)) throw new ApiError(`Día inválido para «${name}».`);
+          ids.set(name, String(m.addExercise(name, day, "", "", "", "").id));
+          created.push(name);
+        } else if (target !== "skip" && m.exercises().some((e) => e.id === target)) {
+          ids.set(name, target);
+        }
+      }
+      // Several workouts of one day can share an exercise: their sets go together.
+      const perDay = new Map<string, { date: string; id: string; sets: ExerciseSet[]; notes: string[] }>();
+      for (const w of parsed.workouts) {
+        for (const e of w.exercises) {
+          const id = ids.get(e.name);
+          if (!id || e.sets.length === 0) continue;
+          const key = `${w.date}|${id}`;
+          const cur = perDay.get(key) ?? { date: w.date, id, sets: [], notes: [] };
+          cur.sets.push(...e.sets);
+          if (e.notes) cur.notes.push(e.notes);
+          perDay.set(key, cur);
+        }
+      }
+      let imported = 0;
+      let kept = 0;
+      const days = new Set<string>();
+      for (const d of perDay.values()) {
+        const existing = m.getLog(d.date).entries[d.id];
+        if (existing?.done || (existing?.sets?.length ?? 0) > 0) {
+          kept += 1;
+          continue;
+        }
+        m.markDone(d.date, d.id, true, 0, 0, d.notes.join(" · "), d.sets.slice(0, 30));
+        imported += 1;
+        days.add(d.date);
+      }
+      let sessions = 0;
+      for (const w of parsed.workouts) {
+        if (days.has(w.date) && w.start && m.importSession(w.date, w.start, w.end)) sessions += 1;
+      }
+      return { imported, kept, days: days.size, sessions, created };
+    },
+
+    ex_routines() {
+      return mgr().routines();
+    },
+
+    ex_routine_save(fields: Record<string, unknown> = {}) {
+      try {
+        return mgr().saveRoutine({
+          id: typeof fields.id === "string" ? fields.id : undefined,
+          name: String(fields.name ?? ""),
+          exercise_ids: Array.isArray(fields.exercise_ids) ? fields.exercise_ids.map(String) : [],
+        });
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    ex_routine_remove(id: string) {
+      return { ok: mgr().deleteRoutine(String(id || "")) };
+    },
+
+    ex_measure_add(values: Record<string, unknown> = {}) {
+      try {
+        return mgr().addMeasurement(values);
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    ex_measure_remove(date: string) {
+      return mgr().removeMeasurement(String(date || "").trim());
+    },
+
+    /** Picks an image and stores it as a progress photo of `date`. */
+    ex_photo_pick(date: string) {
+      const iso = String(date || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new ApiError("Fecha inválida.");
+      if (app.window === null || app.window === undefined) {
+        throw new ApiError("Solo disponible en la app de escritorio.");
+      }
+      let chosen: string | null = null;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const electron = require("electron") as {
+          dialog: { showOpenDialogSync(opts: unknown): string[] | undefined };
+        };
+        const res = electron.dialog.showOpenDialogSync({
+          properties: ["openFile"],
+          filters: [{ name: "Imágenes", extensions: PHOTO_EXTS.map((e) => e.slice(1)) }],
+        });
+        if (res && res.length) chosen = res[0]!;
+      } catch {
+        chosen = null;
+      }
+      if (!chosen) return { ok: false as const };
+      try {
+        return { ok: true as const, profile: mgr().addPhoto(iso, path.resolve(chosen)) };
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    /** A recorded photo as a data URL the renderer can show without file access. */
+    ex_photo_data(file: string) {
+      const abs = mgr().photoPath(String(file || ""));
+      if (!abs) throw new ApiError("Esa foto ya no existe.");
+      const ext = path.extname(abs).toLowerCase().slice(1);
+      const mime = ext === "jpg" ? "jpeg" : ext;
+      return { url: `data:image/${mime};base64,${fs.readFileSync(abs).toString("base64")}` };
+    },
+
+    ex_photo_remove(file: string) {
+      return mgr().removePhoto(String(file || ""));
     },
   };
 }

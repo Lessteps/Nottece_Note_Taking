@@ -218,9 +218,29 @@ describe("exerciseApi", () => {
     const better = api.ex_mark(days[2]!, e.id, true, 0, 0, "", [{ weight: 50, reps: 10, kind: "warmup" }, { weight: 105, reps: 5 }]) as {
       record: { weight: number; reps: number; e1rm: number; previous: number } | null;
     };
-    expect(better.record).toMatchObject({ weight: 105, reps: 5 });
+    expect(better.record).toMatchObject({ kind: "e1rm", weight: 105, reps: 5 });
     expect(better.record!.e1rm).toBeCloseTo(105 * (1 + 5 / 30), 6);
     expect(better.record!.previous).toBeCloseTo(100 * (1 + 5 / 30), 6);
+  });
+
+  it("ex_mark avisa del récord por repeticiones: más carga para las mismas reps", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Remo con barra" }) as { id: string };
+    const days: string[] = [];
+    const d = new Date();
+    while (days.length < 2) {
+      d.setDate(d.getDate() - 1);
+      days.unshift(todayIso(d));
+    }
+    // Earlier: a heavy triple (high 1RM) and 80 × 8.
+    api.ex_mark(days[0]!, e.id, true, 0, 0, "", [{ weight: 110, reps: 3 }, { weight: 80, reps: 8 }]);
+    // Today: 85 × 8 does not beat the 1RM of 110 × 3, but it is the most ever lifted for 8.
+    const res = api.ex_mark(days[1]!, e.id, true, 0, 0, "", [{ weight: 85, reps: 8 }]) as {
+      record: { kind: string; weight: number; reps: number; previous: number } | null;
+    };
+    expect(res.record).toMatchObject({ kind: "reps", weight: 85, reps: 8, previous: 80 });
+    // A rep count never done before is a baseline, not a record.
+    const other = api.ex_mark(days[1]!, e.id, true, 0, 0, "", [{ weight: 70, reps: 12 }]) as { record: unknown };
+    expect(other.record).toBeNull();
   });
 
   it("una sesión se empieza y se termina hoy, y su resumen trae duración, series, volumen y récords", () => {
@@ -247,6 +267,104 @@ describe("exerciseApi", () => {
     const list = api.ex_sessions() as Array<{ date: string; summary: { sets: number } }>;
     expect(list.map((x) => x.date)).toEqual([today]);
     expect(() => api.ex_session_finish()).not.toThrow();
+  });
+
+  it("ex_deload_week recomienda descarga tras 6 semanas seguidas fuertes y no antes", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Sentadilla" }) as { id: string };
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const train = (weeksBack: number) => {
+      for (const offset of [0, 2, 4]) {
+        const d = new Date(monday);
+        d.setDate(d.getDate() - 7 * weeksBack + offset);
+        api.ex_mark(todayIso(d), e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }, { weight: 100, reps: 5 }]);
+      }
+    };
+    for (let w = 1; w <= 5; w++) train(w);
+    expect(api.ex_deload_week()).toEqual({ due: false, streak: 5 });
+    train(6);
+    expect(api.ex_deload_week()).toEqual({ due: true, streak: 6 });
+  });
+
+  it("el resumen del día suma los minutos y km de cardio", () => {
+    const run = api.ex_save("", { day: "lunes", name: "Correr", series_reps: "30 min" }) as { id: string };
+    api.ex_mark(today, run.id, true, 0, 0, "", [{ weight: 0, reps: 0, duration_sec: 1800, distance_km: 5.2 }]);
+    const { summary } = api.ex_session(today) as { summary: { cardio_min: number; cardio_km: number; volume: number } };
+    expect(summary).toMatchObject({ cardio_min: 30, cardio_km: 5.2, volume: 0 });
+  });
+
+  it("importa un CSV de Strong: empareja por nombre, crea lo que se pide y no pisa días ya anotados", () => {
+    const bench = api.ex_save("", { day: "lunes", name: "Bench Press (Barbell)" }) as { id: string };
+    const csv = [
+      "Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;Notes;Workout Notes;RPE",
+      "2024-01-15 08:30:00;Push;1h;Bench Press (Barbell);1;80;8;0;0;;;",
+      "2024-01-15 08:30:00;Push;1h;Bench Press (Barbell);2;80;7;0;0;;;",
+      "2024-01-15 08:30:00;Push;1h;Cable Fly;1;20;12;0;0;;;",
+      "2024-01-15 08:30:00;Push;1h;Plank;1;0;0;0;60;;;",
+      "2024-01-17 08:30:00;Push;1h;Bench Press (Barbell);1;82.5;6;0;0;;;",
+    ].join("\n");
+    const preview = api.ex_import_preview(csv);
+    expect(preview).toMatchObject({ source: "strong", workouts: 2, first: "2024-01-15", last: "2024-01-17" });
+    expect(preview.names).toEqual([
+      { name: "Bench Press (Barbell)", sets: 3, workouts: 2, match: bench.id },
+      { name: "Cable Fly", sets: 1, workouts: 1, match: null },
+      { name: "Plank", sets: 1, workouts: 1, match: null },
+    ]);
+    // A day already logged by hand stays as it is.
+    api.ex_mark("2024-01-17", bench.id, true, 0, 0, "", [{ weight: 85, reps: 5 }]);
+
+    const r = api.ex_import_apply(csv, "kg", { "Bench Press (Barbell)": bench.id, "Cable Fly": "new:lunes", Plank: "skip" });
+    expect(r).toEqual({ imported: 2, kept: 1, days: 1, sessions: 1, created: ["Cable Fly"] });
+    const fly = (api.ex_list() as Array<{ id: string; name: string; day: string }>).find((e) => e.name === "Cable Fly")!;
+    expect(fly.day).toBe("lunes");
+    const m = app.mgrs().exercise!;
+    expect(m.getLog("2024-01-15").entries[bench.id]).toMatchObject({ done: true, sets: [{ weight: 80, reps: 8 }, { weight: 80, reps: 7 }] });
+    expect(m.getLog("2024-01-17").entries[bench.id]!.sets).toEqual([{ weight: 85, reps: 5 }]);
+    expect(m.getSession("2024-01-15")).toEqual({ start: "2024-01-15T08:30:00", end: "2024-01-15T09:30:00" });
+    expect(() => api.ex_import_preview("a,b\n1,2")).toThrow("Strong");
+  });
+
+  it("guarda la letra de superserie al crear y al editar, y la quita con vacío", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Curl", superset: "a" }) as { id: string; superset?: string };
+    expect(e.superset).toBe("A");
+    expect((api.ex_save(e.id, { superset: "Z" }) as { superset?: string }).superset).toBeUndefined();
+    expect((api.ex_save(e.id, { superset: "B" }) as { superset?: string }).superset).toBe("B");
+    expect((api.ex_save(e.id, { superset: "" }) as { superset?: string }).superset).toBeUndefined();
+  });
+
+  it("una rutina con nombre se empieza cualquier día y sus ejercicios encabezan el día", () => {
+    const wd = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"][(new Date().getDay() + 6) % 7]!;
+    const other = wd === "lunes" ? "martes" : "lunes";
+    const own = api.ex_save("", { day: wd, name: "Del día" }) as { id: string };
+    const press = api.ex_save("", { day: other, name: "Press" }) as { id: string };
+    const fly = api.ex_save("", { day: other, name: "Aperturas" }) as { id: string };
+    expect(() => api.ex_routine_save({ name: "", exercise_ids: [press.id] })).toThrow("nombre");
+    expect(() => api.ex_routine_save({ name: "Push", exercise_ids: ["nope"] })).toThrow("al menos un ejercicio");
+    const push = api.ex_routine_save({ name: "Push", exercise_ids: [fly.id, press.id, "nope"] });
+    expect(push).toEqual({ id: "r_push", name: "Push", exercise_ids: [fly.id, press.id] });
+    expect(api.ex_routines()).toEqual([push]);
+
+    const ids = () => (api.ex_days(today, today)[0]!.exercises as Array<{ id: string }>).map((e) => e.id);
+    expect(ids()).toEqual([own.id]);
+    expect(api.ex_session_start("r_push").session.routine).toBe("r_push");
+    expect(api.ex_days(today, today)[0]!.routine).toEqual({ id: "r_push", name: "Push" });
+    expect(ids()).toEqual([fly.id, press.id, own.id]);
+    // Resuming without a routine keeps it; finishing keeps it too.
+    expect(api.ex_session_start().session.routine).toBe("r_push");
+    expect(api.ex_session_finish().session.routine).toBe("r_push");
+    expect(() => api.ex_session_start("r_gone")).toThrow("ya no existe");
+    expect(api.ex_routine_remove("r_push")).toEqual({ ok: true });
+    expect(ids()).toEqual([own.id]);
+  });
+
+  it("un ejercicio de otro día anotado hoy aparece en la lista de hoy", () => {
+    const wd = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"][(new Date().getDay() + 6) % 7]!;
+    const other = wd === "lunes" ? "martes" : "lunes";
+    const ex = api.ex_save("", { day: other, name: "Remo" }) as { id: string };
+    api.ex_mark(today, ex.id, true, 0, 0, "", [{ weight: 50, reps: 10 }]);
+    const day = api.ex_days(today, today)[0]!;
+    expect((day.exercises as Array<{ id: string }>).map((e) => e.id)).toEqual([ex.id]);
+    expect((day.log as Record<string, { done?: boolean }>)[ex.id]!.done).toBe(true);
   });
 
   it("terminar sin haber empezado avisa con un error claro", () => {

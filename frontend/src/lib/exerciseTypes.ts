@@ -16,10 +16,36 @@ export interface WeightRecord {
   weight: number; // in kg (e.g. 74.5)
 }
 
+/** Body measurements of a day, in cm (body fat in %). Every field is optional. */
+export const MEASUREMENT_FIELDS = ["waist", "chest", "arm", "thigh", "hips", "neck", "body_fat"] as const;
+export type MeasurementField = (typeof MEASUREMENT_FIELDS)[number];
+
+export const MEASUREMENT_LABELS: Record<MeasurementField, string> = {
+  waist: "Cintura",
+  chest: "Pecho",
+  arm: "Brazo",
+  thigh: "Muslo",
+  hips: "Cadera",
+  neck: "Cuello",
+  body_fat: "% grasa",
+};
+
+export type MeasurementRecord = { date: string } & Partial<Record<MeasurementField, number>>;
+
+/** A progress photo: the file lives in `ejercicio/fotos/`. */
+export interface ProgressPhoto {
+  date: string;
+  file: string;
+}
+
 export interface BodyProfile {
   goal: ExerciseGoal;
   goal_note: string;
   weight_history: WeightRecord[];
+  measurements?: MeasurementRecord[];
+  photos?: ProgressPhoto[];
+  /** Desktop reminders on training days and when the streak is at risk; on unless set to false. */
+  reminders?: boolean;
   health_limitations?: string;
   gender?: ExerciseGender;
   age?: number | null;
@@ -30,6 +56,9 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
   goal: "salud",
   goal_note: "",
   weight_history: [],
+  measurements: [],
+  photos: [],
+  reminders: true,
   health_limitations: "",
   gender: "",
   age: null,
@@ -39,10 +68,24 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
 export interface WorkoutSession {
   start: string;
   end: string | null;
+  /** The routine started that day, when it was not the weekday's own. */
+  routine?: string;
 }
 
-/** A set that beat every earlier session of the same movement (estimated 1RM). */
+/** A named workout (Push, Pull, Legs…) that can be started on any day. */
+export interface Routine {
+  id: string;
+  name: string;
+  /** Routine exercise ids, in the order they are done. */
+  exercise_ids: string[];
+}
+
+/**
+ * A set that beat every earlier session of the same movement: the best estimated 1RM ("e1rm"),
+ * or the most weight for that exact rep count ("reps"). `previous` is what it beat, in the same unit.
+ */
 export interface SetRecord {
+  kind: "e1rm" | "reps";
   id: string;
   name: string;
   weight: number;
@@ -60,6 +103,9 @@ export interface WorkoutSummary {
   /** Null while the session is open or when there is none. */
   duration_min: number | null;
   records: SetRecord[];
+  /** Cardio done that day: minutes and km (0 when none). */
+  cardio_min?: number;
+  cardio_km?: number;
 }
 
 export interface WorkoutSessionState {

@@ -11,7 +11,7 @@ import type {
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
 import type { LibraryUserEntry } from "./libraryTypes";
-import type { BodyProfile, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
+import type { BodyProfile, Routine, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
 import type { ExerciseSet } from "./exerciseSets";
 import type { FinanceContextData } from "./financeCoachTypes";
 
@@ -701,8 +701,13 @@ export const api = {
   /** `sets` replaces the day's sets; omit it to keep them (e.g. when only toggling `done`). */
   exMark: (day: string, id: string, done: boolean, weight: number | string = 0, reps: number | string = 0, notes = "", sets?: ExerciseSet[]) =>
     call<{ ok: boolean; pct: number; record: SetRecord | null }>("ex_mark", day, id, done, weight, reps, notes, sets ?? null),
+  exDeloadWeek: () => call<{ due: boolean; streak: number }>("ex_deload_week"),
   exSession: (day: string) => call<WorkoutSessionState>("ex_session", day),
-  exSessionStart: () => call<WorkoutSessionState>("ex_session_start"),
+  exSessionStart: (routine?: string) =>
+    routine === undefined ? call<WorkoutSessionState>("ex_session_start") : call<WorkoutSessionState>("ex_session_start", routine),
+  exRoutines: () => call<Routine[]>("ex_routines"),
+  exRoutineSave: (fields: { id?: string; name: string; exercise_ids: string[] }) => call<Routine>("ex_routine_save", fields),
+  exRoutineRemove: (id: string) => call<{ ok: boolean }>("ex_routine_remove", id),
   exSessionFinish: () => call<WorkoutSessionState>("ex_session_finish"),
   exSessionDiscard: () => call<{ ok: boolean }>("ex_session_discard"),
   exSessions: (year = 0) => call<Array<WorkoutSession & { date: string; summary: WorkoutSummary }>>("ex_sessions", year),
@@ -727,6 +732,23 @@ export const api = {
     call<BodyProfile>("ex_weight_add", date, weight),
   exWeightRemove: (date: string) =>
     call<BodyProfile>("ex_weight_remove", date),
+  exImportPreview: (text: string, unit: "kg" | "lb") =>
+    call<{
+      source: "strong" | "hevy";
+      workouts: number;
+      first: string | null;
+      last: string | null;
+      skipped_rows: number;
+      names: Array<{ name: string; sets: number; workouts: number; match: string | null }>;
+    }>("ex_import_preview", text, unit),
+  exImportApply: (text: string, unit: "kg" | "lb", mapping: Record<string, string>) =>
+    call<{ imported: number; kept: number; days: number; sessions: number; created: string[] }>(
+      "ex_import_apply", text, unit, mapping),
+  exMeasureAdd: (values: Record<string, string | number>) => call<BodyProfile>("ex_measure_add", values),
+  exMeasureRemove: (date: string) => call<BodyProfile>("ex_measure_remove", date),
+  exPhotoPick: (date: string) => call<{ ok: boolean; profile?: BodyProfile }>("ex_photo_pick", date),
+  exPhotoData: (file: string) => call<{ url: string }>("ex_photo_data", file),
+  exPhotoRemove: (file: string) => call<BodyProfile>("ex_photo_remove", file),
   exCoachContext: () =>
     call<{ profile: BodyProfile; exercisesCount: number; currentWeight: number | null; goal: string }>("ex_coach_context"),
   exCoachConversations: () => call<ConversationMeta[]>("ex_coach_conversations"),

@@ -24,6 +24,8 @@ import { cn } from "../ui";
 import { GhostButton, PrimaryButton } from "../common/forms";
 import { LineChart } from "../common/charts";
 import { ORANGE } from "./parts";
+import { movingAverage, weeklyTrendChange } from "../../lib/weightTrend";
+import { BodyMeasurements, ProgressPhotos } from "./BodyProgress";
 
 const GOAL_OPTIONS: Array<{
   id: ExerciseGoal;
@@ -101,6 +103,9 @@ export function BodyProfile() {
   const history = useMemo(() => {
     return [...(profile?.weight_history ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   }, [profile?.weight_history]);
+
+  const trend = useMemo(() => movingAverage(history), [history]);
+  const trendWeek = useMemo(() => weeklyTrendChange(history), [history]);
 
   const latestRecord = history.length > 0 ? history[history.length - 1] : null;
   const previousRecord = history.length > 1 ? history[history.length - 2] : null;
@@ -436,7 +441,13 @@ export function BodyProfile() {
         {/* Gráfico y tabla de historial */}
         {history.length > 1 && (
           <div className="mt-5 border-t border-line/60 pt-4">
-            <h3 className="mb-2 text-[12px] font-medium text-dim">Evolución de peso</h3>
+            <h3 className="mb-2 flex flex-wrap items-baseline gap-x-3 text-[12px] font-medium text-dim">
+              Evolución de peso
+              <span data-weight-trend className="font-normal text-faint">
+                Tendencia (media 7 días): <b className="font-mono text-text">{trend[trend.length - 1]} kg</b>
+                {trendWeek !== null && ` · ${trendWeek > 0 ? "+" : ""}${trendWeek} kg en la última semana`}
+              </span>
+            </h3>
             <div className="h-44 w-full">
               <LineChart
                 labels={history.map((h) => shortDate(h.date))}
@@ -445,6 +456,12 @@ export function BodyProfile() {
                     name: "Peso corporal",
                     colour: ORANGE,
                     values: history.map((h) => h.weight),
+                  },
+                  {
+                    name: "Media 7 días",
+                    colour: "#38bdf8",
+                    dashed: true,
+                    values: trend,
                   },
                 ]}
                 format={(y) => `${y} kg`}
@@ -485,6 +502,9 @@ export function BodyProfile() {
           )}
         </div>
       </section>
+
+      <BodyMeasurements />
+      <ProgressPhotos />
 
       {/* 3. SECCIÓN LIMITACIONES Y CONDICIONES DE SALUD */}
       <section className="rounded-2xl border border-line bg-card p-5">

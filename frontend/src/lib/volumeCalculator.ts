@@ -2,6 +2,7 @@
 // and benchmarks them against established hypertrophy science (MEV, MAV, MRV).
 
 import { DEFAULT_SETS, parseSeries } from "./exercisePrescription";
+import { entrySets, workingSets } from "./exerciseSets";
 import type { Exercise, ExerciseDay } from "./types";
 
 export type VolumeLevel = "mantenimiento" | "minimo" | "optimo" | "alto";
@@ -9,7 +10,10 @@ export type VolumeLevel = "mantenimiento" | "minimo" | "optimo" | "alto";
 export interface MuscleGroupVolume {
   group: string;
   plannedSets: number;
+  /** Working sets actually logged this week (warm-ups excluded); the level is judged on these. */
   completedSets: number;
+  /** Sets still missing to reach the bottom of the 10–20 target (0 once reached). */
+  missingToTarget: number;
   level: VolumeLevel;
   levelLabel: string;
   levelColor: string;
@@ -35,6 +39,9 @@ export interface WeeklyVolumeSummary {
 /**
  * Standard muscle group taxonomy mapped to muscle IDs.
  */
+/** Weekly working sets per muscle group that drive growth for most people. */
+export const WEEKLY_SET_TARGET = { min: 10, max: 20 } as const;
+
 export const MUSCLE_GROUP_MAP: Record<string, string[]> = {
   Pecho: ["pectoral"],
   Espalda: ["lats", "trapezius", "lower-back"],
@@ -163,14 +170,18 @@ export function calculateWeeklyVolume(
 ): WeeklyVolumeSummary {
   const groupsOrder = ["Pecho", "Espalda", "Piernas", "Hombros", "Brazos", "Core"];
 
-  // Create lookup of done exercise IDs in the current week
-  const doneExerciseIds = new Set<string>();
+  // Sets actually done per exercise this week, every day it was logged. A day marked done
+  // with no sets written counts its planned sets, so ticking the box still shows up.
+  const doneSetsById = new Map<string, number>();
+  const plannedById = new Map(exercises.map((ex) => [ex.id, parseExerciseSets(ex.series_reps)] as const));
   for (const day of weekDays) {
     if (day && day.log && typeof day.log === "object") {
       for (const [id, entry] of Object.entries(day.log)) {
-        if (entry && entry.done) {
-          doneExerciseIds.add(id);
-        }
+        if (!entry?.done) continue;
+        // Older entries keep only a best weight × reps, not their sets: those count as planned.
+        const logged = Array.isArray(entry.sets) ? workingSets(entrySets(entry)).length : 0;
+        const sets = logged > 0 ? logged : (plannedById.get(id) ?? 0);
+        doneSetsById.set(id, (doneSetsById.get(id) ?? 0) + sets);
       }
     }
   }
@@ -188,16 +199,15 @@ export function calculateWeeklyVolume(
   for (const ex of exercises) {
     const sets = parseExerciseSets(ex.series_reps);
     const grps = inferMuscleGroups(ex);
-    const isDone = doneExerciseIds.has(ex.id);
+    const doneSets = doneSetsById.get(ex.id) ?? 0;
+    const isDone = doneSets > 0;
 
     for (const g of grps) {
       if (!groupBuckets[g]) {
         groupBuckets[g] = { plannedSets: 0, completedSets: 0, exercises: [] };
       }
       groupBuckets[g]!.plannedSets += sets;
-      if (isDone) {
-        groupBuckets[g]!.completedSets += sets;
-      }
+      groupBuckets[g]!.completedSets += doneSets;
       groupBuckets[g]!.exercises.push({
         id: ex.id,
         name: ex.name,
@@ -215,12 +225,13 @@ export function calculateWeeklyVolume(
     const b = groupBuckets[g]!;
     totalPlannedSets += b.plannedSets;
     totalCompletedSets += b.completedSets;
-    const classification = classifyVolumeLevel(b.plannedSets);
+    const classification = classifyVolumeLevel(b.completedSets);
 
     return {
       group: g,
       plannedSets: b.plannedSets,
       completedSets: b.completedSets,
+      missingToTarget: Math.max(0, WEEKLY_SET_TARGET.min - b.completedSets),
       level: classification.level,
       levelLabel: classification.levelLabel,
       levelColor: classification.levelColor,

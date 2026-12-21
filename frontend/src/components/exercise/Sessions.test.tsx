@@ -16,17 +16,18 @@ const invoke = vi.fn(async (method: string): Promise<unknown> => {
       session: { start: "2026-10-01T18:00:00.000Z", end: "2026-10-01T19:12:00.000Z" },
       summary: summary({
         exercises: 3, sets: 11, volume: 6420, duration_min: 72,
-        records: [{ id: "e1", name: "Press banca", weight: 82.5, reps: 5, e1rm: 96.25, previous: 93.33 }],
+        records: [{ kind: "e1rm", id: "e1", name: "Press banca", weight: 82.5, reps: 5, e1rm: 96.25, previous: 93.33 }],
       }),
     };
     return state;
   }
+  if (method === "ex_deload_week") return { due: true, streak: 7 };
   if (method === "ex_sessions") return [{ date: "2026-10-01", start: "x", end: "y", summary: summary({ sets: 11, duration_min: 72, records: [{}] }) }];
   return { ok: true };
 });
 (window as unknown as { nv: unknown }).nv = { invoke };
 
-import { formatDuration, SessionHistory, SessionPanel } from "./Sessions";
+import { DeloadWeekBanner, formatDuration, SessionHistory, SessionPanel } from "./Sessions";
 
 async function render(node: React.ReactElement) {
   const host = document.createElement("div");
@@ -95,5 +96,16 @@ describe("SessionHistory", () => {
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(45)).toBe("45 min");
     expect(formatDuration(65)).toBe("1 h 05 min");
+  });
+});
+
+describe("DeloadWeekBanner", () => {
+  it("says a deload week is due and for how long you have trained hard", async () => {
+    const { host, cleanup } = await render(<DeloadWeekBanner />);
+    try {
+      expect(host.querySelector("[data-deload-week]")!.textContent).toContain("7 semanas seguidas");
+    } finally {
+      cleanup();
+    }
   });
 });

@@ -74,6 +74,15 @@ describe("ExerciseManager", () => {
       expect(raw.lunes_1).toMatchObject({ done: true, weight: 70, reps: 5 });
     });
 
+    it("guarda el RPE y las series de cardio con tiempo y distancia", () => {
+      em.markDone(d, "lunes_2", true, 0, 0, "", [{ weight: 100, reps: 5, rpe: 8.5 }]);
+      em.markDone(d, "lunes_3", true, 0, 0, "", [{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }]);
+      const raw = JSON.parse(fs.readFileSync(em.day_path(d), "utf-8"));
+      expect(raw.lunes_2.sets).toEqual([{ weight: 100, reps: 5, rpe: 8.5 }]);
+      expect(raw.lunes_3.sets).toEqual([{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }]);
+      expect(new ExerciseManager(tempDir).getLog(d).entries.lunes_3!.sets).toEqual(raw.lunes_3.sets);
+    });
+
     it("marcar o desmarcar sin pasar series conserva las que había", () => {
       em.markDone(d, "lunes_1", true, 0, 0, "bien", [{ weight: 60, reps: 10 }, { weight: 60, reps: 9 }]);
       // Lo que hacen la rejilla, el mapa muscular y el widget del Home: solo cambiar `done`.
@@ -168,10 +177,43 @@ describe("ExerciseManager", () => {
         goal: "salud",
         goal_note: "",
         weight_history: [],
+        measurements: [],
+        photos: [],
+        reminders: true,
         health_limitations: "",
         gender: "",
         age: null,
       });
+    });
+
+    it("guarda medidas por día, solo las válidas, y reemplaza un día ya medido", () => {
+      em.addMeasurement({ date: "2026-05-10", waist: "82,5", arm: 36, chest: "", body_fat: -3 });
+      em.addMeasurement({ date: "2026-05-01", waist: 84 });
+      em.addMeasurement({ date: "2026-05-10", waist: 82, hips: 98 });
+      expect(new ExerciseManager(tempDir).getProfile().measurements).toEqual([
+        { date: "2026-05-01", waist: 84 },
+        { date: "2026-05-10", waist: 82, hips: 98 },
+      ]);
+      expect(() => em.addMeasurement({ date: "2026-05-11", waist: "" })).toThrow("al menos una medida");
+      expect(em.removeMeasurement("2026-05-01").measurements).toEqual([{ date: "2026-05-10", waist: 82, hips: 98 }]);
+    });
+
+    it("copia las fotos de progreso a la vault con nombre por fecha y las borra al quitarlas", () => {
+      const src = path.join(tempDir, "selfie.JPG");
+      fs.writeFileSync(src, "jpeg-bytes");
+      em.addPhoto("2026-05-10", src);
+      const profile = em.addPhoto("2026-05-10", src);
+      expect(profile.photos).toEqual([
+        { date: "2026-05-10", file: "2026-05-10-2.jpg" },
+        { date: "2026-05-10", file: "2026-05-10.jpg" },
+      ]);
+      const abs = em.photoPath("2026-05-10.jpg")!;
+      expect(fs.readFileSync(abs, "utf-8")).toBe("jpeg-bytes");
+      expect(em.photoPath("../exercises.json")).toBeNull();
+      expect(() => em.addPhoto("2026-05-10", path.join(tempDir, "notes.txt"))).toThrow("imagen");
+      em.removePhoto("2026-05-10.jpg");
+      expect(fs.existsSync(abs)).toBe(false);
+      expect(em.getProfile().photos).toEqual([{ date: "2026-05-10", file: "2026-05-10-2.jpg" }]);
     });
 
     it("guarda y actualiza el objetivo del perfil y limitaciones de salud", () => {

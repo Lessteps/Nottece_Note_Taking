@@ -1129,6 +1129,8 @@ export interface Exercise {
    * marca como desfasado. Solo lo escribe la biblioteca, nunca tú.
    */
   sourceFp?: string;
+  /** "A"–"D": exercises of a day with the same letter are done back to back (superset or circuit). */
+  superset?: string;
 }
 
 export interface ExerciseEntry {
@@ -1144,6 +1146,8 @@ export interface ExerciseEntry {
 export interface ExerciseDay {
   date: string;
   day: string;
+  /** The named routine started that day, if any; its exercises lead the list. */
+  routine?: { id: string; name: string } | null;
   exercises: Exercise[];
   log: Record<string, ExerciseEntry>;
   pct: number;

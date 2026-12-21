@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
 import { officialDeliveries } from "./exerciseDelivery";
 import { startFinanceNotifier } from "./financeNotifier";
+import { startExerciseNotifier } from "./exerciseNotifier";
 import { startReviewNotifier } from "./reviewNotifier";
 import { getAppState, initRegistry, shutdownModuleBackgroundTasks, warmStudyIndex } from "../src/api/registry";
 import { shutdownAllMediaServers } from "../src/api/media";
@@ -243,6 +244,7 @@ app.whenReady().then(async () => {
   createWindow();
   startReviewNotifier();
   startFinanceNotifier();
+  startExerciseNotifier();
   // Works from any app, so a shot can be taken of whatever is in front.
   globalShortcut.register("CommandOrControl+Alt+S", () => {
     if (win && !win.isDestroyed()) win.webContents.send("nv-capture-request");

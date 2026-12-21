@@ -19,6 +19,7 @@ import { cn } from "../ui";
 import { LibraryPicker } from "./LibraryPicker";
 import { MusclePicker } from "./MusclePicker";
 import { PrescriptionFields } from "./PrescriptionFields";
+import { SUPERSET_LETTERS } from "../../lib/supersets";
 
 export function ExerciseForm({
   editing,
@@ -135,6 +136,19 @@ export function ExerciseForm({
         rest={f.rest ?? ""}
         onChange={(patch) => setF((prev) => ({ ...prev, ...patch }))}
       />
+      <Field label="Superserie o circuito">
+        <select
+          aria-label="Superserie"
+          className={input}
+          value={f.superset ?? ""}
+          onChange={(e) => setF({ ...f, superset: e.target.value })}
+        >
+          <option value="">Sin agrupar</option>
+          {SUPERSET_LETTERS.map((l) => (
+            <option key={l} value={l}>Grupo {l}: se hace seguido de los demás del grupo {l} de ese día</option>
+          ))}
+        </select>
+      </Field>
       <Field label="Cómo hacerlo">
         <textarea
           rows={4}

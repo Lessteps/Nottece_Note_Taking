@@ -467,9 +467,109 @@ describe("la fila de un ejercicio", () => {
     }
   });
 
+  it("tras 3 sesiones sin superar la mejor marca propone una descarga", async () => {
+    invoke.mockImplementation(async (method: string): Promise<unknown> => {
+      if (method === "ex_history") {
+        return [
+          { date: "2026-09-01", weight: 100, reps: 5, e1rm: 116.7 },
+          { date: "2026-09-08", weight: 100, reps: 4, e1rm: 113.3 },
+          { date: "2026-09-15", weight: 100, reps: 4, e1rm: 113.3 },
+          { date: "2026-09-22", weight: 100, reps: 3, e1rm: 110, sets: [{ weight: 100, reps: 3 }] },
+        ];
+      }
+      return { ok: true, pct: 0, record: null };
+    });
+    const ex = { ...SIN_VIDEO, series_reps: "3x5", rest: "" } as unknown as Exercise;
+    const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={ex} entry={{}} onChanged={() => undefined} />);
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const chip = host.querySelector('[data-suggestion="deload"]')!;
+      expect(chip.textContent).toContain("90kg × 5");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("dentro de una superserie, registrar una serie no arranca el descanso salvo en el último", async () => {
+    invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
+    const { useRestTimer } = await import("../../store/restTimer");
+    const start = vi.spyOn(useRestTimer.getState(), "start");
+    const ex = { ...SIN_VIDEO, series_reps: "3x10", rest: "60s" } as unknown as Exercise;
+    for (const restAfterSet of [false, true]) {
+      start.mockClear();
+      const { host, cleanup } = render(
+        <ExerciseRow day="2026-10-01" ex={ex} entry={{}} onChanged={() => undefined} restAfterSet={restAfterSet} />,
+      );
+      try {
+        const reps = host.querySelector('input[aria-label="Reps serie 1: Pull-ups"]') as HTMLInputElement;
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reps, "10");
+          reps.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await act(async () => {
+          (host.querySelector('[aria-label="Registrar serie 1: Pull-ups"]') as HTMLButtonElement).click();
+          await Promise.resolve();
+        });
+        expect(start).toHaveBeenCalledTimes(restAfterSet ? 1 : 0);
+      } finally {
+        cleanup();
+      }
+    }
+  });
+
+  it("el RPE de una serie se guarda y muestra su RIR", async () => {
+    invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
+    const { host, cleanup } = render(
+      <ExerciseRow day="2026-10-01" ex={SIN_VIDEO} entry={{ sets: [{ weight: 80, reps: 5 }] }} onChanged={() => undefined} />,
+    );
+    try {
+      const rpe = host.querySelector('select[aria-label="RPE serie 1: Pull-ups"]') as HTMLSelectElement;
+      expect([...rpe.options].map((o) => o.textContent)).toContain("RPE 8 · RIR 2");
+      await act(async () => {
+        rpe.value = "8";
+        rpe.dispatchEvent(new Event("change", { bubbles: true }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const mark = invoke.mock.calls.filter((c) => c[0] === "ex_mark").at(-1)! as unknown[];
+      expect((mark[1] as unknown[])[6]).toEqual([{ weight: 80, reps: 5, rpe: 8 }]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("un ejercicio por tiempo se anota en minutos y km y muestra el ritmo", async () => {
+    invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
+    const ex = { ...SIN_VIDEO, name: "Correr", series_reps: "30 min", rest: "" } as unknown as Exercise;
+    const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={ex} entry={{}} onChanged={() => undefined} />);
+    try {
+      expect(host.querySelector('input[aria-label="Peso serie 1: Correr"]')).toBeNull();
+      const min = host.querySelector('input[aria-label="Minutos serie 1: Correr"]') as HTMLInputElement;
+      const km = host.querySelector('input[aria-label="Distancia serie 1: Correr"]') as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      await act(async () => {
+        setter.call(min, "26:00");
+        min.dispatchEvent(new Event("input", { bubbles: true }));
+        setter.call(km, "5");
+        km.dispatchEvent(new Event("input", { bubbles: true }));
+        km.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(host.querySelector("[data-set-pace]")!.textContent).toBe("5:12 /km");
+      const mark = invoke.mock.calls.filter((c) => c[0] === "ex_mark").at(-1)! as unknown[];
+      expect((mark[1] as unknown[])[6]).toEqual([{ weight: 0, reps: 0, duration_sec: 1560, distance_km: 5 }]);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("avisa en la fila cuando la serie guardada es un récord", async () => {
     invoke.mockImplementation(async (method: string): Promise<unknown> => {
-      if (method === "ex_mark") return { ok: true, pct: 0, record: { id: "e2", name: "Pull-ups", weight: 20, reps: 6, e1rm: 24, previous: 22.5 } };
+      if (method === "ex_mark") return { ok: true, pct: 0, record: { kind: "reps", id: "e2", name: "Pull-ups", weight: 20, reps: 6, e1rm: 24, previous: 17.5 } };
       return [];
     });
     const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={SIN_VIDEO} entry={{}} onChanged={() => undefined} />);
@@ -486,7 +586,9 @@ describe("la fila de un ejercicio", () => {
         await Promise.resolve();
         await Promise.resolve();
       });
-      expect(host.querySelector("[data-row-record]")!.textContent).toContain("Nuevo récord");
+      const banner = host.querySelector("[data-row-record]")!.textContent;
+      expect(banner).toContain("Nuevo récord");
+      expect(banner).toContain("lo más pesado para 6 reps (antes 17.5 kg)");
     } finally {
       cleanup();
     }

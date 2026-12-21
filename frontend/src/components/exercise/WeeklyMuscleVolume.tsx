@@ -160,8 +160,8 @@ function MuscleGroupCard({ data }: { data: MuscleGroupVolume }) {
           <b className="font-mono text-[16px] text-text">{data.completedSets}</b>{" "}
           de {data.plannedSets} series hechas
         </span>
-        <span className="font-mono text-[11px] text-faint">
-          meta semanal: 10–20
+        <span data-muscle-target className="font-mono text-[11px] text-faint">
+          {data.missingToTarget > 0 ? `faltan ${data.missingToTarget} para 10` : "meta semanal: 10–20"}
         </span>
       </div>
 
