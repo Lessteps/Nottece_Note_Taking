@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { EnglishBranch } from "../lib/englishSkillData.js";
+import { writeText } from "../core/store.js";
 
 export interface PendingClassification {
   folder: string;
@@ -29,7 +30,7 @@ export function listUnclassified(root: string): PendingClassification[] {
 
 function save(root: string, items: PendingClassification[]): void {
   fs.mkdirSync(path.dirname(file(root)), { recursive: true });
-  fs.writeFileSync(file(root), JSON.stringify(items, null, 2) + "\n", "utf-8");
+  writeText(file(root), JSON.stringify(items, null, 2) + "\n");
 }
 
 /** Notes an unclassified topic (once per folder). */

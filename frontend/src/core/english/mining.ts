@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { formatDate } from "../dates.js";
 import { formatTimestamp, mediaLink } from "./mediaLinks.js";
+import { writeText } from "../store.js";
 
 export const MINING_FOLDER = ["Inglés", "Minería"];
 export const MINING_MODES = ["translate", "cloze"];
@@ -178,7 +179,7 @@ export function writeMinedNote(vaultRoot: string, sentence: string, opts: Mining
   const text = buildMinedNote(sentence, opts);
   const p = minedNotePath(vaultRoot, sentence, opts.seconds ?? 0);
   fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, text, "utf-8");
+  writeText(p, text);
   return p;
 }
 

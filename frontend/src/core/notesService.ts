@@ -14,6 +14,7 @@ import { relPosix, toPosix } from "./paths";
 import { TagIndex } from "./tagIndex";
 import { IndexedNote, VaultIndex } from "./vaultIndex";
 import { isIgnoredDir, isReserved, Note, VaultManager } from "./vaultManager";
+import { writeText } from "./store";
 
 export const BOOKMARKS_FILE = ".notevault-bookmarks.json";
 
@@ -283,7 +284,7 @@ export class NotesService {
   }
 
   private saveBookmarksRich(entries: BookmarkEntry[]): void {
-    fs.writeFileSync(this.bookmarksPath(), JSON.stringify(entries, null, 2), "utf-8");
+    writeText(this.bookmarksPath(), JSON.stringify(entries, null, 2));
     this.bookmarksCache = [[], null];
   }
 
@@ -759,7 +760,7 @@ export class NotesService {
     if (replaced) {
       const newText = lines.join("\n");
       try {
-        fs.writeFileSync(p, newText, "utf-8");
+        writeText(p, newText);
         this.noteWritten(p, newText);
         return true;
       } catch {

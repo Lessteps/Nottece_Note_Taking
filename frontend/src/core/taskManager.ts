@@ -28,6 +28,7 @@ import * as path from "node:path";
 import { parseDate as parseAnyDate, Recurrence } from "./recurrence";
 import { type TaskLike } from "./reminderScheduler";
 import { LAYOUT } from "./vaultFormat";
+import { writeText } from "./store";
 
 export const STATUS_TODO = "Sin empezar";
 export const STATUS_DOING = "En progreso";
@@ -416,7 +417,7 @@ export class TaskManager {
     lines.push(task.body.trim());
     lines.push("");
 
-    fs.writeFileSync(this._path(task.id), lines.join("\n"), "utf-8");
+    writeText(this._path(task.id), lines.join("\n"));
     this._cache = null;
   }
 

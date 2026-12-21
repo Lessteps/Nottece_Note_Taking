@@ -29,6 +29,18 @@ describe("TaskManager", () => {
     expect(task.id).toMatch(/^t\d{8}-[0-9a-f]{6}$/);
   });
 
+  it.runIf(process.platform !== "win32")("saves a task by replacing its file, never by writing over it in place", () => {
+    const t = tm.create("Atómica");
+    const file = tm._path(t.id);
+    const before = fs.statSync(file).ino;
+
+    tm.update(t.id, { title: "Atómica editada" });
+
+    expect(fs.statSync(file).ino).not.toBe(before);
+    expect(fs.readFileSync(file, "utf-8")).toContain("Atómica editada");
+    expect(fs.readdirSync(path.dirname(file)).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
   it("invalidates cache when a task file is changed externally", () => {
     const d = parseDate("2026-09-14")!;
     const t = tm.create("Tarea 1", { due: d });

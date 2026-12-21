@@ -15,7 +15,7 @@ import {
   ProjectStats,
 } from "../../core/projectManager.js";
 import { Recurrence } from "../../core/recurrence.js";
-import { toTrash } from "../../core/store.js";
+import { toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
 import type { AppState } from "../appState.js";
 import {
@@ -574,8 +574,7 @@ export function projectsApi(app: AppState) {
       if (Buffer.byteLength(data, "utf-8") > MAX_NOTE_BYTES) {
         throw new ApiError("La nota es demasiado grande.");
       }
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, data, "utf-8");
+      writeText(target, data);
       const stat = fs.statSync(target);
       return { ok: true, modified: stat.mtimeMs / 1000 };
     },

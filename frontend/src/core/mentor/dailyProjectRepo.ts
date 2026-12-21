@@ -10,6 +10,7 @@ import { localDateOf, ppAreaDir } from "./practiceState.js";
 import { areaKataDates, areaFolderOf, isPracticeAreaId, practiceAreasOf } from "../../lib/areaPracticeSystem.js";
 import { planChain } from "../../lib/planChain.js";
 import { buildSchedule, progressPlan } from "../../lib/planSchedule.js";
+import { writeText } from "../store.js";
 
 type Binding = { repo: string; planId: string; area: string; day: number; notePath: string; monthTitle: string };
 const key = (id: string) => crypto.createHash("sha256").update(id).digest("hex").slice(0, 24);
@@ -68,7 +69,7 @@ export function bindDailyProject(root: string, ppDir: string, input: { planId: s
   const binding: Binding = { repo: path.relative(nativeRoot(root), repo), planId: input.planId, area, day: input.day, notePath: input.notePath, monthTitle: input.monthTitle };
   const file = bindingPath(root, input.noteId);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(binding, null, 2) + "\n");
+  writeText(file, JSON.stringify(binding, null, 2) + "\n");
   return path.relative(nativeRoot(root), repo).split(path.sep).join("/");
 }
 

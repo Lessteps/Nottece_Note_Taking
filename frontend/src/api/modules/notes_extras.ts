@@ -7,6 +7,7 @@ import { TagIndex } from "../../core/tagIndex.js";
 import { AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
 import { oneLine } from "../common.js";
+import { writeText } from "../../core/store.js";
 
 export const MAX_TEMPLATE_BYTES = 512 * 1024;
 const TAG_RE = /^[A-Za-z0-9_/\-]{1,80}$/;
@@ -76,7 +77,7 @@ export function notesExtrasApi(app: AppState) {
         throw new ApiError("No es una carpeta.");
       }
       const note = app.vault.createNote(cleanTitle, folder);
-      fs.writeFileSync(note.path, text, "utf-8");
+      writeText(note.path, text);
       app.service.index.update(note.path, text);
       return { path: app.rel(note.path) };
     },

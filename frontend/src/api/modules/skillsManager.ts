@@ -14,6 +14,7 @@ import { shortVersion } from "../../lib/skillStamp.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { askStructured } from "./study.js";
+import { writeText } from "../../core/store.js";
 
 export const MAX_PAST = 3;
 /** Las skills que se gestionan: cada tipo es el archivo que genera una pieza del tema. */
@@ -126,7 +127,7 @@ export function skillsManagerApi(app: AppState, hooks: { now?: () => Date; ask?:
     if (current.replace(/\r\n/g, "\n") === body) return infoOf(subject, kind); // nada cambió: no se crea una versión vacía
     if (current) archive(subject, kind, current);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, body.endsWith("\n") ? body : `${body}\n`, "utf-8");
+    writeText(abs, body.endsWith("\n") ? body : `${body}\n`);
     return infoOf(subject, kind);
   };
 

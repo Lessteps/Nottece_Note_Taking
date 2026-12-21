@@ -22,6 +22,7 @@ import {
 } from "./reviewSchedule.js";
 import { ApiError } from "../errors.js";
 import { rescheduleVocab } from "./vocabReviews.js";
+import { writeText } from "../store.js";
 
 export const REVIEW_FOLDER = "Repaso";
 
@@ -91,7 +92,7 @@ export function rescheduleReview(rootAbs: string, relPath: string, date: string,
   }
   if (!state) throw new ApiError("No se pudo leer esa nota de repaso.");
   const moved = moveReview(state, date);
-  fs.writeFileSync(abs, serializeReview(moved, today), "utf-8");
+  writeText(abs, serializeReview(moved, today));
   return toItem(rootAbs, abs, parts[0]!, moved, today);
 }
 
@@ -122,7 +123,7 @@ export function recordTopicPractice(
   const base = state ?? newReview(found.manifest.title || topicName, topicRel, found.manifest.subject || "mathematics");
   const next = addPractice(base, { date: isoDate(now), skill: info.skill, passed: info.passed });
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, serializeReview(next, isoDate(now)), "utf-8");
+  writeText(file, serializeReview(next, isoDate(now)));
   return posix(path.relative(rootAbs, file));
 }
 
