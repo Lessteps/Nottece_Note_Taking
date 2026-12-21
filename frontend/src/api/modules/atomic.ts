@@ -13,6 +13,12 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+/**
+ * The vault's `.git` may arrive through a folder sync, so its hooks and fsmonitor are not ours to run:
+ * an app-made commit or push runs with both turned off.
+ */
+const NO_REPO_COMMANDS = ["-c", `core.hooksPath=${os.devNull}`, "-c", "core.fsmonitor=false"];
+const gitIn = (args: string[], cwd: string) => execFileAsync("git", [...NO_REPO_COMMANDS, ...args], { cwd });
 import { withAiSignal } from "../../core/aiAbort.js";
 import { AIConfig } from "../../core/aiClient.js";
 import { ApiError } from "../../core/errors.js";
@@ -1227,17 +1233,17 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
           ? ["status", "--porcelain", "--", ...PORTFOLIO_EXPORT_PATHS]
           : ["status", "--porcelain", "--", "_portfolio"];
         try {
-          await execFileAsync("git", addArgs, { cwd: gitCwd });
-          const { stdout } = await execFileAsync("git", statusArgs, { cwd: gitCwd });
+          await gitIn(addArgs, gitCwd);
+          const { stdout } = await gitIn(statusArgs, gitCwd);
           if (stdout.trim()) {
             const msg = `chore(portfolio): sync progress (Lv ${snapshot.summary.level}, ${snapshot.summary.masteredAtoms} atoms, ${snapshot.summary.totalMasteredExercises} exercises)`;
             const commitArgs = customTarget
               ? ["commit", "-m", msg, "--", ...PORTFOLIO_EXPORT_PATHS]
               : ["commit", "-m", msg, "--", "_portfolio"];
-            await execFileAsync("git", commitArgs, { cwd: gitCwd });
+            await gitIn(commitArgs, gitCwd);
             committed = true;
           }
-          await execFileAsync("git", ["push"], { cwd: gitCwd });
+          await gitIn(["push"], gitCwd);
           pushed = true;
           message = committed
             ? `Published ${exportedFiles} portfolio files and pushed to GitHub!`
