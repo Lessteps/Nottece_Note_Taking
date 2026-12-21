@@ -1,4 +1,5 @@
 // Pure URL rules shared by every app window. No Electron import, so they are unit-testable.
+import { isIP } from "node:net";
 import path from "node:path";
 
 /** True when `filePath` is one of `roots` or lies under it (after resolving `..`). */
@@ -28,6 +29,13 @@ export function isSafeHttpUrl(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** True for an IP address (as DNS returns it) that is not loopback, private or link-local. */
+export function isPublicAddress(ip: string): boolean {
+  const family = isIP(ip);
+  if (!family) return false;
+  return isPublicHttpUrl(`http://${family === 6 ? `[${ip}]` : ip}/`);
 }
 
 /** True for http(s) URLs targeting non-loopback, non-private, non-link-local hosts. */

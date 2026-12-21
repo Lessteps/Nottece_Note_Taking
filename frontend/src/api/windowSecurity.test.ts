@@ -57,3 +57,21 @@ describe("external navigation", () => {
     expect(read("electron/main.ts")).toMatch(/setPermissionRequestHandler/);
   });
 });
+
+describe("embedded browser restrictions", () => {
+  it("checks the web restrictions on frame navigations too, not only the top page", () => {
+    const src = read("electron/browserManager.ts");
+    expect(src).toMatch(/"will-frame-navigate"/);
+    // A blocked frame is just stopped: loading the blocked page into the whole tab is for the main frame.
+    expect(src).toMatch(/details\.isMainFrame/);
+  });
+
+  it("does not let the app page embed plain-http frames", () => {
+    const csp = /Content-Security-Policy"\s*content="([^"]+)"/.exec(read("index.html"))?.[1] ?? "";
+    expect(csp).toMatch(/frame-src [^;]*https:/);
+    for (const directive of ["frame-src", "child-src"]) {
+      const value = new RegExp(`${directive} ([^;]+)`).exec(csp)?.[1] ?? "";
+      expect(value.split(/\s+/), directive).not.toContain("http:");
+    }
+  });
+});

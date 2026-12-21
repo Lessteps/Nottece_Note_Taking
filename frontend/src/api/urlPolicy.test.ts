@@ -1,11 +1,24 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { escapeHtml, isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isFileInside, isIpcAllowed, isPublicHttpUrl, isSafeHttpUrl } from "../../electron/urlPolicy";
+import { escapeHtml, isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isFileInside, isPublicAddress, isIpcAllowed, isPublicHttpUrl, isSafeHttpUrl } from "../../electron/urlPolicy";
 
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, "..", "..", rel), "utf-8");
 
 describe("urlPolicy", () => {
+  it("tells public resolved addresses from private ones", () => {
+    for (const ok of ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"]) expect(isPublicAddress(ok), ok).toBe(true);
+    for (const bad of ["127.0.0.1", "10.0.0.5", "192.168.1.1", "172.20.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "", "not-an-ip"]) {
+      expect(isPublicAddress(bad), bad).toBe(false);
+    }
+  });
+
+  it("checks where a favicon host resolves before fetching it", () => {
+    const src = read("electron/browserManager.ts");
+    expect(src).toMatch(/lookup\(/);
+    expect(src).toMatch(/isPublicAddress\(/);
+  });
+
   it("serves local files only from inside the allowed roots", () => {
     const dist = path.resolve("/opt/notevault/resources/app.asar/dist");
     const capture = path.resolve("/tmp/nv-capture-abc");

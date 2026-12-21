@@ -1,10 +1,11 @@
 import { WebContentsView, BrowserWindow, net, shell, type WebContents } from "electron";
+import { lookup } from "node:dns/promises";
 import { blockedPageHtml, hostOf, normalizeUrl, UsageMeter, WebStore } from "../src/core/webStore.js";
 import { getAppState } from "../src/api/registry.js";
 import { googleSignInDataUrl, isGoogleSignIn } from "../src/core/webAuth.js";
 import { cleanRequestHeaders, cleanUserAgent } from "../src/core/webUserAgent.js";
 import { zoomActionFor } from "../src/core/zoomLevel.js";
-import { escapeHtml, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
+import { escapeHtml, isPublicAddress, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
 import { applyZoomAction } from "./zoom.js";
 
 export interface BrowserBounds {
@@ -316,6 +317,16 @@ export class BrowserManager {
 
     wc.on("will-navigate", (e, url) => checkNavigation(e, url));
     wc.on("will-redirect", (e, url) => checkNavigation(e, url));
+    // Frames inside the page (iframes) navigate without will-navigate: hold them to the same
+    // restrictions. A blocked frame is only stopped; the blocked-page notice is for the whole tab.
+    wc.on("will-frame-navigate", (details) => {
+      if (details.isMainFrame || !isSafeHttpUrl(details.url)) return;
+      const state = getAppState();
+      if (!state) return;
+      const store = new WebStore(state.root);
+      const [allowed] = store.restrictions().check(details.url, new UsageMeter(store).today());
+      if (!allowed) details.preventDefault();
+    });
 
     if (!this.meterTimer) {
       this.meterTimer = setInterval(() => {
@@ -401,6 +412,11 @@ export class BrowserManager {
       let res: Response | null = null;
       for (let hop = 0; hop <= 3; hop++) {
         if (!isPublicHttpUrl(currentUrl)) return;
+        // A public name can still resolve to a private address. Best effort: Chromium resolves
+        // again when fetching, but a name that resolves privately now is not fetched at all.
+        const host = new URL(currentUrl).hostname.replace(/^\[|\]$/g, "");
+        const addresses = await lookup(host, { all: true }).catch(() => []);
+        if (!addresses.length || addresses.some((a) => !isPublicAddress(a.address))) return;
         res = await doFetch(currentUrl);
         if (res.status >= 300 && res.status < 400) {
           const loc = res.headers.get("location");
