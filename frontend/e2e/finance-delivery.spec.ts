@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { FinanceManager } from "../src/core/financeManager";
-import { sandboxEnv } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -30,6 +30,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     await expect(finance).toHaveCount(0);
     await expect(section).toHaveCount(0);
     await expect(call("fin_add", day, { type: "gasto", amount_cents: 93100 })).rejects.toThrow(/método/i);
+    await expectPaletteGoTo(page, "Finanzas", false);
 
     const manifest = JSON.parse(readFileSync(join(delivery!, "dist-electron", "finance-catalog.json"), "utf8"));
     const official = join(delivery!, "modules", manifest.assetName);
@@ -50,6 +51,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     await manage();
     await expect(card.getByText("No instalado", { exact: true })).toBeVisible();
     await install();
+    await expectPaletteGoTo(page, "Finanzas", true);
     const exerciseManifest = JSON.parse(readFileSync(join(delivery!, "dist-electron", "exercise-catalog.json"), "utf8"));
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
@@ -85,6 +87,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     await expect(finance).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
     expect(existsSync(installed)).toBe(false);
+    await expectPaletteGoTo(page, "Finanzas", false);
     await expect(call("ex_list")).resolves.toEqual([]);
     await expect(call("fin_recurring_run", day)).rejects.toThrow(/método/i);
     expect(await calendar()).not.toEqual(expect.arrayContaining([expect.objectContaining(occurrence)]));

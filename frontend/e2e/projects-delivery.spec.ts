@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { ProjectManager } from "../src/core/projectManager";
-import { sandboxEnv } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -32,6 +32,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(section()).toHaveCount(0);
     await expect(page.locator("#metas-section")).toBeVisible();
     await expect(call("projects_list")).rejects.toThrow(/método/i);
+    await expectPaletteGoTo(page, "Proyectos", false);
     await expect(call("mentor_brief", {})).resolves.toBeDefined();
     await expect.poll(async () => (await call("mentor_panels") as { loading: boolean }).loading).toBe(false);
 
@@ -54,6 +55,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
       expect(readFileSync(local).equals(readFileSync(official))).toBe(true);
     };
     await install();
+    await expectPaletteGoTo(page, "Proyectos", true);
     const project = await call("projects_create", { name: "Proyecto QA", status: "En curso", deadline: day, in_calendar: true }) as { id: string };
     const issue = await call("projects_issue_create", project.id, { title: "Entrega QA", due: day, in_calendar: true }) as { id: string };
     const occurrence = `issue:${project.id}/${issue.id}`;
@@ -80,6 +82,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(page.locator("#metas-section")).toBeVisible();
     expect(existsSync(local)).toBe(false);
     await expect(call("projects_issue_delete", project.id, issue.id)).rejects.toThrow(/método/i);
+    await expectPaletteGoTo(page, "Proyectos", false);
     await expect(call("cal_set_done", day, occurrence, true)).rejects.toThrow(/Proyectos no está disponible/);
     await expect(call("mentor_plan_project_create", {})).rejects.toThrow(/Proyectos no está disponible/);
     await expect(call("mentor_brief", {})).resolves.toBeDefined();
