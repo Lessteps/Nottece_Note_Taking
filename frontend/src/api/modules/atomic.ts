@@ -1211,7 +1211,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
         }
         if (app.window !== null && app.window !== undefined) {
           const insideVault = realPathInsideAncestor(app.root, absTarget);
-          const trusted = AppConfig.is_trusted_folder(absTarget);
+          const trusted = AppConfig.is_trusted_folder(absTarget, app.root);
           if (!insideVault && !trusted) {
             throw new ApiError("Portfolio target directory must be inside the vault or chosen via folder picker.");
           }

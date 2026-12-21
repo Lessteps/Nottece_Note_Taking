@@ -159,3 +159,60 @@ describe("linuxPasswordStore", () => {
     expect(linuxPasswordStore("darwin", {}, false)).toBeNull();
   });
 });
+
+describe("AppConfig trusted paths are bound to their vault", () => {
+  let tmpDir: string;
+  let tmpFile: string;
+  const vaultA = path.resolve("/vaults/a");
+  const vaultB = path.resolve("/vaults/b");
+  const folder = path.resolve("/home/me/code/site");
+  const file = path.resolve("/home/me/media/talk.mp4");
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_config_trust_"));
+    tmpFile = path.join(tmpDir, "settings.json");
+    _setSettingsFileForTest(tmpFile);
+  });
+
+  afterEach(() => {
+    _setSettingsFileForTest(null);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("trusts a folder or file only for the vault that trusted it", () => {
+    AppConfig.add_trusted_folder(folder, vaultA);
+    AppConfig.add_trusted_file(file, vaultA);
+
+    expect(AppConfig.is_trusted_folder(folder, vaultA)).toBe(true);
+    expect(AppConfig.is_trusted_file(file, vaultA)).toBe(true);
+    expect(AppConfig.is_trusted_folder(folder, vaultB)).toBe(false);
+    expect(AppConfig.is_trusted_file(file, vaultB)).toBe(false);
+    expect(AppConfig.is_trusted_folder(path.join(folder, "sub"), vaultA)).toBe(false);
+
+    AppConfig.add_trusted_folder(folder, vaultB);
+    expect(AppConfig.is_trusted_folder(folder, vaultB)).toBe(true);
+    AppConfig.add_trusted_folder(folder, vaultA);
+    expect(JSON.parse(fs.readFileSync(tmpFile, "utf-8")).trusted_folders).toHaveLength(2);
+  });
+
+  it("binds entries saved before, without a vault, to the vault active when it upgrades", () => {
+    fs.writeFileSync(tmpFile, JSON.stringify({ active_vault: vaultA, trusted_folders: [folder], trusted_files: [file] }));
+
+    expect(AppConfig.is_trusted_folder(folder, vaultA)).toBe(true);
+    expect(AppConfig.is_trusted_file(file, vaultA)).toBe(true);
+    expect(AppConfig.is_trusted_folder(folder, vaultB)).toBe(false);
+
+    // The binding is saved: switching vault later does not carry the old trust along.
+    AppConfig.set_active_vault(vaultB);
+    expect(AppConfig.is_trusted_folder(folder, vaultB)).toBe(false);
+    expect(AppConfig.is_trusted_folder(folder, vaultA)).toBe(true);
+    const stored = JSON.parse(fs.readFileSync(tmpFile, "utf-8"));
+    expect(stored.trusted_folders).toEqual([{ path: folder, vault: vaultA }]);
+    expect(stored.trusted_files).toEqual([{ path: file, vault: vaultA }]);
+  });
+
+  it("drops entries saved before when no vault was active", () => {
+    fs.writeFileSync(tmpFile, JSON.stringify({ trusted_folders: [folder] }));
+    expect(AppConfig.is_trusted_folder(folder, vaultA)).toBe(false);
+  });
+});

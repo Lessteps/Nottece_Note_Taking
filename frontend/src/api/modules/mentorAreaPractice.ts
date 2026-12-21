@@ -67,7 +67,7 @@ export function mentorAreaPracticeApi(app: AppState, hooks: { today: () => strin
         const abs = path.resolve(folder);
         const rel = path.relative(path.resolve(app.root), abs);
         const inVault = rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-        if (!inVault && !AppConfig.is_trusted_folder(abs)) {
+        if (!inVault && !AppConfig.is_trusted_folder(abs, app.root)) {
           throw new ApiError("Elige la carpeta del repositorio con el diálogo del sistema.");
         }
       }

@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "../../core/errors.js";
+import { _setSettingsFileForTest, AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
 import { projectFoldersApi } from "./projectFolders.js";
 import { projectsApi } from "./projects.js";
@@ -143,6 +144,33 @@ describe("projectFoldersApi", () => {
     const again = api.projects_notes_migrate(p.id, folder.id);
     expect(again.moved).toEqual([]);
     expect(again.skipped).toEqual(["General.md"]);
+  });
+
+  it("does not let another vault use a folder trusted for this one", () => {
+    const settingsDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_folders_settings_"));
+    const otherVault = fs.mkdtempSync(path.join(os.tmpdir(), "nv_folders_other_vault_"));
+    _setSettingsFileForTest(path.join(settingsDir, "settings.json"));
+    try {
+      write("secret.txt", "top secret");
+      AppConfig.add_trusted_folder(workDir, tmpDir);
+
+      const mine = new AppState(tmpDir);
+      mine.window = {};
+      const linked = projectFoldersApi(mine).projects_folder_link(p.id, workDir).folder;
+      expect(projectFoldersApi(mine).projects_file_read(p.id, linked.id, "secret.txt").raw).toBe("top secret");
+
+      // The other vault arrives synced with a project that points at the same folder.
+      const theirs = new AppState(otherVault);
+      theirs.window = {};
+      const q: Record<string, any> = projectsApi(theirs).projects_create({ name: "Sync" });
+      theirs.mgrs().projects.update(q.id, { extra: { folders: [{ id: "f_x", path: workDir, name: "X", target: true }] } });
+      expect(() => projectFoldersApi(theirs).projects_file_read(q.id, "f_x", "secret.txt")).toThrow(ApiError);
+      expect(() => projectFoldersApi(theirs).projects_folder_link(q.id, workDir)).toThrow(ApiError);
+    } finally {
+      _setSettingsFileForTest(null);
+      fs.rmSync(settingsDir, { recursive: true, force: true });
+      fs.rmSync(otherVault, { recursive: true, force: true });
+    }
   });
 
   it("refuses unapproved host folders in desktop mode (both direct link and synced frontmatter)", () => {

@@ -164,7 +164,7 @@ export function englishPlayerApi(app: AppState) {
     if (rel && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) return true;
     if (app.window === null || app.window === undefined) return true;
     const norm = process.platform === "win32" ? abs.toLowerCase() : abs;
-    if (pickedMediaFiles.has(norm) || AppConfig.is_trusted_file(abs)) return true;
+    if (pickedMediaFiles.has(norm) || AppConfig.is_trusted_file(abs, app.root)) return true;
     return false;
   };
 
@@ -180,7 +180,7 @@ export function englishPlayerApi(app: AppState) {
     if (!chosen || !chosen.length) return null;
     const file = path.resolve(chosen[0]!);
     pickedMediaFiles.add(process.platform === "win32" ? file.toLowerCase() : file);
-    AppConfig.add_trusted_file(file);
+    AppConfig.add_trusted_file(file, app.root);
     return file;
   };
 
