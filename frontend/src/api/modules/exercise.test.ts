@@ -139,6 +139,120 @@ describe("exerciseApi", () => {
     expect(mine.find((h) => h.date === nuevo)!.e1rm).toBeCloseTo(70 * (1 + 5 / 30), 6);
   });
 
+  it("ex_mark guarda las series y ex_history suma el volumen de todas", () => {
+    seedWeek();
+    const lunes = (api.ex_list() as Array<{ id: string; day: string }>).find((x) => x.day === "lunes")!;
+    const d = new Date();
+    do d.setDate(d.getDate() - 1); while ((d.getDay() + 6) % 7 !== 0);
+    const day = todayIso(d);
+    api.ex_mark(day, lunes.id, true, 0, 0, "", [
+      { weight: 20, reps: 10, kind: "warmup" },
+      { weight: 60, reps: 10 }, { weight: 60, reps: 10 }, { weight: 60, reps: 10 }, { weight: 60, reps: 10 },
+    ]);
+    const hist = api.ex_history(lunes.id) as Array<{ date: string; volume: number; e1rm: number | null; sets: unknown[]; weight: number; reps: number }>;
+    const row = hist.find((h) => h.date === day)!;
+    // 4 × 60 × 10; the warm-up does not count.
+    expect(row.volume).toBe(2400);
+    expect(row.sets).toHaveLength(5);
+    expect(row).toMatchObject({ weight: 60, reps: 10 });
+    expect(row.e1rm).toBeCloseTo(80, 6);
+    // A toggle from another view (no sets argument) keeps them.
+    api.ex_mark(day, lunes.id, false, 60, 10, "");
+    api.ex_mark(day, lunes.id, true, 60, 10, "");
+    expect((api.ex_history(lunes.id) as Array<{ date: string; sets: unknown[] }>).find((h) => h.date === day)!.sets).toHaveLength(5);
+  });
+
+  it("ex_mark rechaza series que no son una lista", () => {
+    seedWeek();
+    const ex = (api.ex_list() as Array<{ id: string }>)[0]!;
+    expect(() => api.ex_mark(todayIso(new Date()), ex.id, true, 0, 0, "", "60x10" as never)).toThrow(ApiError);
+  });
+
+  it("ex_history no depende del día de la semana: mover el ejercicio conserva su historial", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Sentadilla" }) as { id: string };
+    const d = new Date();
+    do d.setDate(d.getDate() - 1); while ((d.getDay() + 6) % 7 !== 0);
+    if (d.getFullYear() !== new Date().getFullYear()) return; // first days of January: no past Monday this year
+    const monday = todayIso(d);
+    api.ex_mark(monday, e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }]);
+    api.ex_save(e.id, { day: "jueves" });
+    const hist = api.ex_history(e.id) as Array<{ date: string; volume: number }>;
+    expect(hist.map((h) => h.date)).toContain(monday);
+  });
+
+  it("ex_history junta el mismo movimiento de distintos días (mismo origen o mismo nombre)", () => {
+    const lun = api.ex_save("", { day: "lunes", name: "Press banca", source: "bench-press" }) as { id: string };
+    const jue = api.ex_save("", { day: "jueves", name: "Press de banca pesado", source: "bench-press" }) as { id: string };
+    const vie = api.ex_save("", { day: "viernes", name: "press banca" }) as { id: string };
+    const other = api.ex_save("", { day: "martes", name: "Remo" }) as { id: string };
+    const days: string[] = [];
+    const d = new Date();
+    while (days.length < 4) {
+      d.setDate(d.getDate() - 1);
+      days.push(todayIso(d));
+    }
+    if (days.some((x) => x.slice(0, 4) !== String(new Date().getFullYear()))) return;
+    api.ex_mark(days[0]!, lun.id, true, 0, 0, "", [{ weight: 80, reps: 5 }]);
+    api.ex_mark(days[1]!, jue.id, true, 0, 0, "", [{ weight: 85, reps: 5 }]);
+    api.ex_mark(days[2]!, vie.id, true, 0, 0, "", [{ weight: 70, reps: 10 }]);
+    api.ex_mark(days[3]!, other.id, true, 0, 0, "", [{ weight: 50, reps: 10 }]);
+    const dates = (id: string) => (api.ex_history(id) as Array<{ date: string }>).map((h) => h.date);
+    expect(dates(lun.id)).toEqual([days[2], days[1], days[0]]);
+    expect(dates(jue.id)).toEqual(dates(lun.id));
+    expect(dates(vie.id)).toEqual(dates(lun.id));
+    expect(dates(other.id)).toEqual([days[3]]);
+  });
+
+  it("ex_mark avisa de un récord nuevo frente a sesiones anteriores, no en la primera", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Peso muerto" }) as { id: string };
+    const days: string[] = [];
+    const d = new Date();
+    while (days.length < 3) {
+      d.setDate(d.getDate() - 1);
+      days.unshift(todayIso(d));
+    }
+    const first = api.ex_mark(days[0]!, e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }]) as { record: unknown };
+    expect(first.record).toBeNull();
+    const same = api.ex_mark(days[1]!, e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }]) as { record: unknown };
+    expect(same.record).toBeNull();
+    const better = api.ex_mark(days[2]!, e.id, true, 0, 0, "", [{ weight: 50, reps: 10, kind: "warmup" }, { weight: 105, reps: 5 }]) as {
+      record: { weight: number; reps: number; e1rm: number; previous: number } | null;
+    };
+    expect(better.record).toMatchObject({ weight: 105, reps: 5 });
+    expect(better.record!.e1rm).toBeCloseTo(105 * (1 + 5 / 30), 6);
+    expect(better.record!.previous).toBeCloseTo(100 * (1 + 5 / 30), 6);
+  });
+
+  it("una sesión se empieza y se termina hoy, y su resumen trae duración, series, volumen y récords", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Press" }) as { id: string };
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    api.ex_mark(todayIso(y), e.id, true, 0, 0, "", [{ weight: 60, reps: 8 }]);
+    expect(api.ex_session(today)).toEqual({ session: null, summary: expect.objectContaining({ sets: 0, volume: 0 }) });
+    const started = api.ex_session_start() as { session: { start: string; end: null } };
+    expect(started.session.end).toBeNull();
+    api.ex_mark(today, e.id, true, 0, 0, "", [
+      { weight: 40, reps: 10, kind: "warmup" },
+      { weight: 65, reps: 8 },
+      { weight: 65, reps: 7 },
+    ]);
+    const done = api.ex_session_finish() as {
+      session: { start: string; end: string };
+      summary: { exercises: number; sets: number; volume: number; duration_min: number | null; records: Array<{ id: string; name: string }> };
+    };
+    expect(done.session.end).not.toBeNull();
+    expect(done.summary).toMatchObject({ exercises: 1, sets: 2, volume: 65 * 8 + 65 * 7 });
+    expect(done.summary.duration_min).toBe(0);
+    expect(done.summary.records).toEqual([expect.objectContaining({ id: e.id, name: "Press", weight: 65, reps: 8 })]);
+    const list = api.ex_sessions() as Array<{ date: string; summary: { sets: number } }>;
+    expect(list.map((x) => x.date)).toEqual([today]);
+    expect(() => api.ex_session_finish()).not.toThrow();
+  });
+
+  it("terminar sin haber empezado avisa con un error claro", () => {
+    expect(() => api.ex_session_finish()).toThrow(ApiError);
+  });
+
   it("ex_history de un ejercicio inexistente es vacío", () => {
     expect(api.ex_history("no-existe")).toEqual([]);
   });

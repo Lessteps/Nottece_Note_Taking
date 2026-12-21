@@ -60,6 +60,84 @@ describe("ExerciseManager", () => {
     expect(em.get_exercise(ex.id)).toBeNull();
   });
 
+  describe("series por ejercicio", () => {
+    const d = "2026-09-14";
+
+    it("guarda cada serie y deja en weight/reps la mejor, para los lectores antiguos", () => {
+      em.markDone(d, "lunes_1", true, 0, 0, "", [
+        { weight: 20, reps: 10, kind: "warmup" },
+        { weight: 60, reps: 10 },
+        { weight: 70, reps: 5 },
+      ]);
+      const raw = JSON.parse(fs.readFileSync(em.day_path(d), "utf-8"));
+      expect(raw.lunes_1.sets).toEqual([{ weight: 20, reps: 10, kind: "warmup" }, { weight: 60, reps: 10 }, { weight: 70, reps: 5 }]);
+      expect(raw.lunes_1).toMatchObject({ done: true, weight: 70, reps: 5 });
+    });
+
+    it("marcar o desmarcar sin pasar series conserva las que había", () => {
+      em.markDone(d, "lunes_1", true, 0, 0, "bien", [{ weight: 60, reps: 10 }, { weight: 60, reps: 9 }]);
+      // Lo que hacen la rejilla, el mapa muscular y el widget del Home: solo cambiar `done`.
+      em.markDone(d, "lunes_1", false, 60, 10, "bien");
+      const fresh = new ExerciseManager(tempDir);
+      expect(fresh.getLog(d).entries.lunes_1).toMatchObject({
+        done: false,
+        notes: "bien",
+        sets: [{ weight: 60, reps: 10 }, { weight: 60, reps: 9 }],
+      });
+    });
+
+    it("una lista de series vacía las borra a propósito", () => {
+      em.markDone(d, "lunes_1", true, 0, 0, "", [{ weight: 60, reps: 10 }]);
+      em.markDone(d, "lunes_1", true, 0, 0, "", []);
+      const raw = JSON.parse(fs.readFileSync(em.day_path(d), "utf-8"));
+      expect(raw.lunes_1.sets).toBeUndefined();
+      expect(raw.lunes_1).toMatchObject({ weight: 0, reps: 0 });
+    });
+
+    it("lee un día guardado con el formato anterior sin perder nada", () => {
+      const p = em.day_path(d);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, JSON.stringify({ lunes_1: { done: true, weight: 60.0, reps: 5, notes: "fácil" } }));
+      const entry = new ExerciseManager(tempDir).getLog(d).entries.lunes_1;
+      expect(entry).toEqual({ done: true, weight: 60, reps: 5, notes: "fácil" });
+    });
+  });
+
+  describe("sesiones de entrenamiento", () => {
+    it("empieza, termina y guarda la sesión en un fichero por año, aparte del registro del día", () => {
+      const s = em.startSession("2026-09-14", "2026-09-14T18:00:00.000Z");
+      expect(s).toEqual({ start: "2026-09-14T18:00:00.000Z", end: null });
+      // Starting again while open keeps the original start.
+      expect(em.startSession("2026-09-14", "2026-09-14T18:30:00.000Z").start).toBe("2026-09-14T18:00:00.000Z");
+      expect(em.finishSession("2026-09-14", "2026-09-14T19:05:00.000Z")).toEqual({
+        start: "2026-09-14T18:00:00.000Z",
+        end: "2026-09-14T19:05:00.000Z",
+      });
+      const file = path.join(tempDir, ".notevault", "ejercicio", "sesiones", "2026.json");
+      expect(JSON.parse(fs.readFileSync(file, "utf-8"))).toEqual({
+        sessions: { "2026-09-14": { start: "2026-09-14T18:00:00.000Z", end: "2026-09-14T19:05:00.000Z" } },
+      });
+      expect(fs.existsSync(em.day_path("2026-09-14"))).toBe(false);
+      expect(new ExerciseManager(tempDir).getSession("2026-09-14")?.end).toBe("2026-09-14T19:05:00.000Z");
+    });
+
+    it("terminar sin sesión abierta falla, y descartar la borra", () => {
+      expect(() => em.finishSession("2026-09-15", "2026-09-15T10:00:00.000Z")).toThrow();
+      em.startSession("2026-09-15", "2026-09-15T10:00:00.000Z");
+      em.discardSession("2026-09-15");
+      expect(em.getSession("2026-09-15")).toBeNull();
+    });
+
+    it("un fichero de sesiones roto o con entradas inválidas no rompe nada", () => {
+      const file = path.join(tempDir, ".notevault", "ejercicio", "sesiones", "2026.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ sessions: { "2026-09-16": { start: 5 }, "nope": { start: "x" }, "2026-09-17": { start: "2026-09-17T08:00:00.000Z", end: null } } }));
+      expect(em.sessionsOfYear(2026)).toEqual({ "2026-09-17": { start: "2026-09-17T08:00:00.000Z", end: null } });
+      fs.writeFileSync(file, "{roto");
+      expect(new ExerciseManager(tempDir).sessionsOfYear(2026)).toEqual({});
+    });
+  });
+
   describe("Golden byte conformance", () => {
     it("matches golden exercise day JSON byte-for-byte", () => {
       const goldenPath = path.resolve(

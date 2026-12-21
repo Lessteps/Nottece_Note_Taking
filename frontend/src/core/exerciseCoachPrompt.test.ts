@@ -75,6 +75,19 @@ describe("exerciseCoachPrompt", () => {
     expect(prompt).toContain("1RM estimado: ~101.3 kg");
   });
 
+  it("muestra cada serie y el volumen cuando el registro las tiene", () => {
+    const prompt = buildCoachSystemPrompt({
+      profile: { goal: "fuerza", goal_note: "", weight_history: [] },
+      exercises: [{ day: "lunes", name: "Press de banca" }],
+      recentPerformances: [
+        { exerciseId: "x", name: "Press de banca", date: "2026-10-10", weight: 82.5, reps: 6, sets: "C 40×10, 80×8, 82.5×6", volume: 1135 },
+      ],
+    });
+    expect(prompt).toContain("Press de banca: mejor serie 82.5 kg x 6 reps");
+    expect(prompt).toContain("series: C 40×10, 80×8, 82.5×6");
+    expect(prompt).toContain("volumen 1135 kg");
+  });
+
   it("incluye el resumen del catálogo de biblioteca", () => {
     const data: CoachContextData = {
       profile: { goal: "hipertrofia", goal_note: "", weight_history: [] },

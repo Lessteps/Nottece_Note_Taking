@@ -28,6 +28,8 @@ describe("restTimer", () => {
       expect(parseRestSeconds("2m")).toBe(120);
       expect(parseRestSeconds("1.5m")).toBe(90);
       expect(parseRestSeconds("2 min")).toBe(120);
+      // A range in minutes used to come out as 3 seconds.
+      expect(parseRestSeconds("2-3 min")).toBe(180);
     });
 
     it("parses MM:SS colon format", () => {

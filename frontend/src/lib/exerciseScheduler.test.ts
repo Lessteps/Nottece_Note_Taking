@@ -38,5 +38,14 @@ describe("exerciseScheduler", () => {
       prevEnd = timeToMin(it.end_time) + (it.rest_min || 0);
     }
   });
-});
 
+  it("un bloque por tiempo dura lo que dice, no treinta series", () => {
+    const base = { day: "lunes", video: "", video_path: "", how_to: "", has_video: false, video_name: "", muscles: { primary: [], secondary: [] } };
+    const sched = autoDistributeExercises(
+      [{ ...base, id: "c1", name: "Bicicleta", series_reps: "20-30 min", rest: "2 min" } as unknown as Exercise],
+      "11:00",
+      120,
+    );
+    expect(sched["c1"]!.duration_min).toBe(30);
+  });
+});

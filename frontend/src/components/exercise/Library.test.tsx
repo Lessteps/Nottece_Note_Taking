@@ -1217,7 +1217,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
 
       // Ya en la rutina, el panel ofrece series y descanso sin salir.
       const detail = host.querySelector("[data-library-detail]")!;
-      expect(detail.querySelector('input[aria-label="Series × reps"]')).not.toBeNull();
+      expect(detail.querySelector('input[aria-label="Series"]')).not.toBeNull();
       expect(detail.querySelector('input[aria-label="Descanso"]')).not.toBeNull();
       expect(add.getAttribute("data-library-added")).toBe("true");
     } finally {
@@ -1225,7 +1225,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
     }
   });
 
-  it("el progreso tiene pestañas Rejilla, Músculos, Cuerpo y Año", async () => {
+  it("el progreso tiene pestañas Rejilla, Músculos, Sesiones, Cuerpo y Año", async () => {
     const { host, cleanup } = mount(<ExerciseModule />);
     try {
       await act(async () => {
@@ -1238,7 +1238,7 @@ it("la Biblioteca y Gestionar son un apartado con dos pestañas", async () => {
       const tabs = [...host.querySelectorAll("[data-progress-tab]")].map((t) =>
         t.textContent?.trim(),
       );
-      expect(tabs).toEqual(["Rejilla", "Músculos", "Cuerpo", "Año"]);
+      expect(tabs).toEqual(["Rejilla", "Músculos", "Sesiones", "Cuerpo", "Año"]);
     } finally {
       cleanup();
     }

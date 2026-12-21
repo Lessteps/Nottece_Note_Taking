@@ -202,9 +202,50 @@ Registro del día, indexado por id de ejercicio:
 
 ```json
 {
-  "lunes_1": {"done": true, "weight": 60.0, "reps": 5, "notes": "fácil"}
+  "lunes_1": {
+    "done": true,
+    "weight": 62.5,
+    "reps": 8,
+    "notes": "fácil",
+    "sets": [
+      {"weight": 20.0, "reps": 10, "kind": "warmup"},
+      {"weight": 60.0, "reps": 10},
+      {"weight": 62.5, "reps": 8, "kind": "failure"}
+    ]
+  }
 }
 ```
+
+- `sets` (opcional) son las series del día, en orden, hasta 30. `kind` es
+  `warmup`, `failure` o `drop`; si falta, es una serie normal. Una serie sin
+  peso ni reps no se guarda.
+- `weight` y `reps` son la **mejor** serie (mayor 1RM estimado, Epley; sin
+  peso, la de más reps), sin contar el calentamiento. Se mantienen para los
+  lectores que no conocen `sets`.
+- Un registro sin `sets` (el formato anterior) se lee como una sola serie
+  `weight` × `reps`.
+- Marcar o desmarcar `done` sin enviar series conserva las que había.
+- El volumen de un día es la suma de `weight × reps` de cada serie que no sea
+  de calentamiento (`reps` si no hay peso).
+
+### `.notevault/ejercicio/sesiones/YYYY.json`
+
+Los entrenamientos del año, uno por fecha. Va aparte del registro del día
+para no mezclar otra forma de dato en el mapa `id → registro`.
+
+```json
+{
+  "sessions": {
+    "2026-12-20": {"start": "2026-12-20T18:02:11.000Z", "end": "2026-12-20T19:14:40.000Z"}
+  }
+}
+```
+
+- `start` y `end` son instantes ISO 8601; `end` es `null` mientras la sesión
+  sigue abierta. Reanudar una sesión terminada conserva su `start`.
+- El resumen (duración, series, volumen, récords) no se guarda: se calcula
+  desde el registro de cada día.
+- Fichero ilegible o entradas mal formadas = sin sesiones; nunca es un error.
 
 ## Tareas
 

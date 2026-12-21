@@ -5,14 +5,102 @@ import { ApiError } from "../../core/errors.js";
 import {
   ExerciseManager,
   VIDEO_EXTS,
+  type WorkoutSession,
 } from "../../core/exerciseManager.js";
 import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js";
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
+import { bestSet, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { clampInt, oneLine, optDate } from "../common.js";
 import { MediaServer } from "../media.js";
+
+/** How far back a record is compared: two years of logs. */
+const RECORD_LOOKBACK_DAYS = 730;
+
+export interface SetRecord {
+  id: string;
+  name: string;
+  weight: number;
+  reps: number;
+  e1rm: number;
+  /** Best estimated 1RM of the same movement before that day. */
+  previous: number;
+}
+
+/**
+ * The day's best set of `id` when it beats every earlier session of the same movement (estimated
+ * 1RM, warm-ups aside). Null when nothing beats it, when it has no load, or when there is no
+ * earlier session to beat: the first time is a baseline, not a record.
+ */
+export function recordOn(m: ExerciseManager, id: string, date: string): SetRecord | null {
+  const all = m.exercises();
+  const ex = all.find((e) => e.id === id);
+  if (!ex) return null;
+  const entry = m.getLog(date).entries[id];
+  if (!entry?.done) return null;
+  const best = bestSet(entrySets(entry));
+  const value = best ? e1rm(best.weight, best.reps) : null;
+  if (!best || value === null) return null;
+  const ids = movementIds(all, id);
+  const day = new Date(`${date}T00:00:00`);
+  let previous: number | null = null;
+  for (let i = 1; i <= RECORD_LOOKBACK_DAYS; i++) {
+    const entries = m.getLog(addDays(day, -i)).entries;
+    for (const other of ids) {
+      const e = entries[other];
+      if (!e?.done) continue;
+      const b = bestSet(entrySets(e));
+      const v = b ? e1rm(b.weight, b.reps) : null;
+      if (v !== null && (previous === null || v > previous)) previous = v;
+    }
+  }
+  if (previous === null || value <= previous + 1e-9) return null;
+  return { id, name: String(ex.name ?? ""), weight: best.weight, reps: best.reps, e1rm: value, previous };
+}
+
+/** What a day's workout added up to; `duration_min` comes from its session, when there is one. */
+export function daySummary(m: ExerciseManager, date: string, session: WorkoutSession | null) {
+  const entries = m.getLog(date).entries;
+  const doneIds = m.exercises().filter((e) => entries[e.id]?.done).map((e) => String(e.id));
+  let sets = 0;
+  let volume = 0;
+  for (const id of doneIds) {
+    const all = entrySets(entries[id]);
+    sets += workingSets(all).length;
+    volume += setsVolume(all);
+  }
+  const records = doneIds.map((id) => recordOn(m, id, date)).filter((r): r is SetRecord => r !== null);
+  const duration_min =
+    session?.end ? Math.max(0, Math.round((Date.parse(session.end) - Date.parse(session.start)) / 60000)) : null;
+  return { exercises: doneIds.length, sets, volume: Math.round(volume * 100) / 100, duration_min, records };
+}
+
+/**
+ * Ids of every routine exercise that is the same movement as `id`: same library source or same
+ * name (case and spacing aside), followed transitively. Always includes `id` itself.
+ */
+export function movementIds(all: Array<Record<string, any>>, id: string): string[] {
+  const nameKey = (e: Record<string, any>) => normalizeLibraryName(String(e.name ?? ""));
+  const sourceKey = (e: Record<string, any>) => String(e.source ?? "").trim();
+  const group = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    const members = all.filter((e) => group.has(e.id));
+    const names = new Set(members.map(nameKey).filter(Boolean));
+    const sources = new Set(members.map(sourceKey).filter(Boolean));
+    for (const e of all) {
+      if (group.has(e.id)) continue;
+      if (names.has(nameKey(e)) || (sourceKey(e) && sources.has(sourceKey(e)))) {
+        group.add(e.id);
+        grew = true;
+      }
+    }
+  }
+  return [...group];
+}
 
 export const DAY_KEYS = [
   "lunes",
@@ -243,12 +331,17 @@ export function exerciseApi(app: AppState) {
       done: boolean,
       weight: unknown = 0,
       reps: unknown = 0,
-      notes = ""
+      notes = "",
+      sets?: unknown,
     ) {
       const d = exDate(day);
       const m = mgr();
       if (!m.exercises().some((e) => e.id === exerciseId)) {
         throw new ApiError("Ese ejercicio ya no existe.");
+      }
+      // Without `sets` the stored ones survive: other views call this only to toggle `done`.
+      if (sets !== undefined && sets !== null && !Array.isArray(sets)) {
+        throw new ApiError("Las series tienen que ser una lista.");
       }
       m.markDone(
         d,
@@ -256,9 +349,53 @@ export function exerciseApi(app: AppState) {
         Boolean(done),
         num(weight, 0, 2000),
         Math.trunc(num(reps, 0, 10000)),
-        oneLine(notes, 300)
+        oneLine(notes, 300),
+        sets ?? undefined,
       );
-      return { ok: true, pct: m.dayPct(d) };
+      // A record is only news when sets were logged; a plain toggle never announces one.
+      const record = sets !== undefined && sets !== null ? recordOn(m, String(exerciseId), todayIso(d)) : null;
+      return { ok: true, pct: m.dayPct(d), record };
+    },
+
+    /** Today's (or a past day's) session and what the day added up to. */
+    ex_session(day: string) {
+      const date = todayIso(exDate(day));
+      const m = mgr();
+      const session = m.getSession(date);
+      return { session, summary: daySummary(m, date, session) };
+    },
+
+    /** Starts today's workout; an open one keeps its start, a finished one resumes. */
+    ex_session_start() {
+      const date = todayIso();
+      const m = mgr();
+      const session = m.startSession(date, new Date().toISOString());
+      return { session, summary: daySummary(m, date, session) };
+    },
+
+    /** Finishes today's workout and returns its summary: duration, sets, volume and records. */
+    ex_session_finish() {
+      const date = todayIso();
+      const m = mgr();
+      if (!m.getSession(date)) throw new ApiError("No hay ningún entrenamiento empezado hoy.");
+      const session = m.finishSession(date, new Date().toISOString());
+      return { session, summary: daySummary(m, date, session) };
+    },
+
+    /** Today's workout thrown away (the logged sets stay). */
+    ex_session_discard() {
+      mgr().discardSession(todayIso());
+      return { ok: true };
+    },
+
+    /** Every session of a year, newest first, with its summary. */
+    ex_sessions(year = 0) {
+      const now = new Date();
+      const y = clampInt(year || now.getFullYear(), 1970, 3000, now.getFullYear());
+      const m = mgr();
+      return Object.entries(m.sessionsOfYear(y))
+        .sort(([a], [b]) => b.localeCompare(a))
+        .map(([date, session]) => ({ date, ...session, summary: daySummary(m, date, session) }));
     },
 
     ex_library_list(): LibraryUserEntry[] {
@@ -403,32 +540,35 @@ export function exerciseApi(app: AppState) {
     },
 
     /**
-     * Sesiones hechas de un ejercicio: fecha, kg, reps, volumen y 1RM (Epley).
+     * Sesiones hechas de un ejercicio: fecha, series, mejor serie (kg × reps),
+     * volumen de todas las series de trabajo y 1RM (Epley) de la mejor.
      * Solo las marcadas como hechas; el año por defecto es el actual.
      */
     ex_history(exerciseId: string, year = 0) {
       const m = mgr();
       const now = new Date();
       const y = clampInt(year || now.getFullYear(), 1970, 3000, now.getFullYear());
-      const ex = m.exercises().find((e) => e.id === String(exerciseId));
-      if (!ex) return [];
-      const target = DAY_KEYS.indexOf(ex.day);
-      if (target === -1) return [];
+      const all = m.exercises();
+      if (!all.some((e) => e.id === String(exerciseId))) return [];
+      // Every logged day counts, whatever weekday the exercise sits on today, and the same
+      // movement on other routine days shares the history.
+      const ids = movementIds(all, String(exerciseId));
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const out: Array<{ date: string; weight: number; reps: number; volume: number; e1rm: number | null }> = [];
+      const out: Array<{ date: string; weight: number; reps: number; volume: number; e1rm: number | null; sets: ExerciseSet[] }> = [];
       for (let d = new Date(y, 0, 1); d <= midnight && d.getFullYear() <= y; d = addDays(d, 1)) {
-        if (weekday(d) !== target) continue;
-        const iso = todayIso(d);
-        const entry = m.getLog(d).entries[String(exerciseId)];
-        if (!entry?.done) continue;
-        const reps = entry.reps > 0 ? entry.reps : 0;
-        const weight = entry.weight > 0 ? entry.weight : 0;
+        const entries = m.getLog(d).entries;
+        const done = ids.map((id) => entries[id]).filter((e) => e?.done);
+        if (done.length === 0) continue;
+        const sets = done.flatMap((e) => entrySets(e));
+        const best = bestSet(sets);
         out.push({
-          date: iso,
-          weight,
-          reps,
-          volume: reps > 0 ? (weight > 0 ? weight * reps : reps) : 1,
-          e1rm: weight > 0 && reps > 0 ? weight * (1 + reps / 30) : null,
+          date: todayIso(d),
+          weight: best?.weight ?? 0,
+          reps: best?.reps ?? 0,
+          // Marked without numbers still counts as one set.
+          volume: sets.length > 0 ? setsVolume(sets) : 1,
+          e1rm: best ? e1rm(best.weight, best.reps) : null,
+          sets,
         });
       }
       return out;

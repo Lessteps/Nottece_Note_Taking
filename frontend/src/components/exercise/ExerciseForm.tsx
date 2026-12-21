@@ -18,6 +18,7 @@ import { Field, GhostButton, input, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { LibraryPicker } from "./LibraryPicker";
 import { MusclePicker } from "./MusclePicker";
+import { PrescriptionFields } from "./PrescriptionFields";
 
 export function ExerciseForm({
   editing,
@@ -129,26 +130,11 @@ export function ExerciseForm({
       {editing && onPickVideo && (
         <GhostButton onClick={() => void onPickVideo()}>📂 Elegir video y copiarlo al vault</GhostButton>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Series × reps">
-          <input
-            aria-label="Series × reps"
-            className={input}
-            value={f.series_reps ?? ""}
-            placeholder="4×8"
-            onChange={(e) => setF({ ...f, series_reps: e.target.value })}
-          />
-        </Field>
-        <Field label="Descanso">
-          <input
-            aria-label="Descanso"
-            className={input}
-            value={f.rest ?? ""}
-            placeholder="90 s"
-            onChange={(e) => setF({ ...f, rest: e.target.value })}
-          />
-        </Field>
-      </div>
+      <PrescriptionFields
+        seriesReps={f.series_reps ?? ""}
+        rest={f.rest ?? ""}
+        onChange={(patch) => setF((prev) => ({ ...prev, ...patch }))}
+      />
       <Field label="Cómo hacerlo">
         <textarea
           rows={4}

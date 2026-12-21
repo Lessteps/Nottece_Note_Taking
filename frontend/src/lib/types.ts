@@ -1133,9 +1133,12 @@ export interface Exercise {
 
 export interface ExerciseEntry {
   done?: boolean;
+  /** Best set of the day (see `sets`). */
   weight?: number;
   reps?: number;
   notes?: string;
+  /** Every set of the day; absent on entries logged before sets existed. */
+  sets?: import("./exerciseSets").ExerciseSet[];
 }
 
 export interface ExerciseDay {

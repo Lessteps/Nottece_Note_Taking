@@ -27,6 +27,7 @@ import { useExercise } from "../../store/exercise";
 import { useWorkoutTimer } from "../../store/workoutTimer";
 import type { Exercise, ExerciseDay } from "../../lib/types";
 import { ExerciseRow } from "./ExerciseRow";
+import { SessionPanel } from "./Sessions";
 import { MuscleMap } from "./MuscleMap";
 import { ORANGE, StreakLine, useFail } from "./parts";
 
@@ -51,6 +52,8 @@ export function Overview({
 
   const [day, setDay] = useState<ExerciseDay | null>(null);
   const [map, setMap] = useState(false);
+  // Bumped after every save in the day so the session totals follow the sets.
+  const [version, setVersion] = useState(0);
 
   const key = weekdayKeyOf(date);
   const meta = days.find((d) => d.key === key);
@@ -70,13 +73,14 @@ export function Overview({
   const reload = () => {
     void load();
     void refreshStats();
+    setVersion((v) => v + 1);
   };
 
   return (
     <>
       <Header title="Vista general">
         <span className="text-[11.5px] text-faint">Ejercicio</span>
-        <GhostButton onClick={() => useWorkoutTimer.getState().openTimer(day?.exercises?.[0], date)}>
+        <GhostButton onClick={() => useWorkoutTimer.getState().openTimer(day?.exercises?.[0], date, day?.exercises?.[0] ? day.log[day.exercises[0].id] : undefined)}>
           <Timer size={13} className="text-amber-400" /> Temporizador
         </GhostButton>
         <GhostButton data-go-program-view onClick={onGoProgram}>
@@ -128,6 +132,8 @@ export function Overview({
         {/* La racha, sola en su tarjeta: los cuatro anillos se mudaron al
             sidebar, donde se ven desde cualquier pantalla del módulo y no
             solo desde esta. */}
+        <SessionPanel date={date} isToday={isToday} version={version} />
+
         <StreakLine />
 
         {/* La sesión del día abierto. */}

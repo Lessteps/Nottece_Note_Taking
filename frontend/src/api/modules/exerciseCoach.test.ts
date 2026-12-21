@@ -17,7 +17,7 @@ vi.mock("../appConfig.js", () => ({
 }));
 
 import { AppState } from "../appState.js";
-import { exerciseCoachApi } from "./exerciseCoach.js";
+import { exerciseCoachApi, recentTraining } from "./exerciseCoach.js";
 
 let dir: string;
 let convDir: string;
@@ -77,5 +77,19 @@ describe("exerciseCoachApi", () => {
     const del = api.ex_coach_conversation_delete(saved.id);
     expect(del.ok).toBe(true);
     expect(api.ex_coach_conversations().length).toBe(0);
+  });
+
+  it("el contexto trae todas las series del último registro y su volumen real", () => {
+    const appState = new AppState(dir);
+    const m = appState.mgrs().exercise;
+    const ex = m.add_exercise("Press banca", "lunes", "", "3x8-12", "", "");
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    m.markDone(y, ex.id, true, 0, 0, "", [{ weight: 40, reps: 10, kind: "warmup" }, { weight: 60, reps: 10 }, { weight: 62.5, reps: 8 }]);
+    const { recentPerformances } = recentTraining(m, new Date());
+    const p = recentPerformances.find((x) => x.name === "Press banca")!;
+    // 60×10 (1RM ≈ 80) beats 62.5×8 (≈ 79.2); the warm-up stays out of the volume.
+    expect(p).toMatchObject({ weight: 60, reps: 10, volume: 600 + 500 });
+    expect(p.sets).toBe("C 40×10, 60×10, 62.5×8");
   });
 });

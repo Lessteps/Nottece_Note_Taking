@@ -181,7 +181,7 @@ describe("HomeModule", () => {
   });
 
   it("toggles exercise completion optimistically (A2)", async () => {
-    const exMarkSpy = vi.spyOn(api, "exMark").mockResolvedValue({ ok: true, pct: 100 });
+    const exMarkSpy = vi.spyOn(api, "exMark").mockResolvedValue({ ok: true, pct: 100, record: null });
     const root = await mountHome();
 
     const exButton = container.querySelector('button[aria-label="Towel / Barbell Hang"]') as HTMLButtonElement;

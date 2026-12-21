@@ -17,6 +17,7 @@ import { ProgressGraph } from "./ProgressGraph";
 import { ProgressMap } from "./ProgressMap";
 import { WeeklyMuscleVolume } from "./WeeklyMuscleVolume";
 import { Yearly } from "./Yearly";
+import { SessionHistory } from "./Sessions";
 import { BodyProfile } from "./BodyProfile";
 import { usePersistedNav } from "../../store/navState";
 import { cn } from "../ui";
@@ -24,6 +25,7 @@ import { cn } from "../ui";
 const TABS = [
   { id: "rejilla", label: "Rejilla" },
   { id: "musculos", label: "Músculos" },
+  { id: "sesiones", label: "Sesiones" },
   { id: "cuerpo", label: "Cuerpo" },
   { id: "anio", label: "Año" },
 ] as const;
@@ -146,6 +148,8 @@ const tab: TabId =
           ) : (
             <ProgressGraph period={grid} />
           )
+        ) : tab === "sesiones" ? (
+          <SessionHistory />
         ) : tab === "cuerpo" ? (
           <BodyProfile />
         ) : (

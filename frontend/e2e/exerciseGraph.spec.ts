@@ -83,7 +83,7 @@ test("NV-X-010 la gráfica dibuja líneas cuando hay reps registradas", async ()
   await check.click();
   await expect(check).toBeChecked({ timeout: 15_000 });
 
-  const reps = win.locator("input[aria-label^='Reps:']").first();
+  const reps = win.locator("input[aria-label^='Reps serie 1:']").first();
   await expect(reps).toBeVisible({ timeout: 15_000 });
   await reps.fill("12");
   await reps.press("Enter");
@@ -105,7 +105,7 @@ test("NV-X-010 la gráfica dibuja líneas cuando hay reps registradas", async ()
   const check2 = win.locator("input[type='checkbox'][aria-label^='Hecho:']").first();
   await expect(check2).toBeVisible({ timeout: 15_000 });
   await check2.click();
-  const reps2 = win.locator("input[aria-label^='Reps:']").first();
+  const reps2 = win.locator("input[aria-label^='Reps serie 1:']").first();
   await reps2.fill("8");
   await reps2.press("Enter");
   await expect(reps2).toHaveValue("8", { timeout: 15_000 });

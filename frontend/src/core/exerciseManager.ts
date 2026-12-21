@@ -12,12 +12,16 @@ import * as path from "node:path";
 import { parseIsoDate, todayIso, weekday } from "./dates";
 import { writeText } from "./store";
 import { LAYOUT } from "./vaultFormat";
+import { sanitizeSets, summarizeSets, type ExerciseSet } from "../lib/exerciseSets.js";
 
 export interface ExerciseEntry {
   done: boolean;
+  /** Best set, kept for readers that predate `sets`. */
   weight: number;
   reps: number;
   notes: string;
+  /** Every set of the day. Absent on entries logged before sets existed. */
+  sets?: ExerciseSet[];
 }
 
 export class ExerciseLog {
@@ -35,6 +39,8 @@ export class ExerciseLog {
           reps: typeof v.reps === "number" ? v.reps : 0,
           notes: String(v.notes || ""),
         };
+        const sets = sanitizeSets(v.sets);
+        if (sets.length > 0) this.entries[k]!.sets = sets;
       }
     }
   }
@@ -62,6 +68,14 @@ export class ExerciseLog {
     return this.completion_pct(exerciseIds);
   }
 }
+
+/** One workout: when it started and, once finished, when it ended (ISO timestamps). */
+export interface WorkoutSession {
+  start: string;
+  end: string | null;
+}
+
+const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export const VIDEO_EXTS = [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] as const;
 
@@ -434,6 +448,69 @@ export class ExerciseManager {
     return this.getExercise(exerciseId);
   }
 
+  private _sessionsPath(year: number | string): string {
+    return path.join(this.vaultRoot, LAYOUT.exercise_sessions.replace("{year}", String(year)));
+  }
+
+  /** Sessions of a year by date. A broken file or entry reads as missing, never as an error. */
+  sessionsOfYear(year: number): Record<string, WorkoutSession> {
+    const p = this._sessionsPath(year);
+    if (!fs.existsSync(p)) return {};
+    let raw: unknown;
+    try {
+      raw = JSON.parse(fs.readFileSync(p, "utf-8"));
+    } catch {
+      return {};
+    }
+    const sessions = (raw as { sessions?: unknown } | null)?.sessions;
+    if (!sessions || typeof sessions !== "object") return {};
+    const out: Record<string, WorkoutSession> = {};
+    for (const [date, v] of Object.entries(sessions as Record<string, any>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !v || typeof v.start !== "string" || !ISO_TS.test(v.start)) continue;
+      out[date] = { start: v.start, end: typeof v.end === "string" && ISO_TS.test(v.end) ? v.end : null };
+    }
+    return out;
+  }
+
+  private _saveSessions(year: number, sessions: Record<string, WorkoutSession>): void {
+    const sorted = Object.fromEntries(Object.entries(sessions).sort(([a], [b]) => a.localeCompare(b)));
+    writeText(this._sessionsPath(year), JSON.stringify({ sessions: sorted }, null, 2));
+  }
+
+  getSession(date: string): WorkoutSession | null {
+    return this.sessionsOfYear(Number(date.slice(0, 4)))[date] ?? null;
+  }
+
+  /** Opens the day's session. An open one keeps its start; a finished one is resumed. */
+  startSession(date: string, nowIso: string): WorkoutSession {
+    const year = Number(date.slice(0, 4));
+    const all = this.sessionsOfYear(year);
+    const current = all[date];
+    const next: WorkoutSession = current ? { start: current.start, end: null } : { start: nowIso, end: null };
+    all[date] = next;
+    this._saveSessions(year, all);
+    return next;
+  }
+
+  finishSession(date: string, nowIso: string): WorkoutSession {
+    const year = Number(date.slice(0, 4));
+    const all = this.sessionsOfYear(year);
+    const current = all[date];
+    if (!current) throw new Error(`No workout session on ${date}`);
+    const next: WorkoutSession = { start: current.start, end: current.end ?? nowIso };
+    all[date] = next;
+    this._saveSessions(year, all);
+    return next;
+  }
+
+  discardSession(date: string): void {
+    const year = Number(date.slice(0, 4));
+    const all = this.sessionsOfYear(year);
+    if (!(date in all)) return;
+    delete all[date];
+    this._saveSessions(year, all);
+  }
+
   private _logPath(d: Date | string): string {
     const dStr = typeof d === "string" ? d : todayIso(d);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
@@ -505,6 +582,11 @@ export class ExerciseManager {
     this.saveLog(log);
   }
 
+  /**
+   * Writes one exercise of the day. `sets` replaces the stored sets (an empty list clears them)
+   * and `weight`/`reps` become the best of them. Without `sets` the stored ones are kept as they
+   * are: the grid, the muscle map and the Home widget call this only to toggle `done`.
+   */
   markDone(
     d: Date | string,
     exerciseId: string,
@@ -512,14 +594,24 @@ export class ExerciseManager {
     weight = 0.0,
     reps = 0,
     notes = "",
+    sets?: unknown,
   ): void {
     const log = this.getLog(d);
-    log.entries[exerciseId] = {
-      done,
-      weight,
-      reps,
-      notes,
-    };
+    const previous = log.entries[exerciseId];
+    const entry: ExerciseEntry = { done, weight, reps, notes };
+    if (sets !== undefined) {
+      const clean = sanitizeSets(sets);
+      const best = summarizeSets(clean);
+      entry.weight = best.weight;
+      entry.reps = best.reps;
+      if (clean.length > 0) entry.sets = clean;
+    } else if (previous?.sets?.length) {
+      const best = summarizeSets(previous.sets);
+      entry.weight = best.weight;
+      entry.reps = best.reps;
+      entry.sets = previous.sets;
+    }
+    log.entries[exerciseId] = entry;
     this.saveLog(log);
   }
   mark_done(

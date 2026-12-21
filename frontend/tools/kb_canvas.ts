@@ -341,10 +341,20 @@ export function findVaultRoot(from: string): string {
   let dir = path.resolve(from);
   let found: string | null = null;
   let homeMarked = false;
+  // Compared by real path: the same folder can be spelled two ways (a symlink, or on Windows
+  // the short 8.3 name os.tmpdir() uses against the long one os.homedir() returns).
+  const real = (p: string): string => {
+    try {
+      return fs.realpathSync.native(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
   const home = path.resolve(os.homedir());
+  const homeReal = real(home);
   for (;;) {
     if (fs.existsSync(path.join(dir, ".notevault")) || fs.existsSync(path.join(dir, ".obsidian"))) {
-      if (dir === home) homeMarked = true;
+      if (dir === home || real(dir) === homeReal) homeMarked = true;
       else found = dir;
     }
     const parent = path.dirname(dir);
