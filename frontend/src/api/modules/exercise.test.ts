@@ -269,6 +269,23 @@ describe("exerciseApi", () => {
     expect(() => api.ex_session_finish()).not.toThrow();
   });
 
+  it("ex_deload_week recomienda descarga tras 6 semanas seguidas fuertes y no antes", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Sentadilla" }) as { id: string };
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const train = (weeksBack: number) => {
+      for (const offset of [0, 2, 4]) {
+        const d = new Date(monday);
+        d.setDate(d.getDate() - 7 * weeksBack + offset);
+        api.ex_mark(todayIso(d), e.id, true, 0, 0, "", [{ weight: 100, reps: 5 }, { weight: 100, reps: 5 }]);
+      }
+    };
+    for (let w = 1; w <= 5; w++) train(w);
+    expect(api.ex_deload_week()).toEqual({ due: false, streak: 5 });
+    train(6);
+    expect(api.ex_deload_week()).toEqual({ due: true, streak: 6 });
+  });
+
   it("terminar sin haber empezado avisa con un error claro", () => {
     expect(() => api.ex_session_finish()).toThrow(ApiError);
   });

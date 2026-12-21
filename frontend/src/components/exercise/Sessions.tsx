@@ -189,6 +189,25 @@ export function SessionPanel({ date, isToday, version }: { date: string; isToday
   );
 }
 
+/** A heads-up in Vista general when a whole lighter week is due; nothing otherwise. */
+export function DeloadWeekBanner() {
+  const [state, setState] = useState<{ due: boolean; streak: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.exDeloadWeek().then((s) => alive && setState(s)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!state?.due) return null;
+  return (
+    <section data-deload-week className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12.5px] text-amber-200">
+      <b className="text-amber-400">Semana de descarga recomendada.</b> Llevas {state.streak} semanas seguidas entrenando fuerte sin
+      ninguna más ligera. Esta semana baja a ~60 % del volumen (menos series) y cargas al ~90 %: recuperas y vuelves más fuerte.
+    </section>
+  );
+}
+
 export function SessionHistory() {
   const fail = useFail();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof api.exSessions>> | null>(null);

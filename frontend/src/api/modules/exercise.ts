@@ -11,6 +11,7 @@ import { normalizeMuscles, mapGuideMuscle } from "../../core/exerciseMuscles.js"
 import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
 import { bestSet, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
+import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { clampInt, oneLine, optDate } from "../common.js";
@@ -374,6 +375,30 @@ export function exerciseApi(app: AppState) {
       // A record is only news when sets were logged; a plain toggle never announces one.
       const record = sets !== undefined && sets !== null ? recordOn(m, String(exerciseId), todayIso(d)) : null;
       return { ok: true, pct: m.dayPct(d), record };
+    },
+
+    /**
+     * Whether a whole deload week is due: the last ten weeks (Monday to Sunday, the current
+     * one last) with their trained days and volume, judged by `deloadWeekDue`.
+     */
+    ex_deload_week() {
+      const m = mgr();
+      const now = new Date();
+      const monday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -weekday(now));
+      const weeks: TrainingWeek[] = [];
+      for (let w = 9; w >= 0; w--) {
+        const start = addDays(monday, -7 * w);
+        let trainedDays = 0;
+        let volume = 0;
+        for (let i = 0; i < 7; i++) {
+          const entries = m.getLog(addDays(start, i)).entries;
+          const done = Object.values(entries).filter((e) => e?.done);
+          if (done.length > 0) trainedDays += 1;
+          for (const e of done) volume += setsVolume(entrySets(e));
+        }
+        weeks.push({ trainedDays, volume });
+      }
+      return deloadWeekDue(weeks);
     },
 
     /** Today's (or a past day's) session and what the day added up to. */

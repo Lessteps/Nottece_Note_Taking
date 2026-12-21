@@ -467,6 +467,32 @@ describe("la fila de un ejercicio", () => {
     }
   });
 
+  it("tras 3 sesiones sin superar la mejor marca propone una descarga", async () => {
+    invoke.mockImplementation(async (method: string): Promise<unknown> => {
+      if (method === "ex_history") {
+        return [
+          { date: "2026-09-01", weight: 100, reps: 5, e1rm: 116.7 },
+          { date: "2026-09-08", weight: 100, reps: 4, e1rm: 113.3 },
+          { date: "2026-09-15", weight: 100, reps: 4, e1rm: 113.3 },
+          { date: "2026-09-22", weight: 100, reps: 3, e1rm: 110, sets: [{ weight: 100, reps: 3 }] },
+        ];
+      }
+      return { ok: true, pct: 0, record: null };
+    });
+    const ex = { ...SIN_VIDEO, series_reps: "3x5", rest: "" } as unknown as Exercise;
+    const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={ex} entry={{}} onChanged={() => undefined} />);
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const chip = host.querySelector('[data-suggestion="deload"]')!;
+      expect(chip.textContent).toContain("90kg × 5");
+    } finally {
+      cleanup();
+    }
+  });
+
   it("avisa en la fila cuando la serie guardada es un récord", async () => {
     invoke.mockImplementation(async (method: string): Promise<unknown> => {
       if (method === "ex_mark") return { ok: true, pct: 0, record: { kind: "reps", id: "e2", name: "Pull-ups", weight: 20, reps: 6, e1rm: 24, previous: 17.5 } };

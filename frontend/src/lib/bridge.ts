@@ -701,6 +701,7 @@ export const api = {
   /** `sets` replaces the day's sets; omit it to keep them (e.g. when only toggling `done`). */
   exMark: (day: string, id: string, done: boolean, weight: number | string = 0, reps: number | string = 0, notes = "", sets?: ExerciseSet[]) =>
     call<{ ok: boolean; pct: number; record: SetRecord | null }>("ex_mark", day, id, done, weight, reps, notes, sets ?? null),
+  exDeloadWeek: () => call<{ due: boolean; streak: number }>("ex_deload_week"),
   exSession: (day: string) => call<WorkoutSessionState>("ex_session", day),
   exSessionStart: () => call<WorkoutSessionState>("ex_session_start"),
   exSessionFinish: () => call<WorkoutSessionState>("ex_session_finish"),

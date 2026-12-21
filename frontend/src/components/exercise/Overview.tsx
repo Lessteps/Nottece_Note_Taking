@@ -27,7 +27,7 @@ import { useExercise } from "../../store/exercise";
 import { useWorkoutTimer } from "../../store/workoutTimer";
 import type { Exercise, ExerciseDay } from "../../lib/types";
 import { ExerciseRow } from "./ExerciseRow";
-import { SessionPanel } from "./Sessions";
+import { DeloadWeekBanner, SessionPanel } from "./Sessions";
 import { MuscleMap } from "./MuscleMap";
 import { ORANGE, StreakLine, useFail } from "./parts";
 
@@ -132,6 +132,7 @@ export function Overview({
         {/* La racha, sola en su tarjeta: los cuatro anillos se mudaron al
             sidebar, donde se ven desde cualquier pantalla del módulo y no
             solo desde esta. */}
+        {isToday && <DeloadWeekBanner />}
         <SessionPanel date={date} isToday={isToday} version={version} />
 
         <StreakLine />

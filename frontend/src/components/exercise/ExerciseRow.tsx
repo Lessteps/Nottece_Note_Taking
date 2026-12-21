@@ -111,10 +111,10 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
   // ruido en la fila que más se mira.
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState("");
-  const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string } | null>(null);
+  const [lastSession, setLastSession] = useState<{ sets: ExerciseSet[]; date: string; bests: number[] } | null>(null);
   const [record, setRecord] = useState<SetRecord | null>(null);
   const suggestion = useMemo(
-    () => (lastSession ? suggestNext(lastSession.sets, parseSeries(ex.series_reps)) : null),
+    () => (lastSession ? suggestNext(lastSession.sets, parseSeries(ex.series_reps), lastSession.bests) : null),
     [lastSession, ex.series_reps],
   );
   const directFrames = useMemo(() => directExerciseFramesUrls(ex.source), [ex.source]);
@@ -159,7 +159,11 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
           .sort((a, b) => a.date.localeCompare(b.date));
         if (past.length > 0) {
           const l = past[past.length - 1]!;
-          setLastSession({ sets: entrySets(l), date: l.date });
+          setLastSession({
+            sets: entrySets(l),
+            date: l.date,
+            bests: past.map((r) => r.e1rm ?? 0).filter((v) => v > 0),
+          });
         }
       })
       .catch(() => undefined);
@@ -488,10 +492,12 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
               "flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] transition-colors",
               suggestion.kind === "up"
                 ? "border-mint/40 bg-mint/10 text-mint hover:bg-mint/20"
-                : "border-line text-dim hover:bg-hover hover:text-text",
+                : suggestion.kind === "deload"
+                  ? "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
+                  : "border-line text-dim hover:bg-hover hover:text-text",
             )}
           >
-            {suggestion.kind === "up" ? "↗ " : "→ "}
+            {suggestion.kind === "up" ? "↗ " : suggestion.kind === "deload" ? "↘ " : "→ "}
             {suggestion.weight > 0 ? `${suggestion.weight}kg` : "PC"} × {suggestion.reps}
           </button>
         )}
