@@ -33,7 +33,8 @@ export { Occurrence };
 
 export const HABIT_PREFIX = "habit:";
 
-type ExerciseCalendarPort = Pick<ExerciseManager, "exercises_for_day" | "day_pct" | "getLog" | "markDone">;
+type ExerciseCalendarPort = Pick<ExerciseManager, "exercises_for_day" | "day_pct" | "getLog" | "markDone"> &
+  Partial<Pick<ExerciseManager, "exercisesOn" | "moves">>;
 
 function isSameDay(a: Date | null | undefined, b: Date | null | undefined): boolean {
   if (!a || !b) return false;
@@ -642,17 +643,19 @@ export class ScheduleManager {
     const gymHabit = exercise ? this.habitMgr.habits().find((h) => h.id === "gym") : undefined;
     const schedules = (gymHabit?.exercise_schedules as Record<string, { time?: string; duration_min?: number; in_calendar?: boolean; rest_min?: number }> | undefined) || {};
 
-    const dayExercises = exercise?.exercises_for_day(wkey) ?? [];
+    const dayExercises = (exercise?.exercisesOn ? exercise.exercisesOn(d) : exercise?.exercises_for_day(wkey)) ?? [];
     if (exercise && dayExercises.length > 0) {
       const isDone = exercise.day_pct(d) >= 1.0;
+      // A session moved here shows at the hour it was moved to.
+      const movedIn = exercise.moves?.().find((m) => m.to === todayIso(d));
       out.push(
         new Occurrence({
           id: `exercise_${todayIso(d)}`,
-          title: "Ejercicio",
+          title: movedIn ? "Ejercicio (sesión movida)" : "Ejercicio",
           kind: "exercise",
           date: new Date(d),
-          start: null,
-          duration_min: null,
+          start: movedIn?.start ?? null,
+          duration_min: movedIn?.start ? 60 : null,
           colour: "#ff9632",
           links: [{ type: "exercise", id: "ejercicio" }],
           done: isDone,

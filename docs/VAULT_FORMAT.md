@@ -307,6 +307,38 @@ Rutinas con nombre que no dependen del día de la semana (Push, Pull, Piernas…
 - La lista de un día incluye también cualquier ejercicio marcado como hecho
   ese día, aunque sea de otro día de la semana.
 
+### `.notevault/ejercicio/checkin/<año>.json`
+
+El chequeo de la mañana de cada día, con el que se adapta la sesión de hoy.
+
+```json
+{"days": {"2026-12-16": {"sleep_h": 6.5, "energy": 3, "soreness": 2, "plan": "express"}}}
+```
+
+- `sleep_h`: horas dormidas, de 0 a 14, en medias horas.
+- `energy` y `soreness`: de 1 a 5 (energía: 1 agotado, 5 a tope; dolor
+  muscular: 1 nada, 5 mucho).
+- `plan` (opcional): la sesión que eligió el usuario si cambió la propuesta:
+  `full`, `reduced`, `express` o `push`.
+- Una entrada incompleta o una fecha inválida se ignoran al leer.
+
+### `.notevault/ejercicio/reprogramadas.json`
+
+Sesiones perdidas que se movieron a otro día.
+
+```json
+{"moves": [{"from": "2026-12-15", "to": "2026-12-16", "start": "18:00"}]}
+```
+
+- `from`: el día cuya sesión se movió. Ese día deja de tener ejercicios
+  pendientes, así que no corta la racha.
+- `to`: el día que recibe los ejercicios de `from`, que se suman a los suyos.
+- `start`: la hora elegida (`HH:MM`) o `null`. El calendario muestra la
+  sesión a esa hora, con una hora de duración.
+- Solo se guarda un movimiento por cada `from`. Al leer se ignoran las
+  entradas con fechas inválidas, con `from` igual a `to` o con un `from`
+  repetido.
+
 ## Tareas
 
 ### `.notevault/tareas/<task-id>.md`

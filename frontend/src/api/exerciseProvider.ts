@@ -3,6 +3,7 @@ import { LibraryStore } from "../core/libraryStore.js";
 import type { AppState } from "./appState.js";
 import { exerciseApi } from "./modules/exercise.js";
 import { exerciseCoachApi } from "./modules/exerciseCoach.js";
+import { exerciseReadinessApi } from "./modules/exerciseReadiness.js";
 import type { Registry } from "./registry.js";
 
 export interface ExerciseProvider {
@@ -12,5 +13,5 @@ export interface ExerciseProvider {
 
 export const exerciseProvider: ExerciseProvider = {
   open: (root) => ({ exercise: new ExerciseManager(root), library: new LibraryStore(root) }),
-  methods: (app) => ({ ...exerciseApi(app), ...exerciseCoachApi(app) }),
+  methods: (app) => ({ ...exerciseApi(app), ...exerciseCoachApi(app), ...exerciseReadinessApi(app) }),
 };

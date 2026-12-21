@@ -98,11 +98,13 @@ function draftValid(d: SetDraft): boolean {
 }
 
 /** One exercise row: tick and one line per set (saved on blur / log). */
-export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet = true }: {
+export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet = true, today }: {
   day: string; ex: Exercise; entry: { done?: boolean; weight?: number; reps?: number; notes?: string; sets?: ExerciseSet[] };
   onChanged: () => void; onVideo?: (ex: Exercise) => void;
   /** False inside a superset or circuit except for its last exercise: the rest comes after the round. */
   restAfterSet?: boolean;
+  /** Today's adapted prescription, when it differs from the plan (see lib/readiness). */
+  today?: { sets: number; skip: boolean };
 }) {
   const fail = useFail();
   const planned = plannedSets(ex);
@@ -347,7 +349,8 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet =
     }
   };
   return (
-    <div className="rounded-2xl border border-line bg-card px-3.5 py-3 space-y-3">
+    <div data-today-skip={today?.skip ? "" : undefined}
+      className={cn("rounded-2xl border border-line bg-card px-3.5 py-3 space-y-3", today?.skip && !done && "opacity-60")}>
       <div className="flex items-center gap-3">
         <input type="checkbox" aria-label={`Hecho: ${ex.name}`} checked={done} disabled={future} style={{ accentColor: ORANGE }}
           onChange={(e) => {
@@ -501,6 +504,12 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet =
             </button>
           );
         })()}
+        {today && (
+          <span data-today-plan title="La sesión de hoy, adaptada a cómo estás"
+            className="flex-none rounded-md border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[11px] text-sky-300">
+            {today.skip ? "Hoy: sáltalo" : `Hoy: ${today.sets} ${today.sets === 1 ? "serie" : "series"}`}
+          </span>
+        )}
         {!cardio && (
           <button
             type="button"

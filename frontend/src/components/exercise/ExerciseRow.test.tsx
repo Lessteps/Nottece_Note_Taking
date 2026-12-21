@@ -520,6 +520,24 @@ describe("la fila de un ejercicio", () => {
     }
   });
 
+  it("muestra la prescripción adaptada de hoy y atenúa lo que toca saltar", async () => {
+    invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
+    for (const [today, text] of [[{ sets: 2, skip: false }, "Hoy: 2 series"], [{ sets: 0, skip: true }, "Hoy: sáltalo"]] as const) {
+      const { host, cleanup } = render(
+        <ExerciseRow day="2026-10-01" ex={SIN_VIDEO} entry={{}} onChanged={() => undefined} today={today} />,
+      );
+      try {
+        expect(host.querySelector("[data-today-plan]")?.textContent).toBe(text);
+        expect(host.querySelector("[data-today-skip]") !== null).toBe(today.skip);
+      } finally {
+        cleanup();
+      }
+    }
+    const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={SIN_VIDEO} entry={{}} onChanged={() => undefined} />);
+    expect(host.querySelector("[data-today-plan]")).toBeNull();
+    cleanup();
+  });
+
   it("el RPE de una serie se guarda y muestra su RIR", async () => {
     invoke.mockImplementation(async () => ({ ok: true, pct: 0, record: null }));
     const { host, cleanup } = render(

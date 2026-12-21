@@ -11,6 +11,7 @@
 // Mapa y Gráfica siguen el periodo de la rejilla, así que si marcas en el mes
 // y pasas a Músculos, lo que ves es el mes.
 
+import { WhatWorks } from "./Readiness";
 import { Header } from "../habits/parts";
 import { ExerciseMonth, ExerciseWeek } from "./Grids";
 import { ProgressGraph } from "./ProgressGraph";
@@ -149,7 +150,10 @@ const tab: TabId =
             <ProgressGraph period={grid} />
           )
         ) : tab === "sesiones" ? (
-          <SessionHistory />
+          <div className="space-y-4">
+            <WhatWorks />
+            <SessionHistory />
+          </div>
         ) : tab === "cuerpo" ? (
           <BodyProfile />
         ) : (
