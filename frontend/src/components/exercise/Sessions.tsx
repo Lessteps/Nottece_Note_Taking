@@ -8,6 +8,7 @@ import { api } from "../../lib/bridge";
 import type { WorkoutSession, WorkoutSessionState, WorkoutSummary } from "../../lib/exerciseTypes";
 import { fmtClock } from "../../lib/practiceTimer";
 import { ORANGE, useFail } from "./parts";
+import { recordDetail } from "../../lib/exerciseProgression";
 
 const kg = (n: number) => `${n.toLocaleString("es", { maximumFractionDigits: 1 })} kg`;
 
@@ -35,11 +36,9 @@ function Records({ summary }: { summary: WorkoutSummary }) {
           <Trophy size={13} className="text-amber-400" />
           <span className="font-semibold">{r.name}</span>
           <span className="font-mono text-dim">
-            {r.weight > 0 ? kg(r.weight) : "peso corporal"} × {r.reps}
+            {kg(r.weight)} × {r.reps}
           </span>
-          <span className="text-faint">
-            · 1RM est. {kg(Math.round(r.e1rm * 10) / 10)} (antes {kg(Math.round(r.previous * 10) / 10)})
-          </span>
+          <span className="text-faint">· {recordDetail(r)}</span>
         </li>
       ))}
     </ul>

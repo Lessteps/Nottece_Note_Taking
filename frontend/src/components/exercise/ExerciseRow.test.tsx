@@ -469,7 +469,7 @@ describe("la fila de un ejercicio", () => {
 
   it("avisa en la fila cuando la serie guardada es un récord", async () => {
     invoke.mockImplementation(async (method: string): Promise<unknown> => {
-      if (method === "ex_mark") return { ok: true, pct: 0, record: { id: "e2", name: "Pull-ups", weight: 20, reps: 6, e1rm: 24, previous: 22.5 } };
+      if (method === "ex_mark") return { ok: true, pct: 0, record: { kind: "reps", id: "e2", name: "Pull-ups", weight: 20, reps: 6, e1rm: 24, previous: 17.5 } };
       return [];
     });
     const { host, cleanup } = render(<ExerciseRow day="2026-10-01" ex={SIN_VIDEO} entry={{}} onChanged={() => undefined} />);
@@ -486,7 +486,9 @@ describe("la fila de un ejercicio", () => {
         await Promise.resolve();
         await Promise.resolve();
       });
-      expect(host.querySelector("[data-row-record]")!.textContent).toContain("Nuevo récord");
+      const banner = host.querySelector("[data-row-record]")!.textContent;
+      expect(banner).toContain("Nuevo récord");
+      expect(banner).toContain("lo más pesado para 6 reps (antes 17.5 kg)");
     } finally {
       cleanup();
     }

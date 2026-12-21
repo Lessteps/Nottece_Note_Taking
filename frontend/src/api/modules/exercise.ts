@@ -20,19 +20,22 @@ import { MediaServer } from "../media.js";
 const RECORD_LOOKBACK_DAYS = 730;
 
 export interface SetRecord {
+  /** "e1rm": best estimated 1RM ever; "reps": most weight ever lifted for that many reps. */
+  kind: "e1rm" | "reps";
   id: string;
   name: string;
   weight: number;
   reps: number;
   e1rm: number;
-  /** Best estimated 1RM of the same movement before that day. */
+  /** What it beat: the earlier best 1RM ("e1rm") or the earlier best load for those reps ("reps"). */
   previous: number;
 }
 
 /**
- * The day's best set of `id` when it beats every earlier session of the same movement (estimated
- * 1RM, warm-ups aside). Null when nothing beats it, when it has no load, or when there is no
- * earlier session to beat: the first time is a baseline, not a record.
+ * A record set of `id` on `date`, against every earlier session of the same movement (warm-ups
+ * aside): first the best estimated 1RM, otherwise the most weight for an exact rep count. Null
+ * when nothing beats its baseline; a first time (no earlier 1RM, or no earlier set with those
+ * reps) is a baseline, not a record.
  */
 export function recordOn(m: ExerciseManager, id: string, date: string): SetRecord | null {
   const all = m.exercises();
@@ -40,24 +43,40 @@ export function recordOn(m: ExerciseManager, id: string, date: string): SetRecor
   if (!ex) return null;
   const entry = m.getLog(date).entries[id];
   if (!entry?.done) return null;
-  const best = bestSet(entrySets(entry));
-  const value = best ? e1rm(best.weight, best.reps) : null;
-  if (!best || value === null) return null;
+  const today = workingSets(entrySets(entry)).filter((s) => s.weight > 0 && s.reps > 0);
+  if (today.length === 0) return null;
   const ids = movementIds(all, id);
   const day = new Date(`${date}T00:00:00`);
-  let previous: number | null = null;
+  let previousE1rm: number | null = null;
+  const previousAtReps = new Map<number, number>();
   for (let i = 1; i <= RECORD_LOOKBACK_DAYS; i++) {
     const entries = m.getLog(addDays(day, -i)).entries;
     for (const other of ids) {
       const e = entries[other];
       if (!e?.done) continue;
-      const b = bestSet(entrySets(e));
-      const v = b ? e1rm(b.weight, b.reps) : null;
-      if (v !== null && (previous === null || v > previous)) previous = v;
+      for (const s of workingSets(entrySets(e))) {
+        const v = e1rm(s.weight, s.reps);
+        if (v === null) continue;
+        if (previousE1rm === null || v > previousE1rm) previousE1rm = v;
+        previousAtReps.set(s.reps, Math.max(previousAtReps.get(s.reps) ?? 0, s.weight));
+      }
     }
   }
-  if (previous === null || value <= previous + 1e-9) return null;
-  return { id, name: String(ex.name ?? ""), weight: best.weight, reps: best.reps, e1rm: value, previous };
+  const name = String(ex.name ?? "");
+  const best = bestSet(today)!;
+  const value = e1rm(best.weight, best.reps)!;
+  if (previousE1rm !== null && value > previousE1rm + 1e-9) {
+    return { kind: "e1rm", id, name, weight: best.weight, reps: best.reps, e1rm: value, previous: previousE1rm };
+  }
+  let repRecord: SetRecord | null = null;
+  for (const s of today) {
+    const before = previousAtReps.get(s.reps);
+    if (before === undefined || s.weight <= before + 1e-9) continue;
+    if (!repRecord || s.weight - before > repRecord.weight - repRecord.previous) {
+      repRecord = { kind: "reps", id, name, weight: s.weight, reps: s.reps, e1rm: e1rm(s.weight, s.reps)!, previous: before };
+    }
+  }
+  return repRecord;
 }
 
 /** What a day's workout added up to; `duration_min` comes from its session, when there is one. */

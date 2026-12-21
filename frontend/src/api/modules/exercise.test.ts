@@ -218,9 +218,29 @@ describe("exerciseApi", () => {
     const better = api.ex_mark(days[2]!, e.id, true, 0, 0, "", [{ weight: 50, reps: 10, kind: "warmup" }, { weight: 105, reps: 5 }]) as {
       record: { weight: number; reps: number; e1rm: number; previous: number } | null;
     };
-    expect(better.record).toMatchObject({ weight: 105, reps: 5 });
+    expect(better.record).toMatchObject({ kind: "e1rm", weight: 105, reps: 5 });
     expect(better.record!.e1rm).toBeCloseTo(105 * (1 + 5 / 30), 6);
     expect(better.record!.previous).toBeCloseTo(100 * (1 + 5 / 30), 6);
+  });
+
+  it("ex_mark avisa del récord por repeticiones: más carga para las mismas reps", () => {
+    const e = api.ex_save("", { day: "lunes", name: "Remo con barra" }) as { id: string };
+    const days: string[] = [];
+    const d = new Date();
+    while (days.length < 2) {
+      d.setDate(d.getDate() - 1);
+      days.unshift(todayIso(d));
+    }
+    // Earlier: a heavy triple (high 1RM) and 80 × 8.
+    api.ex_mark(days[0]!, e.id, true, 0, 0, "", [{ weight: 110, reps: 3 }, { weight: 80, reps: 8 }]);
+    // Today: 85 × 8 does not beat the 1RM of 110 × 3, but it is the most ever lifted for 8.
+    const res = api.ex_mark(days[1]!, e.id, true, 0, 0, "", [{ weight: 85, reps: 8 }]) as {
+      record: { kind: string; weight: number; reps: number; previous: number } | null;
+    };
+    expect(res.record).toMatchObject({ kind: "reps", weight: 85, reps: 8, previous: 80 });
+    // A rep count never done before is a baseline, not a record.
+    const other = api.ex_mark(days[1]!, e.id, true, 0, 0, "", [{ weight: 70, reps: 12 }]) as { record: unknown };
+    expect(other.record).toBeNull();
   });
 
   it("una sesión se empieza y se termina hoy, y su resumen trae duración, series, volumen y récords", () => {

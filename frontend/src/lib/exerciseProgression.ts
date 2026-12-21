@@ -6,6 +6,7 @@
 
 import { workingSets, type ExerciseSet } from "./exerciseSets";
 import type { SeriesPrescription } from "./exercisePrescription";
+import type { SetRecord } from "./exerciseTypes";
 
 export interface ProgressionSuggestion {
   weight: number;
@@ -45,4 +46,12 @@ export function suggestNext(last: ExerciseSet[], prescription: SeriesPrescriptio
   }
   const reps = Math.min(repsMax, fewestReps + 1);
   return { weight: top, reps, kind: "reps", reason: `Mismo peso (${top} kg): apunta a ${reps} reps en cada serie.` };
+}
+
+/** The second half of a record line: what kind of record and what it beat. */
+export function recordDetail(r: SetRecord): string {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return r.kind === "reps"
+    ? `lo más pesado para ${r.reps} reps (antes ${r1(r.previous)} kg)`
+    : `1RM est. ${r1(r.e1rm)} kg (antes ${r1(r.previous)} kg)`;
 }

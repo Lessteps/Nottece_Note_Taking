@@ -16,7 +16,7 @@ const invoke = vi.fn(async (method: string): Promise<unknown> => {
       session: { start: "2026-10-01T18:00:00.000Z", end: "2026-10-01T19:12:00.000Z" },
       summary: summary({
         exercises: 3, sets: 11, volume: 6420, duration_min: 72,
-        records: [{ id: "e1", name: "Press banca", weight: 82.5, reps: 5, e1rm: 96.25, previous: 93.33 }],
+        records: [{ kind: "e1rm", id: "e1", name: "Press banca", weight: 82.5, reps: 5, e1rm: 96.25, previous: 93.33 }],
       }),
     };
     return state;

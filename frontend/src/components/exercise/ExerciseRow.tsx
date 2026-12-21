@@ -22,7 +22,7 @@ import { parseExerciseSets } from "../../lib/exerciseScheduler";
 import { onSetsSaved } from "../../lib/exerciseEvents";
 import { SetList, type SetDraft } from "./SetList";
 import { parseSeries } from "../../lib/exercisePrescription";
-import { suggestNext } from "../../lib/exerciseProgression";
+import { recordDetail, suggestNext } from "../../lib/exerciseProgression";
 import type { SetRecord } from "../../lib/exerciseTypes";
 
 /** Un pitido corto al terminar el descanso. Sin audio, la línea avisa igual. */
@@ -571,8 +571,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo }: {
       ) : null}
       {record && (
         <p data-row-record className="pl-7 text-[12.5px] font-semibold text-amber-400">
-          🏆 ¡Nuevo récord! {record.weight > 0 ? `${record.weight} kg` : "Peso corporal"} × {record.reps} · 1RM est.{" "}
-          {Math.round(record.e1rm * 10) / 10} kg (antes {Math.round(record.previous * 10) / 10} kg)
+          🏆 ¡Nuevo récord! {record.weight} kg × {record.reps} · {recordDetail(record)}
         </p>
       )}
       {error && <p data-row-error className="mt-1 pl-7 text-[11.5px] text-danger">{error}</p>}

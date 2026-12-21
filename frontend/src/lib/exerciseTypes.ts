@@ -41,8 +41,12 @@ export interface WorkoutSession {
   end: string | null;
 }
 
-/** A set that beat every earlier session of the same movement (estimated 1RM). */
+/**
+ * A set that beat every earlier session of the same movement: the best estimated 1RM ("e1rm"),
+ * or the most weight for that exact rep count ("reps"). `previous` is what it beat, in the same unit.
+ */
 export interface SetRecord {
+  kind: "e1rm" | "reps";
   id: string;
   name: string;
   weight: number;
