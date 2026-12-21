@@ -307,6 +307,21 @@ Rutinas con nombre que no dependen del día de la semana (Push, Pull, Piernas…
 - La lista de un día incluye también cualquier ejercicio marcado como hecho
   ese día, aunque sea de otro día de la semana.
 
+### `.notevault/ejercicio/checkin/<año>.json`
+
+El chequeo de la mañana de cada día, con el que se adapta la sesión de hoy.
+
+```json
+{"days": {"2026-12-16": {"sleep_h": 6.5, "energy": 3, "soreness": 2, "plan": "express"}}}
+```
+
+- `sleep_h`: horas dormidas, de 0 a 14, en medias horas.
+- `energy` y `soreness`: de 1 a 5 (energía: 1 agotado, 5 a tope; dolor
+  muscular: 1 nada, 5 mucho).
+- `plan` (opcional): la sesión que eligió el usuario si cambió la propuesta:
+  `full`, `reduced`, `express` o `push`.
+- Una entrada incompleta o una fecha inválida se ignoran al leer.
+
 ## Tareas
 
 ### `.notevault/tareas/<task-id>.md`

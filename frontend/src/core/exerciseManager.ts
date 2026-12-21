@@ -81,11 +81,26 @@ const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export const VIDEO_EXTS = [".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"] as const;
 
-import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto, Routine } from "../lib/exerciseTypes.js";
+import type { ExerciseGoal, WeightRecord, BodyProfile, MeasurementRecord, ProgressPhoto, Routine, DayCheckIn } from "../lib/exerciseTypes.js";
 import { DEFAULT_BODY_PROFILE, MEASUREMENT_FIELDS } from "../lib/exerciseTypes.js";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const PHOTO_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".heic"] as const;
+
+const PLANS = ["full", "reduced", "express", "push"];
+
+/** A check-in with sleep 0–14 h (half hours), energy and soreness 1–5; null when incomplete. */
+export function sanitizeCheckin(raw: unknown): DayCheckIn | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const sleep = Number(String(r.sleep_h ?? "").replace(",", "."));
+  const energy = Number(r.energy);
+  const soreness = Number(r.soreness);
+  if (r.sleep_h === "" || r.sleep_h === undefined || !Number.isFinite(sleep) || sleep < 0 || sleep > 14) return null;
+  if (![1, 2, 3, 4, 5].includes(energy) || ![1, 2, 3, 4, 5].includes(soreness)) return null;
+  const out: DayCheckIn = { sleep_h: Math.round(sleep * 2) / 2, energy, soreness };
+  if (typeof r.plan === "string" && PLANS.includes(r.plan)) out.plan = r.plan as DayCheckIn["plan"];
+  return out;
+}
 
 /** One day's measurements with only the fields that are positive numbers (cm, or % for body fat). */
 export function sanitizeMeasurement(raw: unknown): MeasurementRecord | null {
@@ -638,6 +653,46 @@ export class ExerciseManager {
     if (next.length === list.length) return false;
     writeText(this._routinesPath, JSON.stringify({ routines: next }, null, 2));
     return true;
+  }
+
+  private _checkinsPath(year: number | string): string {
+    return path.join(this.vaultRoot, LAYOUT.exercise_checkins.replace("{year}", String(year)));
+  }
+
+  /** Check-ins of a year by date; a broken file or entry reads as missing. */
+  checkinsOfYear(year: number): Record<string, DayCheckIn> {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(fs.readFileSync(this._checkinsPath(year), "utf-8"));
+    } catch {
+      return {};
+    }
+    const days = (raw as { days?: unknown } | null)?.days;
+    if (!days || typeof days !== "object") return {};
+    const out: Record<string, DayCheckIn> = {};
+    for (const [date, v] of Object.entries(days as Record<string, unknown>)) {
+      const c = sanitizeCheckin(v);
+      if (ISO_DATE.test(date) && c) out[date] = c;
+    }
+    return out;
+  }
+
+  getCheckin(date: string): DayCheckIn | null {
+    return this.checkinsOfYear(Number(date.slice(0, 4)))[date] ?? null;
+  }
+
+  /** Saves the day's check-in; `plan` alone (with an existing check-in) records an override. */
+  saveCheckin(date: string, raw: unknown): DayCheckIn {
+    if (!ISO_DATE.test(date)) throw new Error("Fecha inválida.");
+    const year = Number(date.slice(0, 4));
+    const all = this.checkinsOfYear(year);
+    const merged = { ...(all[date] ?? {}), ...(raw as Record<string, unknown>) };
+    const c = sanitizeCheckin(merged);
+    if (!c) throw new Error("Anota horas de sueño (0–14), energía y dolor muscular (1–5).");
+    all[date] = c;
+    const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => a.localeCompare(b)));
+    writeText(this._checkinsPath(year), JSON.stringify({ days: sorted }, null, 2));
+    return c;
   }
 
   /** Records a past session (from an import) unless the day already has one. */

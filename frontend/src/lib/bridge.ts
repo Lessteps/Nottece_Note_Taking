@@ -11,7 +11,8 @@ import type {
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
 import type { LibraryUserEntry } from "./libraryTypes";
-import type { BodyProfile, Routine, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
+import type { BodyProfile, DayCheckIn, Routine, SetRecord, WorkoutSession, WorkoutSessionState, WorkoutSummary } from "./exerciseTypes";
+import type { AdaptedExercise, Readiness, SessionPlan } from "./readiness";
 import type { ExerciseSet } from "./exerciseSets";
 import type { FinanceContextData } from "./financeCoachTypes";
 
@@ -706,6 +707,8 @@ export const api = {
   exSessionStart: (routine?: string) =>
     routine === undefined ? call<WorkoutSessionState>("ex_session_start") : call<WorkoutSessionState>("ex_session_start", routine),
   exRoutines: () => call<Routine[]>("ex_routines"),
+  exReadiness: (day?: string) => call<DayReadiness>("ex_readiness", day),
+  exCheckinSave: (day: string, fields: Partial<DayCheckIn>) => call<DayReadiness>("ex_checkin_save", day, fields),
   exRoutineSave: (fields: { id?: string; name: string; exercise_ids: string[] }) => call<Routine>("ex_routine_save", fields),
   exRoutineRemove: (id: string) => call<{ ok: boolean }>("ex_routine_remove", id),
   exSessionFinish: () => call<WorkoutSessionState>("ex_session_finish"),
@@ -1348,3 +1351,17 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
  */
 export const isElectron = (): boolean =>
   typeof window !== "undefined" && Boolean(window.nv);
+
+/** Today's readiness and the session adapted to it (`ex_readiness`). */
+export interface DayReadiness {
+  date: string;
+  checkin: DayCheckIn | null;
+  readiness: Readiness;
+  suggested_plan: SessionPlan;
+  plan: SessionPlan;
+  adapted: AdaptedExercise[];
+  inputs: {
+    nutrition: { protein: number; protein_target: number; calories: number; calories_target: number } | null;
+    calendar: { busy_min: number; events: Array<{ title: string; start: string | null }> };
+  };
+}

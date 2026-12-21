@@ -72,6 +72,14 @@ export interface WorkoutSession {
   routine?: string;
 }
 
+/** The morning check-in, plus the session plan you chose if you overrode the suggested one. */
+export interface DayCheckIn {
+  sleep_h: number;
+  energy: number;
+  soreness: number;
+  plan?: "full" | "reduced" | "express" | "push";
+}
+
 /** A named workout (Push, Pull, Legs…) that can be started on any day. */
 export interface Routine {
   id: string;

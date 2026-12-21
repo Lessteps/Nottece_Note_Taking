@@ -13,6 +13,7 @@ import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
 import { parseWorkoutCsv, type ParsedWorkoutCsv } from "../../lib/workoutCsv.js";
 import { SUPERSET_LETTERS } from "../../lib/supersets.js";
+import type { Routine } from "../../lib/exerciseTypes.js";
 import { bestSet, cardioTotals, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
@@ -136,6 +137,43 @@ export function movementIds(all: Array<Record<string, any>>, id: string): string
     }
   }
   return [...group];
+}
+
+/**
+ * The exercises of a day, in order: the routine started that day, then the weekday's exercises,
+ * then anything else logged as done that day (another day's exercise, an import).
+ */
+export function dayExerciseIds(m: ExerciseManager, d: Date): { ids: string[]; routine: Routine | null } {
+  const all = m.exercises();
+  const routine = m.routines().find((r) => r.id === m.getSession(todayIso(d))?.routine) ?? null;
+  const ids: string[] = [];
+  const add = (id: string) => {
+    if (!ids.includes(id)) ids.push(id);
+  };
+  routine?.exercise_ids.forEach(add);
+  m.exercisesForDay(DAY_KEYS[weekday(d)]!).forEach((e) => add(String(e.id)));
+  for (const [id, entry] of Object.entries(m.getLog(d).entries)) {
+    if (entry?.done && all.some((e) => e.id === id)) add(id);
+  }
+  return { ids, routine };
+}
+
+/** The last ten weeks (Monday to Sunday, the current one last): trained days and working volume. */
+export function trainingWeeks(m: ExerciseManager, now: Date): TrainingWeek[] {
+  const monday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -weekday(now));
+  const weeks: TrainingWeek[] = [];
+  for (let w = 9; w >= 0; w--) {
+    const start = addDays(monday, -7 * w);
+    let trainedDays = 0;
+    let volume = 0;
+    for (let i = 0; i < 7; i++) {
+      const done = Object.values(m.getLog(addDays(start, i)).entries).filter((e) => e?.done);
+      if (done.length > 0) trainedDays += 1;
+      for (const e of done) volume += setsVolume(entrySets(e));
+    }
+    weeks.push({ trainedDays, volume });
+  }
+  return weeks;
 }
 
 function readCsv(text: unknown, unit: unknown): ParsedWorkoutCsv {
@@ -359,23 +397,11 @@ export function exerciseApi(app: AppState) {
       const m = mgr();
       const out: Array<Record<string, unknown>> = [];
       const all = m.exercises();
-      const routines = m.routines();
       let curr = new Date(a);
       while (curr <= b) {
         const dk = dayKey(curr);
         const log = m.getLog(curr);
-        // The day's list: the routine started that day (in its order), then the weekday's
-        // exercises, then anything else logged that day (another day's exercise, an import).
-        const routine = routines.find((r) => r.id === m.getSession(todayIso(curr))?.routine) ?? null;
-        const ids: string[] = [];
-        const add = (id: string) => {
-          if (!ids.includes(id)) ids.push(id);
-        };
-        routine?.exercise_ids.forEach(add);
-        m.exercisesForDay(dk).forEach((e) => add(String(e.id)));
-        for (const [id, entry] of Object.entries(log.entries)) {
-          if (entry?.done && all.some((e) => e.id === id)) add(id);
-        }
+        const { ids, routine } = dayExerciseIds(m, curr);
         const exs = ids.map((id) => all.find((e) => e.id === id)!).filter(Boolean);
         out.push({
           date: todayIso(curr),
@@ -429,23 +455,7 @@ export function exerciseApi(app: AppState) {
      * one last) with their trained days and volume, judged by `deloadWeekDue`.
      */
     ex_deload_week() {
-      const m = mgr();
-      const now = new Date();
-      const monday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -weekday(now));
-      const weeks: TrainingWeek[] = [];
-      for (let w = 9; w >= 0; w--) {
-        const start = addDays(monday, -7 * w);
-        let trainedDays = 0;
-        let volume = 0;
-        for (let i = 0; i < 7; i++) {
-          const entries = m.getLog(addDays(start, i)).entries;
-          const done = Object.values(entries).filter((e) => e?.done);
-          if (done.length > 0) trainedDays += 1;
-          for (const e of done) volume += setsVolume(entrySets(e));
-        }
-        weeks.push({ trainedDays, volume });
-      }
-      return deloadWeekDue(weeks);
+      return deloadWeekDue(trainingWeeks(mgr(), new Date()));
     },
 
     /** Today's (or a past day's) session and what the day added up to. */
