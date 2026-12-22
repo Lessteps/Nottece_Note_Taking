@@ -3,8 +3,10 @@
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import * as fs from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DOWNLOAD_CANCELLED } from "../../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, STORE_MODULES } from "../../lib/moduleCatalog";
+import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { useApp } from "../../store/app";
 import { StoreModule } from "./StoreModule";
 
@@ -130,4 +132,28 @@ it("in a build with every module inside, there is nothing to install or remove",
   expect(card("Finanzas").textContent).toContain("Incluido en la app");
   expect(button(card("Finanzas"), "Desinstalar")).toBeUndefined();
   expect(button(card("Finanzas"), "Abrir")).toBeDefined();
+});
+
+it("opens the page of a module, installs from it and goes back to the same card", async () => {
+  await search("ejercicio");
+  await click(container.querySelector<HTMLElement>('[aria-label="Ver ficha de Ejercicio"]')!);
+  expect(cards()).toEqual(["Ejercicio"]);
+  expect(container.querySelector("h1")!.textContent).toBe("Ejercicio");
+  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Qué hace", "Qué datos guarda"]);
+  expect(container.textContent).toContain(".notevault/ejercicio");
+  expect(container.querySelectorAll("img[alt]")).toHaveLength(2);
+  expect(document.activeElement!.textContent).toContain("Volver a la Tienda");
+  await click(button(container, "Instalar"));
+  expect(card("Ejercicio").textContent).toContain("Activo");
+  await click(button(container, "Volver a la Tienda"));
+  expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe("ejercicio");
+  expect(document.activeElement!.getAttribute("aria-label")).toBe("Ver ficha de Ejercicio");
+});
+
+it("every module has a page, and its screenshots exist", () => {
+  expect(Object.keys(MODULE_DETAILS)).toEqual(STORE_MODULES.map((m) => m.id));
+  for (const { file, alt } of Object.values(MODULE_DETAILS).flatMap((d) => d.screenshots)) {
+    expect(alt).not.toBe("");
+    expect(fs.existsSync(`public/store/${file}.webp`)).toBe(true);
+  }
 });

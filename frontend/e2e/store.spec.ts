@@ -14,6 +14,11 @@ test("la Tienda se abre desde la barra y desde Configuración, busca y abre los 
     await expect(store.getByRole("article")).toHaveCount(6);
     await store.getByRole("searchbox", { name: "Buscar módulos" }).fill("alimentacion");
     await expect(store.getByRole("article")).toHaveCount(1);
+    await store.getByRole("button", { name: "Ver ficha de Alimentación", exact: true }).click();
+    await expect(store.getByRole("heading", { name: "Qué datos guarda" })).toBeVisible();
+    const shot = store.getByRole("img", { name: /^Diario de Alimentación/ });
+    await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await store.getByRole("button", { name: "Volver a la Tienda" }).click();
     await store.getByRole("button", { name: /^Disponibles/ }).click();
     await expect(store.getByText("Ningún módulo coincide con lo que buscas.")).toBeVisible();
     await store.getByRole("button", { name: /^Todos/ }).click();

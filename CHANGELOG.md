@@ -9,7 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 ### Added
 - Mentor: an always-current **master syllabus** for AIs and people — `00 Master syllabus.md` and its JSON twin in each study space. One file with every route (plan) → area → subject → topic → piece, with number, time, plan week and state (theory, map, practice, exercises, done), plus the library of topics not in any plan. It is rewritten by the app every time the plan syncs (only when its content changed) and can be regenerated with `mentor_master_syllabus`.
 - Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
-- **Store**, in the sidebar: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. It replaces the "Manage modules" dialog.
+- **Store**, in the sidebar: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps. It replaces the "Manage modules" dialog.
 - Modules: the ones you installed now update by themselves after an app update. Without connection the app opens anyway, the module shows as "Update pending" with your data intact, and it retries on its own.
 - Modules: if your vault has data of a module that is not installed (for example, coming from 0.1.0, which had them all built in), the app offers to install it. "Not now" is remembered.
 
