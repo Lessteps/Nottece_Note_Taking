@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "../../lib/bridge";
+import { DialogHost } from "../ui";
 import { ScopePlanReview } from "./ScopePlanReview";
 import type { MentorPlan } from "../../lib/types";
 import { buildPlanReviewBatches, reviewCallCount } from "../../lib/reviewPlanBatches";
@@ -19,6 +20,18 @@ it("muestra los entregables y permite modificar la ruta", async () => {
   const root = createRoot(host);
   const row = { folder: "Python/Tema", title: "Tema", week: 1, group: "py", completed: false, route: "core" as const, exists: true, theory: true, canvas: false, manifest: true, exercises: 2, incomplete: true };
   await act(async () => { root.render(<ScopePlanReview planId="p" subplanId="s" title="Python" objective="Aprender" topics={[row]} rows={[row]} times={new Map([[row.folder, { first: "", last: "", overflow: true }]])} plan={{ subplans: [] } as unknown as MentorPlan} onAddTopics={add} onSetRoute={change} />); });
+  const dialogHost = document.createElement("div"); document.body.appendChild(dialogHost);
+  const dialogRoot = createRoot(dialogHost);
+  await act(async () => { dialogRoot.render(<DialogHost />); });
+  const answer = async (current: string, next: string) => {
+    const field = dialogHost.querySelector<HTMLInputElement>("[role=dialog] input")!;
+    expect(field.value).toBe(current);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, next);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
   await act(async () => { button("Verificar plan").click(); });
   expect(document.querySelector('[aria-label="Teoría: creado"]')).not.toBeNull();
@@ -27,14 +40,18 @@ it("muestra los entregables y permite modificar la ruta", async () => {
   expect(document.querySelector('[data-time-status="overflow"]')?.textContent).toBe("No cabe en el periodo");
   await act(async () => { button("Modificar plan").click(); });
   const rename = vi.spyOn(api, "rename").mockResolvedValue({ path: "Python/Nuevo" });
-  vi.spyOn(window, "prompt").mockReturnValue("Nuevo");
   await act(async () => { button("Renombrar carpeta").click(); });
+  await answer("Tema", "Nuevo");
   expect(rename).toHaveBeenCalledWith("Python/Tema", "Nuevo");
+  const move = vi.spyOn(api, "move").mockResolvedValue({ path: "Backend/Tema" });
+  await act(async () => { button("Mover carpeta").click(); });
+  await answer("Python", "Backend");
+  expect(move).toHaveBeenCalledWith("Python/Tema", "Backend");
   await act(async () => { button("Quitar de la ruta").click(); });
   expect(change).toHaveBeenCalledWith("Python/Tema", "skipped");
   await act(async () => { button("Añadir temas").click(); });
   expect(add).toHaveBeenCalled();
-  await act(async () => root.unmount()); host.remove();
+  await act(async () => { root.unmount(); dialogRoot.unmount(); }); host.remove(); dialogHost.remove();
 });
 
 it("revisa los bloques de todas las áreas y guarda la síntesis", async () => {

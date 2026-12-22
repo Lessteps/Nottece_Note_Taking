@@ -4,6 +4,7 @@ import { copyText } from "../../lib/clipboard";
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { GhostButton, Modal } from "../common/forms";
+import { askText } from "../ui";
 import type { MentorPlan } from "../../lib/types";
 import type { ScopeTopic } from "../../lib/methodologyScope";
 import type { AreaTopicRow } from "../../lib/planAreaTopics";
@@ -172,7 +173,7 @@ export function ScopePlanReview({ planId, subplanId, groupId, title, objective, 
   };
   const changeFolder = async (folder: string, kind: "rename" | "move") => {
     const name = folder.split("/").pop() ?? folder;
-    const target = kind === "rename" ? window.prompt("Nuevo nombre de la carpeta", name) : window.prompt("Carpeta de destino relativa a la bóveda", folder.split("/").slice(0, -1).join("/"));
+    const target = kind === "rename" ? await askText("Nuevo nombre de la carpeta", name, "Renombrar") : await askText("Carpeta de destino relativa a la bóveda", folder.split("/").slice(0, -1).join("/"), "Mover");
     if (target === null || (kind === "rename" && !target.trim())) return;
     setBusy(true);
     try {

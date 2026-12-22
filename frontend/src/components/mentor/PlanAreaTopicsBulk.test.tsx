@@ -16,7 +16,10 @@ import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
 
 vi.mock("./openTopic", () => ({ openTopic: vi.fn(), openTopicNote: vi.fn(), openTopicCanvas: vi.fn() }));
+const ui = vi.hoisted(() => ({ askText: vi.fn() }));
+vi.mock("../ui", async (orig) => ({ ...(await orig<typeof import("../ui")>()), askText: ui.askText }));
 import { PlanAreaTopics } from "./PlanAreaTopics";
+import { BulkToolbar } from "./TopicBulk";
 
 const F = (n: string) => `P/4/${n}`;
 const topic = (n: string, week: number) => ({ folder: F(n), title: n, targetWeek: week, estMinutes: 30 });
@@ -466,5 +469,50 @@ describe("detección interactiva de piezas al día y desactualizadas", () => {
     expect(byTest("regen-theory")!.textContent).toContain("desactualizada");
     await click("regen-theory-button");
     expect(byTest("regen-outdated-notice")!.textContent).toContain("Desactualizada");
+  });
+});
+
+describe("Temas por área — nombres de asignatura", () => {
+  const GROUPED = {
+    id: "p1",
+    subplans: [{ ...PLAN.subplans[0]!, groups: [{ id: "g1", title: "Python" }], topics: PLAN.subplans[0]!.topics.map((t) => ({ ...t, group: "g1" })) }],
+  } as unknown as MentorPlan;
+  const mountGrouped = async () => { await act(async () => { root.render(<PlanAreaTopics plan={GROUPED} />); }); await flush(); await flush(); };
+  beforeEach(() => ui.askText.mockReset());
+
+  it("crear pide el nombre en el diálogo de la app; cancelar no crea nada", async () => {
+    const create = vi.spyOn(api, "mentorPlanGroupCreate").mockResolvedValue({} as never);
+    await mountGrouped();
+    ui.askText.mockResolvedValueOnce(null);
+    await click("create-group-btn");
+    expect(create).not.toHaveBeenCalled();
+    ui.askText.mockResolvedValueOnce("FastAPI");
+    await click("create-group-btn");
+    expect(create).toHaveBeenCalledWith({ planId: "p1", subplanId: "s1", title: "FastAPI" });
+  });
+
+  it("renombrar parte del nombre actual", async () => {
+    const rename = vi.spyOn(api, "mentorPlanGroupRename").mockResolvedValue({} as never);
+    await mountGrouped();
+    if (!host.querySelector('[title="Renombrar la asignatura «Python»"]')) await clickEl([...host.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.startsWith("Python"))!);
+    ui.askText.mockResolvedValueOnce("Python avanzado");
+    await clickEl(host.querySelector<HTMLElement>('[title="Renombrar la asignatura «Python»"]')!);
+    expect(ui.askText.mock.calls[0]![1]).toBe("Python");
+    expect(rename).toHaveBeenCalledWith({ planId: "p1", subplanId: "s1", groupId: "g1", title: "Python avanzado" });
+  });
+
+  it("mover a una asignatura nueva pide su nombre; cancelar no mueve nada", async () => {
+    const onMoveGroup = vi.fn();
+    await act(async () => { root.render(<BulkToolbar count={1} busy={false} onAsk={vi.fn()} onGenerateMissing={vi.fn()} onHelper={vi.fn()} groups={[{ id: "g1", title: "Python" }] as never} onMoveGroup={onMoveGroup} />); });
+    const pickNew = async () => {
+      await click("bulk-move-group-btn");
+      await clickEl([...host.querySelectorAll<HTMLElement>("[role=menuitem]")].find((b) => b.textContent?.includes("Crear nueva asignatura"))!);
+    };
+    ui.askText.mockResolvedValueOnce(null);
+    await pickNew();
+    expect(onMoveGroup).not.toHaveBeenCalled();
+    ui.askText.mockResolvedValueOnce("FastAPI");
+    await pickNew();
+    expect(onMoveGroup).toHaveBeenCalledWith("__new", "FastAPI");
   });
 });
