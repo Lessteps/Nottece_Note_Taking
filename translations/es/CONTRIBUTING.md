@@ -22,6 +22,7 @@ npm run electron:dev
 ## Reglas del proyecto
 
 - **TypeScript estricto.** `npm run typecheck` debe pasar.
+- **Lint.** `npm run lint` debe pasar. Desactiva una regla solo en la línea que lo necesite y explica el motivo en un comentario.
 - **Tests.** Todo cambio de lógica lleva test (`npx vitest run`). Los cambios de interfaz con comportamiento nuevo, también.
 - **Formato de la bóveda.** Si tocas lo que se escribe en disco, actualiza `docs/VAULT_FORMAT.md`, sube `FORMAT_VERSION` si rompe compatibilidad y ajusta los tests que lo fijan.
 - **Puente IPC.** Una función nueva de la API se registra en `frontend/src/api/registry.ts` y en `frontend/src/lib/bridge.ts`; el test de contrato avisa si falta una de las dos.
@@ -32,6 +33,7 @@ npm run electron:dev
 ```bash
 cd frontend
 npm run typecheck
+npm run lint
 npx vitest run
 ```
 

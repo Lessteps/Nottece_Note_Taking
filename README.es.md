@@ -78,6 +78,7 @@ npm run electron:dev
 ```bash
 cd frontend
 npm run typecheck    # tipos TypeScript
+npm run lint         # ESLint
 npx vitest run       # pruebas unitarias
 npm run test:e2e     # pruebas end-to-end con Electron (requiere npx vite build)
 npm run test:e2e:local -- <spec>  # Linux: compila y corre e2e en xvfb a 1440x900 como CI (los gestores en mosaico achican la ventana)

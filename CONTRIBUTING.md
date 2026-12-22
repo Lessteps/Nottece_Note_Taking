@@ -24,6 +24,7 @@ npm run electron:dev
 ## Project rules
 
 - **Strict TypeScript.** `npm run typecheck` must pass.
+- **Lint.** `npm run lint` must pass. Disable a rule only on the line that needs it, with the reason in a comment.
 - **Tests.** Every logic change comes with a test (`npx vitest run`). So do interface changes with new behavior.
 - **Vault format.** If you change what is written to disk, update `docs/VAULT_FORMAT.md`, bump `FORMAT_VERSION` if it breaks compatibility, and adjust the tests that pin it.
 - **IPC bridge.** A new API function is registered in `frontend/src/api/registry.ts` and in `frontend/src/lib/bridge.ts`; the contract test warns you if one of the two is missing.
@@ -34,6 +35,7 @@ npm run electron:dev
 ```bash
 cd frontend
 npm run typecheck
+npm run lint
 npx vitest run
 ```
 
