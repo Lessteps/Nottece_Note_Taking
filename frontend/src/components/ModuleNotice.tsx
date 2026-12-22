@@ -68,7 +68,7 @@ export function ModuleNotice() {
       {outdated.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-3 py-2" data-testid="modules-outdated">
           <p role="status" className="min-w-0 flex-1 basis-72">
-            Actualización pendiente: {names(outdated)}. Se instala sola cuando hay conexión. Tus datos están intactos.
+            Actualización pendiente: {names(outdated)}. Se instala sola cuando hay conexión o, si la cancelas, al volver a abrir la app. Tus datos están intactos.
           </p>
           <PrimaryButton disabled={busy} onClick={() => void download(outdated, "outdated")}>{busy ? "Instalando…" : "Actualizar ahora"}</PrimaryButton>
         </div>
