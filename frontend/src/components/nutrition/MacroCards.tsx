@@ -1,6 +1,6 @@
 import { Flame, Droplets, Plus, Minus } from "lucide-react";
 import { useNutrition } from "../../store/nutrition";
-import { GhostButton } from "../common/forms";
+import { IconButton } from "../ui";
 
 export function MacroCards() {
   const summary = useNutrition((s) => s.summary);
@@ -142,20 +142,18 @@ export function MacroCards() {
         <div className="my-1.5 flex items-center justify-between">
           <span className="text-2xl font-bold tracking-tight text-main">{totals.water_ml} <span className="text-[12px] font-normal text-faint">ml</span></span>
           <div className="flex items-center gap-1">
-            <GhostButton
+            <IconButton
               title="Restar 250ml"
               onClick={() => handleWaterDelta(-250)}
-              className="h-6 w-6 p-0 text-faint hover:text-main"
             >
               <Minus size={12} />
-            </GhostButton>
-            <GhostButton
+            </IconButton>
+            <IconButton
               title="Sumar 250ml (1 vaso)"
               onClick={() => handleWaterDelta(250)}
-              className="h-6 w-6 p-0 text-cyan-400 hover:text-cyan-300"
             >
-              <Plus size={12} />
-            </GhostButton>
+              <Plus size={12} className="text-cyan-400" />
+            </IconButton>
           </div>
         </div>
         <div>

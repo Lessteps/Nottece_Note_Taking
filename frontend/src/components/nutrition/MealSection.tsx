@@ -5,6 +5,7 @@ import { NUTRI_MEALS } from "../../lib/nutritionTypes";
 import { useNutrition } from "../../store/nutrition";
 import { useApp } from "../../store/app";
 import { GhostButton, Modal, PrimaryButton, inputBase } from "../common/forms";
+import { IconButton } from "../ui";
 
 const ICONS: Record<NutriMealType, typeof Coffee> = {
   desayuno: Coffee,
@@ -162,22 +163,21 @@ export function MealSection({ meal }: { meal: NutriMealType }) {
                 </div>
 
                 <div className="flex items-center gap-1 opacity-70 transition-opacity group-hover:opacity-100">
-                  <GhostButton
+                  <IconButton
                     onClick={() => handleStartEdit(it)}
-                    className="h-6 w-6 p-0 text-faint hover:text-main"
                     title="Editar alimento"
                     data-testid={`edit-food-btn-${it.id}`}
                   >
                     <Edit3 size={12} />
-                  </GhostButton>
-                  <GhostButton
+                  </IconButton>
+                  <IconButton
                     onClick={() => handleDelete(it.id)}
-                    className="h-6 w-6 p-0 text-faint hover:text-rose-400"
+                    className="hover:text-danger!"
                     title="Eliminar alimento"
                     data-testid={`delete-food-btn-${it.id}`}
                   >
                     <Trash2 size={12} />
-                  </GhostButton>
+                  </IconButton>
                 </div>
               </div>
             </div>
