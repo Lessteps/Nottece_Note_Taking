@@ -89,21 +89,14 @@ export class SkillGymCustomBankStore {
     }
     let cur: Record<string, unknown>[] = [];
     if (fs.existsSync(this.filePath)) {
+      let parsed: unknown = [];
       try {
-        const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf-8"));
-        if (Array.isArray(parsed)) {
-          cur = parsed as Record<string, unknown>[];
-        } else {
-          throw new Error("Custom bank is not an array");
-        }
+        parsed = JSON.parse(fs.readFileSync(this.filePath, "utf-8"));
       } catch {
-        try {
-          fs.copyFileSync(this.filePath, `${this.filePath}.corrupt-${Date.now()}`);
-        } catch {
-          // ignore backup errors
-        }
-        cur = [];
+        // Unreadable: writeText keeps a copy of it before replacing it.
       }
+      if (Array.isArray(parsed)) cur = parsed as Record<string, unknown>[];
+      else fs.copyFileSync(this.filePath, `${this.filePath}.corrupt-${Date.now()}`); // valid JSON, but not a bank
     }
     const id = String(exercise.id ?? "");
     const next = cur.some((e) => String(e.id ?? "") === id) ? cur : [exercise, ...cur];
