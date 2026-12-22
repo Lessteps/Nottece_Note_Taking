@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 - Diálogos: al abrir uno, el foco del teclado entra en él, Tab no se sale, Escape cierra solo el de encima y el foco vuelve a donde estaba.
 - Diálogos: lo mismo vale ahora para los que tienen diseño propio (editor de eventos, rutinas, detalle de issue y de submeta, paleta de comandos, buscador de notas, historial de versiones, temporizador de entrenamiento y otros). Los que no se cerraban con Escape ahora sí, salvo los exámenes, la revisión del plan y el registro obligatorio de la sesión.
 - Vista General: sin hábitos muestra 0/0 en lugar de un 0/5 inventado.
+- Vista General: se quitaron las iniciales fijas «YN» del panel de hábitos; no eran de nadie.
+- Dependencias: KaTeX actualizado a la 0.19.1, que corrige una vulnerabilidad de severidad baja (GHSA-238p-pmpm-9mq7).
 - Vista General: el panel de hábitos y las issues terminadas ya no mezclan inglés y español.
 - Mentor: crear o renombrar una asignatura, mover temas a una nueva, y renombrar o mover la carpeta de un tema ahora piden el nombre en un diálogo de la app. Antes esos botones fallaban porque la app de escritorio no admite el aviso del navegador.
 - Alimentación: los iconos de los botones pequeños (flechas de día, agua, editar y eliminar) ya no salen aplastados.

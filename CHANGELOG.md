@@ -15,6 +15,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 - Dialogs: opening one moves the keyboard focus into it, Tab stays inside, Escape closes only the top one, and the focus returns to where it was.
 - Dialogs: the same now applies to the ones with their own design (event editor, routines, issue and submeta detail, command palette, note switcher, version history, workout timer and others). The ones you could not close with Escape now do, except exams, the plan review and the session log you must fill in.
 - Overview: with no habits it shows 0/0 instead of a made-up 0/5.
+- Overview: removed the fixed "YN" initials from the habits panel; they belonged to nobody.
+- Dependencies: KaTeX updated to 0.19.1, which fixes a low-severity vulnerability (GHSA-238p-pmpm-9mq7).
 - Overview: the habits panel and the finished issues no longer mix English and Spanish.
 - Mentor: creating or renaming a subject, moving topics to a new one, and renaming or moving a topic folder, now ask for the name in an app dialog. Before, these buttons failed because the desktop app does not support the browser prompt.
 - Nutrition: the icons of the small buttons (day arrows, water, edit and delete) are no longer squashed.
