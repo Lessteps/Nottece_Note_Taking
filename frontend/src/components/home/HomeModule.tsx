@@ -663,9 +663,6 @@ export function HomeModule() {
                       {hDone}/{hTotal} · {habitPct}%
                     </span>
                   )}
-                  <div className="w-7 h-7 rounded-full bg-accent text-text flex items-center justify-center text-xs font-bold font-mono">
-                    YN
-                  </div>
                 </div>
               </div>
 

@@ -96,7 +96,7 @@
     "dompurify": "^3.4.16",
     "highlight.js": "^11.12.0",
     "js-yaml": "^5.6.0",
-    "katex": "^0.16.47",
+    "katex": "^0.19.1",
     "lucide-react": "^1.48.0",
     "markdown-it": "^15.0.2",
     "react": "^19.3.1",
@@ -128,5 +128,8 @@
     "vitest": "^5.0.1"
   },
   "homepage": "https://lessteps.com/",
-  "bugs": "https://github.com/Lessteps/NoteVault/issues"
+  "bugs": "https://github.com/Lessteps/NoteVault/issues",
+  "overrides": {
+    "katex": "$katex"
+  }
 }
