@@ -4,15 +4,49 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-22
+
+Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.
+
 ### Añadido
+- **Módulos opcionales**: Ejercicio, Finanzas, Alimentación, Proyectos, el reproductor de inglés y una plantilla de actas de reunión ahora se instalan por separado, para que cada persona tenga solo lo que usa. Desinstalar uno nunca borra sus datos.
+- Ejercicio: registro de cada serie, con RPE/RIR; sesiones con inicio, fin y resumen; superseries y circuitos; rutinas con nombre para cualquier día; cardio por tiempo, distancia y ritmo.
+- Ejercicio: cargas sugeridas, aviso de récords, detección de descarga, series semanales por músculo, calculadora de discos, medidas corporales y fotos de progreso.
+- Ejercicio: un registro de cómo amaneces que adapta la sesión de hoy y explica por qué, recordatorios de escritorio e importación de tu historial desde un CSV de Strong o Hevy.
+- Finanzas: cuentas, transferencias, tarjetas de crédito, movimientos divididos y etiquetas.
+- Finanzas: escáner de facturas (cámara, imagen pegada, PDF o tu teléfono con un código QR en la red local) con una galería de facturas.
+- Finanzas: cuánto puedes gastar sin pasarte, traspaso del presupuesto al mes siguiente y próximos pagos, con avisos que se pueden apagar.
+- Finanzas: historial del patrimonio, plan para pagar deudas, proyección del flujo de caja y un resumen ejecutivo con varias monedas y reglas automáticas.
+- Mentor: **Atomic Learning**, un camino de lecciones cortas donde cada fase se abre al dominar la anterior, con repaso espaciado, exámenes de fase y un portafolio opcional en tu propio repositorio de GitHub.
+- Mentor: **Skill Gym**, práctica por habilidad con ejecución de ejercicios, cola de repaso y exámenes.
+- Mentor: un mapa de proyectos de todo el plan, un buscador en todas las áreas y temas, y un modo de prueba que no guarda nada.
+- Práctica: un editor de código con terminal en vivo dentro de los ejercicios, y corrección local sin IA cuando la respuesta se puede comprobar sola.
+- Calendario y Metas: planifica tus metas diarias en las horas libres del día y vincula metas con las fases de un plan del Mentor.
+- Sesión: las pestañas abiertas, los borradores y la posición se conservan al recargar la app con Ctrl+R.
 - Mentor: un **temario general** siempre al día para IAs y personas — `00 Master syllabus.md` y su gemelo JSON en cada espacio de estudio. Un solo archivo con cada ruta (plan) → área → asignatura → tema → pieza, con número, tiempo, semana del plan y estado (teoría, mapa, práctica, ejercicios, hecho), más la biblioteca de temas que no están en ningún plan. La app lo reescribe cada vez que se sincroniza el plan (solo si cambió) y se puede regenerar con `mentor_master_syllabus`.
 - Mentor: crear un plan con otra IA (Antigravity o un chat) sin clave de API ni modelo local. NoteVault escribe el pedido en la bóveda y valida la respuesta antes de crear el plan.
-- **Tienda**, en la barra lateral: todos los módulos con su descripción, tamaño y estado, un buscador y filtros, y botones para instalarlos, abrirlos, actualizarlos o desinstalarlos. Las descargas muestran su progreso y se pueden cancelar. Cada módulo tiene una ficha con capturas, qué hace y qué datos guarda. Reemplaza al diálogo «Gestionar módulos».
+- **Tienda**, en la barra lateral: todos los módulos con su descripción, tamaño y estado, un buscador y filtros, y botones para instalarlos, abrirlos, actualizarlos o desinstalarlos. Las descargas muestran su progreso y se pueden cancelar. Cada módulo tiene una ficha con capturas, qué hace y qué datos guarda.
 - Bienvenida: la primera vez, una franja arriba pregunta qué módulos quieres usar. No bloquea la app y se puede omitir.
 - Módulos: los que instalaste ahora se actualizan solos al actualizar la app. Sin conexión, la app abre igual, el módulo queda como «Actualización pendiente» con tus datos intactos y se reintenta solo.
 - Módulos: si tu bóveda tiene datos de un módulo que no está instalado (por ejemplo, si vienes de la 0.1.0, que los traía todos), la app te ofrece instalarlo. «Ahora no» se recuerda.
 
+### Cambiado
+- Finanzas: diseño nuevo en todas las pantallas.
+- Metas: un diseño más simple, al estilo de Proyectos.
+- Rendimiento: las pantallas se cargan solo cuando hacen falta, y hay menos trabas y menos uso de memoria en Mentor, Metas, Pomodoro y los paneles laterales.
+
+### Seguridad
+- Todas las ventanas con acceso a las funciones de la app corren aisladas, y de cada petición se comprueba el origen y el contenido.
+- Los ejercicios de lógica de Skill Gym corren aislados del resto del equipo.
+- Navegador integrado: tus restricciones de sitios también valen para las páginas incrustadas en otras. Se rechazan las rutas que salen de la bóveda por enlaces simbólicos.
+- Las carpetas y archivos de confianza ahora valen solo para la bóveda que los aceptó: puede que te los pida una vez más en tus otras bóvedas.
+- La clave de IA también se cifra en escritorios Linux que no son GNOME ni KDE.
+
 ### Corregido
+- Seguridad de los datos: los archivos se escriben en un solo paso, así que un corte de luz o un cierre inesperado ya no los deja a medias.
+- Finanzas: el asistente ya no edita ni borra un movimiento que no puede identificar con certeza.
+- Fechas: «hoy» es siempre tu día local, no el de UTC.
+- Bóveda: los archivos cambiados o borrados fuera de la app aparecen sin reiniciarla.
 - Legibilidad: el texto secundario, y los textos verdes, ámbar, rojos y azules del tema claro, ahora llegan al contraste 4,5:1 de WCAG AA en todas las pantallas.
 - Diálogos: al abrir uno, el foco del teclado entra en él, Tab no se sale, Escape cierra solo el de encima y el foco vuelve a donde estaba.
 - Diálogos: lo mismo vale ahora para los que tienen diseño propio (editor de eventos, rutinas, detalle de issue y de submeta, paleta de comandos, buscador de notas, historial de versiones, temporizador de entrenamiento y otros). Los que no se cerraban con Escape ahora sí, salvo los exámenes, la revisión del plan y el registro obligatorio de la sesión.

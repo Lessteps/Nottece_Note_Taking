@@ -45,7 +45,7 @@ cd frontend
 npm run electron:build
 ```
 
-Esto compila el cliente Vite, empaqueta el proceso Electron y genera el instalador NSIS en `frontend/release/NoteVault Setup 0.1.0.exe`.
+Esto compila el cliente Vite, empaqueta el proceso Electron y genera el instalador NSIS en `frontend/release/NoteVault-Setup-<versión>.exe`.
 
 ## Seguridad
 

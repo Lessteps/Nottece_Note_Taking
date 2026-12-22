@@ -6,15 +6,49 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
+
 ### Added
+- **Optional modules**: Exercise, Finance, Nutrition, Projects, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one never deletes its data.
+- Exercise: log every set, with RPE/RIR; start and finish a session with a summary; supersets and circuits; named routines for any day; cardio by time, distance and pace.
+- Exercise: suggested loads, record alerts, deload detection, weekly sets per muscle, a plate calculator, body measurements and progress photos.
+- Exercise: a morning check-in that adapts today's session and explains why, desktop reminders, and import of your history from a Strong or Hevy CSV.
+- Finance: accounts, transfers, credit cards, split movements and tags.
+- Finance: receipt scanner (camera, pasted image, PDF, or your phone through a QR code on the local network) with a receipts gallery.
+- Finance: amount that is safe to spend, budget rollover, and upcoming payments, with alerts you can turn off.
+- Finance: net worth history, debt payoff planner, cash flow forecast, and an executive summary with several currencies and automatic rules.
+- Mentor: **Atomic Learning**, a path of short lessons where each phase opens when the previous one is mastered, with spaced review, phase exams and an optional portfolio in your own GitHub repository.
+- Mentor: **Skill Gym**, practice by skill with an exercise runner, a review queue and exams.
+- Mentor: a project map of the whole plan, a search across all areas and topics, and a testing mode that saves nothing.
+- Practice: a code editor with a live terminal inside the exercises, and local grading without AI when the answer can be checked by itself.
+- Calendar and Goals: schedule your daily goals in the free hours of the day, and link goals to the phases of a Mentor plan.
+- Session: the open tabs, drafts and position are kept when the app is reloaded with Ctrl+R.
 - Mentor: an always-current **master syllabus** for AIs and people — `00 Master syllabus.md` and its JSON twin in each study space. One file with every route (plan) → area → subject → topic → piece, with number, time, plan week and state (theory, map, practice, exercises, done), plus the library of topics not in any plan. It is rewritten by the app every time the plan syncs (only when its content changed) and can be regenerated with `mentor_master_syllabus`.
 - Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
-- **Store**, in the sidebar: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps. It replaces the "Manage modules" dialog.
+- **Store**, in the sidebar: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps.
 - Welcome: the first time, a bar at the top asks which modules you want to use. It does not block the app and you can skip it.
 - Modules: the ones you installed now update by themselves after an app update. Without connection the app opens anyway, the module shows as "Update pending" with your data intact, and it retries on its own.
 - Modules: if your vault has data of a module that is not installed (for example, coming from 0.1.0, which had them all built in), the app offers to install it. "Not now" is remembered.
 
+### Changed
+- Finance: new design for every screen.
+- Goals: a simpler design, in the style of Projects.
+- Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.
+
+### Security
+- Every window that can reach the app's functions runs sandboxed, and each request is checked for its origin and content.
+- Skill Gym logic exercises run isolated from the rest of the computer.
+- Built-in browser: your site restrictions also apply to pages embedded in others. Paths that leave the vault through symbolic links are refused.
+- Trusted folders and files now count only for the vault that trusted them: you may be asked for them once more in your other vaults.
+- The AI key is also encrypted on Linux desktops other than GNOME and KDE.
+
 ### Fixed
+- Data safety: files are now written in one step, so a power cut or a crash no longer leaves them half written.
+- Finance: the assistant no longer edits or deletes a movement it cannot identify with certainty.
+- Dates: "today" is always your local day, not the UTC one.
+- Vault: files changed or deleted outside the app show up without restarting it.
 - Readability: secondary text, and the green, amber, red and blue text of the light theme, now reach the 4.5:1 contrast of WCAG AA on every screen.
 - Dialogs: opening one moves the keyboard focus into it, Tab stays inside, Escape closes only the top one, and the focus returns to where it was.
 - Dialogs: the same now applies to the ones with their own design (event editor, routines, issue and submeta detail, command palette, note switcher, version history, workout timer and others). The ones you could not close with Escape now do, except exams, the plan review and the session log you must fill in.
