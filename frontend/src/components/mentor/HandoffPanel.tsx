@@ -85,7 +85,6 @@ export function HandoffPanel({ planId, aiConfigured }: { planId: string; aiConfi
   };
   const writeAll = async (): Promise<void> => {
     for (const p of scheme?.packages.filter((x) => !x.written) ?? []) {
-      // eslint-disable-next-line no-await-in-loop
       await write(p.id);
     }
   };

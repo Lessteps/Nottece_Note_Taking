@@ -71,10 +71,8 @@ function groupSubplanTopicsIntoPhases(
   }
 
   const phases: ExtractedMentorPhase[] = [];
-  let idx = 0;
   for (const [phaseName, topics] of byGroup.entries()) {
     if (topics.length === 0) continue;
-    idx += 1;
     phases.push({
       key: `${sub.id}::${phaseName}`,
       planId,

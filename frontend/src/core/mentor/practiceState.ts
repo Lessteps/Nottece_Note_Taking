@@ -210,7 +210,7 @@ export function derivePracticeStatus(inp: PracticeStatusInput): PracticeStatus |
     const derived = mine ? phasesOfProject(mine) : null;
     const man = inp.manual.project.get(w.week);
     const phases = {} as Record<PracticePhase, PhaseStatus>;
-    let used = { pp: false, manual: false };
+    const used = { pp: false, manual: false };
     for (const ph of PRACTICE_PHASES) {
       let st: PhaseStatus = derived ? derived[ph] : "pendiente";
       if (derived && derived[ph] !== "pendiente") used.pp = true;

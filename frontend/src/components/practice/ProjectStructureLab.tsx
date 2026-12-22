@@ -721,6 +721,8 @@ export function ProjectStructureLab({
 
     if (treeLines.length > 0) setPaths(treeLines);
     if (cmdLines.length > 0) setCommands(cmdLines);
+  // Read the saved answer once, on mount; afterwards this panel owns the text.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const sync = (nextPaths: string[], nextCmds: string[], nextNotes: string, isVerified = terminalExitCode === 0) => {

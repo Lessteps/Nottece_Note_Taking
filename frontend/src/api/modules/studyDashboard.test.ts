@@ -51,7 +51,6 @@ describe("study_topic_dashboard", () => {
   });
 
   it("finds the topic of the vault and reports vault-relative paths", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data: any = await (api as any).study_topic_dashboard();
     expect(data.topics).toHaveLength(1);
     const [topic] = data.topics;
@@ -64,10 +63,8 @@ describe("study_topic_dashboard", () => {
   });
 
   it("filters by subject", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const none: any = await (api as any).study_topic_dashboard("history");
     expect(none.topics).toHaveLength(0);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const maths: any = await (api as any).study_topic_dashboard("mathematics");
     expect(maths.topics).toHaveLength(1);
   });

@@ -56,7 +56,6 @@ function guessMime(filename: string): string {
 
 function openWithSystem(filePath: string): void {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as {
       shell?: { openPath(p: string): Promise<string>; showItemInFolder(p: string): void };
     };

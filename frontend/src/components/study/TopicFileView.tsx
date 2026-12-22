@@ -95,7 +95,6 @@ export function TopicFileView({ note }: { note: OpenNote }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   const fullTitle = topicData?.topic?.title ?? note.title;

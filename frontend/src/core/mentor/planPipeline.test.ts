@@ -221,10 +221,9 @@ describe("cancelar de verdad", () => {
         void ok;
       });
     };
-    let root: AbortController | undefined;
-    root = new AbortController();
+    const root = new AbortController();
     const prom = run(send, { cancelled: () => mode, signal: root.signal, concurrency: 1 }, p());
-    setTimeout(() => root!.abort(), 30);
+    setTimeout(() => root.abort(), 30);
     await expect(prom).rejects.toBeInstanceOf(PipelineCancel);
     expect(inflight[0]!.aborted).toBe(true);
     expect(inflight.length).toBe(1); // no se lanzó nada más

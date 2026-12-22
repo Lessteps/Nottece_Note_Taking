@@ -24,7 +24,6 @@ import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { DRAG_MIME, FileTree } from "./FileTree";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const entry = (path: string, type: "folder" | "note"): any => ({
   path, name: path.split("/").pop(), type, kind: type === "folder" ? undefined : "note", has_children: type === "folder",
 });

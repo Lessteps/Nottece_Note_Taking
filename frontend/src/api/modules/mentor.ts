@@ -3061,7 +3061,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const warnings = evaluateAreaMethodology(sub);
       if (!warnings.length) return { plan, addedCount: 0 };
 
-      let groups = sub.groups ? [...sub.groups] : [];
+      const groups = sub.groups ? [...sub.groups] : [];
       for (const fg of FRONTEND_SUBJECT_GROUPS) {
         if (!groups.some((g) => g.id === fg.id)) {
           groups.push({ ...fg });

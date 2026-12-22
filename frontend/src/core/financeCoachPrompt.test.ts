@@ -140,6 +140,6 @@ describe("financeCoachPrompt", () => {
 
     expect(prompt).toContain("      - Leche: $5,00 (Comida)");
     expect(prompt).toContain("      - Jabón: $10,00");
-    expect(prompt).toMatch(/Kiosco[^\n]*\n(?!      - )/);
+    expect(prompt).toMatch(/Kiosco[^\n]*\n(?! {6}- )/);
   });
 });

@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-nocheck — drives the plain-Node tools in tools/programming_kb (untyped .mjs) through vitest, because kb_canvas.ts
 // only resolves under vitest/vite. Skipped unless PKB_FINALIZE is set: it WRITES into the Programación space.
 // Do not run this file directly: use `node tools/programming_kb/finalize.mjs [topic-regex]`.

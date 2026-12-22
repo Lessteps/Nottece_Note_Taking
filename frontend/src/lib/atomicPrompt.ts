@@ -21,7 +21,6 @@ const RESERVED_WIN_NAMES = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
 
 function sanitizeSegment(name: string): string {
   const cleaned = name
-    // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x1f\x7f]/g, "")
     .replace(/[<>:"/\\|?*]/g, "")
     .replace(/\.{2,}/g, "")

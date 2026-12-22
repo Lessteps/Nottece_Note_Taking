@@ -59,7 +59,7 @@ function htmlUnescape(text: string): string {
 export function cleanText(text: string): string {
   let out = (text || "").replace(ASS_RE, "");
   out = out.replace(TAG_RE, "");
-  out = htmlUnescape(out).replace(/ /g, " ");
+  out = htmlUnescape(out).replace(/\u00a0/g, " ");
   return out
     .split("\n")
     .map((ln) => ln.replace(SPACES_RE, " ").trim())
@@ -71,7 +71,7 @@ export function parseSubtitles(text: string): Cue[] {
   const lines = (text || "")
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
-    .replace(/^﻿/, "")
+    .replace(/^\uFEFF/, "")
     .split("\n");
   const cues: Cue[] = [];
   let current: [number, number] | null = null;

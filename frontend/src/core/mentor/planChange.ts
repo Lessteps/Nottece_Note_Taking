@@ -258,7 +258,7 @@ export function applyOps(plan: Plan, ops: readonly ChangeOp[], ctx: ChangeCtx): 
   let routeChanged = 0;
   let modeChanged = false;
   const phaseOverride = new Map<string, AreaPhase>();
-  let purposes: PlanPurposes = JSON.parse(JSON.stringify(plan.purposes ?? {}));
+  const purposes: PlanPurposes = JSON.parse(JSON.stringify(plan.purposes ?? {}));
   let extras: PlanDeliverable[] = [...(plan.deliverables ?? [])];
   let notesTouched = false;
   const warnings: string[] = [];
@@ -389,7 +389,7 @@ export function applyOps(plan: Plan, ops: readonly ChangeOp[], ctx: ChangeCtx): 
           break;
         }
         const groupTitle = oneLine(op.title, 60) || labelOfFolder(folder);
-        let gid = groupIdOf(groupTitle);
+        const gid = groupIdOf(groupTitle);
         const existingGroup = (target.groups ?? []).find((g) => g.id === gid || fold(g.title) === fold(groupTitle));
         const targetGroupId = existingGroup ? existingGroup.id : gid;
         const nextOrder = (Math.max(0, ...(target.groups ?? []).map((g) => g.order)) || 100) + 10;

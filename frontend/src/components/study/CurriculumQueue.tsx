@@ -77,6 +77,8 @@ export function CurriculumQueue({ areaId, areaTitle, missing, essentials, withEx
     poll();
     const t = setInterval(poll, 1000);
     return () => { active = false; clearInterval(t); };
+  // `job` changes on every poll; as a dependency it would restart the interval each time.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.id, job?.done, isVisible]);
 
   const startAuto = async (importance?: string): Promise<void> => {

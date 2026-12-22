@@ -5,7 +5,7 @@
  */
 
 import { Layers, Plus, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { AtomicAreaTrack } from "../../lib/atomicTypes";
 import { useApp } from "../../store/app";
@@ -73,7 +73,7 @@ export function AddAtomicTopicDialog({
   }, [open, initialTab, defaultSpace, defaultArea, defaultPhaseFolder, defaultAtomFolder]);
 
   const currentAreaTrack = areas.find((a) => a.area === area && a.space === space) ?? areas.find((a) => a.area === area);
-  const phases = currentAreaTrack?.phases ?? [];
+  const phases = useMemo(() => currentAreaTrack?.phases ?? [], [currentAreaTrack]);
   const atoms = phases.flatMap((p) => p.atoms);
 
   useEffect(() => {

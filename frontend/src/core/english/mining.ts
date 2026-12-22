@@ -23,7 +23,6 @@ export function slugify(text: string, limit = 40): string {
   const plain = (text || "")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
-    // eslint-disable-next-line no-control-regex
     .replace(/[^\x00-\x7f]/g, "");
   const slug = plain.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").replace(/-+$/, "");
   return slug.slice(0, limit).replace(/-+$/, "") || "media";

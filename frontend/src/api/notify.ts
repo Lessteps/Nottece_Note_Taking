@@ -19,7 +19,6 @@ export function notify(title: string, body: string): boolean {
   const t = clean(title, 120) || "NoteVault";
   const b = clean(body, 400);
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as {
       Notification?: {
         isSupported(): boolean;

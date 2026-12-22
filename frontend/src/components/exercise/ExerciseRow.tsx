@@ -148,6 +148,8 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet =
     return () => {
       alive = false;
     };
+  // `ex` is a new object after every save; the frames depend only on its source and name.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [directFrames.length, ex.source, ex.name]);
   const frames = directFrames.length > 0 ? directFrames : fallbackFrames;
   const steps = useMemo(() => parseExerciseSteps(ex.how_to), [ex.how_to]);

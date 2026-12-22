@@ -66,7 +66,6 @@ export function vaultsApi(app: AppState) {
     }
 
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
       const electron = require("electron") as {
         dialog?: {
           showOpenDialogSync(w: unknown, opts: Record<string, unknown>): string[] | undefined;

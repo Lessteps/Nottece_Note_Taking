@@ -69,6 +69,8 @@ export function HabitDaily() {
   useEffect(() => {
     setNotes(log?.notes ?? "");
     setJournal(log?.journal ?? "");
+  // Load the text only when the day changes, so a refresh does not overwrite what is being typed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
   const pendingText = useRef<[string, string, string] | null>(null);
@@ -93,6 +95,8 @@ export function HabitDaily() {
     timer.current = window.setTimeout(() => void flushText(), 700);
   };
 
+  // `flushText` reads refs, so any closure of it saves the pending text of the day being left.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => () => void flushText(), [date]);
 
   const weekday = WEEKDAY_NAMES[new Date(`${day}T12:00:00`).getDay()] ?? "hoy";

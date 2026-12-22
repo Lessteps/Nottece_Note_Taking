@@ -154,6 +154,8 @@ function usePlanBadge(): PlanMembership | null {
     return () => {
       live = false;
     };
+  // Only the plan identity matters; `active` is a new object on every refresh.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id, active?.name]);
   return m;
 }
@@ -370,15 +372,15 @@ function SpaceSummary({ space, row, version, badge }: { space: string; row: Spac
   );
 }
 
+function isDirectChild(areaPath: string, space: string): boolean {
+  const rel = areaPath.startsWith(space + "/") ? areaPath.slice(space.length + 1) : areaPath;
+  return !rel.includes("/");
+}
 function AreasLevel({ space, version, badge, onOpen, coverage, onGaps }: { space: string; version: number; badge: PlanMembership | null; onOpen: (area: string) => void; coverage: AreaCoverage[]; onGaps: (areaId: string) => void }) {
   const s = useLevel<AreaRow>("areas", space, "", version);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<AreaSort>("nombre");
-  const isDirectChild = (areaPath: string): boolean => {
-    const rel = areaPath.startsWith(space + "/") ? areaPath.slice(space.length + 1) : areaPath;
-    return !rel.includes("/");
-  };
-  const rows = useMemo(() => sortAreas(s.rows.filter((r) => isDirectChild(r.area) && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))), sort), [s.rows, q, sort, space]);
+  const rows = useMemo(() => sortAreas(s.rows.filter((r) => isDirectChild(r.area, space) && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))), sort), [s.rows, q, sort, space]);
   // áreas del currículo que aún no existen en la vault: tarjetas «Por crear» con borde discontinuo (solo de nivel superior, las anidadas van en su área)
   const toCreate = useMemo(() => (s.loading && !s.rows.length ? [] : pendingAreas(coverage.filter((c) => c.level !== "ok" && !c.areaFolder.includes("/")), space, s.rows.map((r) => r.area))), [coverage, space, s.rows, s.loading]);
   return (

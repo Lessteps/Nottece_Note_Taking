@@ -70,7 +70,7 @@ export function SettingsDialog() {
       .then((res) => setGpu(res))
       .catch(() => setGpu({ features: {}, active: [], angle: "" }))
       .finally(() => setLoadingGpu(false));
-  }, [open, toast]);
+  }, [open, toast, hydrateMentorTesting]);
 
   if (!open) return null;
 

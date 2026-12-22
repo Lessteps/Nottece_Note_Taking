@@ -418,8 +418,9 @@ export function CategoryTrend({ category, anchor }: { category: FinCategory; anc
   const d = parseIso(anchor);
 
   useEffect(() => {
-    const first = isoDate(new Date(d.getFullYear(), d.getMonth() - 5, 1));
-    const last = monthBounds(d.getFullYear(), d.getMonth())[1];
+    const month = parseIso(anchor);
+    const first = isoDate(new Date(month.getFullYear(), month.getMonth() - 5, 1));
+    const last = monthBounds(month.getFullYear(), month.getMonth())[1];
     api.finRange(first, last)
       .then(setHistory)
       .catch(() => setHistory([]));

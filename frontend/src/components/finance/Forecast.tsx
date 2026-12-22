@@ -195,7 +195,6 @@ export function Forecast() {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, months, horizonDays, accountFilter, toast]);
 
   const nw = data?.net_worth_history;

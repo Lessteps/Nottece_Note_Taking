@@ -99,7 +99,6 @@ export class BrowserSession {
 /** Lazily open a URL in the OS browser (Electron shell); false if unavailable. */
 function openInShell(url: string): boolean {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as { shell?: { openExternal(u: string): Promise<void> } };
     if (!electron?.shell) return false;
     void electron.shell.openExternal(url);

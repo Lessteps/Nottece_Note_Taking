@@ -8,7 +8,6 @@ export interface GpuStatusResult {
 
 export async function readGpuStatus(): Promise<GpuStatusResult> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as typeof import("electron");
     if (!electron?.app) {
       return { features: {}, active: [], angle: "" };

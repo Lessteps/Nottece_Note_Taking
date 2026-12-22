@@ -155,7 +155,7 @@ export function indexCards(
     if (!isStudied(note, exercises, attemptedSet)) {
       continue;
     }
-    let diff = note.frontmatter?.difficulty;
+    const diff = note.frontmatter?.difficulty;
     let difficulty = 2;
     if (diff !== undefined && diff !== null) {
       const parsed = parseInt(String(diff), 10);

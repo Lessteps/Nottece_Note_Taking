@@ -57,7 +57,7 @@ export interface CsvParseResult {
  */
 export function parseCsvRows(text: string): { delimiter: string; headers: string[]; rows: string[][] } {
   // Strip BOM
-  let cleanText = text.replace(/^\uFEFF/, "").trim();
+  const cleanText = text.replace(/^\uFEFF/, "").trim();
   if (!cleanText) {
     return { delimiter: ",", headers: [], rows: [] };
   }
@@ -159,7 +159,7 @@ export function parseCsvDate(raw: string): string | null {
   // Standard Latin/European: DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
   const latinMatch = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (latinMatch) {
-    let [, dStr, mStr, yStr] = latinMatch;
+    const [, dStr, mStr, yStr] = latinMatch;
     let y = Number(yStr);
     if (y < 100) y += y > 50 ? 1900 : 2000;
     const d = Number(dStr);

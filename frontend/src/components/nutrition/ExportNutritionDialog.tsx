@@ -27,6 +27,8 @@ export function ExportNutritionDialog() {
       void fetchReport(daysRange);
       setSavedToVault(false);
     }
+  // `fetchReport` is a new closure on every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exportModalOpen, daysRange]);
 
   const fetchReport = async (days: number) => {

@@ -68,7 +68,6 @@ export function _setSafeStorageForTest(ss: SafeStorage | null | undefined): void
 function getSafeStorage(): SafeStorage | null {
   if (safeStorageOverride !== undefined) return safeStorageOverride;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as {
       safeStorage?: {
         isEncryptionAvailable(): boolean;

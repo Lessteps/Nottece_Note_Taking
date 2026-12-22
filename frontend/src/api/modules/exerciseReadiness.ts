@@ -31,7 +31,7 @@ function dateOf(value: unknown): Date {
 /** Whether Alimentación is installed: without it the adaptive day leaves food out, and says so. */
 export function nutritionAvailable(app: AppState): boolean {
   try {
-    app.mgrs().nutrition;
+    void app.mgrs().nutrition;
     return true;
   } catch {
     return false;

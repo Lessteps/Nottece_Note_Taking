@@ -258,6 +258,8 @@ export function SourceEditor({
       changes: { from: 0, to: v.state.doc.length, insert: next },
       selection: { anchor },
     });
+  // A change of `eol` rebuilds the editor in the effect above.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   useEffect(() => {
