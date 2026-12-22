@@ -203,6 +203,48 @@ describe("store", () => {
     });
   });
 
+  describe("damaged JSON files", () => {
+    const backups = () => fs.readdirSync(tmpDir).filter((f) => f.startsWith("data.json.corrupt-"));
+
+    it("keeps a copy of an unreadable JSON file before replacing it", () => {
+      const p = path.join(tmpDir, "data.json");
+      const damaged = '<<<<<<< HEAD\n{"a": 1}\n';
+      fs.writeFileSync(p, damaged);
+      expect(loadJson(p, {})).toEqual({});
+      writeJson(p, { b: 2 });
+      expect(loadJson(p)).toEqual({ b: 2 });
+      expect(backups()).toHaveLength(1);
+      expect(fs.readFileSync(path.join(tmpDir, backups()[0]!), "utf-8")).toBe(damaged);
+      expect(backups()[0]!.endsWith(".json")).toBe(false);
+    });
+
+    it("keeps every damaged version when it happens twice in a row", () => {
+      const p = path.join(tmpDir, "data.json");
+      for (const damaged of ["{one", "{two"]) {
+        fs.writeFileSync(p, damaged);
+        writeJson(p, {});
+      }
+      expect(backups().map((f) => fs.readFileSync(path.join(tmpDir, f), "utf-8")).sort()).toEqual(["{one", "{two"]);
+    });
+
+    it("keeps a copy of a damaged canvas", () => {
+      const p = path.join(tmpDir, "map.canvas");
+      fs.writeFileSync(p, "{cut");
+      writeText(p, "{}");
+      const copy = fs.readdirSync(tmpDir).find((f) => f.startsWith("map.canvas.corrupt-"));
+      expect(fs.readFileSync(path.join(tmpDir, copy!), "utf-8")).toBe("{cut");
+    });
+
+    it("makes no copy of a valid, empty or non-JSON file", () => {
+      for (const [name, text] of [["data.json", "[1]"], ["empty.json", " \n"], ["note.md", "{not json"]] as const) {
+        const p = path.join(tmpDir, name);
+        fs.writeFileSync(p, text);
+        writeText(p, "{}");
+      }
+      expect(fs.readdirSync(tmpDir).filter((f) => f.includes(".corrupt-"))).toEqual([]);
+    });
+  });
+
   describe("file operations & trash", () => {
     it("writes and reads atomic text files", () => {
       const p = path.join(tmpDir, "sub", "test.txt");

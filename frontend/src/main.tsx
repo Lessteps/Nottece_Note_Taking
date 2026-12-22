@@ -5,15 +5,18 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 import { App } from "./App";
-import { flushAll } from "./store/app";
+import { discardUnsaved, flushAll } from "./store/app";
 
 declare global {
   interface Window {
-    /** Called by run_web.py when the window is closing. */
-    __nvFlush?: () => Promise<void>;
+    /** Called by the main process before the window closes or the app relaunches; resolves to the edits still unsaved. */
+    __nvFlush?: () => Promise<number>;
+    /** Called by the main process before it reloads the window into another vault. */
+    __nvDiscard?: () => void;
   }
 }
 window.__nvFlush = flushAll;
+window.__nvDiscard = discardUnsaved;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

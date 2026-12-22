@@ -4,7 +4,7 @@ import { FolderOpen, FolderPlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../lib/bridge";
 import type { VaultInfo } from "../lib/types";
-import { flushAll, useApp } from "../store/app";
+import { discardUnsaved, flushAll, useApp } from "../store/app";
 import { useVaultDialog } from "../store/panelToggles";
 import { DEFAULT_VAULT_EMOJIS, useVaultEmojis } from "../lib/vaultEmoji";
 import { GhostButton, input, Modal, PrimaryButton } from "./common/forms";
@@ -57,9 +57,18 @@ export function VaultDialog() {
       if (!ok) return;
     }
     try {
-      await flushAll();
+      if ((await flushAll()) > 0) {
+        const discard = await confirmAction(
+          "Cambios sin guardar",
+          "Hay cambios que no se pudieron guardar. Si cambias de vault ahora, se pierden.",
+          "Cambiar sin guardar",
+          true,
+        );
+        if (!discard) return;
+      }
       await api.vaultOpen(v.path);
-      // Every module reloads from the new vault.
+      // Every module reloads from the new vault; what the user chose to lose must not be flushed into it.
+      discardUnsaved();
       window.location.reload();
     } catch (e) {
       toast("error", (e as Error).message);

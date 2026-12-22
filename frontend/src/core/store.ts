@@ -324,6 +324,33 @@ export function dumpDoc(
 // ── Files ─────────────────────────────────────────────────────────────────
 
 /**
+ * Loaders read a damaged JSON or canvas file (cut by a crash, or with sync conflict markers) as "no data", so the next save would
+ * erase it. Keep a copy next to it first. If the copy fails this throws: better a failed save than lost data.
+ */
+function keepDamagedJson(p: string): void {
+  if (!/\.(json|canvas)$/i.test(p)) return;
+  let text: string;
+  try {
+    text = fs.readFileSync(p, "utf-8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
+  if (!text.trim()) return;
+  try {
+    JSON.parse(text);
+    return;
+  } catch {
+    /* damaged: keep it */
+  }
+  const base = `${p}.corrupt-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  let backup = base;
+  for (let n = 1; fs.existsSync(backup); n++) backup = `${base}-${n}`;
+  fs.copyFileSync(p, backup, fs.constants.COPYFILE_EXCL);
+  console.error(`JSON file could not be read; kept a copy as ${backup}`);
+}
+
+/**
  * Write through a temporary file so a crash never leaves half a file. The temporary name is unique (two writes
  * never share it) and starts with a dot (the vault watcher ignores it); it is removed if the write fails, the
  * replaced file keeps its permissions, and a symlink stays a symlink.
@@ -338,6 +365,7 @@ export function writeText(filePath: string, text: string): void {
   }
   const dir = path.dirname(p);
   fs.mkdirSync(dir, { recursive: true });
+  keepDamagedJson(p);
   const tmp = path.join(dir, `.${path.basename(p)}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`);
   try {
     fs.writeFileSync(tmp, text, "utf-8");

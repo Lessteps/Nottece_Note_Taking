@@ -353,12 +353,7 @@ export class ExerciseManager {
           return data;
         }
       } catch {
-        // Unreadable file: back it up before resetting so user data is never silently lost.
-        try {
-          fs.copyFileSync(this._configPath, `${this._configPath}.corrupt-${Date.now()}`);
-        } catch {
-          // ignore backup errors
-        }
+        // Unreadable: writeText keeps a copy of it before the defaults replace it.
       }
     }
     // El programa nace vacío a propósito. Antes se sembraban aquí 50
