@@ -937,7 +937,7 @@ export function toPromptText(brief: StudentBrief, maxChars = 6000): string {
   const sectionHead = (s: BriefSection) => `## ${s.title}: ${s.summary}`;
 
   // Esqueleto: se quitan secciones desde la menos prioritaria hasta que quepa.
-  let kept = [...brief.sections];
+  const kept = [...brief.sections];
   const skeletonLen = (list: BriefSection[]) => header.length + list.reduce((n, s) => n + sectionHead(s).length + 1, 0) + 1;
   while (kept.length > 1 && skeletonLen(kept) > maxChars) kept.pop();
   const dropped = brief.sections.length - kept.length;

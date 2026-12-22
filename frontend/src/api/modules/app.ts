@@ -11,7 +11,6 @@ import { readGpuStatus, type GpuStatusResult } from "../gpuStatus.js";
  * be unit-tested outside an Electron runtime). Returns false if unavailable. */
 function openInShell(url: string): boolean {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as { shell?: { openExternal(u: string): Promise<void> } };
     if (!electron?.shell) return false;
     void electron.shell.openExternal(url);
@@ -24,7 +23,6 @@ function openInShell(url: string): boolean {
 /** Show a file in the OS file manager (selected) or open a folder. Lazy `electron` for the same reason as above. */
 function revealInShell(abs: string, isDir: boolean): boolean {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as { shell?: { showItemInFolder(p: string): void; openPath(p: string): Promise<string> } };
     if (!electron?.shell) return false;
     if (isDir) void electron.shell.openPath(abs);
@@ -72,7 +70,6 @@ export function appApi(app: AppState) {
 
     relaunch_app(): Record<string, unknown> {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
           app?: {
             releaseSingleInstanceLock?: () => void;

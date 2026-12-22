@@ -291,7 +291,6 @@ function exFields(fields: unknown) {
 
 function openWithSystem(filePath: string): void {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const electron = require("electron") as {
       shell: { openPath(p: string): Promise<string> };
     };
@@ -847,7 +846,7 @@ export function exerciseApi(app: AppState) {
       if (!exerciseId) {
         let muscles = f.muscles;
         let source = f.source;
-        let sourceFp = f.sourceFp;
+        const sourceFp = f.sourceFp;
 
         if (!muscles.primary.length && !muscles.secondary.length) {
           const key = normalizeLibraryName(f.name);
@@ -946,7 +945,6 @@ export function exerciseApi(app: AppState) {
         if (res) chosen = Array.isArray(res) ? res[0] : res;
       } else {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
           const electron = require("electron") as {
             dialog: { showOpenDialogSync(opts: unknown): string[] | undefined };
           };
@@ -1026,7 +1024,6 @@ export function exerciseApi(app: AppState) {
         if (res) chosen = Array.isArray(res) ? res[0] : res;
       } else {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
           const electron = require("electron") as {
             dialog: { showOpenDialogSync(opts: unknown): string[] | undefined };
           };
@@ -1240,7 +1237,6 @@ export function exerciseApi(app: AppState) {
       }
       let chosen: string | null = null;
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
           dialog: { showOpenDialogSync(opts: unknown): string[] | undefined };
         };

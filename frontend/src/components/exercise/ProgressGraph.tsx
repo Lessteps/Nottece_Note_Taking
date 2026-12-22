@@ -93,11 +93,12 @@ const [off, setOff] = usePersistedNav<string[]>("ejercicio.grafico.grupos", []);
       .then((rows) => {
         if (alive) setDays(rows);
       })
-      // eslint-disable-next-line react-hooks/exhaustive-deps
       .catch(fail);
     return () => {
       alive = false;
     };
+  // `useFail` returns a new closure on every render: as a dependency it reloads the period in an endless loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, list.length]);
 
   // Todo encendido por defecto: apagar es la decisión del usuario.

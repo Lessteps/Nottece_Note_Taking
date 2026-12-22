@@ -217,7 +217,6 @@ export function projectFoldersApi(app: AppState) {
     // Windows' recycle bin when we run inside Electron; otherwise a soft delete
     // inside the vault, so nothing is ever destroyed outright.
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
       const electron = require("electron") as { shell?: { trashItem(p: string): Promise<void> } };
       if (electron?.shell?.trashItem) {
         void electron.shell.trashItem(abs);
@@ -234,7 +233,6 @@ export function projectFoldersApi(app: AppState) {
   return {
     /** The native folder picker; `path: null` when the user closes it. */
     async projects_pick_folder(): Promise<{ path: string | null }> {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
       const electron = require("electron") as {
         dialog?: { showOpenDialog(o?: unknown, options?: unknown): Promise<{ canceled: boolean; filePaths: string[] }> };
         BrowserWindow?: { getFocusedWindow(): unknown };
@@ -447,7 +445,6 @@ export function projectFoldersApi(app: AppState) {
       const { folder } = folderOrFail(pid, folderId);
       const abs = resolveInside(folder, rel);
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
           shell?: { openPath(p: string): Promise<string>; showItemInFolder(p: string): void };
         };

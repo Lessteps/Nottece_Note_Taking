@@ -70,7 +70,7 @@ function PieceLine({ p, today }: { p: ChainPiece; today: string }) {
 }
 
 function WeekPanel({ w, plan, today }: { w: ChainWeek; plan: { id: string; subplans: Array<{ areaId?: string; id: string }> }; today: string }) {
-  const areaIds = w.areaIds.length ? w.areaIds : [...new Set(plan.subplans.map((s) => s.areaId).filter((x): x is string => !!x))];
+  const areaIds = useMemo(() => (w.areaIds.length ? w.areaIds : [...new Set(plan.subplans.map((s) => s.areaId).filter((x): x is string => !!x))]), [w, plan.subplans]);
   const sections = useMemo(() => weeklyBreakdown(areaIds, w.week, w.pieces.map((p) => shortOf(p.title))), [areaIds, w]);
   const missing = w.pieces.filter((p) => !p.done).length;
   return (

@@ -6,7 +6,7 @@ import { MODES } from "./modes.js";
 /** Deduce la extensión de código adecuada (.py, .ts, .js, .sql, etc.) para un ejercicio o kata. */
 export function exerciseCodeExtension(ex: ExerciseNote, attemptLang?: string): string {
   const lang = `${attemptLang ?? ""} ${(ex as any).run_language ?? ex.frontmatter?.run_language ?? ""} ${ex.code_lang ?? ""} ${ex.frontmatter?.language ?? ""} ${ex.discipline ?? ""}`.toLowerCase();
-  let extension = /\b(python|py)\b/.test(lang) ? "py" : /\b(typescript|ts)\b/.test(lang) ? "ts" : /\b(javascript|js)\b/.test(lang) ? "js" : /\bjava\b/.test(lang) ? "java" : /\b(sql|postgresql)\b/.test(lang) ? "sql" : "";
+  const extension = /\b(python|py)\b/.test(lang) ? "py" : /\b(typescript|ts)\b/.test(lang) ? "ts" : /\b(javascript|js)\b/.test(lang) ? "js" : /\bjava\b/.test(lang) ? "java" : /\b(sql|postgresql)\b/.test(lang) ? "sql" : "";
   if (!extension && (ex.discipline === "programming_practice" || ex.mode === "pp_kata")) {
     const area = String(ex.frontmatter?.area ?? "").toLowerCase();
     if (area === "frontend" || area === "desktop" || area === "mobile") return "ts";

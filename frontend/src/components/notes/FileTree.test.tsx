@@ -10,7 +10,6 @@ import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { openFolderView } from "./FileTree";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const folder = (path: string): any => ({ path, name: path.split("/").pop(), kind: "folder", children: [] });
 
 describe("openFolderView", () => {

@@ -32,7 +32,7 @@ export function PhaseMonthTable({ data, plan, onOpenMonth }: { data: Loaded; pla
       deliverables = undefined;
     }
     return phasesByMonth(plan, { today: data.today, done: (f) => done.has(f), deliverables });
-  }, [plan, data.derived, data.practice, data.today]);
+  }, [plan, data.derived, data.practice, data.dailyProjectDone, data.today]);
 
   if (!model.months.length || !plan.subplans.length) return null;
   const colourOf = (id: string) => {

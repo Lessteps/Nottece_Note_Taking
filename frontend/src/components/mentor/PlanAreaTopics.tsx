@@ -379,13 +379,13 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
     }
   }, [targetHighlight]);
 
-  const cat = catalog ?? [];
+  const cat = useMemo(() => catalog ?? [], [catalog]);
   const baseTabs = useMemo(() => areaTabsOf(plan, cat), [plan, cat]);
   // Bases: los fundamentos no son de la ruta de ningún área; van juntos, sin repetirse, en su propia pestaña
   const basesRows = useMemo(() => basesTopicRows(plan, cat, activeSchedule), [plan, cat, activeSchedule]);
-  const basesTab: AreaTab | undefined = basesRows.length
+  const basesTab = useMemo<AreaTab | undefined>(() => basesRows.length
     ? { key: BASES_KEY, area: "Bases", subplanId: BASES_KEY, total: basesRows.length, done: basesRows.filter((r) => r.completed).length, missing: basesRows.filter(pendingGenerate).length }
-    : undefined;
+    : undefined, [basesRows]);
   const tabs = useMemo(() => (basesTab ? [...baseTabs, basesTab] : baseTabs), [baseTabs, basesTab]);
   // `only` puede ser la clave del área (`areaId`) o el id del subplan (la página del área pasa éste): si no coincidiera, la vista quedaría vacía
   const active = only ? tabs.find((t) => t.key === only || t.subplanId === only) : tabs.find((t) => t.key === areaKey) ?? tabs[0];

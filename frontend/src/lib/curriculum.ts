@@ -110,11 +110,11 @@ export function planBatches(rows: readonly CoverageRow[], size: number, only?: C
   let cur: string[] = [];
   for (const chunk of byCategory) {
     if (chunk.length > size) {
-      if (cur.length) out.push(cur), (cur = []);
+      if (cur.length) { out.push(cur); cur = []; }
       for (let i = 0; i < chunk.length; i += size) out.push(chunk.slice(i, i + size));
       continue;
     }
-    if (cur.length + chunk.length > size) out.push(cur), (cur = []);
+    if (cur.length + chunk.length > size) { out.push(cur); cur = []; }
     cur.push(...chunk);
   }
   if (cur.length) out.push(cur);

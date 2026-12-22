@@ -814,6 +814,7 @@ export function CanvasView() {
   const visible = useMemo(
     () => visibleCanvas(doc, viewport, sel),
     // `viewport` is a fresh object per render: compare its numbers instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [doc, viewport.x, viewport.y, viewport.width, viewport.height, sel],
   );
   // Edge anchors resolved with guaranteed minimum separation margin along shared sides

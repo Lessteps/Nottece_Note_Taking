@@ -100,6 +100,8 @@ test.beforeEach(async () => {
   await launch();
 });
 
+// Playwright requires a destructured first argument, even with no fixtures.
+// eslint-disable-next-line no-empty-pattern
 test.afterEach(async ({}, info) => {
   const errors: unknown[] = [];
   try {

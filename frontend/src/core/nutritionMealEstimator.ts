@@ -55,7 +55,7 @@ export function parseEstimatedDishResponse(rawText: string, fallbackName = "Plat
   try {
     parsed = JSON.parse(jsonString);
   } catch (err) {
-    throw new Error(`No se pudo interpretar la respuesta de la IA como JSON válido: ${(err as Error).message}`);
+    throw new Error(`No se pudo interpretar la respuesta de la IA como JSON válido: ${(err as Error).message}`, { cause: err });
   }
 
   if (!parsed || typeof parsed !== "object") {
@@ -74,10 +74,10 @@ export function parseEstimatedDishResponse(rawText: string, fallbackName = "Plat
   }));
 
   // Calcular totales sumando ingredientes si no vinieran
-  let sumCal = ingredients.reduce((s, i) => s + i.calories, 0);
-  let sumProt = Number(ingredients.reduce((s, i) => s + i.protein, 0).toFixed(1));
-  let sumCarbs = Number(ingredients.reduce((s, i) => s + i.carbs, 0).toFixed(1));
-  let sumFat = Number(ingredients.reduce((s, i) => s + i.fat, 0).toFixed(1));
+  const sumCal = ingredients.reduce((s, i) => s + i.calories, 0);
+  const sumProt = Number(ingredients.reduce((s, i) => s + i.protein, 0).toFixed(1));
+  const sumCarbs = Number(ingredients.reduce((s, i) => s + i.carbs, 0).toFixed(1));
+  const sumFat = Number(ingredients.reduce((s, i) => s + i.fat, 0).toFixed(1));
 
   const total_calories = parsed.total_calories !== undefined ? Math.max(0, Math.round(Number(parsed.total_calories) || sumCal)) : sumCal;
   const total_protein = parsed.total_protein !== undefined ? Math.max(0, Number(Number(parsed.total_protein || sumProt).toFixed(1))) : sumProt;

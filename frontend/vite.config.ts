@@ -105,15 +105,15 @@ export default defineConfig({
       reporter: ["text", "html"],
       // Vitest 5 counts untested files by default, so an untested file drags
       // the number down instead of vanishing from the report.
-      // The floor as of 2026-09-29. `npm test:coverage` fails below these.
-      // store/ alone is ~30%, which is where the real risk is; see the QA issue
-      // on the state stores before trying to lift the global number by covering
-      // more markup.
+      // The floor as of 2026-12-22, about two points below the real numbers.
+      // CI runs `npm run test:coverage` on Linux and fails below these.
+      // The weakest layers are api/ (~70%) and store/ (~72%): cover those before
+      // trying to lift the global number with more markup.
       thresholds: {
-        statements: 70,
-        branches: 60,
-        functions: 65,
-        lines: 72,
+        statements: 82,
+        branches: 70,
+        functions: 81,
+        lines: 84,
       },
     },
   },

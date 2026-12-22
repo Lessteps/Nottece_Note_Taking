@@ -87,10 +87,10 @@ export function ProjectNotes() {
         setSaving((s) => ({ ...s, [k]: "saved" }));
       } catch (e) {
         setSaving((s) => ({ ...s, [k]: "dirty" }));
-        fail(e);
+        toast("error", (e as Error).message);
       }
     }
-  }, [pid]);
+  }, [pid, toast]);
 
   // Leaving the tab (or the project) must not lose anything: save what is pending.
   const flushRef = useRef(flush);

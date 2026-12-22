@@ -107,7 +107,7 @@ export function PlanTopicCatalog({ planId, proposed = false }: { planId: string;
   const [missing, setMissing] = useState<MissingFilter[]>([]);
   const [sort, setSort] = useState<CatalogSort>("plan");
 
-  const all = rows ?? [];
+  const all = useMemo(() => rows ?? [], [rows]);
   const counters = useMemo(() => catalogCounters(all), [all]);
   const branches = useMemo(() => routeBranchesOf(all), [all]);
   const shown = useMemo(() => sortCatalog(filterCatalog(all, { query, branch, missing }), sort), [all, query, branch, missing, sort]);

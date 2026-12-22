@@ -168,7 +168,7 @@ export function makeExecDeps(app: AppState, planId: string, o: ExecDepsOptions =
     try {
       generateConcept(abs);
     } catch (e) {
-      throw new Error(`No se pudo generar el canvas: ${(e as Error).message}`);
+      throw new Error(`No se pudo generar el canvas: ${(e as Error).message}`, { cause: e });
     }
     caches();
     const { created, restored } = restoreAndDiff(abs, before);

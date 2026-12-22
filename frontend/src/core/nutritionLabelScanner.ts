@@ -52,7 +52,7 @@ export function parseScannedLabelResponse(rawText: string): ScannedNutritionLabe
   try {
     parsed = JSON.parse(jsonString);
   } catch (err) {
-    throw new Error(`No se pudo interpretar la respuesta visual de la IA como JSON: ${(err as Error).message}`);
+    throw new Error(`No se pudo interpretar la respuesta visual de la IA como JSON: ${(err as Error).message}`, { cause: err });
   }
 
   if (!parsed || typeof parsed !== "object") {

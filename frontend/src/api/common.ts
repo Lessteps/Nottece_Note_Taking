@@ -14,7 +14,6 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function oneLine(value: unknown, maxLen = 300): string {
   let text = value === null || value === undefined ? "" : String(value);
-  // eslint-disable-next-line no-control-regex
   text = text.replace(/[\r\n\t\x00-\x1f]+/g, " ").trim();
   return text.slice(0, maxLen);
 }

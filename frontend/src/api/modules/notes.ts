@@ -47,7 +47,6 @@ function isInside(root: string, child: string): boolean {
  */
 function git(root: string, args: string[], strict = false): string | null {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
     const out = execFileSync("git", ["-C", root, ...args], {
       encoding: "utf-8",
@@ -90,7 +89,6 @@ export function notesApi(app: AppState) {
         return { ok: false, fallback: true };
       }
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
           dialog?: { showSaveDialogSync(w: unknown, opts: Record<string, unknown>): string | undefined };
         };
@@ -483,7 +481,6 @@ export function notesApi(app: AppState) {
       if (process.platform !== "win32") return { ok: false };
       const { args, envText } = buildEnglishSpeakCommand(text);
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const { spawn } = require("node:child_process") as typeof import("node:child_process");
         spawn("powershell", args, {
           stdio: "ignore",
@@ -519,7 +516,6 @@ export function notesApi(app: AppState) {
     open_in_default_app(rel: string): { ok: boolean } {
       const p = app.resolve(rel, { allowRoot: true });
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
           shell?: { openPath(p: string): Promise<string>; showItemInFolder(p: string): void };
         };
@@ -579,7 +575,6 @@ export function notesApi(app: AppState) {
     reveal_in_os(rel: string): { ok: boolean } {
       const p = app.resolve(rel, { allowRoot: true });
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const electron = require("electron") as {
           shell?: {
             openPath(p: string): Promise<string>;

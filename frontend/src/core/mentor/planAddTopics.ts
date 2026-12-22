@@ -205,7 +205,7 @@ export function addTopicsToPlan(plan: Plan, items: readonly AddTopicItem[]): Add
     }
     const sub = subplans[idx]!;
     const lastWeek = Math.min(weeks, Math.max(1, ...sub.topics.map((t) => t.targetWeek)));
-    let groupsOf = sub.groups ? [...sub.groups] : [];
+    const groupsOf = sub.groups ? [...sub.groups] : [];
     const fresh: PlannedTopic[] = g.items.map((it, i) => {
       const gDef = groupForItem(it, sub.areaId, groupsOf);
       if (gDef && !groupsOf.some((x) => x.id === gDef.id)) {

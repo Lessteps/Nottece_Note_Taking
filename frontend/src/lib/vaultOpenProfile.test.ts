@@ -42,7 +42,6 @@ if (vault) {
   };
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 (vault ? describe : describe.skip)("profile · opening notes in the real app", () => {
   it("mounts every note without an uncaught error", async () => {
     const { EditorArea } = await import("../components/notes/EditorArea.js") as unknown as { EditorArea: () => unknown };

@@ -170,6 +170,8 @@ export function ConceptQuizPanel({
       }
     }
     setChoices(map);
+  // Read the saved answer once, on mount; afterwards this panel owns the text.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleUpdate = (id: number, verdict: string, reason: string) => {

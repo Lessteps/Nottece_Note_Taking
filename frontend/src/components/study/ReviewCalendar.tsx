@@ -98,7 +98,7 @@ export function ReviewCalendar() {
     void api.studyReviewSettings().then(setReminders).catch(() => undefined);
   }, [open, refresh, version]);
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => data?.items ?? [], [data]);
   const today = data?.today ?? "";
 
   // day → what is scheduled on it

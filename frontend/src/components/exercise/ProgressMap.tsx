@@ -50,13 +50,12 @@ export function ProgressMap({ period }: { period: ProgressPeriod }) {
       .then((rows) => {
         if (alive) setDays(rows);
       })
-      // `useFail` returns a new closure on every render, so it cannot be a
-      // dependency: incluirla recargaba el periodo en bucle infinito.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
       .catch(fail);
     return () => {
       alive = false;
     };
+  // `useFail` returns a new closure on every render: as a dependency it reloads the period in an endless loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, list.length]);
 
   /** Los ejercicios del periodo, expandidos a los ids que pinta el cuerpo. */

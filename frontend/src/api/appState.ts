@@ -212,7 +212,7 @@ export class AppState {
     const mustExist = opts.mustExist ?? true;
     const allowRoot = opts.allowRoot ?? false;
     if (typeof rel !== "string") throw new ApiError("Ruta inválida.");
-    let r = rel.trim().replace(/\\/g, "/");
+    const r = rel.trim().replace(/\\/g, "/");
     if (r.includes("\x00")) throw new ApiError("Ruta inválida.");
     if (r === "" || r === ".") {
       if (allowRoot) return this.root;

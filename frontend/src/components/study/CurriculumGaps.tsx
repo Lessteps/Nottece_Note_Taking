@@ -52,7 +52,7 @@ export function CurriculumGaps({ areaId, onBack }: { areaId: string; onBack?: ()
     void useCurriculum.getState().loadPending();
   }, []);
 
-  const rows = area?.rows ?? [];
+  const rows = useMemo(() => area?.rows ?? [], [area]);
   const visible = useMemo(() => filterRows(rows, filters), [rows, filters]);
   const groups = useMemo(() => groupByCategory(visible), [visible]);
   const categories = useMemo(() => categoriesOf(rows), [rows]);

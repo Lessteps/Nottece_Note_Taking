@@ -222,7 +222,7 @@ function MentorComposer() {
   const loadBuilds = useMentor((s) => s.loadBuilds);
   const open = builds.find((b) => b.status === "building" && b.questionId);
   const hit = open && text.trim() ? (matchOption({ options: (open.options ?? []).map((o) => ({ id: o.id, label: o.label })) }, text.trim()) ?? (open.allowText ? "text" : null)) : null;
-  const useAsAnswer = async () => {
+  const sendAsAnswer = async () => {
     if (!open?.questionId || !hit) return;
     try {
       await api.mentorPlanBuildAnswer({ id: open.id, questionId: open.questionId, ...(hit === "text" ? { answer: text.trim() } : { choice: hit }) });
@@ -268,7 +268,7 @@ function MentorComposer() {
           className="max-h-40 w-full resize-none bg-transparent text-[12.5px] leading-relaxed text-text outline-none placeholder:text-faint"
         />
         {open && hit && (
-          <button type="button" onClick={() => void useAsAnswer()} className="mt-1 w-full rounded-md border border-accent/60 bg-accent-soft px-2 py-1 text-left text-[11.5px] text-accent-text hover:bg-hover" data-testid="chat-use-as-answer">
+          <button type="button" onClick={() => void sendAsAnswer()} className="mt-1 w-full rounded-md border border-accent/60 bg-accent-soft px-2 py-1 text-left text-[11.5px] text-accent-text hover:bg-hover" data-testid="chat-use-as-answer">
             Usar como respuesta a «{open.question}»
           </button>
         )}
