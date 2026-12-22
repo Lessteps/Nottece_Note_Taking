@@ -563,7 +563,7 @@ export function PracticeView({ note, onNextExercise, onPracticeMenu, inExerciseF
                       type="button"
                       onClick={() => setInteractiveMode(!interactiveMode)}
                       title={interactiveMode ? "Switch to plain text editor" : "Switch to interactive view"}
-                      className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-dim transition-colors hover:border-accent hover:text-ink"
+                      className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-dim transition-colors hover:border-accent hover:text-text"
                     >
                       <SlidersHorizontal size={12} /> {interactiveMode ? "Plain text" : isCodeExercise ? "Code editor" : "Interactive mode"}
                     </button>
@@ -573,7 +573,7 @@ export function PracticeView({ note, onNextExercise, onPracticeMenu, inExerciseF
                       type="button"
                       onClick={debugCode}
                       title="Open the debugger on the right panel with this exercise's code"
-                      className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-dim transition-colors hover:border-accent hover:text-ink"
+                      className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-dim transition-colors hover:border-accent hover:text-text"
                     >
                       <Bug size={12} /> Debug code
                     </button>
@@ -583,7 +583,7 @@ export function PracticeView({ note, onNextExercise, onPracticeMenu, inExerciseF
                       type="button"
                       onClick={() => void openInkPad()}
                       title="Open an infinite canvas in split view for handwriting"
-                      className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-dim transition-colors hover:border-accent hover:text-ink"
+                      className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-dim transition-colors hover:border-accent hover:text-text"
                     >
                       <PenTool size={12} /> Draw (LaTeX)
                     </button>

@@ -236,7 +236,7 @@ export function MathDrawingInput({ onInsertLatex, onClose }: MathDrawingInputPro
       <div className="flex items-center justify-between border-b border-line pb-2.5">
         <div className="flex items-center gap-2">
           <PenTool size={16} className="text-accent-text" />
-          <span className="font-bold text-[13.5px] text-ink">
+          <span className="font-bold text-[13.5px] text-text">
             Superficie de Dibujo Matemático (Lienzo → LaTeX)
           </span>
           <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-text">
@@ -250,7 +250,7 @@ export function MathDrawingInput({ onInsertLatex, onClose }: MathDrawingInputPro
             onClick={handleUndo}
             disabled={strokes.length === 0}
             title="Deshacer trazo"
-            className="flex items-center gap-1 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11.5px] text-dim hover:text-ink disabled:opacity-40"
+            className="flex items-center gap-1 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11.5px] text-dim hover:text-text disabled:opacity-40"
           >
             <Undo2 size={12} /> Deshacer
           </button>
@@ -266,7 +266,7 @@ export function MathDrawingInput({ onInsertLatex, onClose }: MathDrawingInputPro
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-faint hover:bg-panel hover:text-ink ml-1"
+            className="rounded-lg p-1 text-faint hover:bg-panel hover:text-text ml-1"
           >
             <X size={15} />
           </button>
@@ -329,7 +329,7 @@ export function MathDrawingInput({ onInsertLatex, onClose }: MathDrawingInputPro
                 value={latexDraft}
                 onChange={(e) => setLatexDraft(e.target.value)}
                 placeholder="\\frac{a}{b} + \\sqrt{x}"
-                className="flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 font-mono text-[12px] text-ink focus:border-accent focus:outline-none"
+                className="flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 font-mono text-[12px] text-text focus:border-accent focus:outline-none"
               />
               <button
                 type="button"
@@ -360,7 +360,7 @@ export function MathDrawingInput({ onInsertLatex, onClose }: MathDrawingInputPro
                   "rounded-md px-2 py-0.5 text-[10.5px] font-medium transition-colors",
                   activeCategory === g.category
                     ? "bg-accent text-white"
-                    : "text-dim hover:bg-card hover:text-ink",
+                    : "text-dim hover:bg-card hover:text-text",
                 )}
               >
                 {g.category}
@@ -376,7 +376,7 @@ export function MathDrawingInput({ onInsertLatex, onClose }: MathDrawingInputPro
               key={item.label}
               type="button"
               onClick={() => handlePaletteClick(item.latex)}
-              className="flex h-7 min-w-[28px] items-center justify-center rounded-lg border border-line bg-card px-2 font-mono text-[12px] font-semibold text-ink shadow-xs hover:border-accent hover:bg-accent-soft hover:text-accent-text"
+              className="flex h-7 min-w-[28px] items-center justify-center rounded-lg border border-line bg-card px-2 font-mono text-[12px] font-semibold text-text shadow-xs hover:border-accent hover:bg-accent-soft hover:text-accent-text"
             >
               {item.label}
             </button>
