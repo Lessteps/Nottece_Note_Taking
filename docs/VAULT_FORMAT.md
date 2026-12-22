@@ -70,6 +70,14 @@ en la raíz de la vault. Así la vault viaja como una unidad: se conecta una sol
 carpeta a Syncthing en lugar de cuatro. Al empezar por punto, queda fuera del
 explorador de notas sin necesitar ninguna regla extra.
 
+### Copias de archivos dañados
+
+Si un archivo `.json` o `.canvas` existe pero no se puede interpretar (cortado
+por un cierre inesperado o con marcas de conflicto de sincronización), la app no
+lo reemplaza sin más: antes de guardar deja una copia intacta junto a él, llamada
+`<archivo>.corrupt-<fecha>`. Un cliente debe ignorar esas copias y nunca
+borrarlas; solo las elimina la persona.
+
 ### Migración desde la versión 1
 
 En la versión 1 las carpetas `habits`, `ejercicio`, `tareas` y `proyectos`
