@@ -1,9 +1,10 @@
 import { ApiError } from "../core/errors.js";
 import { ModulePackageIntegrityError } from "./optionalModulePackages.js";
 
-export async function downloadOfficialPackage(url: string, size: number, timeout = 12_000): Promise<Buffer> {
+export async function downloadOfficialPackage(url: string, size: number, timeout = 12_000, cancel?: AbortSignal): Promise<Buffer> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+    const limit = AbortSignal.timeout(timeout);
+    const res = await fetch(url, { signal: cancel ? AbortSignal.any([limit, cancel]) : limit });
     if (!res.ok || !res.body) {
       await res.body?.cancel().catch(() => undefined);
       if (res.status === 404 || res.status === 410) {

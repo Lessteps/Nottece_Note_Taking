@@ -1,6 +1,8 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
+import { declinedModules, declineModules, modulesWithData } from "../src/api/moduleSuggestions";
 import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
+import { isOfficialModuleId, OFFICIAL_MODULES, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { switchVault } from "./closeGuard";
@@ -74,12 +76,29 @@ export function registerIpc(): void {
       case "official_package_download":
       case "official_package_uninstall": {
         const [id] = args;
-        if (args.length !== 1 || typeof id !== "string" || !Object.hasOwn(officialDeliveries, id)) {
-          throw new Error("Módulo oficial inválido.");
-        }
-        const delivery = officialDeliveries[id as keyof typeof officialDeliveries];
+        if (args.length !== 1 || !isOfficialModuleId(id)) throw new Error("Módulo oficial inválido.");
+        const delivery = officialDeliveries[id];
         if (method === "official_package_status") return delivery.status();
-        return delivery.change(method === "official_package_import" ? "import" : method === "official_package_download" ? "download" : "uninstall", appWindow());
+        if (method === "official_package_download") return delivery.download();
+        if (method === "official_package_import") return delivery.change("import", appWindow());
+        const next = await delivery.change("uninstall", appWindow());
+        declineModules([id]); // removing it is an answer: do not offer it again
+        return next;
+      }
+      case "official_module_notices": {
+        const status = (id: OfficialModuleId) => officialDeliveries[id].status()?.status;
+        const state = getAppState();
+        const declined = declinedModules();
+        return {
+          outdated: OFFICIAL_MODULES.map((m) => m.id).filter((id) => status(id) === "outdated"),
+          suggested: state ? modulesWithData(state).filter((id) => status(id) === "missing" && !declined.includes(id)) : [],
+        };
+      }
+      case "official_modules_decline": {
+        const [ids] = args;
+        if (!Array.isArray(ids) || !ids.every(isOfficialModuleId)) throw new Error("Módulo oficial inválido.");
+        declineModules(ids);
+        return { ok: true };
       }
     }
 

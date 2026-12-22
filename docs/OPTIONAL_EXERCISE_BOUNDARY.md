@@ -20,4 +20,14 @@ Desde `frontend`, `npm run electron:build -- <directorio-nuevo> --win nsis` gene
 
 El catálogo del instalador fija la versión del release, el nombre del archivo, el tamaño y el SHA-256. Solo se ejecuta el código oficial del paquete que coincide exactamente con ese catálogo; no es un sistema de plugins de terceros. Los recursos verificados se sirven en sus mismas rutas locales, sin ampliar el CSP. El paquete se guarda fuera de la bóveda; al desinstalar se quita el paquete y se retiran sus operaciones, pero no se tocan rutinas, historial ni notas. Usa siempre el `.nvmodule` que acompaña a ese instalador, incluso si otro build dice mostrar la misma versión de la app.
 
+## Actualizaciones y datos anteriores
+
+Esto vale para todos los módulos oficiales. Como cada versión de la app fija su propio SHA-256, al actualizarla los paquetes instalados dejan de coincidir. Un paquete íntegro de otra versión (gzip con su CRC y `format: 1`) queda como `outdated` («Actualización pendiente»); cualquier otro que no coincida queda como `damaged` («Paquete dañado»). El código de un paquete que no coincide nunca se ejecuta.
+
+- **Actualización:** al arrancar, `src/api/moduleUpdates.ts` descarga los paquetes pendientes en segundo plano. Si falla, reintenta a los 15 s, al minuto, a los 5 min y después cada 15 min mientras la app esté abierta. La app funciona mientras tanto, sin ese módulo.
+- **Datos sin módulo:** `src/api/moduleSuggestions.ts` busca en la bóveda datos de módulos que no están instalados, como los de quien viene de la `v0.1.0`, que los traía incluidos. La app ofrece instalarlos. «Ahora no» y desinstalar se recuerdan en `~/.notevault/module-suggestions.json`, por equipo. No cuentan los archivos que la app escribe sola en la primera visita.
+- **Catálogo:** los nombres, las descripciones y el origen (`official` o `community`) están en `src/lib/moduleCatalog.ts`. La plantilla «Acta de reunión» conserva su propio catálogo, `src/api/optionalModuleCatalog.json`, porque se publica por separado.
+
+`module-updates-delivery.spec.ts` comprueba estos casos con la app real y descargas simuladas.
+
 `exercise-delivery.spec.ts` verifica la creación de una nota sin el módulo, el rechazo de un paquete modificado, la importación, las imágenes sin conexión, la desinstalación y la restauración del historial al reinstalar y reiniciar. La descarga se prueba contra respuestas controladas que incluyen los bytes del paquete real; eso no demuestra que el asset esté publicado. La validación manual en Windows y la descarga desde el release público se comprueban por separado.

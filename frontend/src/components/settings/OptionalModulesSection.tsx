@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { api, isElectron, type OfficialModuleId, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
+import { api, isElectron, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
+import { OFFICIAL_MODULES, type OfficialModuleId } from "../../lib/moduleCatalog";
 import { useApp } from "../../store/app";
 import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 
@@ -8,6 +9,7 @@ const STATUS_LABEL = {
   missing: "No instalado",
   active: "Activo",
   disabled: "Desactivado",
+  outdated: "Actualización pendiente",
   damaged: "Paquete dañado",
 };
 
@@ -44,12 +46,15 @@ function OfficialPackageCard({ id, title, description }: { id: OfficialModuleId;
   useEffect(() => {
     if (!isElectron()) return;
     let live = true;
-    api.officialPackageStatus(id).then((next) => {
+    const load = () => api.officialPackageStatus(id).then((next) => {
       if (live) setModel(next);
     }).catch((cause) => {
       if (live) setError(moduleMessage(cause));
     });
-    return () => { live = false; };
+    void load();
+    // It may also change on its own: the automatic update, or the notice at the top of the window.
+    const off = window.nv?.onModuleAvailability?.((changed) => { if (changed === id) void load(); });
+    return () => { live = false; off?.(); };
   }, [id]);
 
   async function run(action: (id: OfficialModuleId) => Promise<OfficialPackageStatus>) {
@@ -74,7 +79,7 @@ function OfficialPackageCard({ id, title, description }: { id: OfficialModuleId;
       <p className="text-xs text-dim">{description}</p>
       <div className="flex flex-wrap gap-2">
         {model.status !== "active" && <>
-          <PrimaryButton disabled={busy} onClick={() => void run(api.officialPackageDownload)}>Instalar desde el catálogo</PrimaryButton>
+          <PrimaryButton disabled={busy} onClick={() => void run(api.officialPackageDownload)}>{model.status === "outdated" ? "Actualizar" : "Instalar desde el catálogo"}</PrimaryButton>
           <GhostButton disabled={busy} onClick={() => void run(api.officialPackageImport)}>Importar archivo oficial</GhostButton>
         </>}
         {model.status !== "missing" && (
@@ -189,11 +194,7 @@ function OptionalModulesSection({ onNoteCreated }: { onNoteCreated: (path: strin
       )}
       {error && <p role="alert" className="text-sm text-warn">{error}</p>}
       {message && <p role="status" className="text-sm text-dim">{message}</p>}
-      <OfficialPackageCard id="ejercicio" title="Ejercicio" description="Rutinas, biblioteca y seguimiento. Desinstalar no borra tu historial." />
-      <OfficialPackageCard id="finanzas" title="Finanzas" description="Movimientos, presupuestos y metas de ahorro. Desinstalar no borra tus datos financieros." />
-      <OfficialPackageCard id="alimentacion" title="Alimentación" description="Diario de comidas, agua y macronutrientes. Desinstalar no borra tus registros." />
-      <OfficialPackageCard id="proyectos" title="Proyectos" description="Tableros Kanban, incidencias y vencimientos. Desinstalar no borra tus proyectos." />
-      <OfficialPackageCard id="player" title="Reproductor de inglés" description="Reproduce podcasts y videos con transcripciones y graba tu voz. Desinstalar no borra tus fuentes ni grabaciones." />
+      {OFFICIAL_MODULES.map((m) => <OfficialPackageCard key={m.id} id={m.id} title={m.name} description={m.description} />)}
     </section>
   );
 }

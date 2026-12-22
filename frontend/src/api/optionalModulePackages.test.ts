@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { OptionalModulePackages } from "./optionalModulePackages.js";
@@ -61,5 +62,33 @@ describe("optional module packages", () => {
     expect(() => packages.read(entry.id)).toThrow(/integridad/);
     packages.install(entry.id, artifact);
     expect(packages.read(entry.id)).toEqual(artifact);
+  });
+});
+
+describe("telling another version from a damaged package", () => {
+  const write = (bytes: Uint8Array) => {
+    fs.mkdirSync(packagesDir, { recursive: true });
+    fs.writeFileSync(path.join(packagesDir, "pilot.pkg"), bytes);
+  };
+  const other = gzipSync(JSON.stringify({ format: 1, backend: "export {}", files: {} }));
+
+  it("recognizes an intact package of another version, which still cannot be read", () => {
+    write(other);
+    expect(open().hasOtherVersion(entry.id)).toBe(true);
+    expect(() => open().read(entry.id)).toThrow("integridad");
+  });
+
+  it("does not take for another version a missing, current, altered or foreign file", () => {
+    expect(open().hasOtherVersion(entry.id)).toBe(false);
+    write(artifact);
+    expect(open().hasOtherVersion(entry.id)).toBe(false);
+    const altered = Buffer.from(other);
+    altered[altered.length - 6]! ^= 1; // the CRC no longer matches
+    write(altered);
+    expect(open().hasOtherVersion(entry.id)).toBe(false);
+    write(gzipSync("not a package"));
+    expect(open().hasOtherVersion(entry.id)).toBe(false);
+    write(gzipSync("null"));
+    expect(open().hasOtherVersion(entry.id)).toBe(false);
   });
 });

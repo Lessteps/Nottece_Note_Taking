@@ -5,44 +5,13 @@ import { expandTemplate } from "../../core/templates.js";
 import { APP_DATA_DIR } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { oneLine } from "../common.js";
+import { downloadOfficialPackage } from "../officialModuleDownload.js";
 import MEETING from "../optionalModuleCatalog.json";
 import { ModulePackageIntegrityError, OptionalModulePackages } from "../optionalModulePackages.js";
 
 // The Markdown is distributed separately; the executable only knows its digest and metadata.
 const OFFICIAL_URL = `https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${MEETING.releaseTag}/${MEETING.assetName}`;
 const packageStore = (dataDir: string) => new OptionalModulePackages(path.join(dataDir, "module-packages"), [MEETING]);
-
-async function downloadMeetingPackage(): Promise<Buffer> {
-  try {
-    const res = await fetch(OFFICIAL_URL, { signal: AbortSignal.timeout(12_000) });
-    if (!res.ok || !res.body) {
-      await res.body?.cancel().catch(() => undefined);
-      if (res.status === 404 || res.status === 410) {
-        throw new ApiError("Este módulo aún no está disponible en el catálogo. Puedes instalarlo desde un archivo oficial.");
-      }
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const reader = res.body.getReader();
-    const bytes = Buffer.alloc(MEETING.byteLength);
-    let offset = 0;
-    try {
-      for (;;) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        if (offset + chunk.value.length > bytes.length) throw new ModulePackageIntegrityError();
-        bytes.set(chunk.value, offset);
-        offset += chunk.value.length;
-      }
-    } finally {
-      await reader.cancel().catch(() => undefined);
-    }
-    if (offset !== bytes.length) throw new ModulePackageIntegrityError();
-    return bytes;
-  } catch (error) {
-    if (error instanceof ApiError || error instanceof ModulePackageIntegrityError) throw error;
-    throw new ApiError("No se pudo descargar el módulo oficial. Puedes reintentar, importarlo desde un archivo o continuar sin módulos.");
-  }
-}
 
 interface Preferences {
   enabled: boolean;
@@ -104,7 +73,7 @@ export function optionalModulesApi(app: AppState, dataDir = APP_DATA_DIR) {
     async optional_module_download() {
       const before = status();
       if (before.status === "missing" || before.status === "damaged") {
-        const bytes = await downloadMeetingPackage();
+        const bytes = await downloadOfficialPackage(OFFICIAL_URL, MEETING.byteLength);
         const current = status();
         if (current.status === "missing" || current.status === "damaged") packages.install(MEETING.id, bytes);
       }
