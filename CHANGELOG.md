@@ -11,6 +11,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 - Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
 
 ### Fixed
+- Readability: secondary text, and the green, amber, red and blue text of the light theme, now reach the 4.5:1 contrast of WCAG AA on every screen.
+- Dialogs: opening one moves the keyboard focus into it, Tab stays inside, Escape closes only the top one, and the focus returns to where it was.
+- Overview: the habits panel and the finished issues no longer mix English and Spanish.
 - Mentor: creating or renaming a subject, moving topics to a new one, and renaming or moving a topic folder, now ask for the name in an app dialog. Before, these buttons failed because the desktop app does not support the browser prompt.
 - Nutrition: the icons of the small buttons (day arrows, water, edit and delete) are no longer squashed.
 - Data safety: a damaged JSON file in the vault (cut by a crash, or with sync conflict markers) is no longer erased by the next save. A copy is kept next to it as `<name>.json.corrupt-<date>`.

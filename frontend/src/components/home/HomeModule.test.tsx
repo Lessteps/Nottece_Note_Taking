@@ -227,14 +227,14 @@ describe("HomeModule", () => {
     // Click Habits chevron to collapse
     const habitsToggle = container.querySelector('[data-testid="toggle-habits"]') as HTMLDivElement;
     expect(habitsToggle).not.toBeNull();
-    expect(container.textContent).toContain("Today's Habits");
+    expect(container.textContent).toContain("Progreso de hoy");
 
     await act(async () => {
       habitsToggle.click();
     });
 
     // Content inside habits should be collapsed (no banner or bottom button)
-    expect(container.textContent).not.toContain("Today's Habits");
+    expect(container.textContent).not.toContain("Progreso de hoy");
 
     // Test Colapsar todo / Expandir todo button
     const toggleAllBtn = Array.from(container.querySelectorAll("button")).find((b) =>
@@ -248,7 +248,7 @@ describe("HomeModule", () => {
 
     // Everything collapsed
     expect(container.textContent).not.toContain("Back etc. Workout");
-    expect(container.textContent).not.toContain("Today's Habits");
+    expect(container.textContent).not.toContain("Progreso de hoy");
     expect(toggleAllBtn!.textContent).toBe("Expandir todo");
 
     await act(async () => {
@@ -257,7 +257,7 @@ describe("HomeModule", () => {
 
     // Everything expanded again
     expect(container.textContent).toContain("Back etc. Workout");
-    expect(container.textContent).toContain("Today's Habits");
+    expect(container.textContent).toContain("Progreso de hoy");
     expect(toggleAllBtn!.textContent).toBe("Colapsar todo");
 
     act(() => {
