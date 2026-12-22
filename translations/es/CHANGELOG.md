@@ -9,6 +9,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 - Mentor: crear un plan con otra IA (Antigravity o un chat) sin clave de API ni modelo local. NoteVault escribe el pedido en la bóveda y valida la respuesta antes de crear el plan.
 
 ### Corregido
+- Legibilidad: el texto secundario, y los textos verdes, ámbar, rojos y azules del tema claro, ahora llegan al contraste 4,5:1 de WCAG AA en todas las pantallas.
+- Diálogos: al abrir uno, el foco del teclado entra en él, Tab no se sale, Escape cierra solo el de encima y el foco vuelve a donde estaba.
+- Vista General: el panel de hábitos y las issues terminadas ya no mezclan inglés y español.
 - Mentor: crear o renombrar una asignatura, mover temas a una nueva, y renombrar o mover la carpeta de un tema ahora piden el nombre en un diálogo de la app. Antes esos botones fallaban porque la app de escritorio no admite el aviso del navegador.
 - Alimentación: los iconos de los botones pequeños (flechas de día, agua, editar y eliminar) ya no salen aplastados.
 - Seguridad de los datos: un archivo JSON dañado de la vault (cortado por un cierre inesperado o con marcas de conflicto de sincronización) ya no se borra con el siguiente guardado. Queda una copia junto a él como `<nombre>.json.corrupt-<fecha>`.

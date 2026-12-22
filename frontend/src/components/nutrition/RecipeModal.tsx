@@ -113,7 +113,7 @@ export function RecipeModal() {
       onClose={handleClose}
       width={640}
     >
-      <div className="space-y-4 text-main" data-testid="recipe-modal">
+      <div className="space-y-4 text-text" data-testid="recipe-modal">
         {/* Cabecera del plato */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
@@ -136,7 +136,7 @@ export function RecipeModal() {
               min="0.5"
               value={servings}
               onChange={(e) => setServings(Math.max(0.1, Number(e.target.value) || 1))}
-              className={`${inputBase} text-[13px] font-bold text-main`}
+              className={`${inputBase} text-[13px] font-bold text-text`}
               data-testid="input-recipe-servings"
             />
           </div>
@@ -157,7 +157,7 @@ export function RecipeModal() {
         {/* Sección de Ingredientes */}
         <div className="space-y-2 border-t border-line/60 pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-main flex items-center gap-1.5">
+            <span className="text-[12.5px] font-semibold text-text flex items-center gap-1.5">
               <Utensils size={14} className="text-accent" />
               <span>Ingredientes ({ingredients.length})</span>
             </span>
@@ -175,7 +175,7 @@ export function RecipeModal() {
           {/* Selector de nuevo ingrediente */}
           {isAddingIngredient && (
             <div className="rounded-xl border border-accent/40 bg-accent/5 p-3 space-y-3" data-testid="add-ingredient-panel">
-              <div className="flex items-center justify-between text-[12px] font-medium text-main">
+              <div className="flex items-center justify-between text-[12px] font-medium text-text">
                 <span>Seleccionar de la Despensa:</span>
                 <button
                   type="button"
@@ -214,7 +214,7 @@ export function RecipeModal() {
                       }}
                       className={`flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[12px] rounded-md transition-colors ${
                         selectedFoodId === f.id
-                          ? "bg-accent/20 text-main font-semibold"
+                          ? "bg-accent/20 text-text font-semibold"
                           : "hover:bg-elevated/40 text-dim"
                       }`}
                       data-testid={`select-food-${f.id}`}
@@ -236,7 +236,7 @@ export function RecipeModal() {
                       step="any"
                       value={ingAmount}
                       onChange={(e) => setIngAmount(Math.max(1, Number(e.target.value) || 0))}
-                      className={`${inputBase} w-20 py-0.5 text-center font-bold text-main`}
+                      className={`${inputBase} w-20 py-0.5 text-center font-bold text-text`}
                       data-testid="input-ingredient-amount"
                     />
                     <span className="text-faint">{selectedFood.serving_unit}</span>
@@ -264,13 +264,13 @@ export function RecipeModal() {
                   data-testid={`recipe-ingredient-row-${idx}`}
                 >
                   <div>
-                    <span className="font-medium text-main">{ing.name}</span>
+                    <span className="font-medium text-text">{ing.name}</span>
                     <span className="text-[11px] text-faint ml-2">
                       ({ing.amount} {ing.unit})
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-medium text-main">{ing.calories} kcal</span>
+                    <span className="font-medium text-text">{ing.calories} kcal</span>
                     <span className="text-faint text-[10.5px] hidden sm:inline">
                       {ing.protein}g P · {ing.carbs}g C · {ing.fat}g G
                     </span>
@@ -294,14 +294,14 @@ export function RecipeModal() {
         <div className="rounded-xl border border-line bg-elevated/40 p-3 space-y-2">
           <div className="flex items-center justify-between text-[11.5px] text-dim">
             <span>Preparación total:</span>
-            <span className="font-bold text-main">
+            <span className="font-bold text-text">
               {totalCal} kcal · {totalProt}g P · {totalCarbs}g C · {totalFat}g G
             </span>
           </div>
 
           <div className="flex items-center justify-between border-t border-line/40 pt-2 text-[12.5px]">
             <span className="font-semibold text-accent">Por 1 ración ({validServings} total):</span>
-            <span className="font-bold text-main">
+            <span className="font-bold text-text">
               {perCal} kcal · {perProt}g P · {perCarbs}g C · {perFat}g G
             </span>
           </div>

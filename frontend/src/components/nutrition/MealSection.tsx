@@ -101,7 +101,7 @@ export function MealSection({ meal }: { meal: NutriMealType }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-[13.5px] font-semibold text-main">{meta?.label || meal}</h3>
+              <h3 className="text-[13.5px] font-semibold text-text">{meta?.label || meal}</h3>
               {targetKcalForMeal !== null && (
                 <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-elevated/80 text-faint border border-line/40">
                   Meta: ~{targetKcalForMeal} kcal ({distPct}%)
@@ -148,7 +148,7 @@ export function MealSection({ meal }: { meal: NutriMealType }) {
               data-testid={`food-item-${it.id}`}
             >
               <div className="flex flex-col">
-                <span className="font-medium text-main">{it.name}</span>
+                <span className="font-medium text-text">{it.name}</span>
                 <span className="text-[11px] text-faint">
                   {it.amount} {it.unit}
                 </span>
@@ -156,7 +156,7 @@ export function MealSection({ meal }: { meal: NutriMealType }) {
 
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-3 text-[11.5px] text-dim">
-                  <span className="font-medium text-main">{it.calories} kcal</span>
+                  <span className="font-medium text-text">{it.calories} kcal</span>
                   <span className="text-indigo-400/90">{it.protein}g P</span>
                   <span className="text-amber-400/90">{it.carbs}g C</span>
                   <span className="text-rose-400/90">{it.fat}g G</span>
@@ -192,7 +192,7 @@ export function MealSection({ meal }: { meal: NutriMealType }) {
           onClose={() => setEditingItem(null)}
           width={480}
         >
-          <div className="space-y-3.5 text-main" data-testid={`edit-meal-modal-${editingItem.id}`}>
+          <div className="space-y-3.5 text-text" data-testid={`edit-meal-modal-${editingItem.id}`}>
             <div>
               <label className="mb-1 block text-[11.5px] font-medium text-dim">Nombre del alimento:</label>
               <input
@@ -235,7 +235,7 @@ export function MealSection({ meal }: { meal: NutriMealType }) {
                   min="0"
                   value={editCalories}
                   onChange={(e) => setEditCalories(Number(e.target.value) || 0)}
-                  className={`${inputBase} text-[12.5px] font-bold text-main`}
+                  className={`${inputBase} text-[12.5px] font-bold text-text`}
                 />
               </div>
               <div>

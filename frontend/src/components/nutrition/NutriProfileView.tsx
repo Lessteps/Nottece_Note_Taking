@@ -126,10 +126,10 @@ export function NutriProfileView() {
   };
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto text-main" data-testid="nutri-profile-view">
+    <div className="space-y-6 max-w-3xl mx-auto text-text" data-testid="nutri-profile-view">
       {/* Encabezado */}
       <div>
-        <h2 className="text-lg font-bold text-main flex items-center gap-2">
+        <h2 className="text-lg font-bold text-text flex items-center gap-2">
           <User size={20} className="text-emerald-500" />
           <span>Perfil del Usuario y Preferencias</span>
         </h2>
@@ -147,7 +147,7 @@ export function NutriProfileView() {
 
       {/* 1. Peso y Biometría */}
       <div className="rounded-xl border border-line bg-card/60 p-4 space-y-3">
-        <h3 className="text-[13px] font-semibold text-main flex items-center gap-2">
+        <h3 className="text-[13px] font-semibold text-text flex items-center gap-2">
           <Scale size={16} className="text-cyan-400" />
           <span>Peso corporal y Biometría</span>
         </h3>
@@ -163,7 +163,7 @@ export function NutriProfileView() {
               value={weight}
               onChange={(e) => setWeight(e.target.value === "" ? "" : Number(e.target.value))}
               placeholder="Ej: 78.5"
-              className={`${inputBase} font-bold text-main`}
+              className={`${inputBase} font-bold text-text`}
               data-testid="input-weight"
             />
           </div>
@@ -177,7 +177,7 @@ export function NutriProfileView() {
               value={heightCm}
               onChange={(e) => setHeightCm(e.target.value === "" ? "" : Number(e.target.value))}
               placeholder="Ej: 178"
-              className={`${inputBase} text-main`}
+              className={`${inputBase} text-text`}
             />
           </div>
 
@@ -190,7 +190,7 @@ export function NutriProfileView() {
               value={age}
               onChange={(e) => setAge(e.target.value === "" ? "" : Number(e.target.value))}
               placeholder="Ej: 27"
-              className={`${inputBase} text-main`}
+              className={`${inputBase} text-text`}
             />
           </div>
 
@@ -199,7 +199,7 @@ export function NutriProfileView() {
             <select
               value={gender}
               onChange={(e) => setGender(e.target.value as "hombre" | "mujer" | "")}
-              className={`${inputBase} text-main text-[12px]`}
+              className={`${inputBase} text-text text-[12px]`}
             >
               <option value="">Seleccionar</option>
               <option value="hombre">Hombre</option>
@@ -211,7 +211,7 @@ export function NutriProfileView() {
 
       {/* 2. Objetivo Nutricional */}
       <div className="rounded-xl border border-line bg-card/60 p-4 space-y-3">
-        <h3 className="text-[13px] font-semibold text-main flex items-center gap-2">
+        <h3 className="text-[13px] font-semibold text-text flex items-center gap-2">
           <Target size={16} className="text-amber-400" />
           <span>Objetivo Nutricional</span>
         </h3>
@@ -232,7 +232,7 @@ export function NutriProfileView() {
                 data-testid={`goal-option-${opt.id}`}
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="font-semibold text-main text-[13px] flex items-center gap-1.5">
+                  <span className="font-semibold text-text text-[13px] flex items-center gap-1.5">
                     <span>{opt.icon}</span> {opt.title}
                   </span>
                   <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-elevated text-faint">
@@ -270,7 +270,7 @@ export function NutriProfileView() {
           <div className="flex items-center gap-2.5">
             <ShieldAlert size={18} className={hasRestrictions ? "text-rose-400" : "text-faint"} />
             <div>
-              <h3 className="text-[13px] font-semibold text-main">
+              <h3 className="text-[13px] font-semibold text-text">
                 Alimentos que te hacen daño o restricciones alimentarias
               </h3>
               <p className="text-[11px] text-faint">
@@ -293,7 +293,7 @@ export function NutriProfileView() {
               className="h-4 w-4 rounded border-line accent-rose-500"
               data-testid="toggle-restrictions"
             />
-            <span className="text-[12px] font-medium text-main">
+            <span className="text-[12px] font-medium text-text">
               Tengo restricciones
             </span>
           </label>

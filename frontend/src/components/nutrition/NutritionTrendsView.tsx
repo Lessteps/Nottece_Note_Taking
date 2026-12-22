@@ -43,11 +43,11 @@ export function NutritionTrendsView() {
   );
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto text-main" data-testid="nutrition-trends-view">
+    <div className="space-y-6 max-w-5xl mx-auto text-text" data-testid="nutrition-trends-view">
       {/* Encabezado y Selector de Rango */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h2 className="text-lg font-bold text-main flex items-center gap-2">
+          <h2 className="text-lg font-bold text-text flex items-center gap-2">
             <TrendingUp size={20} className="text-emerald-500" />
             <span>Analítica de Adherencia y Tendencias</span>
           </h2>
@@ -78,7 +78,7 @@ export function NutritionTrendsView() {
 
           <GhostButton
             onClick={() => setExportModalOpen(true)}
-            className="flex items-center gap-1.5 text-[12px] font-medium text-main border border-line bg-card/60 px-3 py-1.5 hover:border-accent hover:text-accent transition-colors"
+            className="flex items-center gap-1.5 text-[12px] font-medium text-text border border-line bg-card/60 px-3 py-1.5 hover:border-accent hover:text-accent transition-colors"
             title="Exportar reporte en Markdown o CSV"
             data-testid="open-export-btn"
           >
@@ -93,7 +93,7 @@ export function NutritionTrendsView() {
         {/* Promedio Calórico */}
         <div className="rounded-xl border border-line bg-card/60 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-dim">
-            <span className="text-[12px] font-medium flex items-center gap-1.5 text-main">
+            <span className="text-[12px] font-medium flex items-center gap-1.5 text-text">
               <Flame size={15} className="text-orange-400" /> Promedio Calórico
             </span>
             <span
@@ -110,7 +110,7 @@ export function NutritionTrendsView() {
           </div>
 
           <div className="my-2">
-            <div className="text-2xl font-bold tracking-tight text-main">
+            <div className="text-2xl font-bold tracking-tight text-text">
               {averages.caloriesPerDay}{" "}
               <span className="text-[12.5px] font-normal text-faint">kcal/día</span>
             </div>
@@ -131,7 +131,7 @@ export function NutritionTrendsView() {
         {/* Promedio Proteico */}
         <div className="rounded-xl border border-line bg-card/60 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-dim">
-            <span className="text-[12px] font-medium text-main">🥩 Proteína Promedio</span>
+            <span className="text-[12px] font-medium text-text">🥩 Proteína Promedio</span>
             <span className="text-[11px] text-faint">Meta: {targets.protein_g}g</span>
           </div>
 
@@ -160,7 +160,7 @@ export function NutritionTrendsView() {
         {/* Hidratación Promedio */}
         <div className="rounded-xl border border-line bg-card/60 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-dim">
-            <span className="text-[12px] font-medium flex items-center gap-1.5 text-main">
+            <span className="text-[12px] font-medium flex items-center gap-1.5 text-text">
               <Droplets size={15} className="text-cyan-400" /> Hidratación
             </span>
             <span className="text-[11px] text-faint">
@@ -193,7 +193,7 @@ export function NutritionTrendsView() {
         {/* Tasa de Adherencia */}
         <div className="rounded-xl border border-line bg-card/60 p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-dim">
-            <span className="text-[12px] font-medium flex items-center gap-1.5 text-main">
+            <span className="text-[12px] font-medium flex items-center gap-1.5 text-text">
               <Target size={15} className="text-emerald-400" /> Adherencia
             </span>
             <span className="text-[11px] text-faint">
@@ -220,7 +220,7 @@ export function NutritionTrendsView() {
       <div className="rounded-2xl border border-line bg-card/60 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-main flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-text flex items-center gap-2">
               <Calendar size={16} className="text-accent" />
               <span>Calorías Diarias vs Meta ({targets.calories} kcal)</span>
             </h3>
@@ -301,8 +301,8 @@ export function NutritionTrendsView() {
           {hoveredDay && hoveredDay.itemsCount > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-main">{hoveredDay.dayLabel} ({hoveredDay.date}):</span>
-                <span className="font-bold text-main">{hoveredDay.calories} kcal</span>
+                <span className="font-semibold text-text">{hoveredDay.dayLabel} ({hoveredDay.date}):</span>
+                <span className="font-bold text-text">{hoveredDay.calories} kcal</span>
                 <span
                   className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
                     hoveredDay.adherence === "compliant"
@@ -340,7 +340,7 @@ export function NutritionTrendsView() {
         <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center gap-2">
             <Utensils size={18} className="text-amber-400" />
-            <h3 className="text-sm font-semibold text-main">
+            <h3 className="text-sm font-semibold text-text">
               Alimentos más consumidos en los últimos {trendsDays} días
             </h3>
           </div>
@@ -368,7 +368,7 @@ export function NutritionTrendsView() {
                       <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-elevated text-[10.5px] font-bold text-dim">
                         {idx + 1}
                       </span>
-                      <span className="font-semibold text-[13px] text-main truncate" title={f.name}>
+                      <span className="font-semibold text-[13px] text-text truncate" title={f.name}>
                         {f.name}
                       </span>
                     </div>

@@ -677,12 +677,12 @@ export function HomeModule() {
                     <div className="p-4 rounded-xl bg-gradient-to-r from-surface via-card to-elevated border border-accent/30 flex items-center justify-between shadow-md">
                       <div className="space-y-1">
                         <span className="text-[11px] uppercase tracking-wider font-semibold text-accent-text font-mono">
-                          Today&#39;s Habits
+                          Progreso de hoy
                         </span>
                         <div className="text-2xl font-bold tracking-tight text-text font-mono">
-                          {hDone}/{hTotal || 5} Done
+                          {hDone}/{hTotal || 5} completados
                         </div>
-                        <p className="text-xs text-accent-text/70">Keep going, you&#39;re doing great!</p>
+                        <p className="text-xs text-accent-text/70">¡Sigue así, vas muy bien!</p>
                       </div>
 
                       {/* Indicador circular % */}
@@ -693,7 +693,7 @@ export function HomeModule() {
 
                     <div className="pt-1">
                       <span className="text-xs uppercase font-mono tracking-wider text-dim font-semibold block mb-2">
-                        Your Habits
+                        Tus hábitos
                       </span>
                     </div>
 

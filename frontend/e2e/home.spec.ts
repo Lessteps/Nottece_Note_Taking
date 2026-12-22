@@ -17,8 +17,8 @@ const rail = () => win.locator("nav[aria-label='Módulos']");
 const panelHabitos = () =>
   win.locator("#habits-section");
 
-/** El resumen "3/15 Done" del panel, sin depender de sus estilos. */
-const contadorHabitos = () => panelHabitos().getByText(/^\d+\/\d+ Done$/);
+/** El resumen "3/15 completados" del panel, sin depender de sus estilos. */
+const contadorHabitos = () => panelHabitos().getByText(/^\d+\/\d+ completados$/);
 
 const casilla = (name: string) => panelHabitos().getByRole("button", { name, exact: true });
 /** El nombre del hábito, dentro del panel: el tachado es lo que marca "hecho". */
@@ -104,13 +104,13 @@ test("NV-VG-002 el encabezado dice la fecha de hoy", async () => {
 
 test("NV-VG-003 volver desde otro módulo relee los datos (no se queda obsoleta)", async () => {
   const name = `E2E VG ${Date.now()}`;
-  const antes = Number((await contadorHabitos().textContent())!.split("/")[1]!.replace("Done", "").trim());
+  const antes = Number((await contadorHabitos().textContent())!.split("/")[1]!.replace("completados", "").trim());
 
   await createHabit(name);
   await expect(casilla(name)).toBeVisible({ timeout: 15_000 });
 
   // El panel cuenta los de hoy, no solo los que se ven: sube en uno.
-  const total = Number((await contadorHabitos().textContent())!.split("/")[1]!.replace("Done", "").trim());
+  const total = Number((await contadorHabitos().textContent())!.split("/")[1]!.replace("completados", "").trim());
   expect(total).toBe(antes + 1);
   expect(readFileSync(habitsConfig(), "utf-8")).toContain(name);
 });

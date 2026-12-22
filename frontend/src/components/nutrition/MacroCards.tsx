@@ -40,7 +40,7 @@ export function MacroCards() {
       {/* Calorías */}
       <div className="flex flex-col justify-between rounded-xl border border-line bg-card/60 p-3.5 shadow-sm">
         <div className="flex items-center justify-between text-dim">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-main">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-text">
             <Flame size={15} className="text-orange-400" />
             <span>Calorías</span>
           </div>
@@ -49,7 +49,7 @@ export function MacroCards() {
           </span>
         </div>
         <div className="my-2 flex items-baseline gap-1">
-          <span className="text-2xl font-bold tracking-tight text-main">{totals.calories}</span>
+          <span className="text-2xl font-bold tracking-tight text-text">{totals.calories}</span>
           <span className="text-[12px] text-faint">/ {targets.calories} kcal</span>
         </div>
         <div>
@@ -68,11 +68,11 @@ export function MacroCards() {
       {/* Proteínas */}
       <div className="flex flex-col justify-between rounded-xl border border-line bg-card/60 p-3.5 shadow-sm">
         <div className="flex items-center justify-between text-dim">
-          <span className="text-[12px] font-medium text-main">🥩 Proteínas</span>
+          <span className="text-[12px] font-medium text-text">🥩 Proteínas</span>
           <span className="text-[11px] text-faint">{totals.protein}g</span>
         </div>
         <div className="my-2 flex items-baseline gap-1">
-          <span className="text-2xl font-bold tracking-tight text-main">{totals.protein}</span>
+          <span className="text-2xl font-bold tracking-tight text-text">{totals.protein}</span>
           <span className="text-[12px] text-faint">/ {targets.protein_g}g</span>
         </div>
         <div>
@@ -89,11 +89,11 @@ export function MacroCards() {
       {/* Carbohidratos */}
       <div className="flex flex-col justify-between rounded-xl border border-line bg-card/60 p-3.5 shadow-sm">
         <div className="flex items-center justify-between text-dim">
-          <span className="text-[12px] font-medium text-main">🍚 Carbos</span>
+          <span className="text-[12px] font-medium text-text">🍚 Carbos</span>
           <span className="text-[11px] text-faint">{totals.carbs}g</span>
         </div>
         <div className="my-2 flex items-baseline gap-1">
-          <span className="text-2xl font-bold tracking-tight text-main">{totals.carbs}</span>
+          <span className="text-2xl font-bold tracking-tight text-text">{totals.carbs}</span>
           <span className="text-[12px] text-faint">/ {targets.carbs_g}g</span>
         </div>
         <div>
@@ -110,11 +110,11 @@ export function MacroCards() {
       {/* Grasas */}
       <div className="flex flex-col justify-between rounded-xl border border-line bg-card/60 p-3.5 shadow-sm">
         <div className="flex items-center justify-between text-dim">
-          <span className="text-[12px] font-medium text-main">🥑 Grasas</span>
+          <span className="text-[12px] font-medium text-text">🥑 Grasas</span>
           <span className="text-[11px] text-faint">{totals.fat}g</span>
         </div>
         <div className="my-2 flex items-baseline gap-1">
-          <span className="text-2xl font-bold tracking-tight text-main">{totals.fat}</span>
+          <span className="text-2xl font-bold tracking-tight text-text">{totals.fat}</span>
           <span className="text-[12px] text-faint">/ {targets.fat_g}g</span>
         </div>
         <div>
@@ -131,7 +131,7 @@ export function MacroCards() {
       {/* Agua */}
       <div className="flex flex-col justify-between rounded-xl border border-line bg-card/60 p-3.5 shadow-sm">
         <div className="flex items-center justify-between text-dim">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-main">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-text">
             <Droplets size={15} className="text-cyan-400" />
             <span>Agua</span>
           </div>
@@ -140,7 +140,7 @@ export function MacroCards() {
           </span>
         </div>
         <div className="my-1.5 flex items-center justify-between">
-          <span className="text-2xl font-bold tracking-tight text-main">{totals.water_ml} <span className="text-[12px] font-normal text-faint">ml</span></span>
+          <span className="text-2xl font-bold tracking-tight text-text">{totals.water_ml} <span className="text-[12px] font-normal text-faint">ml</span></span>
           <div className="flex items-center gap-1">
             <IconButton
               title="Restar 250ml"

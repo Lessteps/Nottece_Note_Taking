@@ -76,7 +76,7 @@ export function HomeProjectDetail({ activeProj, issues }: { activeProj: Project;
                     </span>
                   </div>
                   <span className={cn("font-mono text-[10px] shrink-0 ml-2", iss.done ? "text-emerald-400" : "text-faint")}>
-                    {iss.done ? "Done" : iss.due || "En progreso"}
+                    {iss.done ? "Hecho" : iss.due || "En progreso"}
                   </span>
                 </div>
               ))}

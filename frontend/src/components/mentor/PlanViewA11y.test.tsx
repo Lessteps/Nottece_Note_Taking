@@ -20,6 +20,8 @@ const ui = vi.hoisted(() => ({ askText: vi.fn(), confirmAction: vi.fn() }));
 vi.mock("../ui", async (orig) => ({ ...(await orig<typeof import("../ui")>()), askText: ui.askText, confirmAction: ui.confirmAction }));
 
 import { gotoSection, navTab, navView } from "./mentorTestNav";
+// PlanWorkspace loads this view with lazy(): loading it here first keeps the short waits below from racing its import.
+import "./PlanView";
 import { PlanWorkspace } from "./PlanWorkspace";
 
 const START = "2026-10-06";

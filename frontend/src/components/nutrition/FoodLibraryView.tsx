@@ -166,7 +166,7 @@ export function FoodLibraryView() {
             type="button"
             onClick={() => setSubTab("foods")}
             className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium transition-colors ${
-              subTab === "foods" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+              subTab === "foods" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
             }`}
             data-testid="subtab-foods"
           >
@@ -176,7 +176,7 @@ export function FoodLibraryView() {
             type="button"
             onClick={() => setSubTab("recipes")}
             className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 font-medium transition-colors ${
-              subTab === "recipes" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+              subTab === "recipes" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
             }`}
             data-testid="subtab-recipes"
           >
@@ -265,7 +265,7 @@ export function FoodLibraryView() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold text-main text-[13.5px] leading-snug">{f.name}</div>
+                    <div className="font-semibold text-text text-[13.5px] leading-snug">{f.name}</div>
                     <span className="rounded-full bg-elevated/80 px-2 py-0.5 text-[10px] font-medium text-faint">
                       {f.category || "General"}
                     </span>
@@ -277,7 +277,7 @@ export function FoodLibraryView() {
 
                 <div className="mt-3 flex items-center justify-between border-t border-line/40 pt-2.5">
                   <div className="flex items-baseline gap-2 text-[11.5px]">
-                    <span className="font-bold text-main">{f.calories} kcal</span>
+                    <span className="font-bold text-text">{f.calories} kcal</span>
                     <span className="text-indigo-400 font-medium">{f.protein}g P</span>
                     <span className="text-amber-400 font-medium">{f.carbs}g C</span>
                     <span className="text-rose-400 font-medium">{f.fat}g G</span>
@@ -330,7 +330,7 @@ export function FoodLibraryView() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold text-main text-[14px] leading-snug">{r.name}</div>
+                    <div className="font-semibold text-text text-[14px] leading-snug">{r.name}</div>
                     <span className="rounded-full bg-accent/15 text-accent px-2 py-0.5 text-[10.5px] font-semibold">
                       {r.servings} {r.servings === 1 ? "ración" : "raciones"}
                     </span>
@@ -349,7 +349,7 @@ export function FoodLibraryView() {
                 <div className="mt-3.5 border-t border-line/40 pt-2.5 space-y-2">
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="text-[11px] text-faint">Por ración:</span>
-                    <span className="font-bold text-main">
+                    <span className="font-bold text-text">
                       {r.per_serving.calories} kcal · {r.per_serving.protein}g P
                     </span>
                   </div>
@@ -407,7 +407,7 @@ export function FoodLibraryView() {
           onClose={() => setIsEditing(false)}
           width={520}
         >
-          <div className="space-y-3.5 text-main">
+          <div className="space-y-3.5 text-text">
             <div>
               <label className="mb-1 block text-[11.5px] font-medium text-dim">Nombre del alimento:</label>
               <input
@@ -467,7 +467,7 @@ export function FoodLibraryView() {
                   min="0"
                   value={calories}
                   onChange={(e) => setCalories(Math.max(0, Number(e.target.value) || 0))}
-                  className={`${inputBase} text-[12.5px] font-bold text-main`}
+                  className={`${inputBase} text-[12.5px] font-bold text-text`}
                 />
               </div>
               <div>
