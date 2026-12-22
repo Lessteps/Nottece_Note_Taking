@@ -7,6 +7,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 ### Añadido
 - Mentor: un **temario general** siempre al día para IAs y personas — `00 Master syllabus.md` y su gemelo JSON en cada espacio de estudio. Un solo archivo con cada ruta (plan) → área → asignatura → tema → pieza, con número, tiempo, semana del plan y estado (teoría, mapa, práctica, ejercicios, hecho), más la biblioteca de temas que no están en ningún plan. La app lo reescribe cada vez que se sincroniza el plan (solo si cambió) y se puede regenerar con `mentor_master_syllabus`.
 - Mentor: crear un plan con otra IA (Antigravity o un chat) sin clave de API ni modelo local. NoteVault escribe el pedido en la bóveda y valida la respuesta antes de crear el plan.
+- Módulos: los que instalaste ahora se actualizan solos al actualizar la app. Sin conexión, la app abre igual, el módulo queda como «Actualización pendiente» con tus datos intactos y se reintenta solo.
+- Módulos: si tu bóveda tiene datos de un módulo que no está instalado (por ejemplo, si vienes de la 0.1.0, que los traía todos), la app te ofrece instalarlo. «Ahora no» se recuerda.
 
 ### Corregido
 - Legibilidad: el texto secundario, y los textos verdes, ámbar, rojos y azules del tema claro, ahora llegan al contraste 4,5:1 de WCAG AA en todas las pantallas.

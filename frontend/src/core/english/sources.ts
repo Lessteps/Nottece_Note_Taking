@@ -28,7 +28,7 @@ export interface Source {
   added: string;
 }
 
-const dirOf = (root: string): string => path.join(root, ".notevault", "estudio", "fuentes");
+export const sourcesDir = (root: string): string => path.join(root, ".notevault", "estudio", "fuentes");
 
 const isInside = (root: string, p: string): boolean => {
   const rel = path.relative(root, p);
@@ -55,7 +55,7 @@ const SAFE_SOURCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 function sourceFileOf(root: string, id: string): string | null {
   const clean = String(id ?? "");
   if (!SAFE_SOURCE_ID.test(clean)) return null;
-  const base = path.resolve(dirOf(root));
+  const base = path.resolve(sourcesDir(root));
   const file = path.resolve(base, `${clean}.json`);
   const rel = path.relative(base, file);
   if (!rel || rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) return null;
@@ -65,7 +65,7 @@ function sourceFileOf(root: string, id: string): string | null {
 const asKind = (v: unknown): SourceKind => ((SOURCE_KINDS as readonly string[]).includes(String(v)) ? (String(v) as SourceKind) : "podcast");
 
 export function listSources(root: string): Source[] {
-  const dir = dirOf(root);
+  const dir = sourcesDir(root);
   if (!fs.existsSync(dir)) return [];
   const out: Source[] = [];
   for (const name of fs.readdirSync(dir)) {
@@ -99,8 +99,8 @@ export function addSource(root: string, input: { kind: string; title: string; me
     transcript: input.transcript ? storedPath(root, input.transcript) : "",
     added: new Date().toISOString(),
   };
-  fs.mkdirSync(dirOf(root), { recursive: true });
-  writeJson(path.join(dirOf(root), `${source.id}.json`), source);
+  fs.mkdirSync(sourcesDir(root), { recursive: true });
+  writeJson(path.join(sourcesDir(root), `${source.id}.json`), source);
   return source;
 }
 

@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 import { confirmAction } from "../components/ui";
-import { api, type OfficialModuleId } from "../lib/bridge";
+import { api } from "../lib/bridge";
+import type { OfficialModuleId } from "../lib/moduleCatalog";
 import type { AppInfo, Frontmatter, NoteData, RenderingSettings } from "../lib/types";
 
 export type ModuleId =

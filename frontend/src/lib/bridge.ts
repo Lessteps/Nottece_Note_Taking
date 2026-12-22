@@ -5,6 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
+import type { OfficialModuleId } from "./moduleCatalog";
 import type {
   AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
@@ -169,8 +170,10 @@ export const setRendering = (patch: Partial<RenderingSettings>) => call<Renderin
 export const gpuStatus = () => call<GpuStatus>("gpu_status");
 export const relaunchApp = () => call<{ ok: boolean }>("relaunch_app");
 
-export type OfficialModuleId = "ejercicio" | "finanzas" | "alimentacion" | "proyectos" | "player";
-export type OfficialPackageStatus = { status: "missing" | "active" | "damaged"; fileName: string; byteLength: number };
+export type OfficialPackageStatus = { status: "missing" | "active" | "outdated" | "damaged"; fileName: string; byteLength: number };
+
+/** Modules waiting for their update, and modules to offer because the vault has data of theirs. */
+export type ModuleNotices = { outdated: OfficialModuleId[]; suggested: OfficialModuleId[] };
 
 export type OptionalModuleStatus = {
   id: string;
@@ -200,6 +203,8 @@ export const api = {
   officialPackageImport: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_import", id),
   officialPackageDownload: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_download", id),
   officialPackageUninstall: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_uninstall", id),
+  officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),
+  officialModulesDecline: (ids: OfficialModuleId[]) => call<{ ok: boolean }>("official_modules_decline", ids),
   optionalModuleDownload: () => call<OptionalModuleStatus>("optional_module_download"),
   optionalModuleInstall: (base64: string) => call<OptionalModuleStatus>("optional_module_install", base64),
   optionalModuleUninstall: () => call<OptionalModuleStatus>("optional_module_uninstall"),

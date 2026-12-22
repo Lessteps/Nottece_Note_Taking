@@ -6,6 +6,7 @@ import { officialDeliveries } from "./exerciseDelivery";
 import { startFinanceNotifier } from "./financeNotifier";
 import { startExerciseNotifier } from "./exerciseNotifier";
 import { startReviewNotifier } from "./reviewNotifier";
+import { keepModulesUpdated } from "../src/api/moduleUpdates";
 import { getAppState, initRegistry, shutdownModuleBackgroundTasks, warmStudyIndex } from "../src/api/registry";
 import { shutdownAllMediaServers } from "../src/api/media";
 
@@ -249,6 +250,8 @@ app.whenReady().then(async () => {
   startReviewNotifier();
   startFinanceNotifier();
   startExerciseNotifier();
+  // After an app update the installed modules need the package of the new version.
+  void keepModulesUpdated(Object.values(officialDeliveries));
   // Works from any app, so a shot can be taken of whatever is in front.
   globalShortcut.register("CommandOrControl+Alt+S", () => {
     if (win && !win.isDestroyed()) win.webContents.send("nv-capture-request");

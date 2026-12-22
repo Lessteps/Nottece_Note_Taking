@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { APP_DATA_DIR } from "../src/api/appConfig";
 import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
-import { ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
+import { MAX_PACKAGE_CONTENT, ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
 import { ApiError } from "../src/core/errors";
 import { captureDir } from "./screenCapture";
 import { isFileInside } from "./urlPolicy";
@@ -13,7 +13,7 @@ import { appIndexFileUrl } from "./windowFactory";
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png" } as const;
 interface Catalog { id: string; assetName: string; releaseTag: string; byteLength: number; sha256: string }
-type Status = "missing" | "active" | "damaged";
+type Status = "missing" | "active" | "outdated" | "damaged";
 const served = new Map<string, Buffer>();
 let protocolInstalled = false;
 
@@ -55,6 +55,8 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   let status: Status = "missing";
   let contents = new Map<string, Buffer>();
   let changing = false;
+  let downloading: Promise<ReturnType<typeof getStatus>> | null = null;
+  let cancelDownload = new AbortController();
 
   function notify(active: boolean) {
     for (const win of BrowserWindow.getAllWindows()) {
@@ -65,7 +67,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   async function prepare(bytes: Buffer) {
     if (bytes.length !== catalog!.byteLength) throw new ModulePackageIntegrityError();
     packages.validate(id, bytes);
-    const parsed = JSON.parse(gunzipSync(bytes, { maxOutputLength: 96 * 1024 * 1024 }).toString("utf8"));
+    const parsed = JSON.parse(gunzipSync(bytes, { maxOutputLength: MAX_PACKAGE_CONTENT }).toString("utf8"));
     if (parsed?.format !== 1 || typeof parsed.backend !== "string" || !parsed.files || typeof parsed.files !== "object") {
       throw new ModulePackageIntegrityError();
     }
@@ -108,6 +110,10 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
         status = "active";
       }
     } catch (error) {
+      if (error instanceof ModulePackageIntegrityError && packages.hasOtherVersion(id)) {
+        status = "outdated"; // installed by another version of the app
+        return;
+      }
       console.warn(`No se pudo abrir el paquete local de ${title}:`, error instanceof Error ? error.message : String(error));
       status = "damaged";
     }
@@ -119,6 +125,11 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
 
   async function change(action: "download" | "import" | "uninstall", win: BrowserWindow | null) {
     if (!catalog) throw new ApiError(`${title} no se distribuye por separado en esta versión.`);
+    if (action !== "download" && downloading) {
+      // What the user asks for goes before a download, which may be the automatic one they never started.
+      cancelDownload.abort();
+      await downloading.catch(() => undefined);
+    }
     if (changing) throw new ApiError("Ya hay una operación en curso.");
     changing = true;
     try {
@@ -156,7 +167,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
         }
       } else {
         const url = `https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${catalog.releaseTag}/${catalog.assetName}`;
-        bytes = await downloadOfficialPackage(url, catalog.byteLength, 120_000);
+        bytes = await downloadOfficialPackage(url, catalog.byteLength, 120_000, cancelDownload.signal);
       }
       const prepared = await prepare(bytes);
       packages.install(id, bytes);
@@ -171,5 +182,14 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     }
   }
 
-  return { init, status: getStatus, change };
+  /** The user and the automatic update may ask at the same time: both wait for the same download. */
+  function download() {
+    if (!downloading) {
+      cancelDownload = new AbortController();
+      downloading = change("download", null).finally(() => { downloading = null; });
+    }
+    return downloading;
+  }
+
+  return { init, status: getStatus, change, download, isOutdated: () => status === "outdated", update: download };
 }

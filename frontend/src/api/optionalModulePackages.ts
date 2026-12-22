@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { gunzipSync } from "node:zlib";
 
 interface PackageEntry {
   id: string;
@@ -12,6 +13,9 @@ export class ModulePackageIntegrityError extends Error {
     super("No se pudo verificar la integridad del paquete del módulo.");
   }
 }
+
+/** Largest content a package may unpack to. */
+export const MAX_PACKAGE_CONTENT = 96 * 1024 * 1024;
 
 /** Stores package bytes only. The caller supplies the trusted catalog and a
  * dedicated app-data directory, separate from vaults and module preferences. */
@@ -54,6 +58,23 @@ export class OptionalModulePackages {
     }
     this.verify(bytes, sha256);
     return bytes;
+  }
+
+  /**
+   * True when the stored file is a whole package, only not the one this version of the app accepts: it was
+   * installed by another version. Its content is never trusted; this only tells "update" from "damaged".
+   */
+  hasOtherVersion(id: string): boolean {
+    const { file, sha256 } = this.locate(id);
+    try {
+      const bytes = fs.readFileSync(file);
+      if (createHash("sha256").update(bytes).digest("hex") === sha256) return false;
+      // gzip carries a checksum: a cut or altered file does not unpack.
+      const content = JSON.parse(gunzipSync(bytes, { maxOutputLength: MAX_PACKAGE_CONTENT }).toString("utf8")) as { format?: unknown } | null;
+      return content?.format === 1;
+    } catch {
+      return false;
+    }
   }
 
   install(id: string, bytes: Uint8Array): void {
