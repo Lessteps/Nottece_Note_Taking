@@ -9,6 +9,7 @@
 
 import { Award, CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { DialogBox } from "../ui";
 import { api } from "../../lib/bridge";
 import { getPhaseExamExercisesForSql } from "../../lib/sqlGymBank";
 import { runSqlExerciseDeterministic } from "../../lib/sqlGymRunner";
@@ -126,9 +127,8 @@ export function AtomicPhaseExamModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <DialogBox
+      aria-label={`${target.isTestOut ? "Test-Out" : "Examen"} de fase: ${target.title}`}
       data-testid="atomic-phase-exam-modal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
     >
@@ -227,6 +227,6 @@ export function AtomicPhaseExamModal({
           </footer>
         )}
       </div>
-    </div>
+    </DialogBox>
   );
 }

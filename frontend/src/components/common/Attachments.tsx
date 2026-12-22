@@ -4,7 +4,7 @@ import { FileText, Paperclip, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
-import { confirmAction, IconButton } from "../ui";
+import { confirmAction, DialogBox, IconButton } from "../ui";
 import { GhostButton, readFileBase64 } from "./forms";
 
 function Thumb({ refName, onOpen, onRemove }: { refName: string; onOpen: (url: string, mime: string, ref: string) => void; onRemove: () => void }) {
@@ -97,9 +97,9 @@ export function Attachments({ module, owner, refs, onChange }: {
           e.target.value = "";
         }} />
       {view && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-6" onMouseDown={() => setView(null)}>
+        <DialogBox aria-label="Vista previa del adjunto" onEscape={() => setView(null)} className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-6" onMouseDown={() => setView(null)}>
           <img src={view.url} alt="" className="max-h-full max-w-full rounded-lg" />
-        </div>
+        </DialogBox>
       )}
     </div>
   );

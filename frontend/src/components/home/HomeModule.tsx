@@ -660,7 +660,7 @@ export function HomeModule() {
                 <div className="flex items-center space-x-2.5">
                   {!openSections.habits && (
                     <span className="text-[11px] font-mono text-dim">
-                      {hDone}/{hTotal || 5} · {habitPct}%
+                      {hDone}/{hTotal} · {habitPct}%
                     </span>
                   )}
                   <div className="w-7 h-7 rounded-full bg-accent text-text flex items-center justify-center text-xs font-bold font-mono">
@@ -680,9 +680,9 @@ export function HomeModule() {
                           Progreso de hoy
                         </span>
                         <div className="text-2xl font-bold tracking-tight text-text font-mono">
-                          {hDone}/{hTotal || 5} completados
+                          {hDone}/{hTotal} completados
                         </div>
-                        <p className="text-xs text-accent-text/70">¡Sigue así, vas muy bien!</p>
+                        {hDone > 0 && <p className="text-xs text-accent-text/70">¡Sigue así, vas muy bien!</p>}
                       </div>
 
                       {/* Indicador circular % */}

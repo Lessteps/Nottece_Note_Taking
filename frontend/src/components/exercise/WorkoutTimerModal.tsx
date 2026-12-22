@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, FastForward, Pause, Play, RotateCcw, Timer, Volume2, VolumeX, X, Plus, Minus } from "lucide-react";
 import { fmtClock } from "../../lib/practiceTimer";
 import { useWorkoutTimer } from "../../store/workoutTimer";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 export function WorkoutTimerModal() {
   const open = useWorkoutTimer((s) => s.modalOpen);
@@ -41,7 +41,7 @@ export function WorkoutTimerModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-card shadow-2xl overflow-hidden flex flex-col">
+      <DialogBox aria-label="Temporizador de entrenamiento" onEscape={closeModal} className="w-full max-w-lg rounded-2xl border border-line bg-card shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5 bg-surface/50">
           <div className="flex items-center gap-2">
@@ -311,7 +311,7 @@ export function WorkoutTimerModal() {
             </div>
           )}
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

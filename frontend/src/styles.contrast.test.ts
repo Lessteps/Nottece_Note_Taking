@@ -94,8 +94,8 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
-it("no component uses text-main, which is not a color of the theme", () => {
+it("no component uses a color class that the theme does not define", () => {
   const files = readdirSync(__dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
   expect(files.length).toBeGreaterThan(100);
-  expect(files.filter((f) => /\btext-main\b/.test(readFileSync(join(__dirname, f), "utf8")))).toEqual([]);
+  expect(files.filter((f) => /\b(text-main|text-ink|bg-background)\b/.test(readFileSync(join(__dirname, f), "utf8")))).toEqual([]);
 });

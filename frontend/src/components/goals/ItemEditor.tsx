@@ -19,7 +19,7 @@ import {
   PeekCheck, PeekDate, PeekMenu, PeekRow, PeekText, PeekTime, PEEK_LABEL, PEEK_TEXT, type PeekOption,
 } from "../common/peek";
 import { RepeatPicker } from "../common/RepeatPicker";
-import { cn, confirmAction, IconButton } from "../ui";
+import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 import { promoteItem, TransferDialog } from "./ItemTransfer";
 import { PracticeLinks } from "./PracticeLinks";
 import { TopicLinks } from "./TopicLinks";
@@ -197,7 +197,7 @@ export function ItemEditor({ item, onClose }: { item: GoalItem; onClose: () => v
     <>
     <div className="nv-fade fixed inset-0 z-40 flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }} onMouseDown={() => void close()}>
-      <div ref={panel} role="dialog" aria-label="Detalle de la submeta" onMouseDown={(e) => e.stopPropagation()}
+      <DialogBox ref={panel} aria-label="Detalle de la submeta" onMouseDown={(e) => e.stopPropagation()}
         className="nv-peek flex flex-col overflow-hidden rounded-xl border border-line-strong shadow-2xl"
         style={{ width: "min(900px, 90vw)", height: "min(85vh, 780px)", background: "var(--nv-elevated)" }}>
         <div className="flex h-11 flex-none items-center gap-2 border-b border-line px-3">
@@ -405,7 +405,7 @@ export function ItemEditor({ item, onClose }: { item: GoalItem; onClose: () => v
           <GhostButton onClick={() => setMoving(true)}>↪ Mover a…</GhostButton>
           <span className="min-w-0 flex-1 truncate text-right text-[11px] text-faint">{hint}</span>
         </div>
-      </div>
+      </DialogBox>
     </div>
     {moving && <TransferDialog mode="item" gid={g.id} item={item} onClose={() => setMoving(false)} />}
     </>

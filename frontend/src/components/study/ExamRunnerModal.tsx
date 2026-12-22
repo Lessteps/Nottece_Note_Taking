@@ -11,7 +11,7 @@ import type {
   TopicManifest,
 } from "../../lib/types";
 import { useApp } from "../../store/app";
-import { cn, confirmAction } from "../ui";
+import { cn, confirmAction, DialogBox } from "../ui";
 import { useStudyVersion } from "./StudyPanel";
 
 interface ExamRunnerModalProps {
@@ -153,13 +153,13 @@ export function ExamRunnerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-line-strong bg-panel shadow-2xl">
+      <DialogBox aria-label="Examen de certificación" className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-line-strong bg-panel shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Award className="text-accent-text" size={18} />
             <div>
-              <h2 className="text-[14px] font-bold text-ink">
+              <h2 className="text-[14px] font-bold text-text">
                 {session ? session.title : "Cargando Examen..."}
               </h2>
               <div className="text-[11px] text-faint">
@@ -184,7 +184,7 @@ export function ExamRunnerModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1 text-faint hover:bg-card hover:text-ink"
+              className="rounded-lg p-1 text-faint hover:bg-card hover:text-text"
             >
               <X size={16} />
             </button>
@@ -215,12 +215,12 @@ export function ExamRunnerModal({
               </div>
 
               <div className="text-center">
-                <h3 className="text-[18px] font-bold text-ink">
+                <h3 className="text-[18px] font-bold text-text">
                   {result.record.passed ? "¡Examen Aprobado!" : "Examen No Aprobado"}
                 </h3>
                 <p className="text-[13px] text-dim">
                   Puntuación global:{" "}
-                  <span className="font-bold text-ink">{result.record.score} / 100</span>
+                  <span className="font-bold text-text">{result.record.score} / 100</span>
                 </p>
               </div>
 
@@ -237,10 +237,10 @@ export function ExamRunnerModal({
                   <tbody>
                     {Object.entries(result.record.skills).map(([skill, ver]) => (
                       <tr key={skill} className="border-b border-line/40 last:border-0">
-                        <td className="py-2 pl-3 font-medium text-ink capitalize">
+                        <td className="py-2 pl-3 font-medium text-text capitalize">
                           {skill.replace(/_/g, " ")}
                         </td>
-                        <td className="py-2 text-center font-mono font-semibold text-ink">
+                        <td className="py-2 text-center font-mono font-semibold text-text">
                           {ver.score}/100
                         </td>
                         <td className="py-2 pr-3 text-right">
@@ -292,7 +292,7 @@ export function ExamRunnerModal({
                         isCurrent
                           ? "bg-accent text-white"
                           : hasAnswer
-                            ? "bg-card border border-line-strong text-ink"
+                            ? "bg-card border border-line-strong text-text"
                             : "bg-panel border border-line text-faint hover:text-dim",
                       )}
                     >
@@ -313,7 +313,7 @@ export function ExamRunnerModal({
                   </span>
                 </div>
 
-                <h4 className="text-[13.5px] font-bold text-ink">{currentItem.title}</h4>
+                <h4 className="text-[13.5px] font-bold text-text">{currentItem.title}</h4>
 
                 <div
                   className="prose prose-sm mt-3 text-[12.5px] text-dim"
@@ -335,7 +335,7 @@ export function ExamRunnerModal({
                         "flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors",
                         showDrawing
                           ? "bg-accent text-white"
-                          : "border border-line bg-card text-dim hover:text-ink hover:border-accent",
+                          : "border border-line bg-card text-dim hover:text-text hover:border-accent",
                       )}
                     >
                       <PenTool size={11} /> {showDrawing ? "Ocultar dibujo" : "✏️ Dibujar (LaTeX)"}
@@ -360,7 +360,7 @@ export function ExamRunnerModal({
                   onChange={(e) => handleAnswerChange(e.target.value)}
                   placeholder="Escribe tu razonamiento detallado, demostración o solución aquí..."
                   rows={6}
-                  className="w-full rounded-xl border border-line bg-card p-3 font-mono text-[12.5px] text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+                  className="w-full rounded-xl border border-line bg-card p-3 font-mono text-[12.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -374,7 +374,7 @@ export function ExamRunnerModal({
               type="button"
               disabled={currentIndex === 0}
               onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-              className="flex items-center gap-1 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-dim hover:text-ink disabled:opacity-40"
+              className="flex items-center gap-1 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-dim hover:text-text disabled:opacity-40"
             >
               <ChevronLeft size={14} /> Anterior
             </button>
@@ -384,7 +384,7 @@ export function ExamRunnerModal({
                 <button
                   type="button"
                   onClick={() => setCurrentIndex((prev) => Math.min(session.items.length - 1, prev + 1))}
-                  className="flex items-center gap-1 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-dim hover:text-ink"
+                  className="flex items-center gap-1 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-dim hover:text-text"
                 >
                   Siguiente <ChevronRight size={14} />
                 </button>
@@ -409,7 +409,7 @@ export function ExamRunnerModal({
             </div>
           </div>
         )}
-      </div>
+      </DialogBox>
     </div>
   );
 }

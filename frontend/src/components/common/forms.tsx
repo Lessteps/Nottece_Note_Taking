@@ -1,8 +1,8 @@
 // Form pieces shared by the module dialogs and side panels.
 
 import { X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cn, IconButton, trapTab } from "../ui";
+import type { ReactNode } from "react";
+import { cn, DialogBox, IconButton } from "../ui";
 
 export const inputBase = "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] text-text outline-none placeholder:text-faint focus:border-accent";
 export const input = `${inputBase} w-full`;
@@ -36,38 +36,14 @@ export function Chip({ children, colour, className, large }: { children: ReactNo
 export function Modal({ title, onClose, children, footer, width = 520 }: {
   title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: number;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  // Read while rendering: a child with autoFocus takes the focus before the effect runs.
-  const [opener] = useState(() => document.activeElement);
-  useEffect(() => {
-    if (!box.current?.contains(document.activeElement)) box.current?.focus();
-    return () => {
-      // Only when nothing else took the focus, for example a dialog opened by the button that closed this one.
-      const lost = !document.activeElement || document.activeElement === document.body;
-      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, [opener]);
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      // The modal or the screen behind must not react to the same key.
-      e.stopPropagation();
-      onClose();
-      return;
-    }
-    trapTab(box.current, e);
-  };
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-black/45 p-4" onMouseDown={onClose}>
-      <div
-        ref={box}
-        role="dialog"
-        aria-modal="true"
+      <DialogBox
         aria-label={title}
-        tabIndex={-1}
         className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl"
-        style={{ maxWidth: width, outline: "none" }}
+        style={{ maxWidth: width }}
         onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={onKeyDown}
+        onEscape={onClose}
       >
         <div className="flex h-12 flex-none items-center border-b border-line px-5">
           <span className="text-[14px] font-semibold text-text">{title}</span>
@@ -75,7 +51,7 @@ export function Modal({ title, onClose, children, footer, width = 520 }: {
         </div>
         <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-none items-center gap-2 border-t border-line px-5 py-3">{footer}</div>}
-      </div>
+      </DialogBox>
     </div>
   );
 }

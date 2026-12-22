@@ -3,7 +3,7 @@
 import { FileText, Image as ImageIcon, LayoutDashboard, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 type Kind = "note" | "image" | "canvas";
 const TITLES: Record<Kind, string> = { note: "Añadir nota", image: "Añadir imagen", canvas: "Añadir canvas" };
@@ -26,7 +26,7 @@ export function PathPicker({ kind, onPick, onClose }: { kind: Kind; onPick: (pat
   const Icon = kind === "note" ? FileText : kind === "image" ? ImageIcon : LayoutDashboard;
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-black/45 pt-[12vh]" onMouseDown={onClose}>
-      <div role="dialog" aria-label={TITLES[kind]}
+      <DialogBox onEscape={onClose} aria-label={TITLES[kind]}
         className="h-fit w-[560px] max-w-[90vw] overflow-hidden rounded-xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5 border-b border-line px-4">
@@ -39,8 +39,7 @@ export function PathPicker({ kind, onPick, onClose }: { kind: Kind; onPick: (pat
               setSel(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
-              else if (e.key === "ArrowDown") {
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setSel((v) => Math.min(v + 1, shown.length - 1));
               } else if (e.key === "ArrowUp") {
@@ -66,7 +65,7 @@ export function PathPicker({ kind, onPick, onClose }: { kind: Kind; onPick: (pat
             </li>
           ))}
         </ul>
-      </div>
+      </DialogBox>
     </div>
   );
 }

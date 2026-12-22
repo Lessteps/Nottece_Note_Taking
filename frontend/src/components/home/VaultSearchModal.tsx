@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { IndexEntry, HomeOverview } from "../../lib/types";
 import { useApp } from "../../store/app";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 export type SearchCategory =
   | "all"
@@ -278,7 +278,7 @@ export function VaultSearchModal({
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-[10vh] backdrop-blur-xs animate-in fade-in duration-150"
       onMouseDown={onClose}
     >
-      <div
+      <DialogBox aria-label="Buscar en la bóveda" onEscape={onClose}
         className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#2e2e34] bg-[#1a1a1e] shadow-2xl transition-all"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
@@ -409,7 +409,7 @@ export function VaultSearchModal({
           </div>
           <span className="text-accent-text">Vault Antigravity Search</span>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

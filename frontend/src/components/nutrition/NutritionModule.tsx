@@ -111,7 +111,7 @@ export function NutritionModule() {
   }, [loadDay, loadFoods, loadSettings]);
 
   return (
-    <div className="flex h-full flex-1 flex-col overflow-hidden bg-background text-text" data-testid="nutrition-module">
+    <div className="flex h-full flex-1 flex-col overflow-hidden bg-bg text-text" data-testid="nutrition-module">
       {/* Barra superior del módulo */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card/40 px-5 py-3">
         {/* Título y navegación de fecha */}

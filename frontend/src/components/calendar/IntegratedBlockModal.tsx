@@ -32,7 +32,7 @@ import type { MentorPlan, MentorPlannedTopic, MentorSubplan } from "../../lib/ty
 import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
 import { openTopic, openTopicCanvas, openTopicNote } from "../mentor/openTopic";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 const SUBJECT_METADATA: Record<string, { label: string; icon: string }> = {
   bases: { label: "Fundamentos de programación (Bases)", icon: "🏛️" },
@@ -357,10 +357,9 @@ export function IntegratedBlockModal() {
       onClick={close}
       data-testid="integrated-block-modal"
     >
-      <div
+      <DialogBox
         className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-card text-text shadow-2xl"
         onClick={(e) => e.stopPropagation()}
-        role="dialog"
         aria-label="Bloque Integrado"
       >
         {/* Cabecera */}
@@ -723,7 +722,7 @@ export function IntegratedBlockModal() {
             Cerrar
           </button>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

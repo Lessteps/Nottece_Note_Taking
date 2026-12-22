@@ -8,7 +8,7 @@ import { formatRepeat, parseRepeat, WEEKDAYS } from "../../lib/tasks";
 import type { CalRoutine } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
-import { cn, confirmAction, IconButton } from "../ui";
+import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 
 const base = "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] text-text outline-none focus:border-accent";
 const field = `${base} w-full`;
@@ -48,7 +48,7 @@ export function RoutinesDialog() {
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-black/45" onMouseDown={() => setOpen(false)}>
-      <div role="dialog" aria-label="Rutinas" className="flex h-[78vh] w-[860px] max-w-[94vw] overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl"
+      <DialogBox onEscape={() => setOpen(false)} aria-label="Rutinas" className="flex h-[78vh] w-[860px] max-w-[94vw] overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex w-[360px] flex-none flex-col border-r border-line">
           <div className="flex h-12 items-center gap-2 border-b border-line px-4">
@@ -153,7 +153,7 @@ export function RoutinesDialog() {
             </div>
           )}
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

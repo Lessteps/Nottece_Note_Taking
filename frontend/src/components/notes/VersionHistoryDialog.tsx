@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { Clock, X } from "lucide-react";
 import { api, type VersionRevision } from "../../lib/bridge";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 function when(iso: string): string {
   const t = Date.parse(iso);
@@ -64,10 +64,10 @@ export function VersionHistoryDialog({
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/45" onMouseDown={onClose}>
-      <div
+      <DialogBox
         className="flex h-[76vh] w-[900px] flex-col overflow-hidden rounded-xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
-        role="dialog"
+        onEscape={onClose}
         aria-label="Historial de versiones"
       >
         <div className="flex flex-none items-center gap-2 border-b border-line px-3 py-2">
@@ -124,7 +124,7 @@ export function VersionHistoryDialog({
             )}
           </div>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

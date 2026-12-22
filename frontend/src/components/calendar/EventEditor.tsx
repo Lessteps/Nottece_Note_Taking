@@ -9,7 +9,7 @@ import { formatRepeat, parseRepeat, WEEKDAYS } from "../../lib/tasks";
 import type { CalPayload, GoalsTodayRow } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
-import { cn, confirmAction, IconButton } from "../ui";
+import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 
 type Preset = "none" | "daily" | "weekly" | "weekdays" | "monthly" | "custom";
 
@@ -159,13 +159,12 @@ export function EventEditor() {
 
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center bg-black/30 pt-[8vh]" onMouseDown={close}>
-      <div
-        role="dialog"
+      <DialogBox
+        onEscape={close}
         aria-label="Editor de evento"
         className="w-[460px] max-w-[92vw] rounded-2xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === "Escape") close();
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void save();
         }}
       >
@@ -390,7 +389,7 @@ export function EventEditor() {
             </button>
           </div>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

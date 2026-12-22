@@ -179,7 +179,7 @@ export function TopicDashboardView() {
       {/* Top Header & Overview */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[18px] font-bold text-ink">
+          <h2 className="flex items-center gap-2 text-[18px] font-bold text-text">
             <GraduationCap className="text-accent-text" size={22} />
             Panel General de Dominio y Temas
           </h2>
@@ -191,7 +191,7 @@ export function TopicDashboardView() {
         <button
           type="button"
           onClick={loadData}
-          className="flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-dim hover:text-ink"
+          className="flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[12px] font-medium text-dim hover:text-text"
         >
           <RotateCcw size={12} /> Actualizar
         </button>
@@ -207,7 +207,7 @@ export function TopicDashboardView() {
             <span className="font-mono text-[10px] uppercase tracking-wider">Total Temas</span>
             <Layers size={14} />
           </div>
-          <div className="mt-1 text-[20px] font-bold text-ink">{stats.total}</div>
+          <div className="mt-1 text-[20px] font-bold text-text">{stats.total}</div>
         </div>
 
         <div className="rounded-xl border border-line bg-card p-3">
@@ -234,7 +234,7 @@ export function TopicDashboardView() {
             <span className="font-mono text-[10px] uppercase tracking-wider">Exámenes Aprobados</span>
             <Award size={14} className="text-warn" />
           </div>
-          <div className="mt-1 text-[20px] font-bold text-ink">{stats.examsPassed}</div>
+          <div className="mt-1 text-[20px] font-bold text-text">{stats.examsPassed}</div>
         </div>
       </div>
 
@@ -254,7 +254,7 @@ export function TopicDashboardView() {
                 "rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition-colors",
                 selectedSubject === s
                   ? "bg-accent text-white"
-                  : "text-dim hover:bg-panel hover:text-ink",
+                  : "text-dim hover:bg-panel hover:text-text",
               )}
             >
               {s === "all" ? "Todos" : SUBJECT_LABELS[s] || s}
@@ -268,7 +268,7 @@ export function TopicDashboardView() {
           <select
             value={selectedArea}
             onChange={(e) => setSelectedArea(e.target.value)}
-            className="rounded-lg border border-line bg-panel px-2 py-1 text-[11.5px] text-ink focus:border-accent focus:outline-none"
+            className="rounded-lg border border-line bg-panel px-2 py-1 text-[11.5px] text-text focus:border-accent focus:outline-none"
           >
             <option value="all">Todas las áreas</option>
             {data?.areas.map((a) => (
@@ -285,7 +285,7 @@ export function TopicDashboardView() {
           <select
             value={selectedSkill}
             onChange={(e) => setSelectedSkill(e.target.value)}
-            className="rounded-lg border border-line bg-panel px-2 py-1 text-[11.5px] text-ink focus:border-accent focus:outline-none"
+            className="rounded-lg border border-line bg-panel px-2 py-1 text-[11.5px] text-text focus:border-accent focus:outline-none"
           >
             <option value="all">Todas las skills</option>
             {allSkills.map((s) => (
@@ -306,7 +306,7 @@ export function TopicDashboardView() {
             placeholder="Buscar tema..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-32 bg-transparent text-[11.5px] text-ink placeholder:text-faint focus:outline-none sm:w-44"
+            className="w-32 bg-transparent text-[11.5px] text-text placeholder:text-faint focus:outline-none sm:w-44"
           />
         </div>
       </div>
@@ -343,7 +343,7 @@ export function TopicDashboardView() {
                 >
                   <div className="flex items-center gap-2">
                     {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-                    <h3 className="text-[14px] font-bold text-ink">{area}</h3>
+                    <h3 className="text-[14px] font-bold text-text">{area}</h3>
                     <span className="font-mono text-[11px] text-faint">
                       ({topics.length} temas)
                     </span>
@@ -391,7 +391,7 @@ export function TopicDashboardView() {
                             {/* Card Header */}
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <h4 className="text-[13.5px] font-bold text-ink hover:text-accent-text cursor-pointer"
+                                <h4 className="text-[13.5px] font-bold text-text hover:text-accent-text cursor-pointer"
                                   onClick={() => handleOpenFolder(t.folder)}>
                                   {t.manifest.title}
                                 </h4>
@@ -491,7 +491,7 @@ export function TopicDashboardView() {
                             <button
                               type="button"
                               onClick={() => handleOpenFolder(t.folder)}
-                              className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-medium text-dim hover:text-ink"
+                              className="flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-[11px] font-medium text-dim hover:text-text"
                             >
                               <BookOpen size={11} /> Ver tema
                             </button>

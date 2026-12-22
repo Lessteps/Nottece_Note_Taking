@@ -115,6 +115,19 @@ describe("HomeModule", () => {
     return root;
   }
 
+  it("without habits it counts zero, not a made-up total, and does not congratulate", async () => {
+    const real = await api.homeOverview();
+    vi.spyOn(api, "homeOverview").mockResolvedValue({ ...real, habits: [] });
+    const root = await mountHome();
+    try {
+      expect(container.textContent).toContain("0/0 completados");
+      expect(container.textContent).not.toContain("0/5");
+      expect(container.textContent).not.toContain("vas muy bien");
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
   it("shows real review count and no sample streak when there is no activity", async () => {
     vi.spyOn(api, "habitsStats").mockResolvedValue({
       today: "2026-09-26", day: 0, week: 0, month: 0, year: 0, streak: 0, habits: {},

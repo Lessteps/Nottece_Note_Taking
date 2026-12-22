@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { layout, type GraphEdge, type GraphNode } from "../../lib/graph";
 import { useApp } from "../../store/app";
-import { cn, IconButton } from "../ui";
+import { DialogBox, IconButton } from "../ui";
 
 const SUBJECT_COLOURS: Record<string, string> = { mathematics: "#38bdf8", programming: "#4ade80", english: "#f59e0b", general: "#a78bfa" };
 const EDGE_COLOURS: Record<string, string> = {
@@ -235,7 +235,7 @@ export function GraphPanel() {
     <>
       <div className="grid h-full place-items-center text-[12px] text-faint">Grafo ampliado</div>
       <div className="fixed inset-0 z-40 bg-black/50 p-8" onMouseDown={() => setBig(false)}>
-        <div className={cn("h-full rounded-2xl border border-line-strong bg-panel shadow-2xl")} onMouseDown={(e) => e.stopPropagation()}>{body}</div>
+        <DialogBox aria-label="Grafo ampliado" onEscape={() => setBig(false)} className="h-full rounded-2xl border border-line-strong bg-panel shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>{body}</DialogBox>
       </div>
     </>
   ) : body;

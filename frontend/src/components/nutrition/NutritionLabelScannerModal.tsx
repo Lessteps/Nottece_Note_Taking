@@ -167,7 +167,7 @@ export function NutritionLabelScannerModal() {
                       </>
                     )}
                   </div>
-                  <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-background/40">
+                  <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-bg/40">
                     Veredicto IA
                   </span>
                 </div>
@@ -216,7 +216,7 @@ export function NutritionLabelScannerModal() {
                     className="max-h-60 w-auto object-contain"
                   />
                   {scanning && (
-                    <div className="absolute inset-0 bg-background/70 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-text">
+                    <div className="absolute inset-0 bg-bg/70 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-text">
                       <Loader2 size={24} className="animate-spin text-accent" />
                       <span className="text-[12px] font-semibold">Leyendo tabla y analizando perfil…</span>
                     </div>

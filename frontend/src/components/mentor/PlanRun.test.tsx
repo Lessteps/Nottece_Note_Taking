@@ -16,6 +16,8 @@ import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { idlePomodoro } from "../../lib/pomodoro";
 import { usePomodoro } from "../../store/pomodoro";
+// PlanWorkspace loads this view with lazy(): loading it here first keeps the short waits below from racing its import.
+import "./PlanView";
 import { PlanWorkspace } from "./PlanWorkspace";
 import { planSectionKey, planTabKey } from "./planShared";
 import { MODE_KEY } from "./mentorNav";

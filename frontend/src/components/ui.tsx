@@ -1,6 +1,6 @@
 // Small shared building blocks.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { create } from "zustand";
 
@@ -92,7 +92,7 @@ export function confirmAction(title: string, message: string, confirmLabel: stri
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
 
 /** Keeps Tab and Shift+Tab inside `box`: from the last control to the first one, and back. */
-export function trapTab(box: HTMLElement | null, e: React.KeyboardEvent): void {
+function trapTab(box: HTMLElement | null, e: React.KeyboardEvent): void {
   if (!box || e.key !== "Tab" || e.defaultPrevented) return;
   const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     // checkVisibility is missing in jsdom
@@ -110,6 +110,51 @@ export function trapTab(box: HTMLElement | null, e: React.KeyboardEvent): void {
     e.preventDefault();
     (e.shiftKey ? last : first).focus();
   }
+}
+
+/**
+ * The box of a modal dialog. It takes the focus when it opens (unless a field inside has autoFocus),
+ * keeps Tab inside, and gives the focus back when it closes. With `onEscape` it also closes on Escape;
+ * without it, the key goes on to whoever handles it.
+ */
+export function DialogBox({ onEscape, onKeyDown, style, ref, ...rest }: ComponentProps<"div"> & { onEscape?: () => void }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  // Read while rendering: a child with autoFocus takes the focus before the effect runs.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => {
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+    return () => {
+      // Only when nothing else took the focus, for example a dialog opened by the button that closed this one.
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [opener]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      tabIndex={-1}
+      {...rest}
+      ref={(el) => {
+        box.current = el;
+        if (typeof ref === "function") ref(el);
+        else if (ref) ref.current = el;
+      }}
+      style={{ ...style, outline: "none" }}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        // React also sends here the keys of menus rendered in a portal: those handle their own.
+        if (e.defaultPrevented || !box.current?.contains(e.target as Node)) return;
+        if (e.key === "Escape" && onEscape) {
+          // The dialog or the screen behind must not react to the same key.
+          e.stopPropagation();
+          onEscape();
+          return;
+        }
+        trapTab(box.current, e);
+      }}
+    />
+  );
 }
 
 export function DialogHost() {

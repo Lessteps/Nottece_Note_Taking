@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Folder, FolderInput, Search, X } from "lucide-react";
 import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 interface FolderOption {
   path: string;
@@ -82,10 +82,10 @@ export function MoveEntryDialog({
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/45" onMouseDown={onClose}>
-      <div
+      <DialogBox
         className="flex h-[70vh] w-[520px] flex-col overflow-hidden rounded-xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
-        role="dialog"
+        onEscape={onClose}
         aria-label="Mover a otra carpeta"
       >
         <div className="flex flex-none items-center gap-2 border-b border-line px-3 py-2">
@@ -153,7 +153,7 @@ export function MoveEntryDialog({
         </div>
 
         {error && <div className="flex-none border-t border-line px-3 py-2 text-[12px] text-danger">{error}</div>}
-      </div>
+      </DialogBox>
     </div>
   );
 }
