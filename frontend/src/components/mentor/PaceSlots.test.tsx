@@ -16,6 +16,8 @@ import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { MODE_KEY } from "./mentorNav";
+// PlanWorkspace loads this view with lazy(): loading it here first keeps the short waits below from racing its import.
+import "./PlanView";
 import { PlanWorkspace } from "./PlanWorkspace";
 
 const START = "2026-10-05";

@@ -20,6 +20,8 @@ import { MODE_KEY } from "./mentorNav";
 import { gotoSection, navTab, navView } from "./mentorTestNav";
 import { usePracticeDialog } from "../practice/PracticeProjectDialog";
 import { MentorPlan } from "./MentorPlan";
+// PlanWorkspace loads this view with lazy(): loading it here first keeps the short waits below from racing its import.
+import "./PlanView";
 import { PlanWorkspace } from "./PlanWorkspace";
 import { clearPlanDataCache } from "./planShared";
 
