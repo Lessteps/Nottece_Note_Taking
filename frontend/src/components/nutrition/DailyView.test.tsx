@@ -225,6 +225,9 @@ describe("MealSection component", () => {
     });
 
     const editBtn = host!.querySelector('[data-testid="edit-food-btn-fi1"]') as HTMLButtonElement;
+    // an icon-only button must not inherit the text button padding, which squashes the icon
+    expect(editBtn.className).not.toMatch(/\bpx-/);
+    expect(editBtn.getAttribute("aria-label")).toBe("Editar alimento");
     expect(editBtn).toBeTruthy();
 
     await act(async () => {

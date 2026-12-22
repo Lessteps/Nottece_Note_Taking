@@ -10,7 +10,7 @@ import { LABEL, OBJECT, SHORT, kindOfChecks, mapAlone, neededPartsFor, partsOf, 
 import { useApp } from "../../store/app";
 import { useRegenEngine } from "../../store/regenEngine";
 import { GhostButton, Modal, PrimaryButton } from "../common/forms";
-import { cn } from "../ui";
+import { askText, cn } from "../ui";
 import { RegenEngineChoice } from "./RegenEngineChoice";
 import { RegenHandoffPanel } from "./RegenHandoffPanel";
 import { runRegeneration } from "./TopicRegenerate";
@@ -233,9 +233,9 @@ export function BulkToolbar({ count, busy, onAsk, onGenerateMissing, onHelper, g
                     type="button"
                     role="menuitem"
                     className="flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-left text-[13.5px] font-medium text-accent hover:bg-hover"
-                    onClick={() => {
+                    onClick={async () => {
                       setMoveMenu(false);
-                      const name = window.prompt("Nombre de la nueva asignatura (ej: Python, FastAPI):");
+                      const name = await askText("Nombre de la nueva asignatura (ej.: Python, FastAPI)", "", "Crear y mover");
                       if (name && name.trim()) {
                         onMoveGroup("__new", name.trim());
                       }

@@ -30,7 +30,7 @@ import { timeTagOf, topicTimes } from "../../lib/planTopicTime";
 import { todayIso } from "../../lib/tasks";
 import type { MentorPlan } from "../../lib/types";
 import { Chip, Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
-import { cn } from "../ui";
+import { askText, cn } from "../ui";
 import { TimeChip, TopicMenu } from "./PlanBoard";
 import { LoadState, ProgressBar } from "./parts";
 import { SectionHeading } from "./planKit";
@@ -541,7 +541,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
 
   const handleCreateGroup = async (): Promise<void> => {
     if (!sub) return;
-    const title = window.prompt("Nombre de la nueva asignatura (ej: Python, Conocimientos de backend, HTML):");
+    const title = await askText("Nombre de la nueva asignatura (ej.: Python, Conocimientos de backend, HTML)", "", "Crear");
     if (!title || !title.trim()) return;
     try {
       await api.mentorPlanGroupCreate({ planId: plan.id, subplanId: sub.id, title: title.trim() });
@@ -555,7 +555,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
 
   const handleRenameGroup = async (): Promise<void> => {
     if (!sub || !group || !group.id || group.id === "bases" || group.id === "core" || group.id === "__otros") return;
-    const title = window.prompt(`Nuevo nombre para «${group.title}»:`, group.title);
+    const title = await askText(`Nuevo nombre para «${group.title}»`, group.title, "Renombrar");
     if (!title || !title.trim() || title.trim() === group.title) return;
     try {
       await api.mentorPlanGroupRename({ planId: plan.id, subplanId: sub.id, groupId: group.id, title: title.trim() });

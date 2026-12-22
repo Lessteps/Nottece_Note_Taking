@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useNutrition } from "../../store/nutrition";
 import { GhostButton, inputBase } from "../common/forms";
+import { IconButton } from "../ui";
 import { MacroCards } from "./MacroCards";
 import { MealSection } from "./MealSection";
 import { AddFoodDialog } from "./AddFoodDialog";
@@ -124,14 +125,13 @@ export function NutritionModule() {
 
           {activeTab === "diario" && (
             <div className="flex items-center gap-1 rounded-lg border border-line bg-elevated/40 p-0.5">
-              <GhostButton
+              <IconButton
                 onClick={() => void prevDay()}
-                className="h-7 w-7 p-0 text-faint hover:text-main"
                 title="Día anterior"
                 data-testid="prev-day-btn"
               >
                 <ChevronLeft size={14} />
-              </GhostButton>
+              </IconButton>
 
               <button
                 type="button"
@@ -144,14 +144,13 @@ export function NutritionModule() {
                 <span>{formatDateHuman(selectedDate)}</span>
               </button>
 
-              <GhostButton
+              <IconButton
                 onClick={() => void nextDay()}
-                className="h-7 w-7 p-0 text-faint hover:text-main"
                 title="Día siguiente"
                 data-testid="next-day-btn"
               >
                 <ChevronRight size={14} />
-              </GhostButton>
+              </IconButton>
             </div>
           )}
         </div>

@@ -11,6 +11,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 - Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
 
 ### Fixed
+- Mentor: creating or renaming a subject, moving topics to a new one, and renaming or moving a topic folder, now ask for the name in an app dialog. Before, these buttons failed because the desktop app does not support the browser prompt.
+- Nutrition: the icons of the small buttons (day arrows, water, edit and delete) are no longer squashed.
 - Data safety: a damaged JSON file in the vault (cut by a crash, or with sync conflict markers) is no longer erased by the next save. A copy is kept next to it as `<name>.json.corrupt-<date>`.
 - Data safety: Ctrl+R saves pending edits before relaunching. Closing a window or a tab, quitting, or switching vaults asks first when a note could not be saved (for example, in conflict with the version on disk).
 - Editor: typing no longer lags in big vaults. In a vault of ~10,000 notes every autosave froze the app for 2–3 s (the main process re-read plans, topics and statistics because it took the app's own save for an outside change). The app now recognizes its own saves, skips the tree refresh for them, and the topic snapshot is computed in a single pass instead of once per topic × exercise × note. Measured on a 10,000-note vault: 129–190 ms per keystroke → 30 ms (the same as an empty vault).

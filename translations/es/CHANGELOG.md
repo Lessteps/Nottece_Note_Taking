@@ -9,6 +9,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 - Mentor: crear un plan con otra IA (Antigravity o un chat) sin clave de API ni modelo local. NoteVault escribe el pedido en la bóveda y valida la respuesta antes de crear el plan.
 
 ### Corregido
+- Mentor: crear o renombrar una asignatura, mover temas a una nueva, y renombrar o mover la carpeta de un tema ahora piden el nombre en un diálogo de la app. Antes esos botones fallaban porque la app de escritorio no admite el aviso del navegador.
+- Alimentación: los iconos de los botones pequeños (flechas de día, agua, editar y eliminar) ya no salen aplastados.
 - Seguridad de los datos: un archivo JSON dañado de la vault (cortado por un cierre inesperado o con marcas de conflicto de sincronización) ya no se borra con el siguiente guardado. Queda una copia junto a él como `<nombre>.json.corrupt-<fecha>`.
 - Seguridad de los datos: Ctrl+R guarda los cambios pendientes antes de reiniciar. Cerrar una ventana o una pestaña, salir o cambiar de vault pregunta antes si una nota no se pudo guardar (por ejemplo, en conflicto con la versión del disco).
 - Editor: escribir ya no se traba en vaults grandes. En una vault de ~10.000 notas cada autoguardado congelaba la app 2–3 s (el proceso principal releía planes, temas y estadísticas porque tomaba su propio guardado por un cambio de fuera). Ahora la app reconoce sus propios guardados, no refresca el árbol por ellos, y la foto de temas se calcula en una sola pasada en vez de una por tema × ejercicio × nota. Medido en una vault de 10.000 notas: 129–190 ms por tecla → 30 ms (igual que una vault vacía).

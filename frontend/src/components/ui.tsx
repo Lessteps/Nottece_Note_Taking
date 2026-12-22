@@ -9,7 +9,7 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
 }
 
 export function IconButton({
-  title, onClick, active, children, className, disabled,
+  title, onClick, active, children, className, disabled, ...rest
 }: {
   title: string;
   /** The click event is passed through so a caller can anchor a menu on it. */
@@ -18,9 +18,12 @@ export function IconButton({
   children: ReactNode;
   className?: string;
   disabled?: boolean;
+  /** For the `data-*` attributes used by unit and e2e tests. */
+  [key: `data-${string}`]: unknown;
 }) {
   return (
     <button
+      {...rest}
       type="button"
       title={title}
       aria-label={title}

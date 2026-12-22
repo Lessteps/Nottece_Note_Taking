@@ -3,7 +3,7 @@ import { Plus, Search, Trash2, Edit3, Utensils, BookOpen, ChefHat, Camera } from
 import { useNutrition } from "../../store/nutrition";
 import { useApp } from "../../store/app";
 import { GhostButton, PrimaryButton, Modal, inputBase } from "../common/forms";
-import { openMenu } from "../ui";
+import { IconButton, openMenu } from "../ui";
 import { RecipeModal } from "./RecipeModal";
 import { NutritionLabelScannerModal } from "./NutritionLabelScannerModal";
 import type { NutriFoodLibraryEntry, NutriRecipe } from "../../lib/nutritionTypes";
@@ -293,20 +293,19 @@ export function FoodLibraryView() {
                     >
                       <Utensils size={11} /> Consumir
                     </button>
-                    <GhostButton
+                    <IconButton
                       onClick={() => openEdit(f)}
-                      className="h-6 w-6 p-0 text-faint hover:text-main"
                       title="Editar alimento"
                     >
                       <Edit3 size={12} />
-                    </GhostButton>
-                    <GhostButton
+                    </IconButton>
+                    <IconButton
                       onClick={() => void handleDelete(f.id)}
-                      className="h-6 w-6 p-0 text-faint hover:text-rose-400"
+                      className="hover:text-danger!"
                       title="Eliminar alimento"
                     >
                       <Trash2 size={12} />
-                    </GhostButton>
+                    </IconButton>
                   </div>
                 </div>
               </div>
@@ -370,23 +369,22 @@ export function FoodLibraryView() {
                       >
                         <Utensils size={11} /> Consumir
                       </button>
-                      <GhostButton
+                      <IconButton
                         onClick={() => {
                           setEditingRecipe(r);
                           setRecipeModalOpen(true);
                         }}
-                        className="h-6 w-6 p-0 text-faint hover:text-main"
                         title="Editar receta"
                       >
                         <Edit3 size={12} />
-                      </GhostButton>
-                      <GhostButton
+                      </IconButton>
+                      <IconButton
                         onClick={() => void deleteRecipe(r.id)}
-                        className="h-6 w-6 p-0 text-faint hover:text-rose-400"
+                        className="hover:text-danger!"
                         title="Eliminar receta"
                       >
                         <Trash2 size={12} />
-                      </GhostButton>
+                      </IconButton>
                     </div>
                   </div>
                 </div>
