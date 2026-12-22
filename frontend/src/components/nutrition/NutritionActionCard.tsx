@@ -83,7 +83,7 @@ export function NutritionActionCard({
 
     return (
       <div
-        className="mt-2.5 overflow-hidden rounded-xl border border-emerald-500/40 bg-card/90 shadow-md transition-all text-main"
+        className="mt-2.5 overflow-hidden rounded-xl border border-emerald-500/40 bg-card/90 shadow-md transition-all text-text"
         data-testid="nutrition-action-card"
       >
         <div className="flex items-center justify-between border-b border-line/60 bg-emerald-500/10 px-3.5 py-2 text-[12px] font-medium text-emerald-400">
@@ -103,13 +103,13 @@ export function NutritionActionCard({
         <div className="p-3.5 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="font-semibold text-main text-[13.5px]">{item.name}</div>
+              <div className="font-semibold text-text text-[13.5px]">{item.name}</div>
               <div className="text-[11.5px] text-faint">
                 Porción: {item.amount || 1} {item.unit || "porción"}
               </div>
             </div>
             <div className="text-right">
-              <span className="text-[13px] font-bold text-main">{item.calories || 0} kcal</span>
+              <span className="text-[13px] font-bold text-text">{item.calories || 0} kcal</span>
             </div>
           </div>
 
@@ -140,7 +140,7 @@ export function NutritionActionCard({
   if (action.action === "set_water") {
     return (
       <div
-        className="mt-2.5 overflow-hidden rounded-xl border border-cyan-500/40 bg-card/90 shadow-md transition-all text-main"
+        className="mt-2.5 overflow-hidden rounded-xl border border-cyan-500/40 bg-card/90 shadow-md transition-all text-text"
         data-testid="nutrition-action-card"
       >
         <div className="flex items-center justify-between border-b border-line/60 bg-cyan-500/10 px-3.5 py-2 text-[12px] font-medium text-cyan-400">
@@ -160,7 +160,7 @@ export function NutritionActionCard({
         <div className="p-3.5 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[12.5px] text-dim">Consumo de agua para hoy:</span>
-            <span className="text-base font-bold text-main">{action.water_ml} ml</span>
+            <span className="text-base font-bold text-text">{action.water_ml} ml</span>
           </div>
 
           <button
@@ -183,7 +183,7 @@ export function NutritionActionCard({
     const { entry } = action;
     return (
       <div
-        className="mt-2.5 overflow-hidden rounded-xl border border-purple-500/40 bg-card/90 shadow-md transition-all text-main"
+        className="mt-2.5 overflow-hidden rounded-xl border border-purple-500/40 bg-card/90 shadow-md transition-all text-text"
         data-testid="nutrition-action-card"
       >
         <div className="flex items-center justify-between border-b border-line/60 bg-purple-500/10 px-3.5 py-2 text-[12px] font-medium text-purple-400">
@@ -203,13 +203,13 @@ export function NutritionActionCard({
         <div className="p-3.5 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="font-semibold text-main text-[13.5px]">{entry.name}</div>
+              <div className="font-semibold text-text text-[13.5px]">{entry.name}</div>
               <div className="text-[11.5px] text-faint">
                 Porción base: {entry.serving_size || 100} {entry.serving_unit || "g"}
               </div>
             </div>
             <div className="text-right">
-              <span className="text-[13px] font-bold text-main">{entry.calories || 0} kcal</span>
+              <span className="text-[13px] font-bold text-text">{entry.calories || 0} kcal</span>
             </div>
           </div>
 

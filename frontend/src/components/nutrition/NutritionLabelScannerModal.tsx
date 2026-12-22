@@ -104,7 +104,7 @@ export function NutritionLabelScannerModal() {
       onClose={handleClose}
       width={680}
     >
-      <div className="space-y-4 text-main" data-testid="nutrition-label-scanner-modal">
+      <div className="space-y-4 text-text" data-testid="nutrition-label-scanner-modal">
         <p className="text-[12px] text-faint">
           Sube o toma una foto de la tabla de información nutricional. La IA leerá la porción y macros, y evaluará si se alinea con tu objetivo y restricciones.
         </p>
@@ -119,7 +119,7 @@ export function NutritionLabelScannerModal() {
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent mb-3 group-hover:scale-110 transition-transform">
               <Camera size={24} />
             </div>
-            <span className="text-[13px] font-semibold text-main">
+            <span className="text-[13px] font-semibold text-text">
               Subir foto de etiqueta o usar cámara
             </span>
             <span className="text-[11px] text-faint mt-1 max-w-xs">
@@ -173,7 +173,7 @@ export function NutritionLabelScannerModal() {
                 </div>
 
                 {scannedData.verdict_reason && (
-                  <p className="text-[12px] text-main leading-relaxed">
+                  <p className="text-[12px] text-text leading-relaxed">
                     {scannedData.verdict_reason}
                   </p>
                 )}
@@ -216,7 +216,7 @@ export function NutritionLabelScannerModal() {
                     className="max-h-60 w-auto object-contain"
                   />
                   {scanning && (
-                    <div className="absolute inset-0 bg-background/70 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-main">
+                    <div className="absolute inset-0 bg-background/70 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-text">
                       <Loader2 size={24} className="animate-spin text-accent" />
                       <span className="text-[12px] font-semibold">Leyendo tabla y analizando perfil…</span>
                     </div>
@@ -253,7 +253,7 @@ export function NutritionLabelScannerModal() {
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
                     placeholder="Ej. Avena Instantánea"
-                    className={`${inputBase} text-[12.5px] font-semibold text-main`}
+                    className={`${inputBase} text-[12.5px] font-semibold text-text`}
                     data-testid="input-scanned-name"
                   />
                 </div>
@@ -292,7 +292,7 @@ export function NutritionLabelScannerModal() {
                       min="0"
                       value={calories}
                       onChange={(e) => setCalories(Number(e.target.value) || 0)}
-                      className={`${inputBase} text-[12px] font-bold text-main py-0.5`}
+                      className={`${inputBase} text-[12px] font-bold text-text py-0.5`}
                       data-testid="input-scanned-calories"
                     />
                   </div>

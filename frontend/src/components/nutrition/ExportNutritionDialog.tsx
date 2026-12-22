@@ -94,11 +94,11 @@ export function ExportNutritionDialog() {
       onClose={() => setExportModalOpen(false)}
       width={620}
     >
-      <div className="space-y-4 text-main" data-testid="export-nutrition-dialog">
+      <div className="space-y-4 text-text" data-testid="export-nutrition-dialog">
         {/* Selector de rango de días */}
         <div className="flex items-center justify-between border-b border-line pb-3">
           <div>
-            <span className="text-[12.5px] font-semibold text-main block">Período del reporte:</span>
+            <span className="text-[12.5px] font-semibold text-text block">Período del reporte:</span>
             <span className="text-[11px] text-faint">
               Incluye promedios calóricos, cumplimiento proteico, alimentos frecuentes y detalle diario.
             </span>
@@ -141,7 +141,7 @@ export function ExportNutritionDialog() {
                 data-testid="export-md-btn"
               >
                 <FileText size={20} className="text-accent mb-1 group-hover:scale-110 transition-transform" />
-                <span className="text-[12px] font-semibold text-main">Descargar Markdown</span>
+                <span className="text-[12px] font-semibold text-text">Descargar Markdown</span>
                 <span className="text-[10.5px] text-faint">Formato estructurado .md</span>
               </button>
 
@@ -152,7 +152,7 @@ export function ExportNutritionDialog() {
                 data-testid="export-csv-btn"
               >
                 <Table size={20} className="text-emerald-400 mb-1 group-hover:scale-110 transition-transform" />
-                <span className="text-[12px] font-semibold text-main">Descargar CSV</span>
+                <span className="text-[12px] font-semibold text-text">Descargar CSV</span>
                 <span className="text-[10.5px] text-faint">Para Excel o Calc</span>
               </button>
 
@@ -167,7 +167,7 @@ export function ExportNutritionDialog() {
                 ) : (
                   <BookOpen size={20} className="text-indigo-400 mb-1 group-hover:scale-110 transition-transform" />
                 )}
-                <span className="text-[12px] font-semibold text-main">
+                <span className="text-[12px] font-semibold text-text">
                   {savedToVault ? "¡Guardado!" : "Guardar en el Vault"}
                 </span>
                 <span className="text-[10.5px] text-faint">Crear nota en Reportes/</span>

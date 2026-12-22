@@ -369,7 +369,7 @@ function MessageItem({
       )}
 
       <div
-        className="nv-chat-prose prose prose-sm dark:prose-invert max-w-none text-main"
+        className="nv-chat-prose prose prose-sm dark:prose-invert max-w-none text-text"
         dangerouslySetInnerHTML={{ __html: html }}
       />
 

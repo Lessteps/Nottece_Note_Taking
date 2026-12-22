@@ -207,14 +207,14 @@ export function AddFoodDialog() {
 
   return (
     <Modal title={`Añadir alimento a ${mealTitle}`} onClose={closeAddMeal} width={600}>
-      <div className="space-y-4 text-main">
+      <div className="space-y-4 text-text">
         {/* Selector de modo */}
         <div className="flex rounded-lg border border-line bg-elevated/40 p-1">
           <button
             type="button"
             onClick={() => setTab("pantry")}
             className={`flex-1 rounded-md py-1.5 text-center text-[12px] font-medium transition-colors ${
-              tab === "pantry" ? "bg-card text-main shadow-xs font-semibold" : "text-faint hover:text-dim"
+              tab === "pantry" ? "bg-card text-text shadow-xs font-semibold" : "text-faint hover:text-dim"
             }`}
             data-testid="tab-modal-pantry"
           >
@@ -226,7 +226,7 @@ export function AddFoodDialog() {
             type="button"
             onClick={() => setTab("recipes")}
             className={`flex-1 rounded-md py-1.5 text-center text-[12px] font-medium transition-colors ${
-              tab === "recipes" ? "bg-card text-main shadow-xs font-semibold" : "text-faint hover:text-dim"
+              tab === "recipes" ? "bg-card text-text shadow-xs font-semibold" : "text-faint hover:text-dim"
             }`}
             data-testid="tab-modal-recipes"
           >
@@ -250,7 +250,7 @@ export function AddFoodDialog() {
             type="button"
             onClick={() => setTab("manual")}
             className={`flex-1 rounded-md py-1.5 text-center text-[12px] font-medium transition-colors ${
-              tab === "manual" ? "bg-card text-main shadow-xs font-semibold" : "text-faint hover:text-dim"
+              tab === "manual" ? "bg-card text-text shadow-xs font-semibold" : "text-faint hover:text-dim"
             }`}
             data-testid="tab-modal-manual"
           >
@@ -289,18 +289,18 @@ export function AddFoodDialog() {
                       type="button"
                       onClick={() => setSelectedFood(f)}
                       className={`flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] transition-colors rounded-md ${
-                        isSel ? "bg-accent/15 text-main font-medium border border-accent/40" : "hover:bg-elevated/40 text-dim"
+                        isSel ? "bg-accent/15 text-text font-medium border border-accent/40" : "hover:bg-elevated/40 text-dim"
                       }`}
                       data-testid={`pantry-food-item-${f.id}`}
                     >
                       <div>
-                        <div className="text-main font-medium">{f.name}</div>
+                        <div className="text-text font-medium">{f.name}</div>
                         <div className="text-[11px] text-faint">
                           Porción base: {f.serving_size} {f.serving_unit}
                         </div>
                       </div>
                       <div className="text-right text-[11.5px]">
-                        <div className="font-semibold text-main">{f.calories} kcal</div>
+                        <div className="font-semibold text-text">{f.calories} kcal</div>
                         <div className="text-[10.5px] text-faint">
                           {f.protein}g P · {f.carbs}g C · {f.fat}g G
                         </div>
@@ -314,7 +314,7 @@ export function AddFoodDialog() {
             {selectedFood && (
               <div className="rounded-lg border border-line bg-card p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-main">Cantidad consumida:</span>
+                  <span className="text-[12px] font-semibold text-text">Cantidad consumida:</span>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"
@@ -322,7 +322,7 @@ export function AddFoodDialog() {
                       step="any"
                       value={amount}
                       onChange={(e) => setAmount(Math.max(1, Number(e.target.value) || 0))}
-                      className={`${inputBase} w-24 py-1 text-center font-bold text-main`}
+                      className={`${inputBase} w-24 py-1 text-center font-bold text-text`}
                     />
                     <span className="text-[12px] text-faint">{selectedFood.serving_unit}</span>
                   </div>
@@ -330,7 +330,7 @@ export function AddFoodDialog() {
 
                 <div className="flex items-center justify-between pt-1 text-[12px] text-dim border-t border-line/40">
                   <span>Valores calculados:</span>
-                  <span className="font-medium text-main">
+                  <span className="font-medium text-text">
                     {scaledCalories} kcal · {scaledProtein}g P · {scaledCarbs}g C · {scaledFat}g G
                   </span>
                 </div>
@@ -374,18 +374,18 @@ export function AddFoodDialog() {
                       type="button"
                       onClick={() => setSelectedRecipe(r)}
                       className={`flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] transition-colors rounded-md ${
-                        isSel ? "bg-accent/15 text-main font-medium border border-accent/40" : "hover:bg-elevated/40 text-dim"
+                        isSel ? "bg-accent/15 text-text font-medium border border-accent/40" : "hover:bg-elevated/40 text-dim"
                       }`}
                       data-testid={`select-recipe-item-${r.id}`}
                     >
                       <div>
-                        <div className="text-main font-medium">{r.name}</div>
+                        <div className="text-text font-medium">{r.name}</div>
                         <div className="text-[11px] text-faint">
                           Rinde {r.servings} raciones · {r.ingredients.length} ingredientes
                         </div>
                       </div>
                       <div className="text-right text-[11.5px]">
-                        <div className="font-semibold text-main">{r.per_serving.calories} kcal/ración</div>
+                        <div className="font-semibold text-text">{r.per_serving.calories} kcal/ración</div>
                         <div className="text-[10.5px] text-faint">
                           {r.per_serving.protein}g P · {r.per_serving.carbs}g C · {r.per_serving.fat}g G
                         </div>
@@ -399,7 +399,7 @@ export function AddFoodDialog() {
             {selectedRecipe && (
               <div className="rounded-lg border border-line bg-card p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-main">Raciones a consumir:</span>
+                  <span className="text-[12px] font-semibold text-text">Raciones a consumir:</span>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"
@@ -407,7 +407,7 @@ export function AddFoodDialog() {
                       step="0.5"
                       value={recipeServings}
                       onChange={(e) => setRecipeServings(Math.max(0.1, Number(e.target.value) || 1))}
-                      className={`${inputBase} w-24 py-1 text-center font-bold text-main`}
+                      className={`${inputBase} w-24 py-1 text-center font-bold text-text`}
                       data-testid="input-recipe-consume-servings"
                     />
                     <span className="text-[12px] text-faint">ración/es</span>
@@ -416,7 +416,7 @@ export function AddFoodDialog() {
 
                 <div className="flex items-center justify-between pt-1 text-[12px] text-dim border-t border-line/40">
                   <span>Aporte calculado ({recipeServings} ración):</span>
-                  <span className="font-medium text-main">
+                  <span className="font-medium text-text">
                     {recCalories} kcal · {recProtein}g P · {recCarbs}g C · {recFat}g G
                   </span>
                 </div>
@@ -492,7 +492,7 @@ export function AddFoodDialog() {
               <div className="rounded-xl border border-accent/40 bg-card/60 p-3.5 space-y-3" data-testid="ai-result-panel">
                 <div className="flex items-start justify-between gap-2 border-b border-line/60 pb-2">
                   <div>
-                    <div className="font-semibold text-main text-[13.5px] flex items-center gap-1.5">
+                    <div className="font-semibold text-text text-[13.5px] flex items-center gap-1.5">
                       <Check size={15} className="text-emerald-400" />
                       <span>{estimatedResult.dish_name}</span>
                     </div>
@@ -511,7 +511,7 @@ export function AddFoodDialog() {
                     <span className="text-[11px] font-semibold text-faint uppercase">Ingredientes estimados:</span>
                     {estimatedResult.ingredients.map((ing, i) => (
                       <div key={i} className="flex items-center justify-between text-[11.5px] py-1 border-b border-line/30">
-                        <span className="text-main">
+                        <span className="text-text">
                           {ing.name} ({ing.amount} {ing.unit})
                         </span>
                         <span className="text-dim">
@@ -531,7 +531,7 @@ export function AddFoodDialog() {
                       min="0"
                       value={manualCalories}
                       onChange={(e) => setManualCalories(e.target.value === "" ? "" : Number(e.target.value))}
-                      className={`${inputBase} text-[12px] font-bold text-main py-0.5`}
+                      className={`${inputBase} text-[12px] font-bold text-text py-0.5`}
                       data-testid="input-ai-calories"
                     />
                   </div>
@@ -645,7 +645,7 @@ export function AddFoodDialog() {
                   value={manualCalories}
                   onChange={(e) => setManualCalories(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="0"
-                  className={`${inputBase} text-[12.5px] font-semibold text-main`}
+                  className={`${inputBase} text-[12.5px] font-semibold text-text`}
                 />
               </div>
               <div>

@@ -59,7 +59,7 @@ function DailyNotesCard() {
   return (
     <div className="rounded-xl border border-line bg-card/50 p-4 shadow-sm" data-testid="daily-notes-card">
       <div className="flex items-center justify-between pb-2">
-        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-main">
+        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-text">
           <FileText size={15} className="text-accent" />
           <span>Notas y observaciones del día</span>
         </div>
@@ -111,7 +111,7 @@ export function NutritionModule() {
   }, [loadDay, loadFoods, loadSettings]);
 
   return (
-    <div className="flex h-full flex-1 flex-col overflow-hidden bg-background text-main" data-testid="nutrition-module">
+    <div className="flex h-full flex-1 flex-col overflow-hidden bg-background text-text" data-testid="nutrition-module">
       {/* Barra superior del módulo */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card/40 px-5 py-3">
         {/* Título y navegación de fecha */}
@@ -120,7 +120,7 @@ export function NutritionModule() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
               <Apple size={18} />
             </div>
-            <h1 className="text-base font-semibold text-main">Alimentación</h1>
+            <h1 className="text-base font-semibold text-text">Alimentación</h1>
           </div>
 
           {activeTab === "diario" && (
@@ -136,7 +136,7 @@ export function NutritionModule() {
               <button
                 type="button"
                 onClick={() => void goToday()}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] font-medium text-main transition-colors hover:text-dim"
+                className="flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] font-medium text-text transition-colors hover:text-dim"
                 title="Ir a hoy"
                 data-testid="current-date-btn"
               >
@@ -162,7 +162,7 @@ export function NutritionModule() {
               type="button"
               onClick={() => setActiveTab("diario")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                activeTab === "diario" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+                activeTab === "diario" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
               }`}
               data-testid="tab-diario"
             >
@@ -172,7 +172,7 @@ export function NutritionModule() {
               type="button"
               onClick={() => setActiveTab("tendencias")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                activeTab === "tendencias" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+                activeTab === "tendencias" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
               }`}
               data-testid="tab-tendencias"
             >
@@ -182,7 +182,7 @@ export function NutritionModule() {
               type="button"
               onClick={() => setActiveTab("alimentos")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                activeTab === "alimentos" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+                activeTab === "alimentos" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
               }`}
               data-testid="tab-alimentos"
             >
@@ -192,7 +192,7 @@ export function NutritionModule() {
               type="button"
               onClick={() => setActiveTab("perfil")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                activeTab === "perfil" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+                activeTab === "perfil" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
               }`}
               data-testid="tab-perfil"
             >
@@ -202,7 +202,7 @@ export function NutritionModule() {
               type="button"
               onClick={() => setActiveTab("metas")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                activeTab === "metas" ? "bg-card text-main shadow-xs" : "text-faint hover:text-dim"
+                activeTab === "metas" ? "bg-card text-text shadow-xs" : "text-faint hover:text-dim"
               }`}
               data-testid="tab-metas"
             >
@@ -248,7 +248,7 @@ export function NutritionModule() {
             <div className="rounded-xl border border-line bg-card/60 p-6">
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div>
-                  <h2 className="text-base font-semibold text-main">Metas Nutricionales y de Hidratación</h2>
+                  <h2 className="text-base font-semibold text-text">Metas Nutricionales y de Hidratación</h2>
                   <p className="text-[12px] text-faint">
                     Configura tus calorías diarias y distribución de macronutrientes o sincronízalas con tu peso de Ejercicio.
                   </p>
@@ -267,7 +267,7 @@ export function NutritionModule() {
                 <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-5">
                   <div className="rounded-lg border border-line bg-card p-3">
                     <span className="text-[11px] text-faint">Calorías meta</span>
-                    <div className="mt-1 text-xl font-bold text-main">{targets.calories} kcal</div>
+                    <div className="mt-1 text-xl font-bold text-text">{targets.calories} kcal</div>
                   </div>
                   <div className="rounded-lg border border-line bg-card p-3">
                     <span className="text-[11px] text-faint">Proteínas meta</span>

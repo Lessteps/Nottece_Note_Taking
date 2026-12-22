@@ -73,7 +73,7 @@ export function NutritionSettingsDialog() {
 
   return (
     <Modal title="Metas Nutricionales y Timing por Turnos" onClose={() => setSettingsOpen(false)} width={540}>
-      <div className="space-y-4 text-main" data-testid="nutrition-settings-dialog">
+      <div className="space-y-4 text-text" data-testid="nutrition-settings-dialog">
         <p className="text-[12px] text-faint">
           Establece tus objetivos diarios de energía, macronutrientes y cómo deseas repartir las calorías a lo largo del día.
         </p>
@@ -81,7 +81,7 @@ export function NutritionSettingsDialog() {
         {/* Botón de sincronización con Ejercicio */}
         <div className="rounded-xl border border-line bg-card/60 p-3.5 space-y-2">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[12.5px] font-semibold text-main">
+            <div className="flex items-center gap-2 text-[12.5px] font-semibold text-text">
               <Sparkles size={15} className="text-amber-400" />
               <span>Sugerencia según tu entrenamiento</span>
             </div>
@@ -117,7 +117,7 @@ export function NutritionSettingsDialog() {
               max="10000"
               value={calories}
               onChange={(e) => setCalories(Number(e.target.value) || 0)}
-              className={`${inputBase} font-bold text-main`}
+              className={`${inputBase} font-bold text-text`}
               data-testid="input-calories-target"
             />
           </div>
@@ -178,7 +178,7 @@ export function NutritionSettingsDialog() {
         {/* Distribución por Turnos / Timing Nutricional */}
         <div className="rounded-xl border border-line bg-card/60 p-3.5 space-y-3" data-testid="meal-distribution-container">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-main">
+            <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-text">
               <Clock size={15} className="text-accent" />
               <span>Distribución por Turnos (Timing Nutricional)</span>
             </div>
@@ -203,7 +203,7 @@ export function NutritionSettingsDialog() {
               const expectedKcal = Math.round((calories * pct) / 100);
               return (
                 <div key={m.id} className="rounded-lg border border-line/60 bg-elevated/40 p-2">
-                  <div className="text-[11px] font-medium text-main truncate" title={m.label}>
+                  <div className="text-[11px] font-medium text-text truncate" title={m.label}>
                     {m.label.split(" ")[0]}
                   </div>
                   <div className="flex items-center justify-center gap-0.5 my-1">
@@ -218,7 +218,7 @@ export function NutritionSettingsDialog() {
                           [m.id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)),
                         })
                       }
-                      className="w-12 rounded border border-line bg-card py-0.5 text-center text-[12px] font-bold text-main"
+                      className="w-12 rounded border border-line bg-card py-0.5 text-center text-[12px] font-bold text-text"
                       data-testid={`input-dist-${m.id}`}
                     />
                     <span className="text-[10.5px] text-faint">%</span>

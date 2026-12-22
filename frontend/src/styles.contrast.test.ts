@@ -2,7 +2,7 @@
 // Lee los valores reales de styles.css (los tokens base de cada tema + lo que redefine .nv-a11y), así un cambio de color que
 // rompa el contraste falla aquí.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -69,3 +69,33 @@ for (const theme of ["dark", "light"] as const) {
     });
   });
 }
+
+// The base theme: every screen outside .nv-a11y uses these values directly.
+for (const theme of ["dark", "light"] as const) {
+  const tok = (name: string): string => base[theme][name]!;
+  describe(`base theme · ${theme}`, () => {
+    it.each(["--nv-text", "--nv-dim", "--nv-faint"])("%s reaches 4.5:1 on every background", (name) => {
+      for (const bg of ["--nv-bg", "--nv-surface", "--nv-panel", "--nv-card", "--nv-elevated", "--nv-hover"]) {
+        expect(ratio(tok(name), tok(bg)), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it.each(["--nv-accent-text", "--nv-mint", "--nv-warn", "--nv-danger", "--nv-info"])("%s reaches 4.5:1 on the resting backgrounds", (name) => {
+      for (const bg of ["--nv-bg", "--nv-surface", "--nv-panel", "--nv-card"]) {
+        expect(ratio(tok(name), tok(bg)), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it("keeps the text hierarchy: text, then dim, then faint", () => {
+      const on = (name: string): number => ratio(tok(name), tok("--nv-card"));
+      expect(on("--nv-text")).toBeGreaterThan(on("--nv-dim"));
+      expect(on("--nv-dim")).toBeGreaterThan(on("--nv-faint"));
+    });
+  });
+}
+
+it("no component uses text-main, which is not a color of the theme", () => {
+  const files = readdirSync(__dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
+  expect(files.length).toBeGreaterThan(100);
+  expect(files.filter((f) => /\btext-main\b/.test(readFileSync(join(__dirname, f), "utf8")))).toEqual([]);
+});
