@@ -38,7 +38,16 @@ jobs:
       - run: npm ci
       - run: node ../module-packages/verify-catalog.mjs
       - run: npm run typecheck
-      - run: npx vitest run --pool=forks --maxWorkers=2
+      # Lint and coverage do not depend on the system, so they run once.
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: npm run lint
+      - name: Unit tests with coverage thresholds (Linux)
+        if: runner.os == 'Linux'
+        run: npm run test:coverage -- --pool=forks --maxWorkers=2
+      - name: Unit tests (Windows)
+        if: runner.os == 'Windows'
+        run: npx vitest run --pool=forks --maxWorkers=2
 
   # The release workflow is the first place `vite build` used to run: fail here, on the PR, instead of on a tag.
   build:
@@ -65,10 +74,10 @@ jobs:
       - run: npm run build
       - name: Pruebas de bóveda, notas y módulos en Electron (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s '-screen 0 1440x900x24' npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts exercise-availability.spec.ts --workers=1
+        run: xvfb-run -a -s '-screen 0 1440x900x24' npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts exercise-availability.spec.ts mentor-subjects.spec.ts --workers=1
       - name: Pruebas de bóveda, notas y módulos en Electron (Windows)
         if: runner.os == 'Windows'
-        run: npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts --workers=1
+        run: npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts mentor-subjects.spec.ts --workers=1
       - name: Probar los paquetes opcionales (Linux)
         if: runner.os == 'Linux'
         run: |
