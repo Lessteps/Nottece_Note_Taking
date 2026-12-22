@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
-import { declinedModules, declineModules, modulesWithData } from "../src/api/moduleSuggestions";
+import { declinedModules, declineModules, modulesWithData, skipWelcome, welcomeSkipped } from "../src/api/moduleSuggestions";
 import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
 import { isOfficialModuleId, OFFICIAL_MODULES, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
@@ -91,11 +91,18 @@ export function registerIpc(): void {
         const status = (id: OfficialModuleId) => officialDeliveries[id].status()?.status;
         const state = getAppState();
         const declined = declinedModules();
+        const ids = OFFICIAL_MODULES.map((m) => m.id);
+        const suggested = state ? modulesWithData(state).filter((id) => status(id) === "missing" && !declined.includes(id)) : [];
         return {
-          outdated: OFFICIAL_MODULES.map((m) => m.id).filter((id) => status(id) === "outdated"),
-          suggested: state ? modulesWithData(state).filter((id) => status(id) === "missing" && !declined.includes(id)) : [],
+          outdated: ids.filter((id) => status(id) === "outdated"),
+          suggested,
+          // Nothing installed, nothing to recover and never answered: the first time.
+          welcome: ids.every((id) => status(id) === "missing") && !suggested.length && !declined.length && !welcomeSkipped(),
         };
       }
+      case "official_modules_skip_welcome":
+        skipWelcome();
+        return { ok: true };
       case "official_modules_decline": {
         const [ids] = args;
         if (!Array.isArray(ids) || !ids.every(isOfficialModuleId)) throw new Error("Módulo oficial inválido.");

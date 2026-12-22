@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ExerciseManager } from "../core/exerciseManager.js";
 import { NutritionManager } from "../core/nutritionManager.js";
 import { AppState } from "./appState.js";
-import { declinedModules, declineModules, modulesWithData } from "./moduleSuggestions.js";
+import { declinedModules, declineModules, modulesWithData, skipWelcome, welcomeSkipped } from "./moduleSuggestions.js";
 
 let root: string;
 let vault: string;
@@ -78,8 +78,17 @@ describe("modules the user does not want to be offered again", () => {
     expect(fs.readdirSync(vault)).toEqual([]);
   });
 
+  it("skipping the welcome and declining a module do not overwrite each other", () => {
+    expect(welcomeSkipped(root)).toBe(false);
+    declineModules(["finanzas"], root);
+    skipWelcome(root);
+    declineModules(["player"], root);
+    expect([welcomeSkipped(root), declinedModules(root)]).toEqual([true, ["finanzas", "player"]]);
+  });
+
   it("a damaged file means nothing was declined", () => {
     fs.writeFileSync(path.join(root, "module-suggestions.json"), "{oops");
     expect(declinedModules(root)).toEqual([]);
+    expect(welcomeSkipped(root)).toBe(false);
   });
 });

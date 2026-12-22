@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type ModuleNotices } from "../lib/bridge";
 import { moduleMessage } from "../lib/moduleMessage";
-import { DOWNLOAD_CANCELLED, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, OFFICIAL_MODULES, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
 import { useApp } from "../store/app";
 import { GhostButton, PrimaryButton } from "./common/forms";
 
@@ -9,12 +9,13 @@ const names = (ids: readonly OfficialModuleId[]): string =>
   new Intl.ListFormat("es", { type: "conjunction" }).format(ids.map(officialModuleName));
 
 /**
- * Two things the user must not have to guess when a module is not where it used to be: its update is on the way,
- * or it now installs separately and their data is still there.
+ * What the user must not have to guess about their modules: an update is on the way, a module now installs separately
+ * and their data is still there, or, the first time, that there are modules to choose from. It never blocks the app.
  */
 export function ModuleNotice() {
   const vault = useApp((s) => s.info?.vault_path);
-  const [notices, setNotices] = useState<ModuleNotices>({ outdated: [], suggested: [] });
+  const [notices, setNotices] = useState<ModuleNotices>({ outdated: [], suggested: [], welcome: false });
+  const [chosen, setChosen] = useState<readonly OfficialModuleId[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -49,8 +50,13 @@ export function ModuleNotice() {
     load();
   };
 
-  const { outdated, suggested } = notices;
-  if (!outdated.length && !suggested.length) return null;
+  const skip = async () => {
+    await api.officialModulesSkipWelcome().catch(() => undefined);
+    load();
+  };
+
+  const { outdated, suggested, welcome } = notices;
+  if (!outdated.length && !suggested.length && !welcome) return null;
   return (
     <section aria-label="Avisos de módulos" aria-busy={busy} className="flex-none divide-y divide-line border-b border-line bg-panel text-[13px] text-text">
       {outdated.length > 0 && (
@@ -59,6 +65,26 @@ export function ModuleNotice() {
             Actualización pendiente: {names(outdated)}. Se instala sola cuando hay conexión. Tus datos están intactos.
           </p>
           <PrimaryButton disabled={busy} onClick={() => void download(outdated, "outdated")}>{busy ? "Instalando…" : "Actualizar ahora"}</PrimaryButton>
+        </div>
+      )}
+      {welcome && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5" data-testid="modules-welcome">
+          <fieldset disabled={busy} className="min-w-0 flex-1 basis-96">
+            <legend className="font-semibold">¿Qué quieres usar?</legend>
+            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
+              {OFFICIAL_MODULES.map(({ id, name }) => (
+                <label key={id} className="flex cursor-pointer items-center gap-1.5">
+                  <input type="checkbox" className="h-4 w-4 accent-[var(--nv-accent)]" checked={chosen.includes(id)}
+                    onChange={(e) => setChosen((all) => (e.target.checked ? [...all, id] : all.filter((x) => x !== id)))} />
+                  {name}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-dim">Las notas, las tareas, los hábitos y el calendario ya vienen incluidos. Puedes cambiar esto cuando quieras en la Tienda.</p>
+          </fieldset>
+          <GhostButton disabled={busy} onClick={() => void skip()}>Ahora no</GhostButton>
+          <PrimaryButton disabled={busy || !chosen.length}
+            onClick={() => void download(OFFICIAL_MODULES.map((m) => m.id).filter((id) => chosen.includes(id)), "missing")}>{busy ? "Instalando…" : "Instalar"}</PrimaryButton>
         </div>
       )}
       {suggested.length > 0 && (
