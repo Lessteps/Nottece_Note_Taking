@@ -89,6 +89,29 @@ export function confirmAction(title: string, message: string, confirmLabel: stri
   );
 }
 
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/** Keeps Tab and Shift+Tab inside `box`: from the last control to the first one, and back. */
+export function trapTab(box: HTMLElement | null, e: React.KeyboardEvent): void {
+  if (!box || e.key !== "Tab" || e.defaultPrevented) return;
+  const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    // checkVisibility is missing in jsdom
+    (el) => el.tabIndex >= 0 && !el.matches(":disabled") && (el.checkVisibility?.() ?? true),
+  );
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (!first || !last) {
+    e.preventDefault();
+    return;
+  }
+  const outside = active === box || !box.contains(active);
+  if (e.shiftKey ? active === first || outside : active === last || outside) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+}
+
 export function DialogHost() {
   const { req, set } = useDialog();
   const [value, setValue] = useState("");
@@ -127,19 +150,7 @@ export function DialogHost() {
       close(null);
       return;
     }
-    if (e.key !== "Tab") return;
-    const items = [...(box.current?.querySelectorAll<HTMLElement>("input, button:not([disabled])") ?? [])];
-    if (!items.length) return;
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || !box.current?.contains(active))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (active === last || !box.current?.contains(active))) {
-      e.preventDefault();
-      first.focus();
-    }
+    trapTab(box.current, e);
   };
 
   return (
