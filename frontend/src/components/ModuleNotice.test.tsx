@@ -8,10 +8,13 @@ import { useApp } from "../store/app";
 import { ModuleNotice } from "./ModuleNotice";
 
 let notices: { outdated: string[]; suggested: string[]; welcome: boolean };
+let availability: (id: string, active: boolean) => void;
+let onDownload: () => void;
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   if (method === "official_module_notices") return notices;
   if (method === "official_package_status") return { status: "missing" };
   if (method === "official_modules_skip_welcome") notices = { ...notices, welcome: false };
+  if (method === "official_package_download") onDownload();
   if (method === "official_package_download" && args[0] === "proyectos") notices = { ...notices, welcome: false };
   return { ok: true };
 });
@@ -24,7 +27,11 @@ const mount = async (next: typeof notices) => {
 };
 beforeEach(() => {
   invoke.mockClear();
-  (window as unknown as { nv: unknown }).nv = { invoke };
+  onDownload = () => undefined;
+  (window as unknown as { nv: unknown }).nv = {
+    invoke,
+    onModuleAvailability: (cb: typeof availability) => { availability = cb; return () => undefined; },
+  };
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -46,6 +53,16 @@ it("the first time it asks what to use, and installs only what was chosen", asyn
   await click(button("Instalar"));
   expect(downloads()).toEqual(["finanzas", "proyectos"]);
   expect(container.innerHTML).toBe("");
+});
+
+it("does not install a module that was removed while another one was downloading", async () => {
+  await mount({ outdated: [], suggested: [], welcome: true });
+  const options = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+  await click(options[0]!);
+  await click(options[1]!);
+  onDownload = () => { availability("finanzas", true); availability("finanzas", false); };
+  await click(button("Instalar"));
+  expect(downloads()).toEqual(["ejercicio"]);
 });
 
 it("can be skipped, without installing anything", async () => {

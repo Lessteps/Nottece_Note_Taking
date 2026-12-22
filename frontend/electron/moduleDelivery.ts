@@ -60,6 +60,8 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   let downloading: Promise<ReturnType<typeof getStatus>> | null = null;
   let cancelDownload = new AbortController();
   let progress: number | null = null;
+  /** The user cancelled a download: the automatic update waits until the app opens again. */
+  let paused = false;
 
   function broadcast(channel: string, value: boolean | number | null) {
     for (const win of BrowserWindow.getAllWindows()) {
@@ -149,7 +151,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     if (!catalog) throw new ApiError(`${title} no se distribuye por separado en esta versión.`);
     if (action !== "download" && downloading) {
       // What the user asks for goes before a download, which may be the automatic one they never started.
-      await cancel();
+      await stopDownload();
     }
     if (changing) throw new ApiError("Ya hay una operación en curso.");
     changing = true;
@@ -211,12 +213,16 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     return downloading;
   }
 
-  /** Stops the download in progress, if any. */
-  async function cancel() {
+  async function stopDownload() {
     cancelDownload.abort();
     await downloading?.catch(() => undefined);
+  }
+
+  async function cancel() {
+    paused = true;
+    await stopDownload();
     return getStatus();
   }
 
-  return { init, status: getStatus, change, download, cancel, isOutdated: () => status === "outdated", update: download };
+  return { init, status: getStatus, change, download, cancel, isOutdated: () => status === "outdated" && !paused, update: download };
 }

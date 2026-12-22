@@ -119,8 +119,7 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
           </PrimaryButton>
         )}
         {installLabel && !downloading && official && (
-          <GhostButton disabled={busy} title={"fileName" in model ? `Archivo oficial: ${model.fileName}` : undefined}
-            onClick={() => void run(() => api.officialPackageImport(official))}>Importar archivo oficial</GhostButton>
+          <GhostButton disabled={busy} onClick={() => void run(() => api.officialPackageImport(official))}>Importar archivo oficial</GhostButton>
         )}
         {installLabel && meeting && <MeetingImport model={meeting} busy={busy} run={(action) => void run(action)} />}
         {model.status !== "missing" && model.status !== "included" && (
@@ -159,6 +158,7 @@ function ModulePage({ onBack, ...props }: ModuleProps & { onBack: () => void }) 
       <ModuleHeading module={module} model={model} level="h1" />
       <p className="text-[14px] leading-relaxed text-dim">{module.description}</p>
       <ModuleActions {...props} />
+      {INSTALL_LABEL[model.status] && "fileName" in model && <p className="text-xs break-all text-dim">Archivo oficial: {model.fileName}</p>}
       {details && <>
         {details.screenshots.length > 0 && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-3">
@@ -227,8 +227,8 @@ export function StoreModule() {
   const back = () => {
     const from = open;
     flushSync(() => show(""));
-    // Back to where the page was opened from.
-    root.current?.querySelector<HTMLElement>(`[data-module-page="${from}"]`)?.focus();
+    // Back to where the page was opened from, or to the search box if the filter no longer shows that module.
+    (root.current?.querySelector<HTMLElement>(`[data-module-page="${from}"]`) ?? root.current?.querySelector("input"))?.focus();
   };
   const page = STORE_MODULES.find((m) => m.id === open && models[m.id]);
 

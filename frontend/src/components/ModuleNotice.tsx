@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ModuleNotices } from "../lib/bridge";
 import { moduleMessage } from "../lib/moduleMessage";
 import { DOWNLOAD_CANCELLED, OFFICIAL_MODULES, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
@@ -25,12 +25,18 @@ export function ModuleNotice() {
     if (vault) load();
   }, [vault, load]);
   // Installed, updated or removed from anywhere: this notice or the store.
-  useEffect(() => window.nv?.onModuleAvailability?.(load), [load]);
+  const removed = useRef(new Set<OfficialModuleId>());
+  useEffect(() => window.nv?.onModuleAvailability?.((id, active) => {
+    if (!active) removed.current.add(id);
+    load();
+  }), [load]);
 
   const download = async (ids: readonly OfficialModuleId[], from: "outdated" | "missing") => {
     setBusy(true);
+    removed.current.clear();
     // While one downloads, the user may remove another in the store: it must not come back.
-    const wanted = async (id: OfficialModuleId) => (await api.officialPackageStatus(id))?.status === from;
+    const wanted = async (id: OfficialModuleId) =>
+      !removed.current.has(id) && (await api.officialPackageStatus(id))?.status === from;
     try {
       for (const id of ids) {
         if (!(await wanted(id))) continue;

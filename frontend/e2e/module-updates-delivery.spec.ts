@@ -129,6 +129,9 @@ test("desinstalar un módulo gana a su actualización en curso", async () => {
     await card("Alimentación").getByRole("button", { name: "Cancelar", exact: true }).click();
     await expect(card("Alimentación").getByRole("progressbar")).toHaveCount(0);
     rmSync(slow);
+    // Nor does the automatic retry (15 s) bring back what was just cancelled.
+    await page.waitForTimeout(17_000);
+    await expect(card("Alimentación").getByText("Actualización pendiente", { exact: true })).toBeVisible();
     await card("Alimentación").getByRole("button", { name: "Actualizar", exact: true }).click();
     await expect(card("Alimentación").getByText("Activo", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Avisos de módulos" })).toHaveCount(0);

@@ -44,7 +44,7 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       "Guarda tus alimentos y recetas para volver a usarlos.",
       "Define tus metas y mira las tendencias.",
     ],
-    data: ["Diario, alimentos, recetas y perfil: en tu bóveda, en .notevault/alimentacion.", COACH],
+    data: ["Diario, alimentos, recetas y perfil: en tu bóveda, en .notevault/alimentacion.", COACH, "Si también usas Ejercicio, el asistente tiene en cuenta tu perfil corporal: peso, sexo, edad y objetivo."],
     screenshots: [{ file: "alimentacion-1", alt: "Diario de Alimentación, con las comidas y los macronutrientes del día" }],
   },
   proyectos: {
@@ -68,7 +68,8 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       "Sigue escuchando en el micro reproductor mientras usas otra pantalla.",
     ],
     data: [
-      "La lista de fuentes: en tu bóveda, en .notevault/estudio/fuentes. Las transcripciones y las grabaciones: en la carpeta Fuentes de tu espacio de inglés.",
+      "La lista de fuentes: en tu bóveda, en .notevault/estudio/fuentes. Las transcripciones, las grabaciones y las copias de tus audios y videos: en la carpeta Fuentes de tu espacio de inglés.",
+      "Los ejercicios que creas al practicar: en la carpeta 4 Escucha de ese mismo espacio.",
       "Usa archivos que ya tienes: no busca ni descarga contenido.",
     ],
     screenshots: [{ file: "player-1", alt: "Reproductor con las frases de la transcripción" }],
