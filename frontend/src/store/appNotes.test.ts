@@ -56,12 +56,14 @@ const flush = async () => {
 
 import {
   clearPending,
+  discardUnsaved,
   flushAll,
   markPending,
   useApp,
   wasJustWritten,
   type OpenNote,
 } from "./app";
+import { useDialog } from "../components/ui";
 
 const app = () => useApp.getState();
 const note = (path: string) => app().notes[path]!;
@@ -393,6 +395,7 @@ describe("setUnsaved: lo que la ventana cuenta antes de cerrar", () => {
     const written = calls("write_note").map((c) => (c[1] as unknown[])[0]);
     expect(written.sort()).toEqual(["a.md", "b.md"]);
     expect(flushed).toEqual(["x"]);
+    clearPending("modulo:x");
   });
 
   it("un pending que falla no impide que las demas se guarden", async () => {
@@ -401,7 +404,61 @@ describe("setUnsaved: lo que la ventana cuenta antes de cerrar", () => {
     markPending("roto", async () => {
       throw new Error("nope");
     });
-    await expect(flushAll()).resolves.toBeUndefined();
+    await expect(flushAll()).resolves.toBe(1);
     expect(calls("write_note").length).toBeGreaterThan(0);
+  });
+});
+
+describe("cambios que no se pudieron guardar", () => {
+  const conflicted = () => {
+    override = (method: string) => (method === "write_note" ? { ok: false, conflict: true, modified: 9 } : undefined);
+  };
+  const openTab = () => useApp.setState({
+    openTabs: [{ kind: "note", path: "nota.md", tabId: "note:nota.md" }], activeTabId: "note:nota.md",
+  });
+
+  it("flushAll devuelve 0 cuando todo quedó guardado", async () => {
+    clearPending("roto");
+    seeded("nota.md", { dirty: true });
+    await expect(flushAll()).resolves.toBe(0);
+  });
+
+  it("flushAll cuenta la nota en conflicto", async () => {
+    conflicted();
+    seeded("nota.md", { dirty: true });
+    await expect(flushAll()).resolves.toBe(1);
+  });
+
+  it("discardUnsaved olvida todo: ni flushAll ni el autosave escriben después", async () => {
+    vi.useFakeTimers();
+    seeded("nota.md");
+    app().editRaw("nota.md", "x");
+    markPending("modulo:y", async () => undefined);
+    discardUnsaved();
+    await vi.advanceTimersByTimeAsync(3000);
+    await expect(flushAll()).resolves.toBe(0);
+    expect(calls("write_note")).toEqual([]);
+  });
+
+  it("flushAll espera la escritura en curso y guarda lo tecleado mientras tanto", async () => {
+    seeded("nota.md", { dirty: true, raw: "a" });
+    const first = app().save("nota.md");
+    app().editRaw("nota.md", "ab");
+    await expect(flushAll()).resolves.toBe(0);
+    await first;
+    expect(calls("write_note").map((c) => (c[1] as unknown[])[1])).toEqual(["a", "ab"]);
+  });
+
+  it.each([[false, true], [true, false]])("cerrar una pestaña en conflicto pregunta (descartar: %s)", async (discard, stays) => {
+    conflicted();
+    seeded("nota.md", { dirty: true });
+    openTab();
+    const closing = app().closeTab("note:nota.md");
+    await vi.waitFor(() => expect(useDialog.getState().req?.kind).toBe("confirm"));
+    useDialog.getState().req!.resolve(discard);
+    useDialog.getState().set(null);
+    await closing;
+    expect(app().openTabs.length === 1).toBe(stays);
+    expect(Boolean(app().notes["nota.md"])).toBe(stays);
   });
 });
