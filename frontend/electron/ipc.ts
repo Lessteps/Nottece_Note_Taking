@@ -74,11 +74,13 @@ export function registerIpc(): void {
       case "official_package_status":
       case "official_package_import":
       case "official_package_download":
+      case "official_package_cancel":
       case "official_package_uninstall": {
         const [id] = args;
         if (args.length !== 1 || !isOfficialModuleId(id)) throw new Error("Módulo oficial inválido.");
         const delivery = officialDeliveries[id];
         if (method === "official_package_status") return delivery.status();
+        if (method === "official_package_cancel") return delivery.cancel();
         if (method === "official_package_download") return delivery.download();
         if (method === "official_package_import") return delivery.change("import", appWindow());
         const next = await delivery.change("uninstall", appWindow());

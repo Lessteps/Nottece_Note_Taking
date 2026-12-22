@@ -11,7 +11,6 @@ import { useSettingsDialog } from "../../store/panelToggles";
 import { useRouteReview } from "../../store/routeReview";
 import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
-import { useOptionalModulesDialog } from "./OptionalModulesSection";
 
 export { useSettingsDialog };
 
@@ -124,8 +123,8 @@ export function SettingsDialog() {
           <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Módulos</h2>
           <GhostButton onClick={() => {
             setOpen(false);
-            useOptionalModulesDialog.getState().set(true);
-          }}>Gestionar módulos</GhostButton>
+            useApp.getState().setModule("tienda");
+          }}>Abrir la Tienda</GhostButton>
         </section>
         <section className="space-y-3" aria-label="Modo editor de rutas">
           <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Revisión de rutas</h2>

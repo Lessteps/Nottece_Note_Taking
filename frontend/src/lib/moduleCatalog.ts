@@ -1,3 +1,5 @@
+import MEETING from "../api/optionalModuleCatalog.json";
+
 // The one list of modules that can be installed: the main process, the module dialog and the notices read it from here.
 
 export type ModuleSource = "official" | "community";
@@ -17,6 +19,15 @@ export const OFFICIAL_MODULES = [
   { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, incidencias y vencimientos. Desinstalar no borra tus proyectos.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz. Desinstalar no borra tus fuentes ni grabaciones.", source: "official" },
 ] as const satisfies readonly CatalogModule[];
+
+/** The meeting template: official too, but published on its own and driven by its own API. */
+export const MEETING_MODULE = { id: MEETING.id, name: MEETING.name, description: MEETING.description, source: "official" } satisfies CatalogModule;
+
+/** What the store shows, in order. */
+export const STORE_MODULES: readonly CatalogModule[] = [...OFFICIAL_MODULES, MEETING_MODULE];
+
+/** The user stopped a download: the interface does not show it as a failure. */
+export const DOWNLOAD_CANCELLED = "Descarga cancelada.";
 
 export type OfficialModuleId = (typeof OFFICIAL_MODULES)[number]["id"];
 

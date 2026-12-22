@@ -1,7 +1,13 @@
 import { ApiError } from "../core/errors.js";
+import { DOWNLOAD_CANCELLED } from "../lib/moduleCatalog.js";
 import { ModulePackageIntegrityError } from "./optionalModulePackages.js";
 
-export async function downloadOfficialPackage(url: string, size: number, timeout = 12_000, cancel?: AbortSignal): Promise<Buffer> {
+export async function downloadOfficialPackage(url: string, size: number, { timeout = 12_000, cancel, onProgress }: {
+  timeout?: number;
+  cancel?: AbortSignal;
+  /** Bytes received so far. */
+  onProgress?: (received: number) => void;
+} = {}): Promise<Buffer> {
   try {
     const limit = AbortSignal.timeout(timeout);
     const res = await fetch(url, { signal: cancel ? AbortSignal.any([limit, cancel]) : limit });
@@ -22,6 +28,7 @@ export async function downloadOfficialPackage(url: string, size: number, timeout
         if (offset + chunk.value.length > size) throw new ModulePackageIntegrityError();
         bytes.set(chunk.value, offset);
         offset += chunk.value.length;
+        onProgress?.(offset);
       }
     } finally {
       await reader.cancel().catch(() => undefined);
@@ -29,6 +36,7 @@ export async function downloadOfficialPackage(url: string, size: number, timeout
     if (offset !== size) throw new ModulePackageIntegrityError();
     return bytes;
   } catch (error) {
+    if (cancel?.aborted) throw new ApiError(DOWNLOAD_CANCELLED);
     if (error instanceof ApiError || error instanceof ModulePackageIntegrityError) throw error;
     throw new ApiError("No se pudo descargar el módulo oficial. Puedes reintentar, importarlo desde un archivo o continuar sin módulos.");
   }

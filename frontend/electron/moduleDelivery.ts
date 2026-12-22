@@ -11,6 +11,8 @@ import { captureDir } from "./screenCapture";
 import { isFileInside } from "./urlPolicy";
 import { appIndexFileUrl } from "./windowFactory";
 
+/** The biggest package is about 30 MB: a slow connection needs several minutes. */
+const DOWNLOAD_TIMEOUT = 15 * 60_000;
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png" } as const;
 interface Catalog { id: string; assetName: string; releaseTag: string; byteLength: number; sha256: string }
 type Status = "missing" | "active" | "outdated" | "damaged";
@@ -57,10 +59,30 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   let changing = false;
   let downloading: Promise<ReturnType<typeof getStatus>> | null = null;
   let cancelDownload = new AbortController();
+  let progress: number | null = null;
 
-  function notify(active: boolean) {
+  function broadcast(channel: string, value: boolean | number | null) {
     for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) win.webContents.send("nv-module-availability", id, active);
+      if (!win.isDestroyed()) win.webContents.send(channel, id, value);
+    }
+  }
+  const notify = (active: boolean) => broadcast("nv-module-availability", active);
+
+  /** Downloads the package telling every window how far it is, once per percent; null when it ends, well or not. */
+  async function fetchPackage({ releaseTag, assetName, byteLength }: Catalog): Promise<Buffer> {
+    const report = (percent: number | null) => broadcast("nv-module-progress", progress = percent);
+    report(0);
+    try {
+      return await downloadOfficialPackage(`https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${releaseTag}/${assetName}`, byteLength, {
+        timeout: DOWNLOAD_TIMEOUT,
+        cancel: cancelDownload.signal,
+        onProgress: (received) => {
+          const percent = Math.floor((received / byteLength) * 100);
+          if (percent !== progress) report(percent);
+        },
+      });
+    } finally {
+      report(null);
     }
   }
 
@@ -120,15 +142,14 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   }
 
   function getStatus() {
-    return catalog ? { status, fileName: catalog.assetName, byteLength: catalog.byteLength } : null;
+    return catalog ? { status, fileName: catalog.assetName, byteLength: catalog.byteLength, progress } : null;
   }
 
   async function change(action: "download" | "import" | "uninstall", win: BrowserWindow | null) {
     if (!catalog) throw new ApiError(`${title} no se distribuye por separado en esta versión.`);
     if (action !== "download" && downloading) {
       // What the user asks for goes before a download, which may be the automatic one they never started.
-      cancelDownload.abort();
-      await downloading.catch(() => undefined);
+      await cancel();
     }
     if (changing) throw new ApiError("Ya hay una operación en curso.");
     changing = true;
@@ -166,8 +187,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
           fs.closeSync(fd);
         }
       } else {
-        const url = `https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${catalog.releaseTag}/${catalog.assetName}`;
-        bytes = await downloadOfficialPackage(url, catalog.byteLength, 120_000, cancelDownload.signal);
+        bytes = await fetchPackage(catalog);
       }
       const prepared = await prepare(bytes);
       packages.install(id, bytes);
@@ -191,5 +211,12 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     return downloading;
   }
 
-  return { init, status: getStatus, change, download, isOutdated: () => status === "outdated", update: download };
+  /** Stops the download in progress, if any. */
+  async function cancel() {
+    cancelDownload.abort();
+    await downloading?.catch(() => undefined);
+    return getStatus();
+  }
+
+  return { init, status: getStatus, change, download, cancel, isOutdated: () => status === "outdated", update: download };
 }

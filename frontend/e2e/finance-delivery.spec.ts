@@ -36,8 +36,8 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     const official = join(delivery!, "modules", manifest.assetName);
     const installed = join(env.NV_E2E_HOME, ".notevault", "module-packages", "finanzas.pkg");
     const card = page.getByRole("article", { name: "Finanzas", exact: true });
-    const manage = () => page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
-    const close = () => page.getByRole("dialog", { name: "Módulos opcionales" }).getByText("Cerrar", { exact: true }).click();
+    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
     }, official);

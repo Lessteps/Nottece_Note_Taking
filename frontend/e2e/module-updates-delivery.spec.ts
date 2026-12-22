@@ -62,7 +62,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
     await expect(ui.notice).toContainText("Actualización pendiente: Finanzas.");
     await expect(ui.module("Finanzas")).toHaveCount(0);
     await expect(ui.module("Proyectos")).toBeVisible();
-    await ui.page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
     const card = ui.page.getByRole("article", { name: "Finanzas", exact: true });
     await expect(card.getByText("Actualización pendiente", { exact: true })).toBeVisible();
     goOnline();
@@ -78,7 +78,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
     await expect(ui.notice).toHaveCount(0);
 
     // Uninstalling is an answer: it is not offered again.
-    await ui.page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
     await ui.page.getByRole("article", { name: "Finanzas", exact: true }).getByRole("button", { name: "Desinstalar", exact: true }).click();
     await expect(ui.module("Finanzas")).toHaveCount(0);
     ui = await start();
@@ -88,7 +88,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
     // A damaged file is still reported as damaged, not as an update.
     writeFileSync(join(home, ".notevault/module-packages/proyectos.pkg"), "cut");
     ui = await start();
-    await ui.page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
     await expect(ui.page.getByRole("article", { name: "Proyectos", exact: true }).getByText("Paquete dañado", { exact: true })).toBeVisible();
     expect(readFileSync(finance, "utf8")).toBe("[]\n");
     expect(readFileSync(project, "utf8")).toContain("name: Casa");
@@ -120,10 +120,16 @@ test("desinstalar un módulo gana a su actualización en curso", async () => {
     };
     // Finanzas is downloading, Alimentación and Proyectos wait for their turn.
     await page.getByRole("region", { name: "Avisos de módulos" }).getByRole("button", { name: "Actualizar ahora", exact: true }).click();
-    await page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
     await uninstall("Proyectos");
+    await expect(card("Finanzas").getByRole("progressbar")).toBeVisible();
     await uninstall("Finanzas");
+    // Cancelling keeps the module pending, and it can be updated from its card.
+    await expect(card("Alimentación").getByRole("progressbar")).toBeVisible();
+    await card("Alimentación").getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(card("Alimentación").getByRole("progressbar")).toHaveCount(0);
     rmSync(slow);
+    await card("Alimentación").getByRole("button", { name: "Actualizar", exact: true }).click();
     await expect(card("Alimentación").getByText("Activo", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Avisos de módulos" })).toHaveCount(0);
     await expect(card("Finanzas").getByText("No instalado", { exact: true })).toBeVisible();
@@ -151,7 +157,7 @@ test("«Ahora no» no vuelve a preguntar", async () => {
     await app.close();
     app = await launch();
     page = await app.firstWindow();
-    await expect(page.getByRole("button", { name: "Gestionar módulos", exact: true })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true })).toBeVisible();
     await page.waitForTimeout(1500);
     await expect(page.getByRole("region", { name: "Avisos de módulos" })).toHaveCount(0);
   } finally {

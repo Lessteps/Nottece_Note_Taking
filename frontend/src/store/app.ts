@@ -8,7 +8,7 @@ import type { AppInfo, Frontmatter, NoteData, RenderingSettings } from "../lib/t
 
 export type ModuleId =
   | "home" | "calendario" | "habits" | "ejercicio" | "alimentacion" | "proyectos"
-  | "metas" | "finanzas" | "notas" | "tareas" | "web" | "player" | "mentor";
+  | "metas" | "finanzas" | "notas" | "tareas" | "web" | "player" | "mentor" | "tienda";
 
 export function isModuleAvailable(id: ModuleId, info: AppInfo | null): boolean {
   if (id === "ejercicio") return info?.exercise_available !== false;

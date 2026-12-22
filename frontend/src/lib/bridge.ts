@@ -27,6 +27,7 @@ declare global {
     nv?: {
       invoke: (method: string, args: unknown[]) => Promise<unknown>;
       onModuleAvailability?: (cb: (id: OfficialModuleId, active: boolean) => void) => () => void;
+      onModuleProgress?: (cb: (id: OfficialModuleId, percent: number | null) => void) => () => void;
       setInteractiveRouteActive?: (active: boolean) => void;
       onInteractiveRouteZoom?: (cb: (action: "in" | "out") => void) => () => void;
       onOpenReview?: (cb: () => void) => () => void;
@@ -170,7 +171,7 @@ export const setRendering = (patch: Partial<RenderingSettings>) => call<Renderin
 export const gpuStatus = () => call<GpuStatus>("gpu_status");
 export const relaunchApp = () => call<{ ok: boolean }>("relaunch_app");
 
-export type OfficialPackageStatus = { status: "missing" | "active" | "outdated" | "damaged"; fileName: string; byteLength: number };
+export type OfficialPackageStatus = { status: "missing" | "active" | "outdated" | "damaged"; fileName: string; /** Percent of the download in progress. */ progress: number | null; byteLength: number };
 
 /** Modules waiting for their update, and modules to offer because the vault has data of theirs. */
 export type ModuleNotices = { outdated: OfficialModuleId[]; suggested: OfficialModuleId[] };
@@ -202,6 +203,7 @@ export const api = {
   officialPackageStatus: (id: OfficialModuleId) => call<OfficialPackageStatus | null>("official_package_status", id),
   officialPackageImport: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_import", id),
   officialPackageDownload: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_download", id),
+  officialPackageCancel: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_cancel", id),
   officialPackageUninstall: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_uninstall", id),
   officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),
   officialModulesDecline: (ids: OfficialModuleId[]) => call<{ ok: boolean }>("official_modules_decline", ids),
