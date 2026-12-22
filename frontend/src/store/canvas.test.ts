@@ -13,7 +13,7 @@ const { apiMock } = vi.hoisted(() => ({
 vi.mock("../lib/bridge", () => ({ api: apiMock }));
 
 import { useCanvas } from "./canvas";
-import { useApp } from "./app";
+import { flushAll, useApp } from "./app";
 
 const doc = (n: number): CanvasDoc => ({ nodes: [{ id: `n${n}`, type: "text", x: 0, y: 0, width: 10, height: 10 }], edges: [] });
 const read = (over: Record<string, unknown> = {}) => ({
@@ -46,6 +46,14 @@ describe("open/close", () => {
     expect(s.dirty).toBe(false);
     expect(s.conflict).toBe(false);
     expect(s.past).toEqual([]);
+  });
+  it("opening another canvas after a failed save leaves no pending edit behind", async () => {
+    await useCanvas.getState().open("mapa.canvas");
+    apiMock.canvasWrite.mockRejectedValue(new Error("disk full"));
+    useCanvas.getState().commit(doc(1));
+    apiMock.canvasRead.mockResolvedValue(read({ path: "otro.canvas" }));
+    await useCanvas.getState().open("otro.canvas");
+    await expect(flushAll()).resolves.toBe(0);
   });
   it("open saves the previous document first", async () => {
     useCanvas.setState({ path: "otro.canvas", dirty: true, doc: doc(1), modified: 5 });

@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { _electron as electron, type ElectronApplication } from "playwright";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { sandboxEnv } from "./helpers";
 
@@ -217,4 +217,113 @@ test("NV-L-005 a secondary window receives external watcher updates without refr
   await observe(secondary);
   writeFileSync(join(vaultA, REL), "# Lifecycle fixture\n\nExternal edit for both windows.\n", "utf-8");
   await expect(secondary.locator(".cm-content")).toContainText("External edit for both windows.", { timeout: 15_000 });
+});
+
+/** Replaces the native dialog: it records each question and answers with the given button. */
+async function answerCloseDialog(response: number) {
+  await app!.evaluate(({ dialog }, answer) => {
+    const g = globalThis as unknown as { closeQuestions?: number };
+    g.closeQuestions = 0;
+    dialog.showMessageBox = (async () => {
+      g.closeQuestions! += 1;
+      return { response: answer, checkboxChecked: false };
+    }) as typeof dialog.showMessageBox;
+  }, response);
+}
+const closeQuestions = () => app!.evaluate(() => (globalThis as unknown as { closeQuestions?: number }).closeQuestions ?? 0);
+
+test("NV-L-010 Ctrl+R right after typing saves the note before relaunching", async () => {
+  await openFixture(win!);
+  // Only the exit matters here: a real relaunch would leave a second app running.
+  await app!.evaluate(({ app }) => { app.relaunch = () => undefined; });
+  const exited = new Promise((done) => app!.process().once("exit", done));
+  const body = "Typed right before Ctrl+R.";
+  await appendInEditor(win!, body);
+  await app!.evaluate(({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents;
+    setTimeout(() => wc.sendInputEvent({ type: "keyDown", keyCode: "R", modifiers: ["control"] }), 0);
+  });
+  await exited;
+  app = undefined;
+  expect(readFileSync(join(vaultA, REL), "utf-8")).toBe(INITIAL + "\n" + body);
+});
+
+test("NV-L-011 closing with a conflicted note asks, and cancelling keeps the text", async () => {
+  await openFixture(win!);
+  const external = "# Lifecycle fixture\n\nChanged by another program.\n";
+  const body = "Mine, not saved yet.";
+  await appendInEditor(win!, body);
+  writeFileSync(join(vaultA, REL), external, "utf-8");
+  await answerCloseDialog(0);
+  await invoke(win!, "window_close");
+  await expect.poll(closeQuestions).toBe(1);
+  await expect(win!.locator(".cm-content")).toContainText(body);
+  expect(readFileSync(join(vaultA, REL), "utf-8")).toBe(external);
+
+  // Quitting the whole app asks as well; accepting closes it and leaves the disk version alone.
+  await answerCloseDialog(1);
+  const exited = new Promise((done) => app!.process().once("exit", done));
+  await app!.evaluate(({ app }) => { setTimeout(() => app.quit(), 0); });
+  await exited;
+  app = undefined;
+  expect(readFileSync(join(vaultA, REL), "utf-8")).toBe(external);
+});
+
+test("NV-L-012 a vault switch asks about a conflicted secondary window, then closes it", async () => {
+  await openFixture(win!);
+  const opened = app!.waitForEvent("window");
+  await invoke(win!, "window_open_new", [REL]);
+  const secondary = await opened;
+  await secondary.setViewportSize({ width: 1600, height: 1000 });
+  await secondary.getByRole("tab", { name: "Editar", exact: true }).click();
+  await appendInEditor(secondary, "Only in the secondary window.");
+  const external = "# Lifecycle fixture\n\nChanged by another program.\n";
+  writeFileSync(join(vaultA, REL), external, "utf-8");
+
+  await answerCloseDialog(0);
+  await expect(invoke(win!, "vault_open", [vaultB])).rejects.toThrow(/cancelado/);
+  expect(await closeQuestions()).toBe(1);
+  await expect(secondary.locator(".cm-content")).toContainText("Only in the secondary window.");
+
+  await answerCloseDialog(1);
+  const closed = secondary.waitForEvent("close");
+  expect(await invoke(win!, "vault_open", [vaultB])).toMatchObject({ ok: true });
+  await closed;
+  expect(readFileSync(join(vaultA, REL), "utf-8")).toBe(external);
+  expect(readFileSync(join(vaultB, REL), "utf-8")).toBe(INITIAL);
+});
+
+test("NV-L-013 text discarded on a vault switch is not written into the new vault", async () => {
+  await openFixture(win!);
+  rmSync(join(vaultB, REL));
+  await appendInEditor(win!, "Discarded on purpose.");
+  writeFileSync(join(vaultA, REL), "# Lifecycle fixture\n\nChanged by another program.\n", "utf-8");
+  await win!.locator('[data-testid="vault-switch"], button[title*="vault" i]').first().click();
+  await win!.getByRole("dialog", { name: "Elige tu vault" }).getByText("Lifecycle second vault", { exact: true }).click();
+  await win!.getByRole("button", { name: "Cambiar sin guardar", exact: true }).click();
+  await expect.poll(async () => ((await invoke(win!, "app_info").catch(() => null)) as { vault_path?: string } | null)?.vault_path, { timeout: 15_000 }).toBe(vaultB);
+  await win!.waitForTimeout(2500);
+  expect(existsSync(join(vaultB, REL))).toBe(false);
+});
+
+test("NV-L-014 a frozen main window does not block a vault switch from a secondary one", async () => {
+  await openFixture(win!);
+  const opened = app!.waitForEvent("window");
+  await invoke(win!, "window_open_new", [REL]);
+  const secondary = await opened;
+  await expect(secondary.getByRole("tab", { name: "Editar", exact: true })).toBeVisible({ timeout: 15_000 });
+  await answerCloseDialog(1);
+  await win!.evaluate(() => { setTimeout(() => { for (;;) { /* frozen */ } }, 0); });
+  const switched = await Promise.race([
+    invoke(secondary, "vault_open", [vaultB]),
+    new Promise((done) => setTimeout(() => done("blocked"), 9_000)),
+  ]);
+  expect(switched).toMatchObject({ ok: true });
+  expect(await closeQuestions()).toBe(1);
+  // The frozen window comes back on the new vault.
+  await expect.poll(() => app!.evaluate(async ({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes("note="))!;
+    const answer = main.webContents.executeJavaScript("window.nv.invoke('app_info', []).then((i) => i.vault_path)").catch(() => "reloading");
+    return await Promise.race([answer, new Promise((done) => setTimeout(() => done("frozen"), 1000))]);
+  }), { timeout: 20_000 }).toBe(vaultB);
 });

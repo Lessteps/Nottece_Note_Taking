@@ -15,6 +15,7 @@ import { readGpuStatus } from "../src/api/gpuStatus";
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
+import { guardClose, mayDiscard, trackQuit } from "./closeGuard";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { installZoom } from "./zoom";
 import { isAllowedCameraCheck, isAllowedCameraRequest } from "./mediaPermission";
@@ -95,6 +96,7 @@ import { linuxPasswordStore } from "./passwordStore";
 
 let win: BrowserWindow | null = null;
 let fileWatcher: FileWatcherService | null = null;
+let relaunching = false;
 
 /** Vault events reach every window, secondary ones included, not only the main one. */
 function broadcast(channel: string, ...args: unknown[]): void {
@@ -156,6 +158,7 @@ function createWindow() {
   if (state) state.window = win;
   browserManager.setWindow(win);
   hardenWindow(win, DEV_URL, appIndexFileUrl());
+  guardClose(win);
   watchWindowHealth(win);
   installZoom(win);
   // Ctrl+R (or Cmd+R): full app relaunch in built Electron (reloads both main.js backend and dist/ UI)
@@ -166,16 +169,13 @@ function createWindow() {
     if (!mod || input.alt) return;
     if (input.key.toLowerCase() === "r") {
       event.preventDefault();
+      if (relaunching) return;
+      relaunching = true;
       const targetWin = win;
       void (async () => {
-        try {
-          // Give the renderer a chance to flush unsaved drafts, scroll positions, and navigation history
-          await targetWin?.webContents.executeJavaScript(
-            `window.dispatchEvent(new Event("nv:before-relaunch")); true;`,
-            true,
-          );
-        } catch {
-          // ignore if renderer is already unloading
+        // Save pending edits in every window: app.exit() below skips the normal close.
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (!(await mayDiscard(window))) return;
         }
         try {
           targetWin?.webContents.session.flushStorageData();
@@ -195,7 +195,7 @@ function createWindow() {
         app.releaseSingleInstanceLock();
         app.relaunch();
         app.exit(0);
-      })();
+      })().finally(() => { relaunching = false; });
     }
   });
   restartFileWatcher();
@@ -204,6 +204,7 @@ function createWindow() {
 }
 
 installCrashLog();
+trackQuit();
 
 // One instance per profile. A second one shares the same storage (LevelDB lock, config), so
 // Chromium made it wait ~6 s on its first localStorage read (measured: 170 ms alone, 6 090 ms
@@ -269,9 +270,9 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-app.on("will-quit", () => globalShortcut.unregisterAll());
-
-app.on("before-quit", () => {
+// Not in "before-quit": the user can still cancel the quit while a window has unsaved edits.
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
   killAllChecks();
   shutdownModuleBackgroundTasks();
   shutdownAllMediaServers();

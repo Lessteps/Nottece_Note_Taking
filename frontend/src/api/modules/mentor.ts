@@ -1646,7 +1646,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
         if (!methodology || methodology.length > 50000) throw new ApiError("Escribe una revisión de metodología válida.");
         fs.mkdirSync(dir, { recursive: true });
         previous = { ...previous, methodology, updatedAt: new Date().toISOString() };
-        fs.writeFileSync(file, JSON.stringify(previous, null, 2), "utf8");
+        store.writeText(file, JSON.stringify(previous, null, 2));
       }
       const savingPlanReview = typeof o.planReview === "string";
       if (savingPlanReview) {
@@ -1654,7 +1654,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
         if (!planReview || planReview.length > 100000) throw new ApiError("Escribe un plan revisado válido.");
         fs.mkdirSync(dir, { recursive: true });
         previous = { ...previous, planReview, planUpdatedAt: new Date().toISOString() };
-        fs.writeFileSync(file, JSON.stringify(previous, null, 2), "utf8");
+        store.writeText(file, JSON.stringify(previous, null, 2));
       }
       const shouldApply = (savingPlanReview && o.applyPlanReview !== false) || o.applyPlanReview === true;
       if (shouldApply && previous.planReview && !plan.archived) {

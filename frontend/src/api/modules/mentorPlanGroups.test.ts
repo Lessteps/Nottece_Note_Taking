@@ -85,6 +85,19 @@ describe("Gestión de sub-asignaturas y reasignación de temas en el plan", () =
     expect(saved).toMatchObject({ planReview: "Plan desde cero", methodology: "Ejercicios y proyectos" });
   });
 
+  it("guarda una copia de una revisión dañada antes de reemplazarla", () => {
+    const api = mentorApi(app, vi.fn());
+    const scope = { planId: PLAN_ID, subplanId: "frontend", groupId: "core" };
+    api.mentor_scope_review({ ...scope, methodology: "Original" });
+    const dir = path.join(app.root, ".notevault", "mentor", "scope-reviews", PLAN_ID);
+    const name = fs.readdirSync(dir)[0]!;
+    const damaged = fs.readFileSync(path.join(dir, name), "utf8").slice(0, -2);
+    fs.writeFileSync(path.join(dir, name), damaged);
+    api.mentor_scope_review({ ...scope, planReview: "Plan nuevo" });
+    const copy = fs.readdirSync(dir).find((f) => f.startsWith(`${name}.corrupt-`));
+    expect(fs.readFileSync(path.join(dir, copy!), "utf8")).toBe(damaged);
+  });
+
   it("al guardar planReview reorganiza los temas existentes e inserta temas aún no creados en el plan", () => {
     const api = mentorApi(app, vi.fn());
     const scope = { planId: PLAN_ID, subplanId: "frontend", groupId: "core" };

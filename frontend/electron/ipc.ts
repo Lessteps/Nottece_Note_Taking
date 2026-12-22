@@ -1,8 +1,9 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
-import { getRegistry, lookupMethod } from "../src/api/registry";
+import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
+import { switchVault } from "./closeGuard";
 import { isIpcAllowed } from "./urlPolicy";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 import { officialDeliveries } from "./exerciseDelivery";
@@ -84,6 +85,7 @@ export function registerIpc(): void {
 
     const fn = lookupMethod(getRegistry(), method);
     if (!fn) throw new Error(`Método desconocido: ${method}`);
+    if (method === "vault_open") return await switchVault(appWindow(), getAppState()?.window, () => fn(...args));
     return await fn(...args);
   });
 }

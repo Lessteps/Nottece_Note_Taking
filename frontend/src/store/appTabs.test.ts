@@ -505,6 +505,7 @@ it("cerrar una nota que guarda lentamente no cambia la pestaña elegida durante 
   useApp.setState({ save: async () => new Promise<void>((resolve) => { finish = resolve; }) });
   const closing = app().closeTab("note:a.md");
   app().setActiveTab("note:b.md");
+  useApp.setState((s) => ({ notes: { ...s.notes, "a.md": { ...s.notes["a.md"]!, dirty: false } } }));
   finish(); await closing;
   expect(app().activeTabId).toBe("module:b.md".replace("module:", "note:"));
   expect(app().openTabs.map((t) => t.tabId)).toEqual(["note:b.md", "module:mentor"]);

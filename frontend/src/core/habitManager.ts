@@ -340,11 +340,7 @@ export class HabitManager {
         raw = JSON.parse(fs.readFileSync(this._configPath, "utf-8"));
       } catch {
         raw = null;
-        try {
-          fs.copyFileSync(this._configPath, `${this._configPath}.corrupt-${Date.now()}`);
-        } catch {
-          // ignore backup errors
-        }
+        // Unreadable: writeText keeps a copy of it before the defaults replace it.
       }
     }
 

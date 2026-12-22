@@ -70,6 +70,9 @@ export const useCanvas = create<CanvasState>((set, get) => {
       try {
         const r = await api.canvasRead(path);
         if (stillActive && !stillActive()) return;
+        // The previous canvas is replaced: if its save failed (already reported), nothing is left to flush.
+        const previous = get().path;
+        if (previous) clearPending(`canvas:${previous}`);
         set({
           path: r.path, title: r.title, doc: r.doc, modified: r.modified,
           dirty: false, conflict: false, past: [], future: [],

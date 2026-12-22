@@ -1,6 +1,7 @@
 // App state. One store, plain actions; components read slices of it.
 
 import { create } from "zustand";
+import { confirmAction } from "../components/ui";
 import { api, type OfficialModuleId } from "../lib/bridge";
 import type { AppInfo, Frontmatter, NoteData, RenderingSettings } from "../lib/types";
 
@@ -701,8 +702,14 @@ export const useApp = create<State>((setState, get) => {
     const tab = s.openTabs.find((t) => t.tabId === tabIdToClose);
     if (!tab) return;
     // Save dirty note before closing
-    if (tab.kind === "note" && s.notes[tab.path]?.dirty) {
-      await s.save(tab.path);
+    if (tab.kind === "note" && !(await saveSettled(tab.path))) {
+      const discard = await confirmAction(
+        "Cambios sin guardar",
+        `«${s.notes[tab.path]?.title ?? tab.path}» tiene cambios que no se pudieron guardar. Si cierras la pestaña, se pierden.`,
+        "Cerrar sin guardar",
+        true,
+      );
+      if (!discard) return;
     }
     const isWeb = tab.kind === "web" || (tab.kind === "module" && tab.id === "web");
     if (isWeb) {
@@ -1084,9 +1091,12 @@ export const useApp = create<State>((setState, get) => {
 let reportedUnsaved = 0;
 const pendingEdits = new Map<string, () => Promise<void>>();
 
+function unsavedCount(): number {
+  return Object.values(useApp.getState().notes).filter((x) => x.dirty || x.saving).length + pendingEdits.size;
+}
+
 function reportUnsaved() {
-  const st = useApp.getState();
-  const n = Object.values(st.notes).filter((x) => x.dirty || x.saving).length + pendingEdits.size;
+  const n = unsavedCount();
   if (n !== reportedUnsaved) {
     reportedUnsaved = n;
     api.setUnsaved(n).catch(() => undefined);
@@ -1104,12 +1114,44 @@ export function clearPending(key: string) {
   if (pendingEdits.delete(key)) reportUnsaved();
 }
 
-/** Save everything before the window closes. */
-export async function flushAll(): Promise<void> {
-  const { notes, save } = useApp.getState();
+/** Resolves when no write of this note is in flight. */
+function writeFinished(path: string): Promise<void> {
+  return new Promise((resolve) => {
+    const off = useApp.subscribe((st) => {
+      if (st.notes[path]?.saving) return;
+      off();
+      resolve();
+    });
+  });
+}
+
+/** Saves a note, including what is typed during the write. False when it stays unsaved (conflict or failed write). */
+async function saveSettled(path: string): Promise<boolean> {
+  for (;;) {
+    if (useApp.getState().notes[path]?.saving) await writeFinished(path);
+    const before = useApp.getState().notes[path];
+    if (!before?.dirty) return true;
+    await useApp.getState().save(path);
+    const after = useApp.getState().notes[path];
+    if (after?.dirty && !after.saving && (after.conflict || after.raw === before.raw)) return false;
+  }
+}
+
+/** Forgets every unsaved edit, so a reload into another vault does not write them there. */
+export function discardUnsaved(): void {
+  for (const timer of saveTimers.values()) clearTimeout(timer);
+  saveTimers.clear();
+  pendingEdits.clear();
+  useApp.setState({ notes: {} });
+}
+
+/** Save everything before the window closes. Returns how many edits are still unsaved. */
+export async function flushAll(): Promise<number> {
+  const { notes } = useApp.getState();
   const others = [...pendingEdits.values()];
   await Promise.all([
-    ...Object.values(notes).filter((n) => n.dirty).map((n) => save(n.path)),
+    ...Object.values(notes).filter((n) => n.dirty || n.saving).map((n) => saveSettled(n.path)),
     ...others.map((f) => f().catch(() => undefined)),
   ]);
+  return unsavedCount();
 }
