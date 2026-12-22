@@ -59,8 +59,11 @@ test("Reproductor se quita sin perder la biblioteca ni interrumpir el repaso", a
     await page.keyboard.press("Escape");
     const manifest = JSON.parse(readFileSync(join(delivery!, "dist-electron", "player-catalog.json"), "utf8"));
     const card = () => page.getByRole("article", { name: "Reproductor de inglés", exact: true });
-    const manage = () => page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
-    const close = () => page.getByRole("dialog", { name: "Módulos opcionales" }).getByText("Cerrar", { exact: true }).click();
+    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const close = async () => {
+      await rail.getByRole("button", { name: "Notas", exact: true }).click();
+      await page.getByRole("treeitem", { name: "English fixture", exact: true }).click();
+    };
     const install = async () => {
       await manage();
       await expect(card().getByText("No instalado", { exact: true })).toBeVisible();

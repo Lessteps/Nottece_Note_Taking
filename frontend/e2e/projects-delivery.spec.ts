@@ -40,8 +40,8 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     const official = join(delivery!, "modules", manifest.assetName);
     const local = join(env.NV_E2E_HOME, ".notevault", "module-packages", "proyectos.pkg");
     const card = () => page.getByRole("article", { name: "Proyectos", exact: true });
-    const manage = () => page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
-    const close = () => page.getByRole("dialog", { name: "Módulos opcionales" }).getByText("Cerrar", { exact: true }).click();
+    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     const install = async () => {
       await manage();
       await expect(card().getByText("No instalado", { exact: true })).toBeVisible();

@@ -6,4 +6,4 @@ Alimentación no requiere Ejercicio. Si ambos están presentes, el módulo conse
 
 `nutrition-delivery.spec.ts` prueba el rechazo de un archivo modificado, la instalación sin Ejercicio, la creación de un registro de comida y agua, la conservación del diario byte por byte al desinstalar y la restauración en Vista General sin reiniciar. También comprueba que se puede añadir una nueva comida desde Vista General después de reinstalar y que persiste al abrir de nuevo la app. `node tools/verify-exercise-installer.mjs <app.asar> <modules>` verifica que las implementaciones de los tres módulos no están en el archivo base.
 
-Para QA sin red, usa «Gestionar módulos → Alimentación → Importar archivo oficial». La descarga pública requiere publicar el instalador y los tres paquetes correspondientes, y probar la descarga desde un perfil limpio.
+Para QA sin red, usa «Tienda → Alimentación → Importar archivo oficial». La descarga pública requiere publicar el instalador y los tres paquetes correspondientes, y probar la descarga desde un perfil limpio.

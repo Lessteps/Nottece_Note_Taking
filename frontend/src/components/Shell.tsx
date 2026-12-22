@@ -4,7 +4,7 @@ import {
   Calendar, CircleCheck, Copy, Dumbbell, Flag, Globe, House, Kanban, Minus, Moon, PanelLeft, PanelRight,
   PenLine, Pin, PinOff, Plus, Square, SquareCheck, Sun, Wallet, X, Cloud, CloudUpload,
   CircleAlert, Settings, FileCode2, FileText, LayoutDashboard, GraduationCap, Apple,
-  PackagePlus, Search,
+  Search, Store,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,6 @@ import { isModuleAvailable, useApp, type AppTab, type ModuleId } from "../store/
 import { cn, openMenu } from "./ui";
 import { useSettingsDialog, useVaultDialog } from "../store/panelToggles";
 import { useTabDrag } from "../store/tabDrag";
-import { useOptionalModulesDialog } from "./settings/OptionalModulesSection";
 import { useRouteReview } from "../store/routeReview";
 import { newNoteIn } from "./notes/noteActions";
 import { TopBarPomodoro } from "./TopBarPomodoro";
@@ -42,6 +41,7 @@ export const MODULES: Array<{ id: ModuleId; label: string; badge?: string; Icon:
   { id: "tareas", label: "Tareas", badge: "Pendientes", Icon: SquareCheck },
   { id: "web", label: "Navegador Web", badge: "Docs", Icon: Globe },
   { id: "mentor", label: "Mentor", badge: "Ruta", Icon: GraduationCap },
+  { id: "tienda", label: "Tienda", badge: "Módulos", Icon: Store },
 ];
 
 export function moduleLabel(id: ModuleId): string {
@@ -593,15 +593,6 @@ export const IconRail = memo(function IconRail() {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              title="Gestionar módulos"
-              aria-label="Gestionar módulos"
-              onClick={() => useOptionalModulesDialog.getState().set(true)}
-              className="rounded p-1 text-faint hover:bg-hover hover:text-text transition"
-            >
-              <PackagePlus size={14} />
-            </button>
-            <button
-              type="button"
               title="Configuración"
               aria-label="Configuración"
               onClick={() => useSettingsDialog.getState().set(true)}
@@ -666,15 +657,6 @@ export const IconRail = memo(function IconRail() {
         </button>
       ))}
       <div className="flex-1" />
-      <button
-        type="button"
-        title="Gestionar módulos"
-        aria-label="Gestionar módulos"
-        onClick={() => useOptionalModulesDialog.getState().set(true)}
-        className="grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-hover hover:text-text"
-      >
-        <PackagePlus size={16} strokeWidth={1.8} />
-      </button>
       <button
         type="button"
         title="Configuración"

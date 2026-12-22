@@ -8,6 +8,12 @@ contextBridge.exposeInMainWorld("nv", {
     ipcRenderer.on("nv-module-availability", handler);
     return () => ipcRenderer.removeListener("nv-module-availability", handler);
   },
+  /** How far a module download is, in percent; null when it ends (channel: nv-module-progress). */
+  onModuleProgress: (cb: (id: string, percent: number | null) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, id: string, percent: number | null) => cb(id, percent);
+    ipcRenderer.on("nv-module-progress", handler);
+    return () => ipcRenderer.removeListener("nv-module-progress", handler);
+  },
   setInteractiveRouteActive: (active: boolean) => ipcRenderer.send("nv-interactive-route-active", active),
   onInteractiveRouteZoom: (cb: (action: "in" | "out") => void) => {
     const handler = (_event: Electron.IpcRendererEvent, action: "in" | "out") => cb(action);

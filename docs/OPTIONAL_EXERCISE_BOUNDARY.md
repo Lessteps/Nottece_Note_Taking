@@ -26,7 +26,7 @@ Esto vale para todos los módulos oficiales. Como cada versión de la app fija s
 
 - **Actualización:** al arrancar, `src/api/moduleUpdates.ts` descarga los paquetes pendientes en segundo plano. Si falla, reintenta a los 15 s, al minuto, a los 5 min y después cada 15 min mientras la app esté abierta. La app funciona mientras tanto, sin ese módulo.
 - **Datos sin módulo:** `src/api/moduleSuggestions.ts` busca en la bóveda datos de módulos que no están instalados, como los de quien viene de la `v0.1.0`, que los traía incluidos. La app ofrece instalarlos. «Ahora no» y desinstalar se recuerdan en `~/.notevault/module-suggestions.json`, por equipo. No cuentan los archivos que la app escribe sola en la primera visita.
-- **Catálogo:** los nombres, las descripciones y el origen (`official` o `community`) están en `src/lib/moduleCatalog.ts`. La plantilla «Acta de reunión» conserva su propio catálogo, `src/api/optionalModuleCatalog.json`, porque se publica por separado.
+- **Catálogo:** los nombres, las descripciones y el origen (`official` o `community`) están en `src/lib/moduleCatalog.ts`. La Tienda (`src/components/store/`), en la barra lateral, muestra esa lista con su estado, su tamaño y el progreso de cada descarga. La plantilla «Acta de reunión» conserva su propio catálogo, `src/api/optionalModuleCatalog.json`, porque se publica por separado.
 
 `module-updates-delivery.spec.ts` comprueba estos casos con la app real y descargas simuladas.
 

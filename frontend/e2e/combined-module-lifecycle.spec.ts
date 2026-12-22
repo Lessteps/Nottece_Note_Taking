@@ -49,8 +49,8 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
       return nv.invoke(method, args);
     }, { method, args });
     const viewHome = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
-    const manage = () => page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
-    const close = () => page.getByRole("dialog", { name: "Módulos opcionales" }).getByText("Cerrar", { exact: true }).click();
+    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     const card = (mod: typeof modules[number]) => page.getByRole("article", { name: mod.label, exact: true });
     const section = (mod: typeof modules[number]) => page.locator(`#${mod.id}-section`);
     const install = async (mod: typeof modules[number]) => {

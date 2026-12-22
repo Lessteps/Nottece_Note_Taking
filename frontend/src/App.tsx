@@ -21,7 +21,6 @@ import { PomodoroTicker } from "./components/mentor/PomodoroTicker";
 import { useAssistant } from "./store/assistant";
 import { usePomodoro } from "./store/pomodoro";
 import { useReviewCalendar, useSettingsDialog, useShortcutsDialog, useVaultDialog } from "./store/panelToggles";
-import { OptionalModulesDialog } from "./components/settings/OptionalModulesSection";
 import { useTasks } from "./store/tasks";
 import { useCanvas } from "./store/canvas";
 import type { ModuleId } from "./store/app";
@@ -54,6 +53,7 @@ const MODULES: Partial<Record<ModuleId, ComponentType>> = {
   web: lazyModule(() => import("./components/web/WebModule"), "WebModule"),
   player: lazyModule(() => import("./components/english/EnglishPlayer"), "EnglishPlayer"),
   mentor: lazyModule(() => import("./components/mentor/MentorModule"), "MentorModule"),
+  tienda: lazyModule(() => import("./components/store/StoreModule"), "StoreModule"),
 };
 
 /** The host renders one module at a time; this is how each of them is built. */
@@ -411,7 +411,6 @@ export function App() {
         {assessmentPending && <PomodoroAssessmentModal />}
         {aiSettingsOpen && <AiSettingsDialog />}
       </Suspense>
-      <OptionalModulesDialog />
       <PomodoroTicker />
       <DialogHost />
       <MenuHost />

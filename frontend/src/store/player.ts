@@ -31,7 +31,7 @@ export const usePlayer = create<{
   media: null,
   open: async (file, seconds = 0) => {
     if (unavailable()) {
-      useApp.getState().toast("info", "Instala el Reproductor de inglés desde Gestionar módulos para abrir este enlace.");
+      useApp.getState().toast("info", "Instala el Reproductor de inglés desde la Tienda para abrir este enlace.");
       return;
     }
     await load(() => api.enPlayerOpen(file, seconds), (media) => {

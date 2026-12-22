@@ -40,10 +40,9 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     await prompt.getByRole("textbox").fill("Nota sin módulos");
     await prompt.getByRole("button", { name: "Crear" }).click();
     await expect.poll(() => existsSync(note)).toBe(true);
-    await page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
     const module = page.getByRole("article", { name: "Ejercicio", exact: true });
-    const closeManager = () => page.getByRole("dialog", { name: "Módulos opcionales" })
-      .getByText("Cerrar", { exact: true }).click();
+    const closeManager = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     await expect(module.getByText("No instalado", { exact: true })).toBeVisible();
     const useFile = async (file: string) => {
       await app.evaluate(({ dialog }, path) => {
@@ -79,7 +78,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     const mark = workout.getByRole("button", { name: "Press de prueba" });
     await expect(mark).toBeVisible();
     await expect(workout.getByText("1/1 completados", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
     await module.getByRole("button", { name: "Desinstalar", exact: true }).click();
     await expect(module.getByText("No instalado", { exact: true })).toBeVisible();
     expect(existsSync(local)).toBe(false);
@@ -90,7 +89,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     await expect(workout).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
     await expect(rail.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Gestionar módulos", exact: true }).click();
+    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
 
     const url = `https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${manifest.releaseTag}/${manifest.assetName}`;
     await app.evaluate((_, { url, file }) => {
@@ -102,7 +101,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
         return new Response(new Uint8Array(fs.readFileSync(file)));
       };
     }, { url, file: official });
-    const download = module.getByRole("button", { name: "Instalar desde el catálogo" });
+    const download = module.getByRole("button", { name: "Instalar", exact: true });
     await download.click();
     await expect(module.getByRole("alert")).toContainText("aún no está disponible");
     expect(existsSync(local)).toBe(false);

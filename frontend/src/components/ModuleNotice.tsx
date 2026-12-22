@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type ModuleNotices } from "../lib/bridge";
-import { officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
+import { moduleMessage } from "../lib/moduleMessage";
+import { DOWNLOAD_CANCELLED, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
 import { useApp } from "../store/app";
 import { GhostButton, PrimaryButton } from "./common/forms";
 
@@ -22,22 +23,22 @@ export function ModuleNotice() {
   useEffect(() => {
     if (vault) load();
   }, [vault, load]);
-  // Installed, updated or removed from anywhere: this notice or the module dialog.
+  // Installed, updated or removed from anywhere: this notice or the store.
   useEffect(() => window.nv?.onModuleAvailability?.(load), [load]);
 
   const download = async (ids: readonly OfficialModuleId[], from: "outdated" | "missing") => {
     setBusy(true);
-    // While one downloads, the user may remove another in the module dialog: it must not come back.
+    // While one downloads, the user may remove another in the store: it must not come back.
     const wanted = async (id: OfficialModuleId) => (await api.officialPackageStatus(id))?.status === from;
     try {
       for (const id of ids) {
         if (!(await wanted(id))) continue;
-        await api.officialPackageDownload(id).catch(async (e: Error) => {
-          if (await wanted(id)) throw e;
+        await api.officialPackageDownload(id).catch((e: unknown) => {
+          if (moduleMessage(e) !== DOWNLOAD_CANCELLED) throw e;
         });
       }
     } catch (e) {
-      useApp.getState().toast("error", (e as Error).message.replace(/^Error invoking remote method 'nv':\s*(?:\w*Error:\s*)?/, ""));
+      useApp.getState().toast("error", moduleMessage(e));
     } finally {
       setBusy(false);
       load();
