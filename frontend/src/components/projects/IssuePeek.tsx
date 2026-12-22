@@ -19,7 +19,7 @@ import {
   PEEK_LABEL, PEEK_TEXT, type PeekOption,
 } from "../common/peek";
 import { RepeatPicker } from "../common/RepeatPicker";
-import { cn, confirmAction, IconButton } from "../ui";
+import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 import { parentOptions } from "./ProjectDialogs";
 import { RubricDialog, type RubricResult } from "./RubricDialog";
 
@@ -222,9 +222,8 @@ export function IssuePeek() {
       style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
       onMouseDown={() => void close()}
     >
-      <div
+      <DialogBox
         ref={panel}
-        role="dialog"
         aria-label="Detalle del issue"
         onMouseDown={(e) => e.stopPropagation()}
         className="nv-peek flex flex-col overflow-hidden rounded-xl border border-line-strong shadow-2xl"
@@ -424,7 +423,7 @@ export function IssuePeek() {
           <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">{rubric ? `Rúbrica: ${rubric.total}/${rubric.max} (${rubric.pct}%)` : hint}</span>
           <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
         </div>
-      </div>
+      </DialogBox>
       {rubricOpen && (
         <div className="contents" onMouseDown={(e) => e.stopPropagation()}>
           <RubricDialog title={`${issue.key} — ${issue.title}`} initial={rubric?.scores ?? null}

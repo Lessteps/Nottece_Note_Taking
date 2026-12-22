@@ -9,7 +9,7 @@ import { useApp } from "../../store/app";
 import { accountOf, categoryOf, useFinance } from "../../store/finance";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { EmptyState, IconChip } from "../common/kit";
-import { cn, confirmAction } from "../ui";
+import { cn, confirmAction, DialogBox } from "../ui";
 import { TYPE_COLOURS } from "./parts";
 
 function ReceiptCard({
@@ -321,8 +321,7 @@ export function Receipts() {
       )}
 
       {lightbox && (
-        <div
-          role="dialog"
+        <DialogBox
           aria-label={lightbox.title}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-6"
           onMouseDown={() => setLightbox(null)}
@@ -344,7 +343,7 @@ export function Receipts() {
             className="max-h-[82vh] max-w-full rounded-xl shadow-2xl"
             onMouseDown={(e) => e.stopPropagation()}
           />
-        </div>
+        </DialogBox>
       )}
     </div>
   );

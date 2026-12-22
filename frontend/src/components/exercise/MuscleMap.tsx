@@ -16,7 +16,7 @@ import {
 } from "../../lib/muscles";
 import { shortDate, todayIso } from "../../lib/tasks";
 import { useExercise } from "../../store/exercise";
-import { cn, IconButton } from "../ui";
+import { cn, DialogBox, IconButton } from "../ui";
 import { BodyFigure } from "./BodyFigure";
 import { useFail } from "./parts";
 
@@ -170,7 +170,7 @@ export function MuscleMap({ date, day, onChanged, onClose, onVideo }: {
     <div className="nv-fade fixed inset-0 z-40 flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
       onMouseDown={onClose}>
-      <div role="dialog" aria-label="Mapa muscular" onMouseDown={(e) => e.stopPropagation()}
+      <DialogBox aria-label="Mapa muscular" onMouseDown={(e) => e.stopPropagation()}
         className="nv-peek flex flex-col overflow-hidden rounded-xl border border-line-strong shadow-2xl"
         style={{ width: "min(940px, 94vw)", height: "min(88vh, 760px)", background: "var(--nv-elevated)" }}>
 
@@ -304,7 +304,7 @@ export function MuscleMap({ date, day, onChanged, onClose, onVideo }: {
             <span className="ml-1.5 text-faint">{granularGroup(tip.id)}</span>
           </div>
         )}
-      </div>
+      </DialogBox>
     </div>
   );
 }

@@ -65,7 +65,7 @@ import { useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
 import { useModuleVisible } from "../ModuleHost";
 import { useSettingsDialog } from "../settings/SettingsDialog";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 interface OrthogonalStage {
   id: string;
@@ -1679,10 +1679,8 @@ export function ProjectBlueprintMap({
 
         {/* On-Demand Spacious Node Detail Modal (opens when clicking any node; 100% map width when closed) */}
         {detailOpen && selectedNode && (
-          <div
+          <DialogBox
             data-testid="project-node-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
             aria-label={`Detalle del nodo ${selectedNode.title}`}
             onClick={(e) => {
               if (e.target === e.currentTarget) setDetailOpen(false);
@@ -2248,7 +2246,7 @@ export function ProjectBlueprintMap({
                 </div>
               </div>
             </div>
-          </div>
+          </DialogBox>
         )}
       </div>
     </section>

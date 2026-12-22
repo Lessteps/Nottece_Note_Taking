@@ -20,7 +20,7 @@ import type { MentorPlan, MentorPlanListRow } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 interface LinkMentorPlanDialogProps {
   open: boolean;
@@ -214,7 +214,7 @@ export function LinkMentorPlanDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
+      <DialogBox aria-label={targetGoalId ? "Conectar submeta con fase de Mentor" : "Vincular plan de Mentor"} onEscape={onClose}
         data-testid="link-mentor-plan-dialog"
         className="w-full max-w-xl rounded-2xl border border-line bg-panel shadow-2xl"
       >
@@ -379,7 +379,7 @@ export function LinkMentorPlanDialog({
             {targetGoalId ? "Conectar fase" : mode === "representative" ? "Crear meta representativa" : "Crear metas por fase"}
           </PrimaryButton>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { IndexEntry } from "../../lib/types";
 import { useApp } from "../../store/app";
-import { cn, Kbd } from "../ui";
+import { cn, DialogBox, Kbd } from "../ui";
 
 /** Subsequence match; lower score = better. */
 function score(title: string, q: string): number {
@@ -89,7 +89,7 @@ export function QuickSwitcher() {
 
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-black/45 pt-[12vh]" onMouseDown={() => setOpen(false)}>
-      <div
+      <DialogBox aria-label="Abrir una nota" onEscape={() => setOpen(false)}
         className="h-fit w-[620px] max-w-[90vw] overflow-hidden rounded-xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -106,8 +106,7 @@ export function QuickSwitcher() {
               setSel(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") setOpen(false);
-              else if (e.key === "ArrowDown") {
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setSel((v) => Math.min(v + 1, total - 1));
               } else if (e.key === "ArrowUp") {
@@ -172,7 +171,7 @@ export function QuickSwitcher() {
           <span className="flex items-center gap-1"><Kbd><CornerDownLeft size={10} /></Kbd> abrir</span>
           <span className="flex items-center gap-1"><Kbd>Esc</Kbd> cerrar</span>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

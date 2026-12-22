@@ -7,7 +7,7 @@
 import { Clock, X } from "lucide-react";
 import { useMemo } from "react";
 import type { StudySnapshot } from "../../lib/types";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 export function SrsIntervalsDialog({ snap, onClose }: { snap: StudySnapshot; onClose: () => void }) {
   const rows = useMemo(() => {
@@ -28,7 +28,7 @@ export function SrsIntervalsDialog({ snap, onClose }: { snap: StudySnapshot; onC
   }, [snap]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="srs-intervals-title">
+    <DialogBox className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onEscape={onClose} aria-labelledby="srs-intervals-title">
       <div className="flex max-h-[80vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl">
         <header className="flex items-center gap-2 border-b border-line px-5 py-3">
           <Clock size={15} className="text-accent-text" />
@@ -84,6 +84,6 @@ export function SrsIntervalsDialog({ snap, onClose }: { snap: StudySnapshot; onC
           )}
         </div>
       </div>
-    </div>
+    </DialogBox>
   );
 }

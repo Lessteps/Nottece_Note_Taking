@@ -10,7 +10,7 @@ import type { TableOp } from "../../lib/mdTable";
 import { isModuleAvailable, useApp } from "../../store/app";
 import { useSettingsDialog, useShortcutsDialog } from "../../store/panelToggles";
 import { MODULES } from "../Shell";
-import { askText, cn, Kbd } from "../ui";
+import { askText, cn, DialogBox, Kbd } from "../ui";
 import { newCanvasIn, newNoteIn } from "./noteActions";
 import { openDailyNote } from "./dailyNoteAction";
 import { useConceptMap } from "../canvas/ConceptMapDialog";
@@ -277,8 +277,8 @@ export function CommandPalette() {
 
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-black/45 pt-[12vh]" onMouseDown={() => setOpen(false)}>
-      <div
-        role="dialog"
+      <DialogBox
+        onEscape={() => setOpen(false)}
         aria-label="Paleta de comandos"
         className="h-fit w-[620px] max-w-[90vw] overflow-hidden rounded-xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
@@ -294,8 +294,7 @@ export function CommandPalette() {
               setSel(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") setOpen(false);
-              else if (e.key === "ArrowDown") {
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setSel((v) => Math.min(v + 1, results.length - 1));
               } else if (e.key === "ArrowUp") {
@@ -341,7 +340,7 @@ export function CommandPalette() {
           <span className="flex items-center gap-1"><Kbd><CornerDownLeft size={10} /></Kbd> ejecutar</span>
           <span className="flex items-center gap-1"><Kbd>Esc</Kbd> cerrar</span>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }
@@ -352,12 +351,11 @@ export function ShortcutsDialog() {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-black/45 p-4" onMouseDown={() => set(false)}>
-      <div
-        role="dialog"
+      <DialogBox
+        onEscape={() => set(false)}
         aria-label="Atajos de teclado"
         className="w-full max-w-[460px] overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && set(false)}
       >
         <div className="border-b border-line px-5 py-3 text-[14px] font-semibold text-text">Atajos de teclado</div>
         <ul className="max-h-[60vh] overflow-y-auto px-5 py-3">
@@ -374,7 +372,7 @@ export function ShortcutsDialog() {
             Cerrar
           </button>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

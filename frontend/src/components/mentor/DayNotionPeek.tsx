@@ -7,7 +7,7 @@ import { useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
 import { GhostButton } from "../common/forms";
 import { PEEK_LABEL } from "../common/peek";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 import type { AgendaModel } from "./agendaKit";
 import { DayDetail } from "./AgendaViews";
 import { AreaDot } from "./AreaViews";
@@ -52,9 +52,7 @@ export function DayNotionPeek({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <DialogBox
       aria-label={`Detalle del día ${longDateLabel(date)}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-6"
       data-testid="day-notion-peek-overlay"
@@ -221,6 +219,6 @@ export function DayNotionPeek({
           </div>
         </div>
       </div>
-    </div>
+    </DialogBox>
   );
 }

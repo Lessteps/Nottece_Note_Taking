@@ -30,7 +30,7 @@ import { timeTagOf, topicTimes } from "../../lib/planTopicTime";
 import { todayIso } from "../../lib/tasks";
 import type { MentorPlan } from "../../lib/types";
 import { Chip, Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
-import { askText, cn } from "../ui";
+import { askText, cn, DialogBox } from "../ui";
 import { TimeChip, TopicMenu } from "./PlanBoard";
 import { LoadState, ProgressBar } from "./parts";
 import { SectionHeading } from "./planKit";
@@ -1082,7 +1082,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
       />
 
       {selectedReview && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm">
+        <DialogBox aria-label="Revisión del plan" className="fixed inset-0 z-50 bg-bg/80 backdrop-blur-sm">
           <PlanReviewScreen
             plan={plan}
             review={selectedReview}
@@ -1093,7 +1093,7 @@ export function PlanAreaTopics({ plan, schedule, today, started, progress, only 
               reload();
             }}
           />
-        </div>
+        </DialogBox>
       )}
 
       {addTopicsOpen && (

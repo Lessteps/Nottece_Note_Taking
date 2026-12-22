@@ -20,7 +20,7 @@ import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
 import { GhostButton, PrimaryButton } from "../common/forms";
-import { cn } from "../ui";
+import { cn, DialogBox } from "../ui";
 
 export function AtomicWebPasteModal({
   title,
@@ -170,7 +170,7 @@ export function AtomicWebPasteModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
+      <DialogBox aria-label={title} onEscape={onClose}
         className="flex w-full max-w-[780px] flex-col gap-3.5 rounded-2xl border border-line bg-bg p-5 shadow-2xl"
         data-testid="atomic-web-paste-modal"
       >
@@ -398,7 +398,7 @@ export function AtomicWebPasteModal({
             </PrimaryButton>
           )}
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

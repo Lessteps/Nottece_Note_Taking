@@ -10,6 +10,7 @@ import { localDay, type WorkKind } from "../../lib/timeLog";
 import { useApp } from "../../store/app";
 import { usePomodoro } from "../../store/pomodoro";
 import { PrimaryButton } from "../common/forms";
+import { DialogBox } from "../ui";
 import { WorkPicker } from "./WorkPicker";
 
 type Status = "done" | "partial" | "none";
@@ -119,7 +120,7 @@ export function PomodoroAssessmentModal() {
 
   const field = "w-full rounded-xl border border-line bg-surface p-2.5 text-[13.5px] text-text outline-none focus:border-accent";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="assess-h" data-testid="assessment-modal">
+    <DialogBox className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4" aria-labelledby="assess-h" data-testid="assessment-modal">
       <div className="my-auto w-full max-w-xl space-y-4 rounded-2xl border border-line bg-card p-6 shadow-2xl">
         <header className="space-y-1">
           <div className="flex items-center gap-2 text-accent">
@@ -199,6 +200,6 @@ export function PomodoroAssessmentModal() {
           </div>
         </form>
       </div>
-    </div>
+    </DialogBox>
   );
 }
