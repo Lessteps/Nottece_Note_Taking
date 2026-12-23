@@ -12,9 +12,12 @@ import { ApiError } from "../src/core/errors";
 import { COMMUNITY_SCHEME, communityUrl } from "../src/lib/community";
 import { getPreloadPath } from "./windowFactory";
 
-/** The page may run its own script and style and draw its own images: nothing else, and nothing from outside. */
-const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; "
-  + "connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; webrtc 'block'";
+/**
+ * The page may run its own script and style and draw its own images: nothing else, and nothing from outside.
+ * `sandbox` without `allow-same-origin` keeps it from reaching into an empty frame, which is born with a WebRTC of its own (see preload.ts).
+ */
+const CSP = "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; "
+  + "connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 let modules: CommunityModules | null = null;
 export function community(): CommunityModules {
@@ -70,6 +73,7 @@ export function prepareCommunityGuest(webPreferences: Electron.WebPreferences, p
   delete params.allowpopups;
   webPreferences.preload = getPreloadPath();
   webPreferences.additionalArguments = ["--nv-community"];
+  webPreferences.nodeIntegrationInSubFrames = true; // only so the preload also runs in its frames; there is no Node (sandbox)
   webPreferences.disableDialogs = true;
   webPreferences.webviewTag = false;
   webPreferences.enableWebSQL = false;

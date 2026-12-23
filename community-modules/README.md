@@ -6,7 +6,7 @@ Modules made by anyone, shown in **Store → Community** once the owner of this 
 
 ## What a module is
 
-One HTML file with its script and styles inside, up to 1 MB. It runs isolated, in its own process: **no internet, no access to files, no libraries loaded from outside, no `eval`**. Images and fonts must be inside the file as `data:`.
+One HTML file with its script and styles inside, up to 1 MB. It runs isolated, in its own process: **no internet, no access to files, no libraries loaded from outside, no `eval`**. `localStorage`, WebRTC and access to inner frames are not available either: keep data with `storage.set`. Images and fonts must be inside the file as `data:`.
 
 Start from [`ejemplo/ejemplo-1.0.0.html`](ejemplo/ejemplo-1.0.0.html).
 

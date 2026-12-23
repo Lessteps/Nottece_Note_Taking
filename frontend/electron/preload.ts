@@ -4,8 +4,15 @@ import { contextBridge, ipcRenderer } from "electron";
 // The page of a community module gets only its own door; the main process checks who is asking and what it may do.
 // It is told by an argument of its process, not by its address, which the page could change.
 if (process.argv.includes("--nv-community")) {
+  // WebRTC looks up the name of any server in DNS, past the proxy and the page policy, and a name can carry text out.
+  // This runs in every frame (nodeIntegrationInSubFrames) before the page can use it, and its constructor is only there.
+  contextBridge.executeInMainWorld({
+    func: () => {
+      for (const name of Object.getOwnPropertyNames(globalThis)) if (/^(?:webkit)?RTC/.test(name)) delete (globalThis as Record<string, unknown>)[name];
+    },
+  });
   let last: Promise<unknown> = Promise.resolve();
-  contextBridge.exposeInMainWorld("notevault", {
+  if (process.isMainFrame) contextBridge.exposeInMainWorld("notevault", {
     // As text and one at a time: a module can slow itself down, but not the app.
     request: async (method: string, ...args: unknown[]) => {
       const text = JSON.stringify([method, ...args]);

@@ -6,7 +6,7 @@ Módulos hechos por cualquier persona. Aparecen en **Tienda → Comunidad** cuan
 
 ## Qué es un módulo
 
-Un solo archivo HTML con su código y sus estilos dentro, de hasta 1 MB. Funciona aislado, en su propio proceso: **sin internet, sin acceso a archivos, sin bibliotecas externas y sin `eval`**. Las imágenes y fuentes van dentro del archivo como `data:`.
+Un solo archivo HTML con su código y sus estilos dentro, de hasta 1 MB. Funciona aislado, en su propio proceso: **sin internet, sin acceso a archivos, sin bibliotecas externas y sin `eval`**. Tampoco hay `localStorage`, WebRTC ni acceso a marcos internos: guarda los datos con `storage.set`. Las imágenes y fuentes van dentro del archivo como `data:`.
 
 Empieza por [`ejemplo/ejemplo-1.0.0.html`](ejemplo/ejemplo-1.0.0.html).
 

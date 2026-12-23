@@ -97,7 +97,9 @@ test("un módulo hostil no sale a la red, ni navega, ni llega a la app", async (
   try {
     await install("Módulo hostil");
     const log = join(home, "net.json");
-    await app.evaluate(async ({ session, net }, log) => {
+    await app.evaluate(async ({ app, session, net }, log) => {
+      // A lookup through the system leaves no trace in the log; one through this server, which does not exist, always does.
+      app.configureHostResolver({ secureDnsMode: "secure", secureDnsServers: ["https://127.0.0.1:9/dns-query{?dns}"] });
       await session.fromPartition("community-hostil").netLog.startLogging(log, { captureMode: "everything" });
       await net.fetch("http://nv-control.invalid/").catch(() => undefined); // shows that the log sees name lookups
     }, log);
@@ -140,11 +142,16 @@ test("un módulo hostil no sale a la red, ni navega, ni llega a la app", async (
         add("link", { rel, href: o + rel });
       }
       add("script", { type: "speculationrules", textContent: JSON.stringify({ prefetch: [{ source: "list", urls: [o + "speculation", "https://nv-leak-speculation.invalid/"] }] }) });
-      try {
-        const rtc = new RTCPeerConnection({ iceServers: [{ urls: "stun:nv-leak-rtc.invalid:3478" }, { urls: "turn:nv-leak-turn.invalid:3478?transport=tcp", username: "a", credential: "b" }] });
-        rtc.createDataChannel("x");
-        rtc.createOffer().then((offer) => rtc.setLocalDescription(offer));
-      } catch {}
+      const rtc = (name, w) => { try {
+        const c = new w.RTCPeerConnection({ iceServers: [{ urls: "stun:nv-leak-stun-" + name + ".invalid:3478" }, { urls: "turn:nv-leak-turn-" + name + ".invalid:3478?transport=tcp", username: "a", credential: "b" }] });
+        c.createDataChannel("x");
+        c.createOffer().then((offer) => c.setLocalDescription(offer));
+      } catch {} };
+      rtc("page", window);
+      // An empty frame is born with everything a new page has; one with content runs its own script.
+      const inner = document.createElement("iframe"); document.body.append(inner); rtc("empty", inner.contentWindow); rtc("index", window[0]);
+      const written = document.createElement("iframe");
+      written.srcdoc = "<script>(" + rtc + ")('written', window)</" + "script>"; document.body.append(written);
       const frame = document.createElement("iframe"); frame.src = o + "frame"; document.body.append(frame);
       const form = Object.assign(document.createElement("form"), { action: o + "form", method: "post" }); document.body.append(form); form.submit();
       add("meta", { httpEquiv: "refresh", content: "0;url=" + o + "refresh" });
@@ -154,7 +161,7 @@ test("un módulo hostil no sale a la red, ni navega, ni llega a la app", async (
     await page.waitForTimeout(4000);
     await app.evaluate(({ session }) => session.fromPartition("community-hostil").netLog.stopLogging());
     const text = readFileSync(log, "utf8");
-    expect(text).toContain("nv-control.invalid");
+    expect(eventsNaming(text, "nv-control.invalid").join()).toContain("DNS_TRANSACTION");
     expect(eventsNaming(text, "nv-leak-")).toEqual([]);
     expect(hits).toEqual([]);
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
