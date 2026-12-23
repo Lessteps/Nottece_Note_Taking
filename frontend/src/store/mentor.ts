@@ -8,7 +8,7 @@ import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { PlanPreconditions } from "../lib/planTime";
 import type { MentorBuildSummary, MentorChatMeta, MentorChatState, MentorChatTurn, MentorGoalCreated, MentorPanels, MentorPlanAccepted, MentorPlanGenerateResult, MentorPlanRow, MentorSessionObjective } from "../lib/types";
-import { useApp } from "./app";
+import { isModuleAvailable, useApp } from "./app";
 import { useAssistant } from "./assistant";
 import { useNavState } from "./navState";
 
@@ -102,6 +102,10 @@ const chatPatch = (s: MentorChatState) => ({
   chatId: s.id ?? null,
   chatTitle: s.title || titleOf(s.turns),
 });
+
+/** The plans of the vault, or none when the Mentor module is not installed. */
+export const mentorPlans = (): Promise<MentorPlanRow[]> =>
+  isModuleAvailable("mentor", useApp.getState().info) ? api.mentorPlanList() : Promise.resolve([]);
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const fail = (e: unknown) => useApp.getState().toast("error", (e as Error).message);
@@ -317,7 +321,7 @@ export const useMentor = create<MentorState>((set, get) => ({
 
   loadPlans: async () => {
     try {
-      set({ plans: await api.mentorPlanList(), plansLoaded: true });
+      set({ plans: await mentorPlans(), plansLoaded: true });
     } catch {
       set({ plansLoaded: true });
     }
@@ -408,3 +412,9 @@ export const useMentor = create<MentorState>((set, get) => ({
 
   setPendingObjective: (pendingObjective) => set({ pendingObjective }),
 }));
+
+// Installing or removing the module: what was in memory may no longer be in the vault.
+useApp.subscribe((s, prev) => {
+  if (isModuleAvailable("mentor", s.info) === isModuleAvailable("mentor", prev.info)) return;
+  useMentor.setState((m) => ({ ...useMentor.getInitialState(), planVersion: m.planVersion + 1 }));
+});

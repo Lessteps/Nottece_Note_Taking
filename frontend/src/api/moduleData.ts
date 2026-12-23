@@ -69,6 +69,7 @@ export function dataFolders(app: AppState, id: ModuleDataId): string[] {
     case "proyectos": return [LAYOUT.projects_dir];
     case "metas": return [LAYOUT.goals_dir];
     case "habits": return [LAYOUT.habits_dir];
+    case "mentor": return [LAYOUT.mentor_dir];
     // The library, and the transcripts and recordings, which are visible notes and files.
     case "player": return [path.relative(app.root, sourcesDir(app.root)).split(path.sep).join("/"), `${englishSpaceFolder(app) ?? "Inglés"}/Fuentes`];
   }
@@ -82,6 +83,8 @@ export function modulesWithData(app: AppState): OfficialModuleId[] {
     ejercicio: (file) => file !== at(LAYOUT.exercises) || hasExercises(file),
     // The first visit writes the default habits.
     habits: (file) => file !== at(LAYOUT.habits_config) || hasOwnHabits(file),
+    // The app keeps its index of topics there.
+    mentor: (file) => file !== at(`${LAYOUT.mentor_dir}/topic_id_index.json`),
     // The first visit writes the default foods.
     alimentacion: (file) => file !== at(LAYOUT.nutrition_foods),
   };

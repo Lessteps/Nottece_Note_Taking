@@ -42,6 +42,7 @@ describe("modules the vault has data for", () => {
     ["proyectos", ".notevault/proyectos/p1/p1.md"],
     ["metas", ".notevault/metas/g1/goal.md"],
     ["habits", ".notevault/habits/2026/11/2026-11-03.md"],
+    ["mentor", ".notevault/mentor/plans/p.json"],
     ["player", "Inglés/Fuentes/Podcasts/uno.md"],
     ["player", ".notevault/estudio/fuentes/pelicula.json"], // media left outside the vault
   ])("%s, from its own files", (id, rel) => {

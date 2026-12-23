@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
 import { dateLabel } from "../../lib/planSchedule";
 import { shortWeekLabel, weekRangesOf } from "../../lib/planTime";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { mentorLinkOf, type MentorTopicStatus, routeAvailable, useRoute, type RouteInfo, type RouteKind, type RouteSnapshot } from "../../store/mentorRoute";
 import { cn } from "../ui";
@@ -89,6 +89,8 @@ export function RouteToggle({ showSort = false, className }: { showSort?: boolea
   const previewOn = useRoute((s) => s.previewOn);
   const loading = useRoute((s) => s.loading);
   const { kind, snap, available } = view;
+  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
+  if (!mentorAvailable) return null;
   const on = only && available;
   const c = snap?.counts;
   const count = !available

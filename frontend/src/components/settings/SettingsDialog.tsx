@@ -5,7 +5,7 @@ import { AlertCircle, Check, Moon, RefreshCw, Sparkles, Sun, Zap } from "lucide-
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { AngleBackend, GpuStatus, RenderingMode, RenderingSettings } from "../../lib/types";
-import { applyRenderingSettings, useApp } from "../../store/app";
+import { applyRenderingSettings, isModuleAvailable, useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
 import { useSettingsDialog } from "../../store/panelToggles";
 import { useRouteReview } from "../../store/routeReview";
@@ -43,6 +43,7 @@ export function SettingsDialog() {
   const setTheme = useApp((s) => s.setTheme);
   const toast = useApp((s) => s.toast);
   const reviewMode = useRouteReview((s) => s.enabled);
+  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
   const setReviewMode = useRouteReview((s) => s.setEnabled);
   const mentorTesting = useMentorTesting((s) => s.enabled);
   const hydrateMentorTesting = useMentorTesting((s) => s.hydrate);
@@ -126,7 +127,7 @@ export function SettingsDialog() {
             useApp.getState().setModule("tienda");
           }}>Abrir la Tienda</GhostButton>
         </section>
-        <section className="space-y-3" aria-label="Modo editor de rutas">
+        {mentorAvailable && <section className="space-y-3" aria-label="Modo editor de rutas">
           <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Revisión de rutas</h2>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--nv-accent)]" checked={reviewMode} onChange={(e) => setReviewMode(e.target.checked)} />
@@ -156,7 +157,7 @@ export function SettingsDialog() {
               </span>
             </span>
           </label>
-        </section>
+        </section>}
         {/* Rendimiento */}
         <section className="space-y-4">
           <div className="flex items-center gap-2 border-b border-line pb-2">

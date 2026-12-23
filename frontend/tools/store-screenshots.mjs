@@ -48,6 +48,21 @@ const sources = join(vault, ".notevault", "estudio", "fuentes");
 mkdirSync(sources, { recursive: true });
 writeFileSync(join(sources, "s1.json"), JSON.stringify({ id: "s1", kind: "podcast", title: "Morning routines", media: audio, transcript, added: day() }));
 
+// Mentor plans the topics of the vault.
+const topics = {
+  "4 Backend": ["4.1 HTTP", "4.2 Rutas y controladores", "4.3 Bases de datos", "4.4 Autenticación", "4.5 Pruebas"],
+  "5 Frontend": ["5.1 HTML y CSS", "5.2 Componentes", "5.3 Estado", "5.4 Accesibilidad"],
+};
+const subject = join(vault, "Programación");
+mkdirSync(subject, { recursive: true });
+writeFileSync(join(subject, "Programación.resumen.md"), "---\nsubject: programming\ntitle: Programación\n---\n# Programación\n");
+for (const [area, titles] of Object.entries(topics)) for (const title of titles) {
+  const folder = join(subject, area, title);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `${title}.md`), `# ${title.slice(4)}\n\nApuntes del tema.\n`);
+  writeFileSync(join(folder, `${title}.practica.md`), `---\ntype: practica\nsubject: programming\ntitle: ${title.slice(4)}\nskills: [implement, explain]\n---\n# ${title}\n`);
+}
+
 const app = await electron.launch({
   args: [".", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
   cwd: ROOT,
@@ -176,6 +191,25 @@ try {
   await shot("habits-2");
   await go(/^Diaria/);
   await shot("habits-1");
+
+  // ── Mentor ──
+  const preconditions = { start: day(), end: day(-55), minutesPerDay: 90, studyDays: [1, 2, 3, 4, 5, 6, 7], pace: "normal", goalIds: [], subjects: ["Programación"], levels: {}, deliverables: "no", freeObjective: "Crear mi primera aplicación web" };
+  let plan;
+  do {
+    plan = await call("mentor_plan_generate", { preconditions, noAi: true });
+    await page.waitForTimeout(500);
+  } while (plan.loading);
+  await call("mentor_plan_keep", { id: plan.planId });
+  await open("Mentor");
+  await page.getByTestId("mentor-mode-ejecucion").click();
+  const visible = (name) => page.getByRole("button", { name }).filter({ visible: true }).first();
+  await visible("Ruta interactiva general").click();
+  await page.waitForTimeout(1500);
+  await shot("mentor-2");
+  await visible(/^Hoy/).click();
+  await visible("Ocultar barra lateral").click();
+  await page.waitForTimeout(1200);
+  await shot("mentor-1");
 
   // ── Reproductor de inglés ──
   await page.keyboard.press("ControlOrMeta+Shift+P");

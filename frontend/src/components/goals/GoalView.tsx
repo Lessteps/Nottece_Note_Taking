@@ -4,7 +4,7 @@ import { ArrowRight, ChevronLeft, GraduationCap, List, Pencil, Plus, Trash2 } fr
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { shortDate } from "../../lib/tasks";
-import { clearPending, markPending, useApp } from "../../store/app";
+import { clearPending, isModuleAvailable, markPending, useApp } from "../../store/app";
 import { useGoals, type GoalTab } from "../../store/goals";
 import { Columns } from "../common/charts";
 import { Chip, GhostButton, input, Label, PrimaryButton } from "../common/forms";
@@ -124,6 +124,7 @@ function Notes() {
 }
 
 export function GoalView() {
+  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
   const detail = useGoals((s) => s.detail);
   const tab = useGoals((s) => s.tab);
   const setTab = useGoals((s) => s.setTab);
@@ -159,9 +160,11 @@ export function GoalView() {
             <ChevronLeft size={14} /> Metas
           </GhostButton>
           <span className="flex-1" />
-          <GhostButton onClick={() => setLinkPhaseOpen(true)} data-testid="goal-connect-mentor-phase-btn">
-            <GraduationCap size={13} /> Conectar fase Mentor
-          </GhostButton>
+          {mentorAvailable && (
+            <GhostButton onClick={() => setLinkPhaseOpen(true)} data-testid="goal-connect-mentor-phase-btn">
+              <GraduationCap size={13} /> Conectar fase Mentor
+            </GhostButton>
+          )}
           <GhostButton onClick={() => setEditing(g.id)}>
             <Pencil size={13} /> Editar
           </GhostButton>
@@ -291,11 +294,11 @@ export function GoalView() {
                       </span>
                       <p className="truncate text-[13.5px] font-semibold text-text">
                         {nextPending.name}
-                        {nextPending.topic_progress ? ` · ${Math.round(nextPending.topic_progress.pct)}% en Mentor` : ""}
+                        {nextPending.topic_progress ? ` · ${Math.round(nextPending.topic_progress.pct)}%${mentorAvailable ? " en Mentor" : ""}` : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {nextPending.topic_links.length > 0 && (
+                      {mentorAvailable && nextPending.topic_links.length > 0 && (
                         <PrimaryButton onClick={() => useApp.getState().setModule("mentor")}>
                           <GraduationCap size={13} /> Ir a Mentor <ArrowRight size={13} />
                         </PrimaryButton>

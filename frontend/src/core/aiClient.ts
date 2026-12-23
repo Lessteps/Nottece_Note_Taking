@@ -10,6 +10,7 @@
 // The Python original used the stdlib urllib so the frozen .exe stayed
 // dependency free. In the Electron main process we use the global fetch.
 
+import { currentAiSignal } from "./aiAbort.js";
 import { CLAUDE_MODEL_ALIASES, DEFAULT_TIMEOUT_S, runClaudeCode } from "./claudeCode.js";
 import { FILES_DIRECTIVE, FILES_MODE, VAULT_MODE_DIRECTIVES } from "./assistantModes.js";
 
@@ -403,7 +404,8 @@ async function chatAnthropic(cfg: AIConfig, messages: ChatMessage[], opts: SendO
   return parts.map((p) => p.text ?? "").join("");
 }
 
-export async function sendChat(cfg: AIConfig, messages: ChatMessage[], opts: SendOpts = {}): Promise<string> {
+export async function sendChat(cfg: AIConfig, messages: ChatMessage[], options: SendOpts = {}): Promise<string> {
+  const opts = { ...options, signal: options.signal ?? currentAiSignal() };
   if (cfg.is_bridge) {
     throw new AIError(
       "Este proveedor funciona en modo puente: copia el prompt y pega la respuesta manualmente.",

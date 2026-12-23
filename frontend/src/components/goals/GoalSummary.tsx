@@ -9,7 +9,7 @@ import { pct, useGoals } from "../../store/goals";
 import { BarList, BlockProgress, Columns, Donut } from "../common/charts";
 import { Chip, GhostButton, PRIORITY_COLOURS, PRIORITY_NAMES } from "../common/forms";
 import { Panel, StatTile } from "../common/StatTile";
-import { catColour } from "./Submetas";
+import { catColour } from "./goalLook";
 
 const STATUS_COLOURS: Record<string, string> = { Hecha: "#4ade80", "En curso": "#2383e2" };
 const FALLBACK = ["#8b8b96", "#a78bfa", "#ff9632", "#38bdf8", "#facc15"];

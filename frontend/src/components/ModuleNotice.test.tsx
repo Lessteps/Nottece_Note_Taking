@@ -46,7 +46,7 @@ it("the first time it asks what to use, and installs only what was chosen", asyn
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   const options = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
   expect(options.map((o) => [o.parentElement!.textContent, o.checked])).toEqual(
-    ["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Reproductor de inglés"].map((n) => [n, false]));
+    ["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Mentor", "Reproductor de inglés"].map((n) => [n, false]));
   expect(button("Instalar").disabled).toBe(true);
   await click(options[3]!);
   await click(options[1]!);

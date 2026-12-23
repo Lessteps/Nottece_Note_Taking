@@ -429,7 +429,7 @@ export function TopicConfiguratorDialog({
         <div className="text-[11.5px] text-faint">
           {hasNoExercises ? (
             <span className="flex items-center gap-1.5 font-medium text-warn">
-              <AlertTriangle size={13} aria-hidden /> Sin ejercicios en la vault para esta competencia: créalos desde Mentor o con el asistente.
+              <AlertTriangle size={13} aria-hidden /> Sin ejercicios en la vault para esta competencia: créalos con el asistente.
             </span>
           ) : (
             "Se priorizan ejercicios existentes; si faltan, la IA creará específicos del tema."

@@ -19,6 +19,7 @@ export const OFFICIAL_MODULES = [
   { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, incidencias y vencimientos.", source: "official" },
   { id: "metas", name: "Metas", description: "Objetivos con submetas, plazos y avance.", source: "official" },
   { id: "habits", name: "Hábitos", description: "Rutinas diarias con rachas y estadísticas.", source: "official" },
+  { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
 ] as const satisfies readonly CatalogModule[];
 

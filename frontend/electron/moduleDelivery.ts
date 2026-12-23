@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { APP_DATA_DIR } from "../src/api/appConfig";
+import { moduleAssets as served } from "../src/api/moduleAssets";
 import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
 import { MAX_PACKAGE_CONTENT, ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
 import { ApiError } from "../src/core/errors";
@@ -13,10 +14,9 @@ import { appIndexFileUrl } from "./windowFactory";
 
 /** The biggest package is about 30 MB: a slow connection needs several minutes. */
 const DOWNLOAD_TIMEOUT = 15 * 60_000;
-const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png" } as const;
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".wasm": "application/wasm", ".data": "application/octet-stream" } as const;
 interface Catalog { id: string; assetName: string; releaseTag: string; byteLength: number; sha256: string }
 type Status = "missing" | "active" | "outdated" | "damaged";
-const served = new Map<string, Buffer>();
 let protocolInstalled = false;
 
 function installAssetProtocol() {
@@ -48,7 +48,8 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   title: string;
   manifestName: string;
   exportName: string;
-  activate: (provider: Provider | null) => void;
+  /** With null, it resolves when the module has stopped writing. */
+  activate: (provider: Provider | null) => void | Promise<void>;
   valid: (provider: unknown) => provider is Provider;
   acceptsAsset: (key: string) => boolean;
 }) {
@@ -129,7 +130,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       const bytes = packages.read(id);
       if (bytes) {
         const prepared = await prepare(bytes);
-        activate(active = prepared.provider);
+        await activate(active = prepared.provider);
         contents = prepared.files;
         for (const [key, bytes] of contents) served.set(key, bytes);
         status = "active";
@@ -159,7 +160,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     try {
       if (action === "uninstall") {
         packages.uninstall(id);
-        activate(active = null);
+        await activate(active = null);
         for (const key of contents.keys()) served.delete(key);
         contents.clear();
         status = "missing";
@@ -194,7 +195,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       }
       const prepared = await prepare(bytes);
       packages.install(id, bytes);
-      activate(active = prepared.provider);
+      await activate(active = prepared.provider);
       contents = prepared.files;
       for (const [key, bytes] of contents) served.set(key, bytes);
       status = "active";
@@ -211,12 +212,12 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     if (changing) throw new ApiError("Ya hay una operación en curso.");
     changing = true;
     try {
-      activate(null);
+      await activate(null);
       notify(false);
       action();
     } finally {
       changing = false;
-      activate(active);
+      await activate(active);
       notify(true);
     }
   }

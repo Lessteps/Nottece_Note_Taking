@@ -16,6 +16,7 @@ import { SkillGymCustomBankStore, SkillGymEventStore, type RawGymEvent } from ".
 import { StudyErrorManager, type StudyError } from "../../core/studyErrorManager.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
+import { moduleAssets } from "../moduleAssets.js";
 
 const PROGRAMMING_SUBJECTS = new Set(["programacion", "programación", "programming", "code", "databases", "sql", "frontend", "backend"]);
 const NON_PROGRAMMING_RE = /^(math|matem|english|ingl|general|physics|history)/i;
@@ -87,12 +88,13 @@ function resolvePgliteAssetDir(): string | null {
   return null;
 }
 
-function readMatchingAsset(dir: string, pattern: RegExp): Uint8Array {
-  const match = fs.readdirSync(dir).find((f) => pattern.test(f));
-  if (!match) {
-    throw new ApiError(`Missing PGlite asset matching ${pattern.source}.`);
-  }
-  const buf = fs.readFileSync(path.join(dir, match));
+/** Reads one of the database files: they come with the Mentor module, or with the app when it is built in. */
+function readPgliteAsset(pattern: RegExp): Uint8Array {
+  const own = [...moduleAssets].find(([key]) => pattern.test(path.posix.basename(key)))?.[1];
+  const dir = own ? null : resolvePgliteAssetDir();
+  const match = dir && fs.readdirSync(dir).find((f) => pattern.test(f));
+  const buf = own ?? (match ? fs.readFileSync(path.join(dir, match)) : null);
+  if (!buf) throw new ApiError(`Missing PGlite asset matching ${pattern.source}.`);
   return new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
 }
 
@@ -250,14 +252,10 @@ export function skillGymApi(app: AppState) {
     },
 
     skill_gym_pglite_assets(): { pgliteWasm: Uint8Array; initdbWasm: Uint8Array; fsBundle: Uint8Array } {
-      const dir = resolvePgliteAssetDir();
-      if (!dir) {
-        throw new ApiError("Could not locate bundled PGlite WASM/data assets.");
-      }
       return {
-        pgliteWasm: readMatchingAsset(dir, /^pglite(?:-[^/\\]+)?\.wasm$/),
-        initdbWasm: readMatchingAsset(dir, /^initdb(?:-[^/\\]+)?\.wasm$/),
-        fsBundle: readMatchingAsset(dir, /^pglite(?:-[^/\\]+)?\.data$/),
+        pgliteWasm: readPgliteAsset(/^pglite(?:-[^/\\]+)?\.wasm$/),
+        initdbWasm: readPgliteAsset(/^initdb(?:-[^/\\]+)?\.wasm$/),
+        fsBundle: readPgliteAsset(/^pglite(?:-[^/\\]+)?\.data$/),
       };
     },
 

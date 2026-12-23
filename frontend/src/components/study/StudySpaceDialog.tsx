@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { api } from "../../lib/bridge";
 import { guardStructural } from "../../lib/planImpactGuard";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
@@ -125,7 +125,7 @@ export function StudySpaceDialog() {
       const res = await api.studySpaceGenerate({ folder: folder.trim(), subject: subject.trim(), areas: chosen, steps, conversationId });
       await guard.commit();
       followJob(res.jobId, res.conversationId);
-      if (mode === "area") {
+      if (mode === "area" && isModuleAvailable("mentor", useApp.getState().info)) {
         for (const a of chosen) {
           const areaFolder = `${folder.trim()}/${a.name}`;
           try {

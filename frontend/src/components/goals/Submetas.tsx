@@ -10,15 +10,9 @@ import { pct, useGoals } from "../../store/goals";
 import { BlockProgress } from "../common/charts";
 import { Chip, GhostButton, inputBase, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
 import { cn, IconButton } from "../ui";
+import { catColour } from "./goalLook";
 import { PracticeChips } from "./PracticeLinks";
 import { ink } from "../../lib/ink";
-
-const CAT_COLOURS = ["#2383e2", "#a855f7", "#33b679", "#ff9632", "#f2555a", "#38bdf8", "#facc15", "#fb7185"];
-export function catColour(c: string): string {
-  let h = 0;
-  for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return CAT_COLOURS[h % CAT_COLOURS.length]!;
-}
 
 export function useToggle() {
   const detail = useGoals((s) => s.detail)!;

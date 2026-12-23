@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { api } from "../../lib/bridge";
 import type { Occurrence } from "../../lib/types";
-import { useApp, type ModuleId } from "../../store/app";
+import { isModuleAvailable, useApp, type ModuleId } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
 import { openMenu, type MenuItem } from "../ui";
 
@@ -33,7 +33,9 @@ const MODULE_OF: Record<string, [ModuleId, string]> = {
   integrated_block: ["mentor", "Mentor"],
 };
 
+/** A study block of the plan. Without the Mentor module there is no plan to open: it is an event like any other. */
 export function isIntegratedBlock(occ: Occurrence): boolean {
+  if (!isModuleAvailable("mentor", useApp.getState().info)) return false;
   if (occ.kind === "integrated_block") return true;
   if (occ.id.startsWith("mentor:block:") || occ.id.startsWith("integrated:")) return true;
   if (occ.id.startsWith("rt_area_") || occ.id === "rt_practica_sdd" || occ.id === "rt_skill_gym") return true;

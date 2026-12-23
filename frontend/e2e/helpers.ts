@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { mkdtempSync } from "node:fs";
+import type { ElectronApplication } from "playwright";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 /** HOME aislado para E2E: solo NV_E2E_HOME (lo lee appConfig).
  *  No tocar HOME/USERPROFILE/APPDATA: rompen el loader de Playwright/Chromium. */
@@ -29,4 +30,17 @@ export async function uninstallKeepingData(card: Locator): Promise<void> {
   const dialog = card.page().getByRole("dialog", { name: /^Desinstalar / });
   await expect(dialog.getByRole("radio", { name: /^Conservar mis datos/ })).toBeChecked();
   await dialog.getByRole("button", { name: "Desinstalar", exact: true }).click();
+}
+
+/** Installs a module from the package of the modular build, as a person does with an official file. */
+export async function installOfficial(app: ElectronApplication, page: Page, name: string, catalog: string): Promise<void> {
+  const delivery = process.env.NV_EXERCISE_DELIVERY_DIR!;
+  const { assetName } = JSON.parse(readFileSync(join(delivery, "dist-electron", `${catalog}-catalog.json`), "utf8")) as { assetName: string };
+  await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
+  }, resolve(delivery, "modules", assetName));
+  const card = page.getByRole("article", { name, exact: true });
+  await card.getByRole("button", { name: "Importar archivo oficial", exact: true }).click();
+  await expect(card.getByText("Activo", { exact: true })).toBeVisible();
 }

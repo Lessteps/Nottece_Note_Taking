@@ -18,7 +18,7 @@ import { useCurriculum, type CurriculumHandoffState } from "../../store/curricul
 import { GhostButton, PrimaryButton } from "../common/forms";
 import { ProgressBar } from "../mentor/parts";
 import { AddToPlan, refreshEverything, selectablePlans } from "./CurriculumHandoffPanel";
-import { useMentor } from "../../store/mentor";
+import { mentorPlans, useMentor } from "../../store/mentor";
 import { useModuleVisible } from "../ModuleHost";
 
 export function CurriculumQueue({ areaId, areaTitle, missing, essentials, withExercises }: { areaId: string; areaTitle: string; missing: number; essentials: number; withExercises: boolean }) {
@@ -133,7 +133,7 @@ export function CurriculumQueue({ areaId, areaTitle, missing, essentials, withEx
     let live = true;
     void (async () => {
       try {
-        const rows = selectablePlans(await api.mentorPlanList());
+        const rows = selectablePlans(await mentorPlans());
         const plan = rows.find((p) => p.status === "activo");
         if (!plan || !live) return;
         const res = await useCurriculum.getState().addToPlan(plan.id, autoKey.split("|"));

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { withAiSignal } from "./aiAbort.js";
 import {
   AI_MODES,
   AIConfig,
@@ -148,6 +149,18 @@ describe("sendChat: el plazo y la cancelación duran hasta leer el cuerpo entero
     try {
       const ctl = new AbortController();
       const p = sendChat(cfg(), [{ role: "user", content: "hola" }], { signal: ctl.signal });
+      setTimeout(() => ctl.abort(), 10);
+      await expect(p).rejects.toThrow(/Cancelado/);
+    } finally {
+      restore();
+    }
+  });
+
+  it("también se cancela con la señal de la tarea que la hace, sin pasársela", async () => {
+    const restore = stalledBody();
+    try {
+      const ctl = new AbortController();
+      const p = withAiSignal(ctl.signal, () => sendChat(cfg(), [{ role: "user", content: "hola" }]));
       setTimeout(() => ctl.abort(), 10);
       await expect(p).rejects.toThrow(/Cancelado/);
     } finally {

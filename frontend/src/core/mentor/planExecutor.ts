@@ -287,6 +287,12 @@ export class ExecutionRunner {
     this.wake?.();
   }
 
+  /** Pauses and resolves when the running tasks have ended: nothing is saved after that. */
+  async stop(): Promise<void> {
+    this.pause();
+    await this.idle;
+  }
+
   /** Reanuda una ejecución en pausa (o interrumpida). */
   resume(): Promise<void> {
     if (this.state.status === "done" || this.state.status === "cancelled") return this.idle;

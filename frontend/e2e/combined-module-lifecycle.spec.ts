@@ -16,8 +16,8 @@ import { sandboxEnv, uninstallKeepingData } from "./helpers";
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
 
-test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
-  test.setTimeout(150_000);
+test("los ocho módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
+  test.setTimeout(180_000);
   const env = sandboxEnv();
   const vault = join(env.NV_E2E_HOME, "NoteVault");
   const now = new Date();
@@ -31,6 +31,12 @@ test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", a
   const transcript = join(vault, "Combinado.srt");
   writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:05,000\nTest transcript.\n");
   const source = addSource(vault, { title: "Podcast combinado", kind: "podcast", media: "", transcript });
+  // It ended long ago: opening the app has nothing to update in it.
+  const planFile = join(vault, ".notevault", "mentor", "plans", "plan-combinado.json");
+  mkdirSync(dirname(planFile), { recursive: true });
+  writeFileSync(planFile, JSON.stringify({ id: "plan-combinado", name: "Plan combinado", start: "2026-01-05", end: "2026-02-28", subplans: [] }));
+  /** Those with a section in the overview. */
+  const inOverview = (id: string) => id !== "player" && id !== "mentor";
   const modules = [
     { id: "ejercicio", label: "Ejercicio", catalog: "exercise", read: "ex_list", args: [], file: new ExerciseManager(vault).day_path(now) },
     { id: "finanzas", label: "Finanzas", catalog: "finance", read: "fin_sidebar", args: [], file: new FinanceManager(vault).dayPath(day) },
@@ -39,6 +45,7 @@ test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", a
     { id: "player", label: "Reproductor de inglés", catalog: "player", read: "en_source_list", args: [], file: join(vault, ".notevault", "estudio", "fuentes", `${source.id}.json`) },
     { id: "metas", label: "Metas", catalog: "goals", read: "goals_list", args: [], file: goals.goal_path(goal.id) },
     { id: "habits", label: "Hábitos", catalog: "habits", read: "habits_list", args: [], file: habits._configPath },
+    { id: "mentor", label: "Mentor", catalog: "mentor", read: "mentor_plan_list", args: [], file: planFile },
   ].map((module) => ({
     ...module,
     official: join(delivery!, "modules", JSON.parse(readFileSync(join(delivery!, "dist-electron", `${module.catalog}-catalog.json`), "utf8")).assetName),
@@ -70,7 +77,7 @@ test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", a
       await expect(card(mod).getByText("Activo", { exact: true })).toBeVisible();
       await close();
       expect(existsSync(mod.installed)).toBe(true);
-      if (mod.id !== "player") await expect(section(mod)).toBeVisible();
+      if (inOverview(mod.id)) await expect(section(mod)).toBeVisible();
       await expect(call(mod.read, ...mod.args)).resolves.toBeDefined();
     };
     await viewHome();
@@ -89,6 +96,7 @@ test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", a
       await expect(call("en_source_list")).resolves.toMatchObject({ items: [expect.objectContaining({ id: source.id })] });
       await expect(section(modules[5]!).getByText("Meta combinada", { exact: true }).first()).toBeVisible();
       await expect(section(modules[6]!).getByText("Hábito combinado", { exact: true })).toBeVisible();
+      await expect(call("mentor_plan_list")).resolves.toMatchObject([{ name: "Plan combinado" }]);
     };
     for (const sequence of [modules, [...modules].reverse()]) {
       for (const mod of sequence) {
@@ -97,11 +105,11 @@ test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", a
         await expect(card(mod).getByText("No instalado", { exact: true })).toBeVisible();
         await close();
         expect(existsSync(mod.installed)).toBe(false);
-        if (mod.id !== "player") await expect(section(mod)).toHaveCount(0);
+        if (inOverview(mod.id)) await expect(section(mod)).toHaveCount(0);
         await expect(page.getByTestId("toggle-agenda")).toBeVisible();
         await expect(call(mod.read, ...mod.args)).rejects.toThrow(/método/i);
         for (const sibling of modules.filter((item) => item !== mod)) {
-          if (sibling.id !== "player") await expect(section(sibling)).toBeVisible();
+          if (inOverview(sibling.id)) await expect(section(sibling)).toBeVisible();
           await expect(call(sibling.read, ...sibling.args)).resolves.toBeDefined();
         }
         checkData();
@@ -147,6 +155,7 @@ test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", a
     for (const mod of modules) await install(mod);
     await expect(call("projects_list")).resolves.toEqual([]);
     await expect(call("goals_list")).resolves.toEqual([]);
+    await expect(call("mentor_plan_list")).resolves.toEqual([]);
     await expect(call("en_source_list")).resolves.toMatchObject({ items: [] });
     await expect(section(modules[1]!)).not.toContainText(/531/);
     await expect(section(modules[2]!)).not.toContainText("Comida combinada");

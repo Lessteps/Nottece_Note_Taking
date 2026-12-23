@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { examDir } from "../../core/practice/exams.js";
 import { LAYOUT } from "../../core/vaultFormat.js";
+import { registerScanInvalidation } from "../vaultScan.js";
 
 /** Vida máxima de una foto aunque las firmas no cambien (red de seguridad; las escrituras y FileWatcher invalidan al instante). */
 export const TOPIC_SNAP_TTL_MS = 60_000;
@@ -68,3 +69,4 @@ export function clearTopicSnapCache(root?: string): void {
   if (root) CACHE.delete(path.resolve(root));
   else CACHE.clear();
 }
+registerScanInvalidation(() => clearTopicSnapCache());

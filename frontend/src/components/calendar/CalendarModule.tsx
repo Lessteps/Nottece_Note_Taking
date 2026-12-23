@@ -7,6 +7,7 @@ import { addDays, parseIso, weekStart } from "../../lib/habits";
 import { localDateFromIso } from "../../lib/skillGymV3";
 import { todayIso } from "../../lib/tasks";
 import { useApp } from "../../store/app";
+import { mentorPlans } from "../../store/mentor";
 import { useCalendar, type CalView } from "../../store/calendar";
 import { useModuleVisible } from "../ModuleHost";
 import { ModuleSidebar } from "../ModuleSidebar";
@@ -61,6 +62,7 @@ export function CalendarModule() {
   const projectsAvailable = useApp((s) => s.info?.projects_available);
   const goalsAvailable = useApp((s) => s.info?.goals_available);
   const habitsAvailable = useApp((s) => s.info?.habits_available);
+  const mentorAvailable = useApp((s) => s.info?.mentor_available);
 
   const handleAutoPlanDailyGoals = async () => {
     autoBusyRef.current = true;
@@ -110,7 +112,7 @@ export function CalendarModule() {
       // If no daily goals exist yet, generate separate per-area blocks directly from the active Mentor Plan
       let createdAreaBlocks = 0;
       if (todayRows.length === 0) {
-        const plans = await api.mentorPlanList().catch(() => []);
+        const plans = await mentorPlans().catch(() => []);
         const activePlanRow = plans.find((p) => !p.archived);
         if (activePlanRow) {
           const res = await api.mentorPlanGet(activePlanRow.id);
@@ -215,7 +217,7 @@ export function CalendarModule() {
       document.removeEventListener("visibilitychange", refreshIfIdle);
       window.clearInterval(timer);
     };
-  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable, habitsAvailable]);
+  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable, habitsAvailable, mentorAvailable]);
 
   const create = (kind: "event" | "task") => {
     const start = Math.min(23 * 60, (new Date().getHours() + 1) * 60);
@@ -370,7 +372,7 @@ export function CalendarModule() {
               : <AgendaView />}
       </main>
       <EventEditor />
-      <IntegratedBlockModal />
+      {mentorAvailable !== false && <IntegratedBlockModal />}
       <RoutinesDialog />
     </div>
   );

@@ -18,7 +18,6 @@ import { DialogHost, MenuHost } from "./components/ui";
 import { AppUpdateNotice } from "./components/AppUpdateNotice";
 import { ModuleNotice } from "./components/ModuleNotice";
 import { SupportNotice } from "./components/SupportNotice";
-import { PomodoroTicker } from "./components/mentor/PomodoroTicker";
 import { useAssistant } from "./store/assistant";
 import { usePomodoro } from "./store/pomodoro";
 import { useReviewCalendar, useSettingsDialog, useShortcutsDialog, useVaultDialog } from "./store/panelToggles";
@@ -32,6 +31,7 @@ const ShortcutsDialog = lazy(() => import("./components/notes/CommandPalette").t
 const ReviewCalendar = lazy(() => import("./components/study/ReviewCalendar").then((m) => ({ default: m.ReviewCalendar })));
 const VaultDialog = lazy(() => import("./components/VaultDialog").then((m) => ({ default: m.VaultDialog })));
 const SettingsDialog = lazy(() => import("./components/settings/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
+const PomodoroTicker = lazy(() => import("./components/mentor/PomodoroTicker").then((m) => ({ default: m.PomodoroTicker })));
 const PomodoroAssessmentModal = lazy(() => import("./components/mentor/PomodoroAssessmentModal").then((m) => ({ default: m.PomodoroAssessmentModal })));
 const AiSettingsDialog = lazy(() => import("./components/notes/AiSettingsDialog").then((m) => ({ default: m.AiSettingsDialog })));
 
@@ -312,6 +312,7 @@ export function App() {
   const vaultOpen = useVaultDialog((s) => s.open);
   const settingsOpen = useSettingsDialog((s) => s.open);
   const aiSettingsOpen = useAssistant((s) => s.settingsOpen);
+  const mentorAvailable = useApp((s) => s.info !== null && isModuleAvailable("mentor", s.info));
   const assessmentPending = usePomodoro((s) => s.p.pendingAssessment !== null);
 
   const draggingTabId = useTabDrag((s) => s.draggingTabId);
@@ -339,6 +340,8 @@ export function App() {
       useSourcesPanel.getState().setOpen(false);
       useRecordingsPanel.getState().setOpen(false);
     }
+    // Its clock stops: there is no plan to save the minutes in.
+    if (id === "mentor" && !available) usePomodoro.getState().pause();
   }), []);
 
   return (
@@ -410,10 +413,10 @@ export function App() {
         {reviewCalOpen && <ReviewCalendar />}
         {vaultOpen && <VaultDialog />}
         {settingsOpen && <SettingsDialog />}
-        {assessmentPending && <PomodoroAssessmentModal />}
+        {mentorAvailable && assessmentPending && <PomodoroAssessmentModal />}
         {aiSettingsOpen && <AiSettingsDialog />}
+        {mentorAvailable && <PomodoroTicker />}
       </Suspense>
-      <PomodoroTicker />
       <DialogHost />
       <MenuHost />
       <Toasts />

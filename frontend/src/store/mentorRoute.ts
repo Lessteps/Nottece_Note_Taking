@@ -12,7 +12,7 @@ import { buildSchedule, progressPlan, type SchedulePlan } from "../lib/planSched
 import { todayIso } from "../lib/tasks";
 import { weekRangesOf } from "../lib/planTime";
 import type { MentorPlan } from "../lib/types";
-import { useMentor } from "./mentor";
+import { mentorPlans, useMentor } from "./mentor";
 
 export interface RouteInfo {
   route: TopicRoute;
@@ -178,7 +178,7 @@ export const useRoute = create<RouteState>((set, get) => ({
     set({ loading: true });
     inflight = (async () => {
       try {
-        const rows = await api.mentorPlanList();
+        const rows = await mentorPlans();
         const list = Array.isArray(rows) ? rows : [];
         const live = list.filter((r) => !r.archived && r.status !== "terminado");
         const active = live.find((r) => r.status === "activo") ?? live.filter((r) => r.status === "futuro").sort((a, b) => a.start.localeCompare(b.start))[0];
