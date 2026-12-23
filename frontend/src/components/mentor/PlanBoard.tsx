@@ -27,6 +27,7 @@ import { RowMenu } from "./RowMenu";
 import { SectionHeading } from "./planKit";
 import { STATE_LABEL, type Loaded } from "./planShared";
 import type { AreaPracticeView } from "../../lib/areaPracticeView";
+import { fill, ink } from "../../lib/ink";
 
 export interface BoardRow {
   folder: string;
@@ -69,9 +70,9 @@ const TIME_COLOUR: Record<TopicTimeTag["status"], string> = { done: "var(--nv-mi
 export function TimeChip({ time, onClick }: { time: TopicTimeTag; onClick?: () => void }) {
   if (time.status === "done") return null;
   const c = TIME_COLOUR[time.status];
-  if (onClick) return <button type="button" onClick={onClick} className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 text-left font-mono text-[11px] font-semibold tracking-wide hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" style={{ color: c, borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status} title="Abrir el calendario de planeación para este tema">{time.text}{time.label && ` · ${time.label}`}</button>;
+  if (onClick) return <button type="button" onClick={onClick} className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 text-left font-mono text-[11px] font-semibold tracking-wide hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" style={{ color: ink(c), borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status} title="Abrir el calendario de planeación para este tema">{time.text}{time.label && ` · ${time.label}`}</button>;
   return (
-    <span className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide" style={{ color: c, borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status}>
+    <span className="flex-none whitespace-nowrap rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide" style={{ color: ink(c), borderColor: `${c}66`, background: `${c}1a` }} data-testid="board-time" data-time-status={time.status}>
       {time.text}{time.label && ` · ${time.label}`}
     </span>
   );
@@ -124,7 +125,7 @@ export const TopicRow = memo(function TopicRow({ r, colour, areaKey, planId }: {
       <span
         aria-hidden
         className="grid h-5 w-5 flex-none place-items-center rounded-md border text-[12px] font-bold text-white"
-        style={r.done ? { background: colour, borderColor: colour } : { borderColor: "var(--nv-line, currentColor)" }}
+        style={r.done ? { background: fill(colour), borderColor: fill(colour) } : { borderColor: "var(--nv-line, currentColor)" }}
       >
         {r.done ? "✓" : locked && !reviewMode ? <Lock size={11} className="text-faint" /> : null}
       </span>
@@ -156,7 +157,7 @@ export const TopicRow = memo(function TopicRow({ r, colour, areaKey, planId }: {
           <span className="flex-none font-mono text-[12px] text-dim" data-testid="board-pct" title="Nivel de avance del tema">{r.pct} %</span>
         )}
         {r.tag && (
-          <span className="flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide" style={{ color: r.tag.colour ?? colour, borderColor: `${r.tag.colour ?? colour}66`, background: `${r.tag.colour ?? colour}1a` }} data-testid="board-tag">
+          <span className="flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide" style={{ color: ink(r.tag.colour ?? colour), borderColor: `${r.tag.colour ?? colour}66`, background: `${r.tag.colour ?? colour}1a` }} data-testid="board-tag">
             {r.tag.text}
           </span>
         )}
@@ -166,7 +167,7 @@ export const TopicRow = memo(function TopicRow({ r, colour, areaKey, planId }: {
           </span>
         )}
         {working && !r.tag && !assigned && (
-          <span className="flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide" style={{ color: colour, borderColor: `${colour}66`, background: `${colour}1a` }}>
+          <span className="flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide" style={{ color: ink(colour), borderColor: `${colour}66`, background: `${colour}1a` }}>
             {r.state === "practicando" ? "Activo" : STATE_LABEL[r.state]}
           </span>
         )}
@@ -211,6 +212,7 @@ export function ProgressOverview({ plan, data, onPick, compact }: { plan: Mentor
           "rounded-2xl border p-4 @3xl:p-5",
           compact ? "border-white/10 bg-[#101216] text-[#f3f4f6] shadow-lg [&_[role=progressbar]]:bg-white/10" : "border-line bg-card",
         )}
+        data-theme={compact ? "dark" : undefined}
         data-testid="board-global"
       >
         {compact && (

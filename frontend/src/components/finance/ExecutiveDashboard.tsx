@@ -15,6 +15,7 @@ import { DeltaBadge, EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { Panel } from "../common/StatTile";
 import { cn } from "../ui";
 import { TYPE_COLOURS } from "./parts";
+import { ink } from "../../lib/ink";
 
 const COMMON_CURRENCIES = ["USD", "EUR", "COP", "ARS", "MXN", "GBP", "BRL", "CLP", "PEN"];
 
@@ -48,7 +49,7 @@ function HealthCard({ icon, label, value, colour, progress, target, detail, hint
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-sm" title={hint}>
       <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-faint">{icon}{label}</div>
-      <div className="text-[26px] font-semibold leading-none tracking-tight" style={{ color: colour }}>{value}</div>
+      <div className="text-[26px] font-semibold leading-none tracking-tight" style={{ color: ink(colour) }}>{value}</div>
       <div>
         <ProgressBar value={Math.max(0, progress)} max={1} colour={colour} height={6} label={label} />
         <div className="mt-1 flex justify-between text-[11px] text-faint"><span>{detail}</span><span>{target}</span></div>
@@ -280,7 +281,7 @@ export function ExecutiveDashboard() {
                 <div>
                   <div className="mb-1 flex justify-between">
                     <span className="text-dim">Gastos</span>
-                    <span className="font-mono font-semibold" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(dash.savings.month_expense_cents, baseCurr)}</span>
+                    <span className="font-mono font-semibold" style={{ color: ink(TYPE_COLOURS.gasto) }}>{formatMoney(dash.savings.month_expense_cents, baseCurr)}</span>
                   </div>
                   <ProgressBar value={dash.savings.month_expense_cents} max={Math.max(dash.savings.month_income_cents, dash.savings.month_expense_cents, 1)} colour={TYPE_COLOURS.gasto} label="Gastos del mes" />
                 </div>

@@ -32,6 +32,7 @@ import { DeloadWeekBanner, SessionPanel } from "./Sessions";
 import { MissedSessionBanner, MovedNote, ReadinessCard, useReadiness } from "./Readiness";
 import { MuscleMap } from "./MuscleMap";
 import { ORANGE, StreakLine, useFail } from "./parts";
+import { ink } from "../../lib/ink";
 
 export function Overview({
   date,
@@ -125,7 +126,7 @@ export function Overview({
             <span
               data-pending-pill
               className="rounded-full px-3 py-1 text-[12.5px] font-semibold"
-              style={{ background: `color-mix(in srgb, ${ORANGE} 22%, transparent)`, color: ORANGE }}
+              style={{ background: `color-mix(in srgb, ${ORANGE} 22%, transparent)`, color: ink(ORANGE) }}
             >
               {pending === 1 ? "te queda 1" : `te quedan ${pending}`}
             </span>

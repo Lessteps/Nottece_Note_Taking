@@ -185,7 +185,7 @@ export function SettingsDialog() {
                     )}
                   >
                     <span className="text-[12.5px] font-medium">{m.label}</span>
-                    <span className={cn("text-[10px] line-clamp-1", active ? "text-white/80" : "text-faint")}>
+                    <span className={cn("text-[10px] line-clamp-1", active ? "text-white/90" : "text-faint")}>
                       {m.desc}
                     </span>
                   </button>

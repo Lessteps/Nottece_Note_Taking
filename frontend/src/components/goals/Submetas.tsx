@@ -11,6 +11,7 @@ import { BlockProgress } from "../common/charts";
 import { Chip, GhostButton, inputBase, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
 import { cn, IconButton } from "../ui";
 import { PracticeChips } from "./PracticeLinks";
+import { ink } from "../../lib/ink";
 
 const CAT_COLOURS = ["#2383e2", "#a855f7", "#33b679", "#ff9632", "#f2555a", "#38bdf8", "#facc15", "#fb7185"];
 export function catColour(c: string): string {
@@ -100,7 +101,7 @@ export function SubmetaCards() {
                 {it.is_leaf ? (
                   <input type="checkbox" aria-label={`Hecha: ${it.name}`} checked={it.done_today} className="accent-[var(--nv-mint)]" onChange={(e) => void toggle(it, e.target.checked)} />
                 ) : (
-                  <button type="button" onClick={() => openSubmeta(it.id)} className="text-[11.5px] hover:underline" style={{ color: accent }}>Ver detalle ›</button>
+                  <button type="button" onClick={() => openSubmeta(it.id)} className="text-[11.5px] hover:underline" style={{ color: ink(accent) }}>Ver detalle ›</button>
                 )}
               </div>
             </div>
@@ -165,7 +166,7 @@ export function SubmetaTree() {
                   onClick={(e) => e.stopPropagation()} onChange={(e) => void toggle(it, e.target.checked)} />
                 <span className={cn("truncate", it.done_today ? "text-faint line-through" : "text-text")}>{it.is_priority ? "⭐ " : ""}{it.name}</span>
               </span>
-              <span className="text-[11.5px]" style={{ color: PRIORITY_COLOURS[it.priority] }}>{PRIORITY_GLYPHS[it.priority]} {PRIORITY_NAMES[it.priority]}</span>
+              <span className="text-[11.5px]" style={{ color: ink(PRIORITY_COLOURS[it.priority]) }}>{PRIORITY_GLYPHS[it.priority]} {PRIORITY_NAMES[it.priority]}</span>
               <span className="truncate text-[11.5px] text-dim">{it.schedule || "—"}</span>
               <span className="flex items-center gap-1"><BlockProgress value={it.progress} colour={g.colour} blocks={6} /></span>
               <span className="truncate text-[11px] text-dim">{[...it.habit_links.map((h) => habitNames[h] ?? ""), ...(it.topic_progress?.links.map((l) => `📚 ${l.title} ${l.broken ? "(roto)" : `${l.pct}%`}`) ?? []),

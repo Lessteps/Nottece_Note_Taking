@@ -9,6 +9,7 @@ import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { Chip, inputBase, PRIORITY_COLOURS, PRIORITY_GLYPHS } from "../common/forms";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -60,7 +61,7 @@ export function TodayList({ goalId = "", title = true }: { goalId?: string; titl
         const list = groups.get(key)!;
         return (
           <section key={key || "none"}>
-            <h2 className="mb-1.5 flex items-center gap-2 text-[14px] font-semibold" style={{ color: area?.colour ?? "var(--nv-dim)" }}>
+            <h2 className="mb-1.5 flex items-center gap-2 text-[14px] font-semibold" style={{ color: ink(area?.colour ?? "var(--nv-dim)") }}>
               {area ? `${area.icon} ${area.name}` : "Sin área"}
               <span className="text-[12px] font-normal text-faint">{list.filter((r) => r.done).length}/{list.length}</span>
             </h2>
@@ -69,7 +70,7 @@ export function TodayList({ goalId = "", title = true }: { goalId?: string; titl
                 <div key={`${r.goal.id}/${r.item.id}`} className="flex items-center gap-3 px-3 py-2">
                   <input type="checkbox" aria-label={`Hecha: ${r.item.name}`} checked={r.done} style={{ accentColor: r.goal.colour }}
                     onChange={(e) => void write(r, e.target.checked)} />
-                  <span className="font-mono text-[12px]" style={{ color: PRIORITY_COLOURS[r.item.priority] }}>{PRIORITY_GLYPHS[r.item.priority]}</span>
+                  <span className="font-mono text-[12px]" style={{ color: ink(PRIORITY_COLOURS[r.item.priority]) }}>{PRIORITY_GLYPHS[r.item.priority]}</span>
                   <span title={`${r.goal.name} → ${r.item.name}`} className={cn("min-w-0 flex-1 truncate text-[13px]", r.done ? "text-faint line-through" : "text-text")}>{r.item.name}</span>
                   {r.late && r.item.due && <Chip colour="var(--nv-danger)">⚠ {shortDate(r.item.due)}</Chip>}
                   {r.item.due_time && <span className="font-mono text-[11px] text-dim">{r.item.due_time}</span>}

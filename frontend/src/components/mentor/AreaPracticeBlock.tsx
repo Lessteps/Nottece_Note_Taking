@@ -18,6 +18,7 @@ import { focusColour } from "./agendaKit";
 import { type AreaPracticeState, practiceAreaKey } from "./PracticeCard";
 import { openPlanTab } from "./planShared";
 import { RowMenu, type MenuAction } from "./RowMenu";
+import { fill, ink } from "../../lib/ink";
 
 const VISIBLE = 3;
 
@@ -57,7 +58,7 @@ function KataRow({ planId, area, d, mark, showDates = true }: { planId: string; 
         title={done ? undefined : "Se marca solo si hay un intento calificado de este kata (nota de 75 o más)"}
         onClick={() => void mark(area.areaId, d.date, done ? null : "done")}
         className="grid h-5 w-5 flex-none place-items-center rounded-md border text-[12px] font-bold text-white"
-        style={done ? { background: colour, borderColor: colour } : { borderColor: "var(--nv-line, currentColor)" }}
+        style={done ? { background: fill(colour), borderColor: fill(colour) } : { borderColor: "var(--nv-line, currentColor)" }}
         data-testid="kata-check"
       >
         {done ? "✓" : null}
@@ -89,14 +90,14 @@ export function AreaPracticeBlock({ planId, area, mark, extra, showDates = true 
   return (
     <div className="rounded-2xl border border-line bg-card p-4" data-testid="area-practice-block" data-area={area.areaId}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-[16px] font-bold" style={{ color: colour }}>Práctica diaria</h3>
+        <h3 className="text-[16px] font-bold" style={{ color: ink(colour) }}>Práctica diaria</h3>
         <span className="text-[14px] text-dim" data-testid="area-practice-count">
           {pending > 0 ? `${pending} ${pending === 1 ? "reto por hacer" : "retos por hacer"}` : !showDates ? "sin retos pendientes" : area.kata.todayPlanned ? "al día" : "hoy no toca"}
           {area.kata.streak > 0 ? ` · racha ${area.kata.streak}` : ""}
         </span>
         <span className="flex-1" />
         {area.kata.due.length > VISIBLE && (
-          <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="inline-flex min-h-8 items-center text-[13.5px] font-medium underline-offset-2 hover:underline" style={{ color: colour }} data-testid="area-practice-more">
+          <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="inline-flex min-h-8 items-center text-[13.5px] font-medium underline-offset-2 hover:underline" style={{ color: ink(colour) }} data-testid="area-practice-more">
             {all ? "Ver menos" : `Ver los ${area.kata.due.length} retos`}
           </button>
         )}

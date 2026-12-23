@@ -12,6 +12,7 @@ import { Chip, GhostButton } from "../common/forms";
 import { PriorityMark } from "../projects/IssueBits";
 import { cn } from "../ui";
 import { AreaRow, CARD_CLASS, Disclosure, LoadState, PanelPage, useMentorPanels } from "./parts";
+import { ink } from "../../lib/ink";
 
 async function openProject(id: string): Promise<void> {
   await useProjects.getState().open(id);
@@ -164,7 +165,7 @@ function IssueOutline({ issues, total }: { issues: MentorIssueSlim[]; total: num
       <ul className="divide-y divide-line" aria-label="Issues abiertos">
         {rows.map(([i, depth]) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1.5" data-testid="project-issue" style={{ paddingLeft: 12 + depth * 12 }}>
-            <span className="text-[12px]" style={{ color: i.type_colour }} title={i.type}>{i.icon}</span>
+            <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={i.type}>{i.icon}</span>
             <span className="w-14 flex-none font-mono text-[11px] text-faint">{i.key}</span>
             <span className="min-w-0 flex-1 basis-40 text-[12.5px] text-text">{i.title}</span>
             {i.due && <Chip colour={i.overdue ? "var(--nv-danger)" : "var(--nv-dim)"}>⏰ {shortDate(i.due)}</Chip>}

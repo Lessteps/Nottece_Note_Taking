@@ -47,7 +47,8 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos y el reprod
 - Finanzas: el asistente ya no edita ni borra un movimiento que no puede identificar con certeza.
 - Fechas: «hoy» es siempre tu día local, no el de UTC.
 - Bóveda: los archivos cambiados o borrados fuera de la app aparecen sin reiniciarla.
-- Legibilidad: el texto secundario, y los textos verdes, ámbar, rojos y azules del tema claro, ahora llegan al contraste 4,5:1 de WCAG AA en todas las pantallas.
+- Legibilidad: en el tema claro, los textos de color (importes, categorías, etiquetas, macronutrientes, eventos del calendario) ahora son lo bastante oscuros para leerse, según el contraste 4,5:1 de WCAG AA. El texto secundario también se lee mejor en los dos temas. Una prueba automática recorre las pantallas principales de cada módulo para que siga así.
+- Hábitos: en el tema claro, los títulos de la vista diaria y de la matriz de actividad salían blancos sobre beige, y los días vacíos de la matriz, negros.
 - Diálogos: al abrir uno, el foco del teclado entra en él, Tab no se sale, Escape cierra solo el de encima y el foco vuelve a donde estaba.
 - Diálogos: lo mismo vale ahora para los que tienen diseño propio (editor de eventos, rutinas, detalle de issue y de submeta, paleta de comandos, buscador de notas, historial de versiones, temporizador de entrenamiento y otros). Los que no se cerraban con Escape ahora sí, salvo los exámenes, la revisión del plan y el registro obligatorio de la sesión.
 - Vista General: sin hábitos muestra 0/0 en lugar de un 0/5 inventado.

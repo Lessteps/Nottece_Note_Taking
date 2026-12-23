@@ -7,6 +7,7 @@ import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { useProjects } from "../../store/projects";
 import { cn } from "../ui";
+import { fill } from "../../lib/ink";
 
 export function ProjectCalendar() {
   const detail = useProjects((s) => s.detail)!;
@@ -59,7 +60,7 @@ export function ProjectCalendar() {
                 <button key={i.id} type="button" draggable onDragStart={() => setDrag(i.id)} onDragEnd={() => setDrag(null)}
                   onClick={() => openIssue(i.id)}
                   className={cn("mb-0.5 block w-full truncate rounded px-1 text-left text-[11px] text-white", i.done && "line-through opacity-50")}
-                  style={{ background: i.overdue ? "var(--nv-danger)" : p.colour }}>
+                  style={{ background: fill(i.overdue ? "var(--nv-danger)" : p.colour) }}>
                   {i.key} {i.title}
                 </button>
               ))}

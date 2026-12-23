@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SmoothSparkline } from "./charts";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 /**
  * Figure card. `value`/`label`/`colour`/`hint` keep their original meaning; the optional extras
@@ -29,7 +30,7 @@ export function StatTile({ value, label, colour, hint, delta, spark, icon, class
       title={hint}
     >
       <div className="flex items-baseline gap-2">
-        <div className="text-[24px] font-semibold leading-tight tracking-tight" style={{ color: accent }}>{value}</div>
+        <div className="text-[24px] font-semibold leading-tight tracking-tight" style={{ color: ink(accent) }}>{value}</div>
         {delta}
       </div>
       <div className="order-first mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-faint">

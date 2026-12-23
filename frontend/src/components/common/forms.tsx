@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { ink } from "../../lib/ink";
 import { cn, DialogBox, IconButton } from "../ui";
 
 export const inputBase = "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] text-text outline-none placeholder:text-faint focus:border-accent";
@@ -26,7 +27,7 @@ export function Chip({ children, colour, className, large }: { children: ReactNo
   return (
     <span
       className={cn("inline-flex max-w-full items-center gap-1 rounded-md font-medium break-words", large ? "px-2 py-0.5 text-[13px]" : "px-1.5 py-0.5 text-[11px]", className)}
-      style={{ color: large ? `color-mix(in srgb, ${c} 75%, var(--nv-text))` : c, background: `color-mix(in srgb, ${c} 16%, transparent)` }}
+      style={{ color: large ? `color-mix(in srgb, ${c} 75%, var(--nv-text))` : ink(c), background: `color-mix(in srgb, ${c} 16%, transparent)` }}
     >
       {children}
     </span>

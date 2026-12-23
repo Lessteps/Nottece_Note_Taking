@@ -11,6 +11,7 @@ import { cn } from "../ui";
 import { MuscleCount } from "./MusclePicker";
 import { ORANGE } from "./parts";
 import type { ExerciseDayMeta } from "../../store/exercise";
+import { ink } from "../../lib/ink";
 
 export function RoutineDaySection({
   day,
@@ -57,7 +58,7 @@ export function RoutineDaySection({
             size={13}
             className={cn("flex-none text-faint transition-transform", !expanded && "-rotate-90")}
           />
-          <span className="text-[12.5px] font-semibold" style={{ color: ORANGE }}>
+          <span className="text-[12.5px] font-semibold" style={{ color: ink(ORANGE) }}>
             {day.glyph} {day.name}
           </span>
           <span className="text-[11px] font-normal text-faint">· {day.subtitle}</span>

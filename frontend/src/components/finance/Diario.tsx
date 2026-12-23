@@ -28,6 +28,7 @@ import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { DeltaBadge, IconChip, ProgressBar } from "../common/kit";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput, MovementTable, totals, TYPE_COLOURS, TYPE_LABELS, type GroupedRow } from "./parts";
+import { ink } from "../../lib/ink";
 
 const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -275,7 +276,7 @@ export function Diario() {
         <div className="min-w-0">
           <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Gastos</div>
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <span className="whitespace-nowrap text-[36px] font-semibold leading-none tracking-tight" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(t.gasto, meta?.currency)}</span>
+            <span className="whitespace-nowrap text-[36px] font-semibold leading-none tracking-tight" style={{ color: ink(TYPE_COLOURS.gasto) }}>{formatMoney(t.gasto, meta?.currency)}</span>
             {dailyAvg > 0 && t.gasto > 0 && <DeltaBadge value={Math.round(((t.gasto - dailyAvg) / dailyAvg) * 100)} invert />}
           </div>
           <div className="mt-1 text-[11.5px] text-faint">
@@ -285,7 +286,7 @@ export function Diario() {
         <span className="hidden h-12 w-px bg-line sm:block" />
         <div>
           <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Ahorro</div>
-          <div className="text-[18px] font-semibold leading-tight" style={{ color: TYPE_COLOURS.ahorro }}>{formatMoney(t.ahorro - t.retiro, meta?.currency)}</div>
+          <div className="text-[18px] font-semibold leading-tight" style={{ color: ink(TYPE_COLOURS.ahorro) }}>{formatMoney(t.ahorro - t.retiro, meta?.currency)}</div>
           <div className="text-[11px] text-faint">{checks.length > 0 ? `${checks.filter((c) => c.checked).length} de ${checks.length} metas hoy` : "sin metas hoy"}</div>
         </div>
         <div className="min-w-0">
@@ -420,7 +421,7 @@ export function Diario() {
                 >
                   <span className="whitespace-nowrap">
                     Libre hoy:{" "}
-                    <b className="font-mono text-[15px]" style={{ color: safeToday.status === "over" ? "var(--nv-danger)" : safeToday.status === "tight" ? "#ff9632" : "var(--nv-mint)" }}>
+                    <b className="font-mono text-[15px]" style={{ color: ink(safeToday.status === "over" ? "var(--nv-danger)" : safeToday.status === "tight" ? "#ff9632" : "var(--nv-mint)") }}>
                       {formatMoney(safeToday.safe_today_cents, meta?.currency, safeToday.safe_today_cents < 0)}
                     </b>
                   </span>
@@ -448,7 +449,7 @@ export function Diario() {
                           <div key={b.category.id} className="space-y-1">
                             <div className="flex items-center justify-between text-[11.5px]">
                               <span className="truncate font-medium text-text">{b.category.name}</span>
-                              <span className="font-mono text-[10.5px]" style={{ color: bOver ? "var(--nv-danger)" : bHot ? "#ff9632" : "var(--nv-dim)" }}>
+                              <span className="font-mono text-[10.5px]" style={{ color: ink(bOver ? "var(--nv-danger)" : bHot ? "#ff9632" : "var(--nv-dim)") }}>
                                 {formatMoney(b.used, meta?.currency)} / {formatMoney(b.budget, meta?.currency)} · {Math.round(bPct * 100)}%
                               </span>
                             </div>

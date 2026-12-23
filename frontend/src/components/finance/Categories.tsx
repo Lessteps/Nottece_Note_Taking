@@ -12,6 +12,7 @@ import { ColourRow, Field, GhostButton, input, Modal, PrimaryButton } from "../c
 import { EmptyState, IconChip, ProgressBar, ratioTone } from "../common/kit";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput } from "./parts";
+import { ink } from "../../lib/ink";
 
 const COLOURS = ["#f4511e", "#039be5", "#8e24aa", "#f6bf26", "#33b679", "#3f51b5", "#e67c73", "#7986cb", "#616161", "#0b8043"];
 
@@ -207,7 +208,7 @@ export function Categories() {
                       <ChevronDown size={12} />
                     </button>
                   </span>
-                  <span className="flex w-48 min-w-0 items-center gap-1.5 text-[13px] font-semibold" style={{ color: c.colour, opacity: c.archived ? 0.5 : 1 }}>
+                  <span className="flex w-48 min-w-0 items-center gap-1.5 text-[13px] font-semibold" style={{ color: ink(c.colour), opacity: c.archived ? 0.5 : 1 }}>
                     <span className="truncate">{c.name}{c.archived ? " (archivada)" : ""}</span>
                     {c.rollover && (
                       <span className="flex-none rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-emerald-400">

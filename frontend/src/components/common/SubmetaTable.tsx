@@ -10,6 +10,7 @@ import { DateInput, StatusSelect } from "../tasks/controls";
 import { cn } from "../ui";
 import { BlockProgress } from "./charts";
 import { Chip, inputBase, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "./forms";
+import { ink } from "../../lib/ink";
 
 export interface SubmetaRow {
   id: string;
@@ -109,7 +110,7 @@ function PrioritySelect({ value, onChange }: { value: number; onChange: (n: numb
     <span className="relative inline-flex items-center" title="Cambiar la prioridad">
       <select aria-label="Prioridad" value={value} onChange={(e) => onChange(Number(e.target.value))} onClick={(e) => e.stopPropagation()}
         className={cn("cursor-pointer appearance-none py-0.5 pl-1.5 pr-5 text-[12px] outline-none", FIELD)}
-        style={{ color: PRIORITY_COLOURS[value] }}>
+        style={{ color: ink(PRIORITY_COLOURS[value]) }}>
         {[4, 3, 2, 1].map((n) => <option key={n} value={n} className="bg-card text-text">{PRIORITY_GLYPHS[n]} {PRIORITY_NAMES[n]}</option>)}
       </select>
       <ChevronDown size={11} className="pointer-events-none absolute right-1.5 text-faint" />
@@ -167,7 +168,7 @@ export function SubmetaTable({ rows, selectedId, onOpen, onToggle, onDetail, edi
           <span className={cn("flex min-w-0 items-center gap-1.5 text-[13px]", r.finished ? "text-faint line-through" : "text-text")}
             style={{ paddingLeft: depth * 20 }}>
             {depth > 0 && <span className="flex-none text-faint">↳</span>}
-            <span className="flex-none" style={{ color: r.colour }}>{r.icon}</span>
+            <span className="flex-none" style={{ color: ink(r.colour) }}>{r.icon}</span>
             {r.code && <span className="flex-none font-mono text-[11px] text-faint">{r.code}</span>}
             <span className="truncate">{r.name}</span>
             {r.extra}
@@ -179,7 +180,7 @@ export function SubmetaTable({ rows, selectedId, onOpen, onToggle, onDetail, edi
           </span>
           {edits?.onPriority
             ? <span><PrioritySelect value={r.priority} onChange={(n) => edits.onPriority!(r.id, n)} /></span>
-            : <span className="text-[12px]" style={{ color: PRIORITY_COLOURS[r.priority] }}>{PRIORITY_GLYPHS[r.priority]} {PRIORITY_NAMES[r.priority]}</span>}
+            : <span className="text-[12px]" style={{ color: ink(PRIORITY_COLOURS[r.priority]) }}>{PRIORITY_GLYPHS[r.priority]} {PRIORITY_NAMES[r.priority]}</span>}
           <span className="flex items-center gap-2">
             <BlockProgress value={r.progress} colour={r.colour} blocks={8} />
             <span className="font-mono text-[10.5px] text-dim">{Math.round(r.progress * 100)}%</span>
@@ -248,12 +249,12 @@ export function SubmetaCardGrid({ rows, onOpen, onDetail, empty }: {
       {rows.map((r) => (
         <div key={r.id} className="rounded-xl border border-line bg-card p-3.5" style={{ borderTop: `3px solid ${r.colour}` }}>
           <div className="flex items-start gap-2">
-            <span style={{ color: r.colour }}>{r.icon}</span>
+            <span style={{ color: ink(r.colour) }}>{r.icon}</span>
             <button type="button" onClick={() => onOpen(r.id)}
               className={cn("min-w-0 flex-1 text-left text-[13px] font-semibold leading-snug hover:underline", r.finished ? "text-faint line-through" : "text-text")}>
               {r.code && <span className="mr-1.5 font-mono text-[11px] font-normal text-faint">{r.code}</span>}{r.name}
             </button>
-            <span className="text-[12px]" style={{ color: PRIORITY_COLOURS[r.priority] }} title={PRIORITY_NAMES[r.priority]}>{PRIORITY_GLYPHS[r.priority]}</span>
+            <span className="text-[12px]" style={{ color: ink(PRIORITY_COLOURS[r.priority]) }} title={PRIORITY_NAMES[r.priority]}>{PRIORITY_GLYPHS[r.priority]}</span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Chip colour={r.statusColour}>{r.status}</Chip>
@@ -267,7 +268,7 @@ export function SubmetaCardGrid({ rows, onOpen, onDetail, empty }: {
           </div>
           {onDetail && (
             <div className="mt-2 text-right">
-              <button type="button" onClick={() => onDetail(r.id)} className="text-[11.5px] hover:underline" style={{ color: r.colour }}>Ver estadísticas ›</button>
+              <button type="button" onClick={() => onDetail(r.id)} className="text-[11.5px] hover:underline" style={{ color: ink(r.colour) }}>Ver estadísticas ›</button>
             </div>
           )}
         </div>

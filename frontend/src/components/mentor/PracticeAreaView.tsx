@@ -24,6 +24,7 @@ import { focusColour, useAgendaModel, type AgendaModel } from "./agendaKit";
 import { ProgressBar } from "./parts";
 import type { AreaPracticeState } from "./PracticeCard";
 import { DAY_SHORT, type Loaded } from "./planShared";
+import { fill } from "../../lib/ink";
 
 const PRACTICE_COLOUR = "var(--nv-practice, #c58be0)";
 /** Etiqueta de sección: pequeña, en mayúsculas y con contraste suficiente (text-dim, no faint). */
@@ -235,7 +236,7 @@ function AreaPage({ area, ppBase, ppReady, today, mark, weekStrip, folderNotice,
     <div className="space-y-6" data-testid="practice-area-view">
       <header className="space-y-2" data-testid="area-page-header">
         <div className="flex flex-wrap items-center gap-3">
-          <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-xl text-[18px] font-bold text-white" style={{ background: colour }}>{area.label.slice(0, 1).toUpperCase()}</span>
+          <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-xl text-[18px] font-bold text-white" style={{ background: fill(colour) }}>{area.label.slice(0, 1).toUpperCase()}</span>
           <h3 className="min-w-0 flex-1 basis-60 break-words text-[24px] font-bold leading-tight tracking-tight" data-testid="area-page-title">{area.label} · {headCount}</h3>
         </div>
         <p className="text-[14px] text-dim" data-testid="area-page-meta">

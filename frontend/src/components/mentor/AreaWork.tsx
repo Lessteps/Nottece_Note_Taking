@@ -29,6 +29,7 @@ import { openTopic } from "./openTopic";
 import { ProgressBar } from "./parts";
 import { TopicRow, type BoardPractice, type BoardRow } from "./PlanBoard";
 import { usePersistedNav } from "../../store/navState";
+import { fill, ink } from "../../lib/ink";
 
 export type WorkView = "hoy" | "semana" | "pendientes" | "repasos";
 const VIEWS: ReadonlyArray<{ id: WorkView; label: string }> = [
@@ -92,7 +93,7 @@ function ReviewList({ title, rows, colour, areaKey }: { title: string; rows: Rev
             </span>
             <Chip colour={dueColour(r.inDays)}>{dueText(r.inDays)}</Chip>
             <GhostButton onClick={() => void openTopic(r.folder)} aria-label={`Ir a la práctica de repaso de ${r.title}`} data-testid="review-go">
-              <Play size={13} aria-hidden style={{ color: colour }} /> Ir al repaso
+              <Play size={13} aria-hidden style={{ color: ink(colour) }} /> Ir al repaso
             </GhostButton>
             <GhostButton onClick={() => usePomodoro.getState().assignTopic(mentorAssignment("review", { folder: r.folder, title: r.title, areaKey }))} aria-label={`Asignar el repaso de ${r.title} al Pomodoro`} data-testid="review-assign">
               <Timer size={13} aria-hidden /> Al Pomodoro
@@ -350,7 +351,7 @@ export function AreaWork({ plan, subplanId, planId, areaName, areaId, subtitle, 
   return (
     <section aria-label={`Trabajo de ${areaName}`} data-testid="area-work" className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="area-header">
-        <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-xl text-[18px] font-bold text-white" style={{ background: colour }}>{areaName.slice(0, 1).toUpperCase()}</span>
+        <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-xl text-[18px] font-bold text-white" style={{ background: fill(colour) }}>{areaName.slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-[22px] font-bold leading-tight">{areaName}</h2>
@@ -394,7 +395,7 @@ export function AreaWork({ plan, subplanId, planId, areaName, areaId, subtitle, 
             className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium", view === v.id ? "bg-accent text-white" : "text-dim hover:bg-hover hover:text-text")}
           >
             {v.label}
-            <span className={cn("rounded-md px-1.5 text-[12px]", view === v.id ? "bg-white/20" : "bg-hover text-dim")}>{counts[v.id]}</span>
+            <span className={cn("rounded-md px-1.5 text-[12px]", view === v.id ? "bg-black/20" : "bg-hover text-dim")}>{counts[v.id]}</span>
           </button>
         ))}
       </div>
@@ -426,7 +427,7 @@ export function AreaWork({ plan, subplanId, planId, areaName, areaId, subtitle, 
               )}
             >
               <span>{g.title}</span>
-              <span className={cn("rounded-full px-1.5 py-0.2 text-[11px]", selectedSubject === g.id ? "bg-white/20 text-white" : "bg-card text-dim")}>
+              <span className={cn("rounded-full px-1.5 py-0.2 text-[11px]", selectedSubject === g.id ? "bg-black/20 text-white" : "bg-card text-dim")}>
                 {g.done}/{g.total}
               </span>
             </button>

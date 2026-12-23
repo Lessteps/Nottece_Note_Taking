@@ -6,6 +6,7 @@ import { todayIso, WEEKDAYS } from "../../lib/tasks";
 import { useCalendar, viewRange } from "../../store/calendar";
 import { cn } from "../ui";
 import { activate, openOccurrenceContextMenu, openSlotContextMenu } from "./actions";
+import { fill } from "../../lib/ink";
 
 const MAX = 4;
 
@@ -83,7 +84,7 @@ export function MonthView() {
                       <span className="truncate text-text">{o.title}</span>
                     </>
                   ) : (
-                    <span className="w-full truncate rounded px-1 text-white" style={{ background: o.colour }}>{o.title}</span>
+                    <span className="w-full truncate rounded px-1 text-white" style={{ background: fill(o.colour) }}>{o.title}</span>
                   )}
                 </button>
               );

@@ -7,6 +7,7 @@ import { api } from "../../lib/bridge";
 import { layout, type GraphEdge, type GraphNode } from "../../lib/graph";
 import { useApp } from "../../store/app";
 import { DialogBox, IconButton } from "../ui";
+import { ink } from "../../lib/ink";
 
 const SUBJECT_COLOURS: Record<string, string> = { mathematics: "#38bdf8", programming: "#4ade80", english: "#f59e0b", general: "#a78bfa" };
 const EDGE_COLOURS: Record<string, string> = {
@@ -226,8 +227,8 @@ export function GraphPanel() {
             : <GraphCanvas key={key} nodes={visible.nodes} edges={visible.edges} onOpen={(id) => { setBig(false); void openNote(id); }} />}
       </div>
       <div className="flex flex-none flex-wrap gap-x-2 px-2 py-1.5 text-[10.5px]">
-        {Object.entries(SUBJECT_COLOURS).map(([s, c]) => <span key={s} style={{ color: c }}>● {s.slice(0, 3)}</span>)}
-        <span className="ml-auto text-faint">— prerreq. <span style={{ color: EDGE_COLOURS.prerequisite }}>■</span> usa <span style={{ color: EDGE_COLOURS.uses }}>■</span> enlace <span style={{ color: EDGE_COLOURS.related }}>■</span></span>
+        {Object.entries(SUBJECT_COLOURS).map(([s, c]) => <span key={s} style={{ color: ink(c) }}>● {s.slice(0, 3)}</span>)}
+        <span className="ml-auto text-faint">— prerreq. <span style={{ color: ink(EDGE_COLOURS.prerequisite) }}>■</span> usa <span style={{ color: ink(EDGE_COLOURS.uses) }}>■</span> enlace <span style={{ color: ink(EDGE_COLOURS.related) }}>■</span></span>
       </div>
     </div>
   );

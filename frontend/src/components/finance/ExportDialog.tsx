@@ -11,6 +11,7 @@ import { useFinance } from "../../store/finance";
 import { GhostButton, Modal } from "../common/forms";
 import { cn } from "../ui";
 import { categoryText, exportCsv, exportJson, signed, totals, TYPE_COLOURS, TYPE_LABELS } from "./parts";
+import { ink } from "../../lib/ink";
 
 export interface ExportDialogProps {
   isOpen: boolean;
@@ -231,19 +232,19 @@ export function ExportDialog({ isOpen, onClose, initialScope = "month" }: Export
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
             <div className="rounded-lg bg-surface p-2">
               <span className="block text-[11px] text-faint">Ingresos</span>
-              <span className="font-mono text-[13px] font-semibold" style={{ color: TYPE_COLOURS.ingreso }}>
+              <span className="font-mono text-[13px] font-semibold" style={{ color: ink(TYPE_COLOURS.ingreso) }}>
                 {formatMoney(summary.ingreso)}
               </span>
             </div>
             <div className="rounded-lg bg-surface p-2">
               <span className="block text-[11px] text-faint">Gastos</span>
-              <span className="font-mono text-[13px] font-semibold" style={{ color: TYPE_COLOURS.gasto }}>
+              <span className="font-mono text-[13px] font-semibold" style={{ color: ink(TYPE_COLOURS.gasto) }}>
                 {formatMoney(summary.gasto)}
               </span>
             </div>
             <div className="rounded-lg bg-surface p-2">
               <span className="block text-[11px] text-faint">Ahorro neto</span>
-              <span className="font-mono text-[13px] font-semibold" style={{ color: TYPE_COLOURS.ahorro }}>
+              <span className="font-mono text-[13px] font-semibold" style={{ color: ink(TYPE_COLOURS.ahorro) }}>
                 {formatMoney(summary.ahorro - summary.retiro)}
               </span>
             </div>

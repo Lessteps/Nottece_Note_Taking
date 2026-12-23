@@ -15,6 +15,7 @@ import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput, TYPE_COLOURS, TYPE_LABELS } from "./parts";
 import { monthlySigned } from "./Sheets";
+import { ink } from "../../lib/ink";
 
 export function ruleText(rule: string): string {
   const r = parseRepeat(rule);
@@ -242,7 +243,7 @@ export function Recurrents() {
             ].map((t) => (
               <div key={t.label} className="bg-card px-4 py-2.5">
                 <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{t.label}</div>
-                <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: t.colour } : undefined}>{t.value}</div>
+                <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: ink(t.colour) } : undefined}>{t.value}</div>
                 <div className="truncate text-[11px] text-faint">{t.sub}</div>
               </div>
             ))}

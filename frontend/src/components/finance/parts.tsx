@@ -10,6 +10,7 @@ import { EmptyState } from "../common/kit";
 import { StatTile } from "../common/StatTile";
 import { cn } from "../ui";
 import { inputBase } from "../common/forms";
+import { ink } from "../../lib/ink";
 
 export const TYPE_COLOURS = {
   gasto: "#f2555a",
@@ -185,7 +186,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                 <span className="truncate"><span className="sr-only">{TYPE_LABELS[m.type]} </span>{detail || "—"}</span>
               </span>
               <span className="truncate text-dim">{categoryText(m)}</span>
-              <span className="text-right font-mono" style={{ color: TYPE_COLOURS[m.type] }}>
+              <span className="text-right font-mono" style={{ color: ink(TYPE_COLOURS[m.type]) }}>
                 {m.type === "transferencia" ? formatMoney(m.amount_cents, curr) : formatMoney(signed(m), curr, true)}
               </span>
               <span className="text-faint">{m.attachments.length ? <span className="flex items-center gap-0.5 text-[11px]"><Paperclip size={11} />{m.attachments.length}</span> : ""}</span>
@@ -203,7 +204,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
             {open && (
               <div className="space-y-1.5 px-3 pb-2.5 pt-0.5 text-[12px]">
                 <div className="flex flex-wrap items-center gap-2 text-dim">
-                  <span style={{ color: TYPE_COLOURS[m.type] }}>{TYPE_LABELS[m.type]}</span>
+                  <span style={{ color: ink(TYPE_COLOURS[m.type]) }}>{TYPE_LABELS[m.type]}</span>
                   {m.time && <span className="font-mono">{m.time}</span>}
                   {m.account_id && m.type !== "transferencia" && (() => {
                     const acc = accountOf(meta, m.account_id);

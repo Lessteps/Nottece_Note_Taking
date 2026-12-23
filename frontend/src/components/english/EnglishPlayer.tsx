@@ -349,7 +349,7 @@ export function EnglishPlayer() {
           <GhostButton onClick={() => void chooseSubs("es")}>ES…</GhostButton>
           <GhostButton onClick={() => void usePlayer.getState().pick()}><FolderOpen size={13} /> Abrir…</GhostButton>
         </div>
-        <div className="relative min-h-0 flex-1 bg-black">
+        <div data-theme="dark" className="relative min-h-0 flex-1 bg-black">
           <video
             ref={video}
             src={media.url}

@@ -115,12 +115,12 @@ describe("HabitHeatmap — Matriz de actividad y consistencia", () => {
     const btnAtLeastOne = container.querySelector('button[aria-label*="2026-11-11"]') as HTMLButtonElement;
     expect(btnAtLeastOne).not.toBeNull();
     expect(btnAtLeastOne.style.backgroundColor).toBe("rgb(31, 136, 61)");
-    expect(btnAtLeastOne.style.backgroundColor).not.toBe("rgb(22, 27, 34)");
+    expect(btnAtLeastOne.style.backgroundColor).not.toBe("var(--nv-line)");
 
-    // 2026-11-12 had 0 done: must be dark background (#161b22 -> rgb(22, 27, 34))
+    // 2026-11-12 had 0 done: must be the empty color of the theme
     const btnZeroDone = container.querySelector('button[aria-label*="2026-11-12"]') as HTMLButtonElement;
     expect(btnZeroDone).not.toBeNull();
-    expect(btnZeroDone.style.backgroundColor).toBe("rgb(22, 27, 34)");
+    expect(btnZeroDone.style.backgroundColor).toBe("var(--nv-line)");
   });
 
   it("en modo Hábito individual, se colorea verde brillante con un solo cumplimiento", async () => {
@@ -144,7 +144,7 @@ describe("HabitHeatmap — Matriz de actividad y consistencia", () => {
     // On 2026-11-10, h-leer was NOT done: must be dark
     const btnLeerNotDone = container.querySelector('button[aria-label*="2026-11-10"]') as HTMLButtonElement;
     expect(btnLeerNotDone).not.toBeNull();
-    expect(btnLeerNotDone.style.backgroundColor).toBe("rgb(22, 27, 34)");
+    expect(btnLeerNotDone.style.backgroundColor).toBe("var(--nv-line)");
   });
 
   it("cambiar de modo General a Individual muestra el selector de hábito", async () => {
@@ -197,7 +197,7 @@ describe("HabitHeatmap — Matriz de actividad y consistencia", () => {
     });
 
     // Now h-leer on 2026-11-10 was NOT done -> should be dark
-    expect(btn10.style.backgroundColor).toBe("rgb(22, 27, 34)");
+    expect(btn10.style.backgroundColor).toBe("var(--nv-line)");
   });
 
   it("hacer clic en una celda llama a onSelectDay con la fecha", async () => {

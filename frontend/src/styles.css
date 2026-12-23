@@ -33,6 +33,9 @@
   --nv-info: #60a5fa;
   --nv-info-soft: rgb(96 165 250 / 0.14);
   --nv-code-bg: #101015;
+  /* Lightness caps of lib/ink.ts: 1 leaves the color as it is. */
+  --nv-ink: 1;
+  --nv-fill: 1;
   --nv-active-line: color-mix(in srgb, var(--nv-hover) 55%, transparent);
   color-scheme: dark;
 }
@@ -49,20 +52,22 @@
   --nv-line-strong: #c4b291;
   --nv-text: #2b2620;
   --nv-dim: #4f4838;
-  --nv-faint: #675e4a;
+  --nv-faint: #635a46;
   --nv-accent: #6d4fd8;
   --nv-accent-strong: #5a3ec6;
   --nv-accent-soft: rgb(109 79 216 / 0.12);
-  --nv-accent-text: #5a3ec6;
+  --nv-accent-text: #4f35b8;
   --nv-mint: #1f6f2c;
   --nv-mint-soft: rgb(47 143 62 / 0.12);
-  --nv-danger: #b12e33;
+  --nv-danger: #aa282d;
   --nv-danger-soft: rgb(193 57 62 / 0.12);
-  --nv-warn: #86590a;
+  --nv-warn: #7d5207;
   --nv-warn-soft: rgb(166 111 18 / 0.12);
   --nv-info: #14589f;
   --nv-info-soft: rgb(26 111 196 / 0.12);
   --nv-code-bg: #f0e8d9;
+  --nv-ink: 0.44;
+  --nv-fill: 0.53;
   --nv-active-line: color-mix(in srgb, var(--nv-hover) 55%, transparent);
   color-scheme: light;
 }
@@ -107,6 +112,29 @@
   --font-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
 }
+
+/* The accent is a fill color: as small text on a tinted background it needs the text version. */
+[data-theme="light"] .text-accent:not([data-theme="dark"], [data-theme="dark"] *) { color: var(--nv-accent-text); }
+
+/* Tailwind text colors (text-amber-400…) are picked for the dark theme. On the light one, the same hue gets dark enough to
+   read. Surfaces that are always dark carry data-theme="dark" and keep the original. */
+[data-theme="light"] [class*="text-amber-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-amber-100: oklch(0.44 0.1 70); --color-amber-200: oklch(0.44 0.1 70); --color-amber-300: oklch(0.44 0.1 70); --color-amber-400: oklch(0.44 0.1 70); --color-amber-500: oklch(0.44 0.1 70); }
+[data-theme="light"] [class*="text-yellow-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-yellow-100: oklch(0.44 0.09 85); --color-yellow-200: oklch(0.44 0.09 85); --color-yellow-300: oklch(0.44 0.09 85); --color-yellow-400: oklch(0.44 0.09 85); --color-yellow-500: oklch(0.44 0.09 85); }
+[data-theme="light"] [class*="text-orange-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-orange-100: oklch(0.44 0.12 50); --color-orange-200: oklch(0.44 0.12 50); --color-orange-300: oklch(0.44 0.12 50); --color-orange-400: oklch(0.44 0.12 50); --color-orange-500: oklch(0.44 0.12 50); }
+[data-theme="light"] [class*="text-red-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-red-100: oklch(0.44 0.16 27); --color-red-200: oklch(0.44 0.16 27); --color-red-300: oklch(0.44 0.16 27); --color-red-400: oklch(0.44 0.16 27); --color-red-500: oklch(0.44 0.16 27); }
+[data-theme="light"] [class*="text-rose-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-rose-100: oklch(0.44 0.16 15); --color-rose-200: oklch(0.44 0.16 15); --color-rose-300: oklch(0.44 0.16 15); --color-rose-400: oklch(0.44 0.16 15); --color-rose-500: oklch(0.44 0.16 15); }
+[data-theme="light"] [class*="text-pink-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-pink-100: oklch(0.44 0.15 355); --color-pink-200: oklch(0.44 0.15 355); --color-pink-300: oklch(0.44 0.15 355); --color-pink-400: oklch(0.44 0.15 355); --color-pink-500: oklch(0.44 0.15 355); }
+[data-theme="light"] [class*="text-fuchsia-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-fuchsia-100: oklch(0.44 0.18 322); --color-fuchsia-200: oklch(0.44 0.18 322); --color-fuchsia-300: oklch(0.44 0.18 322); --color-fuchsia-400: oklch(0.44 0.18 322); --color-fuchsia-500: oklch(0.44 0.18 322); }
+[data-theme="light"] [class*="text-purple-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-purple-100: oklch(0.44 0.18 303); --color-purple-200: oklch(0.44 0.18 303); --color-purple-300: oklch(0.44 0.18 303); --color-purple-400: oklch(0.44 0.18 303); --color-purple-500: oklch(0.44 0.18 303); }
+[data-theme="light"] [class*="text-violet-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-violet-100: oklch(0.44 0.18 293); --color-violet-200: oklch(0.44 0.18 293); --color-violet-300: oklch(0.44 0.18 293); --color-violet-400: oklch(0.44 0.18 293); --color-violet-500: oklch(0.44 0.18 293); }
+[data-theme="light"] [class*="text-indigo-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-indigo-100: oklch(0.44 0.17 277); --color-indigo-200: oklch(0.44 0.17 277); --color-indigo-300: oklch(0.44 0.17 277); --color-indigo-400: oklch(0.44 0.17 277); --color-indigo-500: oklch(0.44 0.17 277); }
+[data-theme="light"] [class*="text-blue-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-blue-100: oklch(0.44 0.15 262); --color-blue-200: oklch(0.44 0.15 262); --color-blue-300: oklch(0.44 0.15 262); --color-blue-400: oklch(0.44 0.15 262); --color-blue-500: oklch(0.44 0.15 262); }
+[data-theme="light"] [class*="text-sky-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-sky-100: oklch(0.44 0.1 240); --color-sky-200: oklch(0.44 0.1 240); --color-sky-300: oklch(0.44 0.1 240); --color-sky-400: oklch(0.44 0.1 240); --color-sky-500: oklch(0.44 0.1 240); }
+[data-theme="light"] [class*="text-cyan-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-cyan-100: oklch(0.44 0.08 215); --color-cyan-200: oklch(0.44 0.08 215); --color-cyan-300: oklch(0.44 0.08 215); --color-cyan-400: oklch(0.44 0.08 215); --color-cyan-500: oklch(0.44 0.08 215); }
+[data-theme="light"] [class*="text-teal-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-teal-100: oklch(0.44 0.08 185); --color-teal-200: oklch(0.44 0.08 185); --color-teal-300: oklch(0.44 0.08 185); --color-teal-400: oklch(0.44 0.08 185); --color-teal-500: oklch(0.44 0.08 185); }
+[data-theme="light"] [class*="text-emerald-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-emerald-100: oklch(0.44 0.1 163); --color-emerald-200: oklch(0.44 0.1 163); --color-emerald-300: oklch(0.44 0.1 163); --color-emerald-400: oklch(0.44 0.1 163); --color-emerald-500: oklch(0.44 0.1 163); }
+[data-theme="light"] [class*="text-green-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-green-100: oklch(0.44 0.12 150); --color-green-200: oklch(0.44 0.12 150); --color-green-300: oklch(0.44 0.12 150); --color-green-400: oklch(0.44 0.12 150); --color-green-500: oklch(0.44 0.12 150); }
+[data-theme="light"] [class*="text-lime-"]:not([data-theme="dark"], [data-theme="dark"] *) { --color-lime-100: oklch(0.44 0.1 128); --color-lime-200: oklch(0.44 0.1 128); --color-lime-300: oklch(0.44 0.1 128); --color-lime-400: oklch(0.44 0.1 128); --color-lime-500: oklch(0.44 0.1 128); }
 
 html,
 body,
@@ -186,17 +214,17 @@ body {
 }
 [data-theme="light"] .nv-a11y {
   --nv-dim: #4f4838;
-  --nv-faint: #675e4a;
+  --nv-faint: #635a46;
   --color-dim: #4f4838;
-  --color-faint: #675e4a;
+  --color-faint: #635a46;
   --nv-mint: #1f6f2c;
   --color-mint: #1f6f2c;
-  --nv-warn: #86590a;
-  --color-warn: #86590a;
+  --nv-warn: #7d5207;
+  --color-warn: #7d5207;
   --nv-info: #14589f;
   --color-info: #14589f;
-  --nv-danger: #b12e33;
-  --color-danger: #b12e33;
+  --nv-danger: #aa282d;
+  --color-danger: #aa282d;
   --nv-accent-text: #4f35b8;
   --color-accent-text: #4f35b8;
   --nv-btn: #5a3ec6;

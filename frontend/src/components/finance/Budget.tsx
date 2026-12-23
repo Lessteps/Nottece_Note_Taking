@@ -13,6 +13,7 @@ import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { Panel } from "../common/StatTile";
 import { cn } from "../ui";
 import { MoneyInput, TYPE_COLOURS } from "./parts";
+import { ink } from "../../lib/ink";
 
 const BASIS_LABELS: Record<FinSafeToSpend["basis"], string> = {
   month_budget: "Presupuesto mensual",
@@ -64,7 +65,7 @@ function MiniStat({ label, value, sub, colour }: { label: string; value: string;
   return (
     <div className="rounded-xl border border-line bg-surface/50 px-3 py-2">
       <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">{label}</div>
-      <div className="text-[16px] font-semibold leading-tight" style={{ color: colour ?? "var(--nv-text)" }}>{value}</div>
+      <div className="text-[16px] font-semibold leading-tight" style={{ color: ink(colour ?? "var(--nv-text)") }}>{value}</div>
       {sub && <div className="text-[10.5px] text-faint">{sub}</div>}
     </div>
   );
@@ -77,7 +78,7 @@ function DateBlock({ date, colour }: { date: string; colour: string }) {
     <div
       aria-hidden
       className="flex h-10 w-10 flex-none flex-col items-center justify-center rounded-xl leading-none"
-      style={{ color: colour, background: `color-mix(in srgb, ${colour} 14%, transparent)` }}
+      style={{ color: ink(colour), background: `color-mix(in srgb, ${colour} 14%, transparent)` }}
     >
       <span className="text-[16px] font-semibold">{valid ? d.getDate() : "–"}</span>
       <span className="mt-0.5 text-[9.5px] font-medium uppercase tracking-wider">
@@ -232,7 +233,7 @@ export function Budget() {
                 <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
                   <div title={`Dividido entre ${safe.days_remaining} ${safe.days_remaining === 1 ? "día restante" : "días restantes"}`}>
                     <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Libre hoy</div>
-                    <div className="text-[30px] font-semibold leading-tight tracking-tight" style={{ color: safeColour(safe.status) }}>
+                    <div className="text-[30px] font-semibold leading-tight tracking-tight" style={{ color: ink(safeColour(safe.status)) }}>
                       {formatMoney(safe.safe_today_cents, curr, safe.safe_today_cents < 0)}
                     </div>
                     <div className="text-[11px] text-faint">
@@ -241,14 +242,14 @@ export function Budget() {
                   </div>
                   <div>
                     <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Esta semana</div>
-                    <div className="text-[20px] font-semibold leading-tight" style={{ color: safeColour(safe.status) }}>
+                    <div className="text-[20px] font-semibold leading-tight" style={{ color: ink(safeColour(safe.status)) }}>
                       {formatMoney(safe.safe_week_cents, curr, safe.safe_week_cents < 0)}
                     </div>
                     <div className="text-[11px] text-faint">máx. {formatMoney(Math.max(0, safe.safe_today_cents) * 7, curr)}</div>
                   </div>
                   <div>
                     <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Resto del mes</div>
-                    <div className="text-[20px] font-semibold leading-tight" style={{ color: safeColour(safe.status) }}>
+                    <div className="text-[20px] font-semibold leading-tight" style={{ color: ink(safeColour(safe.status)) }}>
                       {formatMoney(safe.safe_month_cents, curr, safe.safe_month_cents < 0)}
                     </div>
                     <div className="text-[11px] text-faint">
@@ -318,7 +319,7 @@ export function Budget() {
                       <div key={env.category.id} data-envelope-row={env.category.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 first:pt-0 last:pb-0 md:grid-cols-[minmax(170px,1.2fr)_minmax(110px,1fr)_minmax(120px,0.8fr)_minmax(110px,0.8fr)_minmax(120px,auto)_auto]">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="truncate text-[13px] font-semibold" style={{ color: env.category.colour }}>
+                            <span className="truncate text-[13px] font-semibold" style={{ color: ink(env.category.colour) }}>
                               {env.category.name}
                             </span>
                             {env.rollover_cents > 0 && (
@@ -349,7 +350,7 @@ export function Budget() {
                         </div>
                         <span
                           className="justify-self-end whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[11.5px] font-semibold"
-                          style={{ color: tone, background: `color-mix(in srgb, ${tone} 14%, transparent)` }}
+                          style={{ color: ink(tone), background: `color-mix(in srgb, ${tone} 14%, transparent)` }}
                         >
                           {over
                             ? `Excedido por ${formatMoney(Math.abs(env.remaining_cents), curr)}`
@@ -432,7 +433,7 @@ export function Budget() {
                       <DateBlock date={item.date} colour={colour} />
                       <div className="min-w-[140px] flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="flex-none" style={{ color: colour }}>
+                          <span className="flex-none" style={{ color: ink(colour) }}>
                             {upcomingIcon(item.kind)}
                           </span>
                           <span className="text-[13px] font-medium text-text">{item.title}</span>
@@ -450,7 +451,7 @@ export function Budget() {
                         </div>
                       </div>
                       {item.amount_cents > 0 && (
-                        <span className="font-mono text-[13px] font-semibold" style={{ color: colour }}>
+                        <span className="font-mono text-[13px] font-semibold" style={{ color: ink(colour) }}>
                           {formatMoney(item.amount_cents, curr)}
                         </span>
                       )}

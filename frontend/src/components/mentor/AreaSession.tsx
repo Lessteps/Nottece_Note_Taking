@@ -18,6 +18,7 @@ import { cn } from "../ui";
 import { AssignPanel } from "./AssignPanel";
 import { LoggedTime } from "./LoggedTime";
 import { ProgressBar } from "./parts";
+import { ink } from "../../lib/ink";
 
 type TimeLogSnap = { entries: TimeEntry[]; assessments: Assessment[] };
 let timeLogCache: { planId: string; version: number; getFn: typeof api.mentorTimeLogGet; snap: TimeLogSnap } | null = null;
@@ -170,12 +171,12 @@ export function AreaSession({ planId, areaKey, areaName, date, colour, currentTo
   return (
     <section aria-label={`Sesión de ${areaName}`} data-testid="area-session" className="overflow-hidden rounded-2xl border border-line bg-card">
       <header className="flex items-center gap-3 px-5 pt-5">
-        <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-xl" style={{ background: `${colour}22`, color: colour }}><Timer size={19} /></span>
+        <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-xl" style={{ background: `${colour}22`, color: ink(colour) }}><Timer size={19} /></span>
         <div className="min-w-0 flex-1">
           <h3 className="text-[17px] font-bold leading-tight">Sesión de {areaName}</h3>
           {currentTopic && <p className="truncate text-[13.5px] text-dim" data-testid="session-current">{currentTopic}</p>}
         </div>
-        {mine && p.running && <span className="flex-none rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold" style={{ color: colour, borderColor: `${colour}66` }} data-testid="session-live">En curso</span>}
+        {mine && p.running && <span className="flex-none rounded-full border px-2.5 py-0.5 text-[12.5px] font-semibold" style={{ color: ink(colour), borderColor: `${colour}66` }} data-testid="session-live">En curso</span>}
       </header>
 
       <div role="tablist" aria-label="Qué ver de la sesión" className="mx-5 mt-4 grid grid-cols-2 gap-1 rounded-xl bg-surface p-1 text-[14px]">

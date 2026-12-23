@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, Plus } from "lucide-react";
 import type { AreaCoverage, CoverageLevel } from "../../lib/curriculum";
 import { coverageBadge } from "../../lib/curriculum";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 export const LEVEL_COLOUR: Record<CoverageLevel, string> = { ok: "var(--nv-mint)", bajo: "var(--nv-warn)", critico: "var(--nv-danger)" };
 export const LEVEL_LABEL: Record<CoverageLevel, string> = { ok: "Bien cubierta", bajo: "Desarrollo parcial", critico: "Desarrollo insuficiente" };
@@ -31,7 +32,7 @@ export function CoverageChip({ coverage, onOpen, showTitle = false, className }:
     <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)} data-testid="coverage-chip" data-level={coverage.level} data-area={coverage.areaId}>
       <span
         className="inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium break-words"
-        style={{ color: `color-mix(in srgb, ${colour} 75%, var(--nv-text))`, background: `color-mix(in srgb, ${colour} 16%, transparent)` }}
+        style={{ color: ink(`color-mix(in srgb, ${colour} 75%, var(--nv-text))`), background: `color-mix(in srgb, ${colour} 16%, transparent)` }}
       >
         <AlertTriangle size={11} aria-hidden className="flex-none" />
         {showTitle ? `${coverage.title}: ` : ""}

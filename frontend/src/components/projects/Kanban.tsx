@@ -9,6 +9,7 @@ import { descendants, useProjects } from "../../store/projects";
 import { Chip, inputBase, PRIORITY_NAMES } from "../common/forms";
 import { cn, IconButton } from "../ui";
 import { DueChip, PriorityMark } from "./IssueBits";
+import { ink } from "../../lib/ink";
 
 export function Kanban() {
   const detail = useProjects((s) => s.detail)!;
@@ -116,7 +117,7 @@ export function Kanban() {
                     >
                       <div className={cn("text-[13px] leading-snug", i.done ? "text-faint line-through" : "text-text")}>{i.title}</div>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[12px]" style={{ color: i.type_colour }} title={i.type}>{i.icon}</span>
+                        <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={i.type}>{i.icon}</span>
                         <span className="font-mono text-[11px] text-faint">{i.key}</span>
                         <PriorityMark p={i.priority} />
                         <DueChip issue={i} />

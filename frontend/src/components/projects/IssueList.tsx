@@ -8,6 +8,7 @@ import { inputBase } from "../common/forms";
 import { StatusSelect } from "../tasks/controls";
 import { cn, IconButton } from "../ui";
 import { DueChip, PriorityMark } from "./IssueBits";
+import { ink } from "../../lib/ink";
 
 const SORTS: Array<[string, string]> = [["manual", "Orden manual"], ["number", "Clave"], ["priority", "Prioridad"], ["due", "Fecha"], ["status", "Estado"]];
 
@@ -63,7 +64,7 @@ export function IssueList() {
               ) : <span className="w-[13px]" />}
               <input type="checkbox" checked={i.done} aria-label={`Hecha: ${i.title}`} className="accent-[var(--nv-mint)]"
                 onChange={(e) => void moveIssue(i.id, e.target.checked ? p.done_column : p.columns[0]!, 10 ** 6)} />
-              <span className="text-[12px]" style={{ color: i.type_colour }} title={i.type}>{i.icon}</span>
+              <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={i.type}>{i.icon}</span>
               <span className="w-16 flex-none font-mono text-[11px] text-faint">{i.key}</span>
               <button type="button" onClick={() => openIssue(i.id)} className={cn("min-w-0 flex-1 truncate text-left text-[13px]", i.done ? "text-faint line-through" : "text-text")}>
                 {i.title}

@@ -480,11 +480,11 @@ export function HomeModule() {
                 {finDiffPct >= 0 ? `+${finDiffPct.toFixed(1)}%` : `${finDiffPct.toFixed(1)}%`}
               </span>
             </div>
-            <div className="my-1.5 flex items-baseline">
-              <span className="text-2xl font-bold tracking-tight text-text font-mono">
+            <div className="my-1.5 flex flex-wrap items-baseline gap-x-1.5">
+              <span className="whitespace-nowrap text-xl font-bold tracking-tight text-text font-mono">
                 {formatMoney(Math.abs(monthBalance))}
               </span>
-              <span className="ml-1.5 text-xs font-medium text-dim">Ahorro/Mes</span>
+              <span className="text-xs font-medium text-dim">Ahorro/Mes</span>
             </div>
           </div>}
         </div>
@@ -679,7 +679,7 @@ export function HomeModule() {
                         <div className="text-2xl font-bold tracking-tight text-text font-mono">
                           {hDone}/{hTotal} completados
                         </div>
-                        {hDone > 0 && <p className="text-xs text-accent-text/70">¡Sigue así, vas muy bien!</p>}
+                        {hDone > 0 && <p className="text-xs text-accent-text">¡Sigue así, vas muy bien!</p>}
                       </div>
 
                       {/* Indicador circular % */}

@@ -38,6 +38,7 @@ import type { CoverageState } from "./PlanCoverage";
 import { ProgressBar, ThinkingStatus, useAiStatus } from "./parts";
 
 import { coldRetryDelay } from "./planShared";
+import { ink } from "../../lib/ink";
 
 const MENTOR_NOTE = "calculado con tu vault; la IA solo ve títulos y resultados, nunca tus notas";
 const COLD_RETRY_MAX = 40;
@@ -411,7 +412,7 @@ function TaskRow({ t, openNote }: { t: TaskState; openNote: (rel: string) => voi
   return (
     <li className="min-w-0 rounded-lg border border-line px-3 py-1.5 text-[13.5px]" data-testid="exec-task">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span aria-hidden style={{ color: TASK_COLOUR[t.status] }}>{TASK_GLYPH[t.status]}</span>
+        <span aria-hidden style={{ color: ink(TASK_COLOUR[t.status]) }}>{TASK_GLYPH[t.status]}</span>
         <span className="min-w-0 flex-1 basis-56 break-words">{t.label}</span>
         <Chip colour={TASK_COLOUR[t.status]}>{TASK_STATUS_LABEL[t.status]}{t.attempts > 1 && t.status !== "done" ? ` · intento ${t.attempts}` : ""}</Chip>
         {t.created.length > 0 && (
