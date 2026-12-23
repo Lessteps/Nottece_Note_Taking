@@ -6,16 +6,7 @@ import { ApiError } from "../core/errors.js";
 import { trashDir } from "../core/store.js";
 import { OFFICIAL_MODULES, type OfficialModuleId, type VaultTrash } from "../lib/moduleCatalog.js";
 import type { AppState } from "./appState.js";
-import { dataFolders, measure, moduleTrashDir, movesToTrash, moveAll } from "./moduleData.js";
-
-/** The names of the real folders inside; links do not count. */
-function subfolders(dir: string): string[] {
-  try {
-    return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
-  } catch {
-    return [];
-  }
-}
+import { dataFolders, measure, moduleTrashDir, moveToTrashAnd, pruneEmpty, subfolders } from "./moduleData.js";
 
 export function readTrash(app: AppState): VaultTrash {
   const modules = OFFICIAL_MODULES.flatMap(({ id }) => {
@@ -40,25 +31,12 @@ function foldersInCopy(app: AppState, id: OfficialModuleId, copy: string): strin
   return [...new Set([...dataFolders(app, id), ...spaces])].filter((rel) => fs.existsSync(path.join(copy, rel)));
 }
 
-/** Removes the folders left empty from `dir` up to the trash. */
-function pruneEmpty(dir: string, top: string): void {
-  for (const name of subfolders(dir)) pruneEmpty(path.join(dir, name), dir);
-  for (let d = dir; d !== top; d = path.dirname(d)) {
-    try {
-      fs.rmdirSync(d); // fails when something is inside
-    } catch {
-      return;
-    }
-  }
-}
-
 /** Puts a copy back in its place. The data there is now, if any, takes its place in the trash. All or nothing. */
 export function restoreTrashed(app: AppState, id: OfficialModuleId, stamp: string, now = new Date()): void {
   const copy = copyDir(app, id, stamp);
   const folders = foldersInCopy(app, id, copy);
   if (!folders.length) throw new ApiError("No hay nada que restaurar en esa copia.");
-  moveAll([
-    ...movesToTrash(app, id, now),
+  moveToTrashAnd(app, id, now, [
     ...folders.map((rel) => (): [string, string] => {
       const from = path.join(copy, rel);
       const to = path.join(app.root, rel);
@@ -71,8 +49,17 @@ export function restoreTrashed(app: AppState, id: OfficialModuleId, stamp: strin
   pruneEmpty(copy, trashDir(app.root));
 }
 
+/** Nothing is deleted through a link: it would be somebody else's folder. */
+function refuseLinks(...dirs: string[]): void {
+  if (dirs.some((dir) => fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink())) {
+    throw new ApiError("La papelera es un enlace a otra carpeta. Por seguridad, bórrala desde tu gestor de archivos.");
+  }
+}
+
 /** Deletes one copy for good. */
 export function deleteTrashed(app: AppState, id: OfficialModuleId, stamp: string): void {
+  const top = trashDir(app.root);
+  refuseLinks(top, path.join(top, "modulos"), moduleTrashDir(app.root, id));
   const copy = copyDir(app, id, stamp);
   fs.rmSync(copy, { recursive: true, force: true });
   pruneEmpty(path.dirname(copy), trashDir(app.root));
@@ -81,6 +68,7 @@ export function deleteTrashed(app: AppState, id: OfficialModuleId, stamp: string
 /** Deletes the whole trash for good, only if it still holds the files the user was told. */
 export function emptyTrash(app: AppState, shownFiles: number): void {
   const dir = trashDir(app.root);
+  refuseLinks(dir);
   if (measure(dir).files !== shownFiles) throw new ApiError("La papelera cambió. Revísala y vuelve a intentarlo.");
   for (const name of fs.readdirSync(dir)) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
 }

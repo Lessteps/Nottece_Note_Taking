@@ -69,6 +69,14 @@ export function modulesWithData(app: AppState): OfficialModuleId[] {
   return OFFICIAL_MODULES.map((m) => m.id).filter((id) => dataFolders(app, id).some((rel) => hasFile(at(rel), counts[id])));
 }
 
+function sizeOf(file: string): number {
+  try {
+    return fs.lstatSync(file).size;
+  } catch {
+    return 0; // no permission, or gone meanwhile
+  }
+}
+
 /** Files and bytes inside a folder. A link counts as one file: it is what would be moved. What cannot be read is left out. */
 export function measure(dir: string): { files: number; bytes: number } {
   const total = { files: 0, bytes: 0 };
@@ -80,7 +88,7 @@ export function measure(dir: string): { files: number; bytes: number } {
   }
   for (const entry of entries) {
     const file = path.join(dir, entry.name);
-    const { files, bytes } = entry.isDirectory() ? measure(file) : { files: 1, bytes: fs.lstatSync(file, { throwIfNoEntry: false })?.size ?? 0 };
+    const { files, bytes } = entry.isDirectory() ? measure(file) : { files: 1, bytes: sizeOf(file) };
     total.files += files;
     total.bytes += bytes;
   }
@@ -101,6 +109,27 @@ export function moduleDataSummary(app: AppState, id: OfficialModuleId): ModuleDa
   if (!modulesWithData(app).includes(id)) return null;
   const items = presentFolders(app, id).map((rel) => ({ path: rel, ...measure(path.join(app.root, rel)) }));
   return { vault: app.root, items };
+}
+
+/** The names of the real folders inside; links do not count. */
+export function subfolders(dir: string): string[] {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  } catch {
+    return [];
+  }
+}
+
+/** Removes the folders left empty from `dir` up to the trash. */
+export function pruneEmpty(dir: string, top: string): void {
+  for (const name of subfolders(dir)) pruneEmpty(path.join(dir, name), dir);
+  for (let d = dir; d !== top; d = path.dirname(d)) {
+    try {
+      fs.rmdirSync(d); // fails when something is inside
+    } catch {
+      return;
+    }
+  }
 }
 
 /** Moves every folder, or none: if one cannot be moved, the ones already moved return to their place. */
@@ -138,6 +167,18 @@ export function movesToTrash(app: AppState, id: OfficialModuleId, now: Date): ((
   });
 }
 
+/** Takes the data to the trash and then does the other moves, all or nothing. A failed attempt leaves no empty copy. */
+export function moveToTrashAnd(app: AppState, id: OfficialModuleId, now: Date, more: readonly (() => [from: string, to: string])[]): void {
+  const dir = moduleTrashDir(app.root, id);
+  const before = subfolders(dir);
+  try {
+    moveAll([...movesToTrash(app, id, now), ...more]);
+  } catch (error) {
+    for (const stamp of subfolders(dir)) if (!before.includes(stamp)) pruneEmpty(path.join(dir, stamp), trashDir(app.root));
+    throw error;
+  }
+}
+
 export function trashModuleData(app: AppState, id: OfficialModuleId, now = new Date()): void {
-  moveAll(movesToTrash(app, id, now));
+  moveToTrashAnd(app, id, now, []);
 }

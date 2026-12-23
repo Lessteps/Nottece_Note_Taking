@@ -90,8 +90,10 @@ it("if one folder cannot come back, nothing moves", () => {
   fs.rmSync(path.join(vault, "Inglés"), { recursive: true });
   put("Inglés", "a file in the way");
   const before = files();
+  const listed = readTrash(app);
   expect(() => restoreTrashed(app, "player", only().stamp)).toThrow();
   expect(files()).toEqual(before);
+  expect(readTrash(app)).toEqual(listed); // no empty copy left by the attempt
 });
 
 it.each(["", ".", "..", "../..", "2026-12-23 09-05-09", "../finanzas/2026-12-23 09-05-01"])("refuses what is not in the list: %j", (stamp) => {
@@ -128,6 +130,19 @@ it("does not empty a trash that is not the one the user was shown", () => {
   put(`${TRASH}/metas/g2/goal.md`);
   expect(() => emptyTrash(app, 1)).toThrow(/cambió/);
   expect(Object.keys(files())).toHaveLength(2);
+});
+
+it.each([TRASH, `${TRASH}/modulos`, `${TRASH}/modulos/finanzas`])("deletes nothing when %s is a link to another folder", (rel) => {
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nv-outside-"));
+  const copy = path.join(outside, path.relative(rel, `${TRASH}/modulos/finanzas/2026-12-23 09-05-01`));
+  fs.mkdirSync(copy, { recursive: true });
+  fs.writeFileSync(path.join(copy, "mine.md"), "mine");
+  fs.mkdirSync(path.dirname(path.join(vault, rel)), { recursive: true });
+  fs.symlinkSync(outside, path.join(vault, rel), "junction");
+  expect(() => deleteTrashed(app, "finanzas", "2026-12-23 09-05-01")).toThrow(/enlace/);
+  if (rel === TRASH) expect(() => emptyTrash(app, 1)).toThrow(/enlace/);
+  expect(fs.existsSync(path.join(copy, "mine.md"))).toBe(true);
+  fs.rmSync(outside, { recursive: true });
 });
 
 it("a link in the trash is removed without touching what it points to", () => {

@@ -215,9 +215,9 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       notify(false);
       action();
     } finally {
+      changing = false;
       activate(active);
       notify(true);
-      changing = false;
     }
   }
 
