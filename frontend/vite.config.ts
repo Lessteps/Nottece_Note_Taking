@@ -43,6 +43,7 @@ export default defineConfig({
             { find: "./financeProvider.js", replacement: resolve("src/api/noBundledFinance.ts") },
             { find: "./nutritionProvider.js", replacement: resolve("src/api/noBundledNutrition.ts") },
             { find: "./goalsProvider.js", replacement: resolve("src/api/noBundledGoals.ts") },
+            { find: "./habitsProvider.js", replacement: resolve("src/api/noBundledHabits.ts") },
             { find: "./projectsProvider.js", replacement: resolve("src/api/noBundledProjects.ts") },
             { find: "./playerProvider.js", replacement: resolve("src/api/noBundledPlayer.ts") },
           ] },

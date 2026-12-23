@@ -59,6 +59,7 @@ export function VaultSearchModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const showFoods = Boolean(onOpenFoodModal);
   const showProjects = useApp((s) => s.info?.projects_available !== false);
+  const showHabits = useApp((s) => s.info?.habits_available !== false);
   const showGoals = useApp((s) => s.info?.goals_available !== false);
   const [foods, setFoods] = useState<Array<{ name: string; cals: string; macros: string }>>([]);
 
@@ -130,7 +131,7 @@ export function VaultSearchModal({
       }
 
       // 3. Habits
-      for (const h of data.habits) {
+      for (const h of showHabits ? data.habits : []) {
         list.push({
           id: `habit-${h.id}`,
           category: "habits",
@@ -223,7 +224,7 @@ export function VaultSearchModal({
     }
 
     return list;
-  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects, showGoals]);
+  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects, showGoals, showHabits]);
 
   // Filter items
   const filtered = useMemo(() => {
@@ -295,7 +296,7 @@ export function VaultSearchModal({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Buscar notas, tareas, hábitos, alimentos, proyectos o finanzas..."
+            placeholder={`Buscar notas, tareas${showHabits ? ", hábitos" : ""}, alimentos, proyectos o finanzas...`}
             className="w-full bg-transparent text-sm text-text placeholder-faint focus:outline-none"
           />
           {query && (
@@ -327,7 +328,7 @@ export function VaultSearchModal({
               ["finance", "Finanzas"],
               ["goals", !showGoals ? "Proyectos" : showProjects ? "Proyectos & Metas" : "Metas"],
             ] as const
-          ).filter(([cat]) => (cat !== "food" || showFoods) && (cat !== "goals" || showGoals || showProjects)).map(([cat, label]) => {
+          ).filter(([cat]) => (cat !== "food" || showFoods) && (cat !== "habits" || showHabits) && (cat !== "goals" || showGoals || showProjects)).map(([cat, label]) => {
             const active = category === cat;
             return (
               <button

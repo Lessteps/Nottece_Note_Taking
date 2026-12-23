@@ -27,7 +27,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
       return nv.invoke(method, args);
     }, { method, args });
     await viewHome();
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     await expect(projectButton()).toHaveCount(0);
     await expect(section()).toHaveCount(0);
     await expect(page.locator("#metas-section")).toHaveCount(0); // Goals is not installed either

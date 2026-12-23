@@ -30,6 +30,7 @@ const features = [
   { id: "alimentacion", entries: ["nutrition/NutritionModule", "nutrition/HomeNutrition", "nutrition/NutritionCoachAssistant"], provider: "nutrition", marker: "nutri_water_set" },
   { id: "proyectos", entries: ["projects/ProjectsModule", "projects/HomeProjects", "mentor/MentorProjects"], extraRoots: ["src/store/projects.ts"], provider: "projects", marker: "projects_issue_create" },
   { id: "metas", entries: ["goals/GoalsModule", "mentor/MentorGoals"], provider: "goals", marker: "goals_item_promote" },
+  { id: "habits", entries: ["habits/HabitsModule"], provider: "habits", marker: "habits_add_subtask" },
   { id: "player", entries: ["english/EnglishPlayer", "english/MiniPlayer", "english/SourcesPanel", "english/RecordingsPanel"], provider: "player", marker: "en_source_list" },
 ].map((feature) => ({ ...feature, roots: new Set([...feature.entries.map((entry) => `src/components/${entry}.tsx`), ...feature.extraRoots ?? []]) }));
 function closure(roots, omit = new Set(), shared = new Set()) {
@@ -49,7 +50,7 @@ function closure(roots, omit = new Set(), shared = new Set()) {
 }
 const roots = new Set(features.flatMap(({ roots }) => [...roots]));
 // Neutral utilities may be shared between independently installed modules.
-const sharedChunks = new Set(["exportCsv", "Attachments", "RepeatPicker", "SubmetaTable"]);
+const sharedChunks = new Set(["exportCsv", "Attachments", "RepeatPicker", "SubmetaTable", "ModuleHeader", "exerciseSchedules", "exerciseScheduler"]);
 const core = closure(Object.keys(manifest).filter((key) => manifest[key].isEntry || sharedChunks.has(manifest[key].name)), roots);
 const removed = new Set();
 const catalogImages = join(dist, "workout-guide-assets");

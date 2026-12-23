@@ -11,9 +11,8 @@ import { GymExerciseEditModal } from "./GymExerciseEditModal";
 interface GymExercisesListProps {
   day: string;
   habit: Habit;
-  onUpdate: (
-    schedules: Record<string, ExerciseScheduleItem>,
-  ) => void;
+  /** Receives only the exercises that change. */
+  onUpdate: (changes: Record<string, ExerciseScheduleItem>) => void;
 }
 
 export function GymExercisesList({ day, habit, onUpdate }: GymExercisesListProps) {
@@ -45,34 +44,17 @@ export function GymExercisesList({ day, habit, onUpdate }: GymExercisesListProps
 
   const schedules = (habit.exercise_schedules as Record<string, ExerciseScheduleItem> | undefined) ?? {};
 
-  const handleSaveExercise = (exId: string, updated: ExerciseScheduleItem) => {
-    const current = { ...schedules };
-    current[exId] = updated;
-    onUpdate(current);
-  };
+  // Only what changes: the rest of the hours stay as they are.
+  const handleSaveExercise = (exId: string, updated: ExerciseScheduleItem) => onUpdate({ [exId]: updated });
 
-  const handleAutoDistribute = () => {
-    const distributed = autoDistributeExercises(exercises, habit.time || "11:00", 120);
-    const updated = { ...schedules, ...distributed };
-    onUpdate(updated);
-  };
+  const handleAutoDistribute = () => onUpdate(autoDistributeExercises(exercises, habit.time || "11:00", 120));
 
   const handleGoCalendar = (exId: string) => {
-    const current = { ...schedules };
-    if (!current[exId]?.time) {
-      current[exId] = {
-        time: habit.time || "11:00",
-        duration_min: 20,
-        rest_min: 2,
-        in_calendar: true,
-      };
-      onUpdate(current);
-    } else if (current[exId]?.in_calendar === false) {
-      current[exId] = {
-        ...current[exId]!,
-        in_calendar: true,
-      };
-      onUpdate(current);
+    const current = schedules[exId];
+    if (!current?.time) {
+      onUpdate({ [exId]: { time: habit.time || "11:00", duration_min: 20, rest_min: 2, in_calendar: true } });
+    } else if (current.in_calendar === false) {
+      onUpdate({ [exId]: { ...current, in_calendar: true } });
     }
 
     useCalendar.getState().setDay(day);

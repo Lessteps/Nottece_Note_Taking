@@ -27,6 +27,7 @@ import { addDays } from "../../lib/habits";
 import { shortDate, todayIso } from "../../lib/tasks";
 import { clearPending, markPending, useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
+import { useExerciseSchedules } from "../../store/exerciseSchedules";
 import { useHabits } from "../../store/habits";
 import type { Habit } from "../../lib/types";
 import { cn, IconButton } from "../ui";
@@ -54,6 +55,11 @@ export function HabitDaily() {
 
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [gymExpanded, setGymExpanded] = useState(false);
+  const exerciseAvailable = useApp((s) => s.info?.exercise_available !== false);
+  const exerciseSchedules = useExerciseSchedules((s) => s.schedules);
+  useEffect(() => {
+    if (gymExpanded) void useExerciseSchedules.getState().load();
+  }, [gymExpanded]);
   const [activeTab, setActiveTab] = useState<ViewTab>("list");
   const [filter, setFilter] = useState<FilterOption>("all");
   const [sortBy, setSortBy] = useState<SortOption>("time");
@@ -707,7 +713,7 @@ export function HabitDaily() {
                 </span>
               )}
 
-              {h.id === "gym" && (
+              {h.id === "gym" && exerciseAvailable && (
                 <button
                   type="button"
                   onClick={() => setGymExpanded((v) => !v)}
@@ -780,12 +786,12 @@ export function HabitDaily() {
         </div>
 
         {/* Gym Exercises expander */}
-        {h.id === "gym" && gymExpanded && (
+        {h.id === "gym" && exerciseAvailable && gymExpanded && (
           <div className="px-3.5 pb-3 pt-1 border-t border-border-subtle/50">
             <GymExercisesList
               day={day}
-              habit={h}
-              onUpdate={(schedules) => void update(h.id, { exercise_schedules: schedules })}
+              habit={{ ...h, exercise_schedules: exerciseSchedules }}
+              onUpdate={(schedules) => void useExerciseSchedules.getState().update(schedules)}
             />
           </div>
         )}

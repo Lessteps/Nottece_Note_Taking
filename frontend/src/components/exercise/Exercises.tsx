@@ -10,7 +10,7 @@
 import { lazy, Suspense } from "react";
 import { usePersistedNav } from "../../store/navState";
 import { cn } from "../ui";
-import { Header } from "../habits/parts";
+import { Header } from "../common/ModuleHeader";
 import { Routine } from "./Routine";
 
 const Library = lazy(() => import("./Library").then((m) => ({ default: m.Library })));

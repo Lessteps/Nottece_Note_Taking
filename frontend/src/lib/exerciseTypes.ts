@@ -127,3 +127,15 @@ export interface WorkoutSessionState {
   session: WorkoutSession | null;
   summary: WorkoutSummary;
 }
+
+/** When an exercise shows in the calendar, by exercise id. */
+export interface ExerciseScheduleEntry {
+  time?: string;
+  end_time?: string;
+  duration_min?: number;
+  rest_min?: number;
+  start_date?: string | null;
+  end_date?: string | null;
+  in_calendar?: boolean;
+}
+export type ExerciseSchedules = Record<string, ExerciseScheduleEntry>;

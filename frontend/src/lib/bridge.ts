@@ -730,6 +730,10 @@ export const api = {
   exList: () => call<Exercise[]>("ex_list"),
   exStats: (year = 0) => call<import("./types").ExerciseStats>("ex_stats", year),
   exDays: (first: string, last: string) => call<ExerciseDay[]>("ex_days", first, last),
+  /** The hour of each exercise in the calendar. */
+  exSchedules: () => call<import("./exerciseTypes").ExerciseSchedules>("ex_schedules"),
+  exSchedulesUpdate: (changes: Record<string, import("./exerciseTypes").ExerciseScheduleEntry | null>) =>
+    call<import("./exerciseTypes").ExerciseSchedules>("ex_schedules_update", changes),
   /** `sets` replaces the day's sets; omit it to keep them (e.g. when only toggling `done`). */
   exMark: (day: string, id: string, done: boolean, weight: number | string = 0, reps: number | string = 0, notes = "", sets?: ExerciseSet[]) =>
     call<{ ok: boolean; pct: number; record: SetRecord | null }>("ex_mark", day, id, done, weight, reps, notes, sets ?? null),

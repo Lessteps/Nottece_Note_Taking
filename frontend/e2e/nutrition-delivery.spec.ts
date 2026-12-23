@@ -25,7 +25,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
       return nv.invoke(method, args);
     }, { method, args });
     await rail.getByRole("button", { name: "Vista General", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     await expect(nutrition).toHaveCount(0);
     await expect(section).toHaveCount(0);
     await expect(call("nutri_water_set", day, 500)).rejects.toThrow(/método/i);
@@ -79,7 +79,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
     await close();
     await expect(section).toHaveCount(0);
     await expect(nutrition).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     expect(existsSync(local)).toBe(false);
     await expect(call("nutri_item_add", day, "desayuno", meal)).rejects.toThrow(/método/i);
     await expectPaletteGoTo(page, "Alimentación", false);

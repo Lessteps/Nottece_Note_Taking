@@ -7,6 +7,7 @@ import { addSource } from "../src/core/english/sources";
 import { ExerciseManager } from "../src/core/exerciseManager";
 import { FinanceManager } from "../src/core/financeManager";
 import { GoalManager } from "../src/core/goalManager";
+import { HabitManager } from "../src/core/habitManager";
 import { NutritionManager } from "../src/core/nutritionManager";
 import { ProjectManager } from "../src/core/projectManager";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
@@ -15,7 +16,7 @@ import { sandboxEnv, uninstallKeepingData } from "./helpers";
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
 
-test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
+test("los siete módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
   test.setTimeout(150_000);
   const env = sandboxEnv();
   const vault = join(env.NV_E2E_HOME, "NoteVault");
@@ -25,6 +26,8 @@ test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", as
   const project = projects.create("Proyecto combinado", { status: "En curso" });
   const goals = new GoalManager(vault);
   const goal = goals.create_goal("Meta combinada", { in_overview: true });
+  const habits = new HabitManager(vault);
+  habits.addHabit("Hábito combinado", "⭐");
   const transcript = join(vault, "Combinado.srt");
   writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:05,000\nTest transcript.\n");
   const source = addSource(vault, { title: "Podcast combinado", kind: "podcast", media: "", transcript });
@@ -35,6 +38,7 @@ test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", as
     { id: "proyectos", label: "Proyectos", catalog: "projects", read: "projects_list", args: [], file: projects.projectPath(project.id) },
     { id: "player", label: "Reproductor de inglés", catalog: "player", read: "en_source_list", args: [], file: join(vault, ".notevault", "estudio", "fuentes", `${source.id}.json`) },
     { id: "metas", label: "Metas", catalog: "goals", read: "goals_list", args: [], file: goals.goal_path(goal.id) },
+    { id: "habits", label: "Hábitos", catalog: "habits", read: "habits_list", args: [], file: habits._configPath },
   ].map((module) => ({
     ...module,
     official: join(delivery!, "modules", JSON.parse(readFileSync(join(delivery!, "dist-electron", `${module.catalog}-catalog.json`), "utf8")).assetName),
@@ -84,6 +88,7 @@ test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", as
       await expect(section(modules[3]!).getByText("Proyecto combinado", { exact: true })).toBeVisible();
       await expect(call("en_source_list")).resolves.toMatchObject({ items: [expect.objectContaining({ id: source.id })] });
       await expect(section(modules[5]!).getByText("Meta combinada", { exact: true }).first()).toBeVisible();
+      await expect(section(modules[6]!).getByText("Hábito combinado", { exact: true })).toBeVisible();
     };
     for (const sequence of [modules, [...modules].reverse()]) {
       for (const mod of sequence) {
@@ -93,7 +98,7 @@ test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", as
         await close();
         expect(existsSync(mod.installed)).toBe(false);
         if (mod.id !== "player") await expect(section(mod)).toHaveCount(0);
-        await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+        await expect(page.getByTestId("toggle-agenda")).toBeVisible();
         await expect(call(mod.read, ...mod.args)).rejects.toThrow(/método/i);
         for (const sibling of modules.filter((item) => item !== mod)) {
           if (sibling.id !== "player") await expect(section(sibling)).toBeVisible();
@@ -135,7 +140,7 @@ test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", as
       expect(mine.map((file) => readFileSync(join(trash, stamp!, relative(vault, file))))).toEqual(original);
       for (const sibling of modules.slice(i + 1)) expect(existsSync(sibling.file)).toBe(true);
       await close();
-      await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+      await expect(page.getByTestId("toggle-agenda")).toBeVisible();
       await expect(call("cal_range", day, day)).resolves.toBeDefined();
     }
     expect(existsSync(transcript)).toBe(true); // it was outside the folders of the player

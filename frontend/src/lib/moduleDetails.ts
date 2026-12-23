@@ -73,6 +73,20 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       { file: "metas-2", alt: "Submetas de una meta" },
     ],
   },
+  habits: {
+    features: [
+      "Marca tus hábitos cada día y mira tu racha.",
+      "Elige los días, la hora y las subtareas de cada uno.",
+      "Compara tu constancia por semana, mes y año.",
+      "Escribe un diario breve de cada día.",
+      "Muestra los que tienen hora en el Calendario y todos en la Vista General.",
+    ],
+    data: ["Hábitos, registro diario y diario personal: en tu bóveda, en .notevault/habits.", "Si usas Ejercicio, sus horarios se guardan con Ejercicio y no se van con Hábitos."],
+    screenshots: [
+      { file: "habits-1", alt: "Lista de hábitos del día, con su progreso" },
+      { file: "habits-2", alt: "Vista general de Hábitos, con rachas y porcentajes" },
+    ],
+  },
   player: {
     features: [
       "Reproduce tus podcasts, películas y charlas con la transcripción al lado.",

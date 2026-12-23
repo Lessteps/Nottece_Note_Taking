@@ -8,7 +8,7 @@ import { useExercise } from "../../store/exercise";
 import type { ExerciseOverview } from "../../lib/types";
 import { inputBase, GhostButton } from "../common/forms";
 import { YearGrid } from "../common/YearGrid";
-import { Header } from "../habits/parts";
+import { Header } from "../common/ModuleHeader";
 import { cn } from "../ui";
 import { ORANGE, useFail } from "./parts";
 import { ink } from "../../lib/ink";

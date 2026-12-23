@@ -57,6 +57,7 @@ export function HomeModule() {
   const nutritionAvailable = info?.nutrition_available !== false;
   const projectsAvailable = info?.projects_available !== false;
   const goalsAvailable = info?.goals_available !== false;
+  const habitsAvailable = info?.habits_available !== false;
   const setModule = useApp((s) => s.setModule);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
@@ -100,7 +101,7 @@ export function HomeModule() {
   const exercise = info?.exercise_available === false ? null : data?.exercise ?? null;
   const finance = info?.finance_available === false ? null : data?.finance ?? null;
   const allOpen = Object.entries(openSections).some(([key, open]) => open &&
-    (key !== "ejercicio" || exercise !== null) && (key !== "finanzas" || finance !== null) && (key !== "alimentacion" || nutritionAvailable));
+    (key !== "habits" || habitsAvailable) && (key !== "ejercicio" || exercise !== null) && (key !== "finanzas" || finance !== null) && (key !== "alimentacion" || nutritionAvailable));
 
   const toggleAllSections = () => {
     const next = !allOpen;
@@ -151,8 +152,10 @@ export function HomeModule() {
       const monday = weekStart(curToday);
       const sunday = addDays(monday, 6);
 
-      void api.habitsStats(curToday).then(setStats).catch(() => undefined);
-      void api.habitsRange(monday, sunday).then(setRangeDays).catch(() => undefined);
+      if (habitsAvailable) {
+        void api.habitsStats(curToday).then(setStats).catch(() => undefined);
+        void api.habitsRange(monday, sunday).then(setRangeDays).catch(() => undefined);
+      }
       void api.calRange(curToday, curToday).then((res) => {
         setCalendarOccurrences(res[curToday] ?? []);
       }).catch(() => undefined);
@@ -167,7 +170,7 @@ export function HomeModule() {
     } catch (e) {
       toast("error", (e as Error).message);
     }
-  }, [toast, nutritionAvailable]);
+  }, [toast, nutritionAvailable, habitsAvailable]);
 
   useEffect(() => {
     if (!nutritionAvailable) {
@@ -235,7 +238,7 @@ export function HomeModule() {
       ? ((finance.month.gasto - finance.prev.gasto) / finance.prev.gasto) * 100
       : 0;
 
-  const streak = stats?.streak && stats.streak > 0 ? stats.streak : 0;
+  const streak = habitsAvailable && stats?.streak && stats.streak > 0 ? stats.streak : 0;
 
   const exCategory = exercise?.rows[0]?.how_to?.toLowerCase().includes("agarre")
     ? "fuerza de agarre"
@@ -352,7 +355,7 @@ export function HomeModule() {
                     ["code", "Código"],
                     ["notes", "Notas"],
                   ] as const
-                ).map(([tab, label]) => {
+                ).filter(([tab]) => tab !== "habits" || habitsAvailable).map(([tab, label]) => {
                   const active = filter === tab;
                   return (
                     <button
@@ -378,18 +381,18 @@ export function HomeModule() {
             ¡Bienvenido de nuevo! Mantén el enfoque y conquista tus metas hoy 🚀
           </h2>
           <p className="mt-1 text-sm text-dim">
-            Tienes <strong className="font-semibold text-accent">{hTotal} hábitos</strong> programados
-            {exercise && <>, <strong className="font-semibold text-amber-400">{eTotal} ejercicios</strong> de {exCategory}</>}{" y "}
+            Tienes {habitsAvailable && <><strong className="font-semibold text-accent">{hTotal} hábitos</strong> programados</>}
+            {exercise && <>{habitsAvailable && ", "}<strong className="font-semibold text-amber-400">{eTotal} ejercicios</strong> de {exCategory}</>}{(habitsAvailable || exercise) && " y "}
             <strong className="font-semibold text-text">{reviewsCount} revisiones</strong> de arquitectura
             pendientes.
           </p>
         </section>
 
         {/* ── 2. Stat Cards Row (5 Cards) ─────────────────────────────── */}
-        <div className={cn("grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3", [exercise, finance, projectsAvailable].filter(Boolean).length === 3 ? "lg:grid-cols-5" :
-          [exercise, finance, projectsAvailable].filter(Boolean).length === 2 ? "lg:grid-cols-4" : undefined)}>
+        <div className={cn("grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3", [habitsAvailable, exercise, finance, projectsAvailable].filter(Boolean).length === 4 ? "lg:grid-cols-5" :
+          [habitsAvailable, exercise, finance, projectsAvailable].filter(Boolean).length === 3 ? "lg:grid-cols-4" : undefined)}>
           {/* Card 1: Hábitos */}
-          <div
+          {habitsAvailable && <div
             onClick={() => scrollToSection("habits-section")}
             className="relative flex min-h-[135px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-line bg-card p-4 transition-all hover:border-neutral-500"
           >
@@ -408,7 +411,7 @@ export function HomeModule() {
             {rangeDays && rangeDays.length > 1 && (
               <SmoothSparkline colour="var(--nv-accent)" values={rangeDays.map((d) => d.done.length)} height={32} />
             )}
-          </div>
+          </div>}
 
           {/* Card 2: Ejercicio */}
           {exercise && <div
@@ -491,7 +494,7 @@ export function HomeModule() {
         </div>
 
         {/* ── 3. FILA SUPERIOR: AGENDA DIARIA + HÁBITOS DE HOY (Lado a Lado 50%/50%) ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className={cn("grid grid-cols-1 gap-6 items-start", habitsAvailable && "lg:grid-cols-2")}>
           {/* COL 1 (50% ancho): Agenda Diaria en Línea de Tiempo (image-dcffaa.png) */}
           <div
             id="agenda-section"
@@ -637,7 +640,7 @@ export function HomeModule() {
           </div>
 
           {/* COL 2 (50% ancho): Pestaña de Hábitos al lado de la Agenda (image-038e55.png) */}
-          <div
+          {habitsAvailable && <div
             id="habits-section"
             className="w-full bg-card border border-line rounded-xl overflow-hidden hover:border-neutral-500 transition-all duration-200 shadow-sm self-start"
           >
@@ -772,7 +775,7 @@ export function HomeModule() {
                 </div>
               )}
             </div>
-          </div>
+          </div>}
         </div>
 
         {exercise && (
@@ -1219,7 +1222,7 @@ export function HomeModule() {
             ]
           ).filter(({ key }) => (key !== "ejercicio" || exercise !== null) &&
             ((key !== "finanzas" && key !== "ahorros") || finance !== null) &&
-            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable)).map(({ key, label, icon, action }) => (
+            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable) && (key !== "habits" || habitsAvailable)).map(({ key, label, icon, action }) => (
             <button
               key={key}
               type="button"

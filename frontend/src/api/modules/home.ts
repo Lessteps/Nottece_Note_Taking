@@ -30,16 +30,17 @@ export function homeApi(app: AppState) {
       const dayKey = DAY_KEYS[dayIdx]!;
 
       // 1. Habits
-      const habits = mgrs.habits.habits_for_day(todayStart);
-      const hday = mgrs.habits.get_day(todayStart);
+      const hm = mgrs.habitsIntegration;
+      const habits = hm?.habits_for_day(todayStart) ?? [];
+      const hday = hm?.get_day(todayStart);
       const habitRows = habits.map((h) => {
         const subs = (h as Record<string, any>).subtasks || [];
-        const [d, t] = subs.length ? hday.subtask_progress(h) : [0, 0];
+        const [d, t] = hday && subs.length ? hday.subtask_progress(h) : [0, 0];
         return {
           id: h.id,
           name: h.name,
           icon: (h as Record<string, any>).icon || "",
-          done: Boolean(hday.completed[h.id]),
+          done: Boolean(hday?.completed[h.id]),
           subs: [d, t],
         };
       });

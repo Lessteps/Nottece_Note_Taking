@@ -2,6 +2,7 @@
 import * as path from "node:path";
 import { addDays, todayIso, weekday } from "../../core/dates.js";
 import { ApiError } from "../../core/errors.js";
+import { readExerciseSchedules, writeExerciseSchedules } from "../../core/exerciseSchedules.js";
 import {
   ExerciseManager,
   PHOTO_EXTS,
@@ -13,12 +14,12 @@ import { exercises as CATALOG } from "@bryllim/workout-guide";
 import { normalizeLibraryName, type LibraryUserEntry } from "../../lib/libraryTypes.js";
 import { parseWorkoutCsv, type ParsedWorkoutCsv } from "../../lib/workoutCsv.js";
 import { SUPERSET_LETTERS } from "../../lib/supersets.js";
-import type { Routine } from "../../lib/exerciseTypes.js";
+import type { ExerciseScheduleEntry, ExerciseSchedules, Routine } from "../../lib/exerciseTypes.js";
 import { bestSet, cardioTotals, e1rm, entrySets, setsVolume, workingSets, type ExerciseSet } from "../../lib/exerciseSets.js";
 import { deloadWeekDue, type TrainingWeek } from "../../lib/exerciseProgression.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
-import { clampInt, oneLine, optDate } from "../common.js";
+import { clampInt, isoDate, oneLine, optDate, optTime } from "../common.js";
 import { MediaServer } from "../media.js";
 
 /** How far back a record is compared: two years of logs. */
@@ -317,6 +318,24 @@ function catalogSlugByName(): Map<string, string> {
   return catalogIndex;
 }
 
+function scheduleEntry(raw: unknown): ExerciseScheduleEntry {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ApiError("Horario inválido.");
+  const f = raw as Record<string, unknown>;
+  const out: ExerciseScheduleEntry = {};
+  for (const key of ["time", "end_time"] as const) {
+    const time = optTime(f[key]);
+    if (time) out[key] = time;
+  }
+  for (const key of ["duration_min", "rest_min"] as const) {
+    if (typeof f[key] === "number") out[key] = clampInt(f[key], 0, 24 * 60, 0);
+  }
+  for (const key of ["start_date", "end_date"] as const) {
+    if (key in f) out[key] = isoDate(optDate(f[key]));
+  }
+  if ("in_calendar" in f) out.in_calendar = Boolean(f.in_calendar);
+  return out;
+}
+
 export function exerciseApi(app: AppState) {
   const mgr = () => app.mgrs().exercise;
   const lib = () => app.mgrs().library;
@@ -382,6 +401,24 @@ export function exerciseApi(app: AppState) {
     ex_list() {
       const m = mgr();
       return m.exercises().map((e) => exDict(m, e));
+    },
+
+    /** The hour of each exercise in the calendar, by exercise id. */
+    ex_schedules(): ExerciseSchedules {
+      return readExerciseSchedules(app.root);
+    },
+
+    /** Changes only the exercises it names; null takes the hour away. */
+    ex_schedules_update(changes: unknown): ExerciseSchedules {
+      if (!changes || typeof changes !== "object" || Array.isArray(changes)) throw new ApiError("Horarios inválidos.");
+      const schedules = { ...readExerciseSchedules(app.root) };
+      const entries = Object.entries(changes);
+      for (const [id, entry] of entries) {
+        if (entry === null) delete schedules[id];
+        else schedules[id] = scheduleEntry(entry);
+      }
+      if (entries.length) writeExerciseSchedules(app.root, schedules);
+      return schedules;
     },
 
     ex_days(first: string, last: string) {

@@ -26,7 +26,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     const section = page.locator("#finanzas-section");
     const savingReminder = page.getByText(/Ahorro Reserva QA/).filter({ visible: true });
     await rail.getByRole("button", { name: "Vista General", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     await expect(finance).toHaveCount(0);
     await expect(section).toHaveCount(0);
     await expect(call("fin_add", day, { type: "gasto", amount_cents: 93100 })).rejects.toThrow(/método/i);
@@ -85,7 +85,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     await close();
     await expect(section).toHaveCount(0);
     await expect(finance).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     expect(existsSync(installed)).toBe(false);
     await expectPaletteGoTo(page, "Finanzas", false);
     await expect(call("ex_list")).resolves.toEqual([]);

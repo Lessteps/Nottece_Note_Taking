@@ -15,7 +15,7 @@ import { useExercise } from "../../store/exercise";
 import type { ExerciseDay } from "../../lib/types";
 import type { MuscleExercise } from "../../lib/muscles";
 import { cn } from "../ui";
-import { Header, NavButtons } from "../habits/parts";
+import { Header, NavButtons } from "../common/ModuleHeader";
 import { MuscleMini, muscleRows } from "./MuscleFocus";
 import { ORANGE, useFail } from "./parts";
 import { ink } from "../../lib/ink";

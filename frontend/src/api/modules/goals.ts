@@ -157,7 +157,8 @@ function goalFields(fields: unknown): Record<string, any> {
 
 function itemFields(
   fields: unknown,
-  knownHabits: Set<string>
+  /** Null while Habits is missing: the links cannot be checked, so they are kept. */
+  knownHabits: Set<string> | null
 ): Record<string, any> {
   if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
     throw new ApiError("Datos de submeta inválidos.");
@@ -223,7 +224,7 @@ function itemFields(
     }
     out.habit_links = linksList
       .map(String)
-      .filter((h) => knownHabits.has(h))
+      .filter((h) => !knownHabits || knownHabits.has(h))
       .slice(0, 20);
   }
   if ("topic_links" in f) {
@@ -266,6 +267,10 @@ function itemFields(
 }
 
 export function goalsApi(app: AppState) {
+  const knownHabits = (): Set<string> | null => {
+    const habits = app.mgrs().habitsIntegration;
+    return habits && new Set(habits.habits().map((h) => h.id));
+  };
   // El cumplimiento de las submetas con `topic_links` sale del progreso de estudio.
   const gm = (): GoalManager => {
     const m = app.mgrs().goals;
@@ -385,7 +390,7 @@ export function goalsApi(app: AppState) {
         throw new ApiError("Filtro inválido.");
       }
       const m = gm();
-      const hm = app.mgrs().habits;
+      const hm = app.mgrs().habitsIntegration;
       const today = new Date();
       const areas = new Set(app.mgrs().areas.areas().map((a) => a.id));
       let goals = m.goals(filterKey);
@@ -408,7 +413,7 @@ export function goalsApi(app: AppState) {
         }
         const habits: Array<{ id: string; name: string; icon: string }> = [];
         for (const hid of linksList.slice(0, 4)) {
-          const h = hm.getHabit(hid);
+          const h = hm?.getHabit(hid);
           if (h) {
             habits.push({ id: hid, name: h.name, icon: h.icon || "" });
           }
@@ -564,10 +569,7 @@ export function goalsApi(app: AppState) {
       if (parent) {
         needItem(g.id, parent);
       }
-      const knownHabits = new Set(
-        app.mgrs().habits.habits().map((h) => h.id)
-      );
-      const f = itemFields(fields || {}, knownHabits);
+      const f = itemFields(fields || {}, knownHabits());
       const extra = f.extra;
       delete f.name;
       delete f.extra;
@@ -590,10 +592,7 @@ export function goalsApi(app: AppState) {
     goals_item_update(gid: string, iid: string, fields: unknown) {
       const g = needGoal(gid);
       const item = needItem(g.id, iid);
-      const knownHabits = new Set(
-        app.mgrs().habits.habits().map((h) => h.id)
-      );
-      const f = itemFields(fields, knownHabits);
+      const f = itemFields(fields, knownHabits());
       if ("extra" in f) {
         f.extra = { ...(item.extra || {}), ...f.extra };
       }

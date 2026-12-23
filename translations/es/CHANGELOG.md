@@ -6,10 +6,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 ## [0.2.0] - 2026-12-22
 
-Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.
+Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Hábitos y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.
 
 ### Añadido
-- **Módulos opcionales**: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, el reproductor de inglés y una plantilla de actas de reunión ahora se instalan por separado, para que cada persona tenga solo lo que usa. Al desinstalar uno eliges qué hacer con sus datos: conservarlos, para que vuelvan si lo reinstalas, o moverlos a la papelera de la bóveda. **Tienda → Papelera** los restaura, los elimina de forma definitiva o vacía toda la papelera para liberar espacio.
+- **Módulos opcionales**: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Hábitos, el reproductor de inglés y una plantilla de actas de reunión ahora se instalan por separado, para que cada persona tenga solo lo que usa. Al desinstalar uno eliges qué hacer con sus datos: conservarlos, para que vuelvan si lo reinstalas, o moverlos a la papelera de la bóveda. **Tienda → Papelera** los restaura, los elimina de forma definitiva o vacía toda la papelera para liberar espacio.
 - Ejercicio: registro de cada serie, con RPE/RIR; sesiones con inicio, fin y resumen; superseries y circuitos; rutinas con nombre para cualquier día; cardio por tiempo, distancia y ritmo.
 - Ejercicio: cargas sugeridas, aviso de récords, detección de descarga, series semanales por músculo, calculadora de discos, medidas corporales y fotos de progreso.
 - Ejercicio: un registro de cómo amaneces que adapta la sesión de hoy y explica por qué, recordatorios de escritorio e importación de tu historial desde un CSV de Strong o Hevy.
@@ -35,6 +35,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas y el
 ### Cambiado
 - El Calendario se abre desde la tira del borde derecho, en todas las pantallas, en lugar de la barra lateral.
 - Finanzas: diseño nuevo en todas las pantallas.
+- Ejercicio: la hora de cada ejercicio en el calendario ahora es de Ejercicio, así que funciona sin Hábitos. Se conservan las que ya tenías.
 - Metas: un diseño más simple, al estilo de Proyectos.
 - Rendimiento: las pantallas se cargan solo cuando hacen falta, y hay menos trabas y menos uso de memoria en Mentor, Metas, Pomodoro y los paneles laterales.
 
@@ -46,6 +47,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas y el
 - La clave de IA también se cifra en escritorios Linux que no son GNOME ni KDE.
 
 ### Corregido
+- Ejercicio: asignar la hora de un ejercicio en el calendario ya no borra las de los demás.
 - Seguridad de los datos: los archivos se escriben en un solo paso, así que un corte de luz o un cierre inesperado ya no los deja a medias.
 - Finanzas: el asistente ya no edita ni borra un movimiento que no puede identificar con certeza.
 - Fechas: «hoy» es siempre tu día local, no el de UTC.

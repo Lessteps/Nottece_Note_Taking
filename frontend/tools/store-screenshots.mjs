@@ -163,6 +163,20 @@ try {
   await page.waitForTimeout(1200);
   await shot("metas-2");
 
+  // ── Hábitos ──
+  for (const { id } of await call("habits_list")) await call("habits_remove", id);
+  const habits = [];
+  for (const [name, icon, time] of [["Tomar agua", "💧", ""], ["Meditar 10 minutos", "🧘", "07:00"], ["Leer 20 páginas", "📖", "21:30"], ["Salir a caminar", "🚶", "18:00"], ["Dormir antes de las 11", "🌙", ""]]) {
+    habits.push((await call("habits_add", { name, icon, time, in_calendar: Boolean(time) })).id);
+  }
+  for (let back = 0; back < 100; back++) {
+    for (const [i, id] of habits.entries()) if (back ? (back * 7 + i * 3) % 11 > i : i < 3) await call("habits_set_done", day(back), id, true);
+  }
+  await open("Hábitos");
+  await shot("habits-2");
+  await go(/^Diaria/);
+  await shot("habits-1");
+
   // ── Reproductor de inglés ──
   await page.keyboard.press("ControlOrMeta+Shift+P");
   await page.getByRole("dialog", { name: "Paleta de comandos" }).getByRole("textbox").fill("Reproductor de inglés");

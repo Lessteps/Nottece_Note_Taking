@@ -97,17 +97,12 @@ export async function removeOccurrenceOrHideHabit(occ: Occurrence): Promise<void
   const exerciseId = getExerciseIdFromOcc(occ);
   if (exerciseId || occ.source === "exercise" || occ.kind === "exercise") {
     try {
-      const habits = await api.habitsList();
-      const gym = habits.find((h) => h.id === "gym");
-      if (gym && exerciseId) {
-        const schedules = { ...(gym.exercise_schedules || {}) };
-        if (schedules[exerciseId]) {
-          schedules[exerciseId] = { ...schedules[exerciseId], in_calendar: false };
-          await api.habitsUpdate("gym", { exercise_schedules: schedules });
-          await cal.load();
-          app.toast("info", `Ejercicio quitado del calendario`);
-          return;
-        }
+      const entry = exerciseId ? (await api.exSchedules())[exerciseId] : undefined;
+      if (exerciseId && entry) {
+        await api.exSchedulesUpdate({ [exerciseId]: { ...entry, in_calendar: false } });
+        await cal.load();
+        app.toast("info", `Ejercicio quitado del calendario`);
+        return;
       }
     } catch {
       // fallback

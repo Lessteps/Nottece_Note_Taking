@@ -18,7 +18,7 @@ import type { ExerciseProvider } from "./exerciseProvider.js";
 import { filesApi } from "./modules/files.js";
 import type { FinanceProvider } from "./financeProvider.js";
 import type { GoalsProvider } from "./goalsProvider.js";
-import { habitsApi } from "./modules/habits.js";
+import type { HabitsProvider } from "./habitsProvider.js";
 import { homeApi } from "./modules/home.js";
 import { ladderApi } from "./modules/ladder.js";
 import { mediaApi } from "./modules/media.js";
@@ -65,7 +65,7 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     ...optionalModulesApi(app),
     ...vaultsApi(app),
     ...webApi(app),
-    ...habitsApi(app),
+    ...(includeOptional ? app.habitsProvider?.methods(app) : {}),
     ...(includeOptional ? app.exerciseProvider?.methods(app) : {}),
     ...(includeOptional ? app.financeProvider?.methods(app) : {}),
     ...(includeOptional ? app.nutritionProvider?.methods(app) : {}),
@@ -100,6 +100,7 @@ let exerciseMethods: Registry = {};
 let financeMethods: Registry = {};
 let nutritionMethods: Registry = {};
 let goalsMethods: Registry = {};
+let habitsMethods: Registry = {};
 let projectsMethods: Registry = {};
 let playerMethods: Registry = {};
 
@@ -112,6 +113,7 @@ export function initRegistry(vaultPath?: string, options?: AppStateOptions): App
   setRuntimeFinance(appState.financeProvider);
   setRuntimeNutrition(appState.nutritionProvider);
   setRuntimeGoals(appState.goalsProvider);
+  setRuntimeHabits(appState.habitsProvider);
   setRuntimeProjects(appState.projectsProvider);
   setRuntimePlayer(appState.playerProvider);
   // The study module warms its cache off-thread at startup (see warmStudyIndex).
@@ -167,6 +169,13 @@ export function setRuntimeGoals(provider: GoalsProvider | null): void {
   updateLiveRegistry();
 }
 
+export function setRuntimeHabits(provider: HabitsProvider | null): void {
+  if (!appState) throw new Error("AppState no inicializado.");
+  habitsMethods = provider?.methods(appState) ?? {};
+  appState.setHabitsProvider(provider);
+  updateLiveRegistry();
+}
+
 export function setRuntimeProjects(provider: ProjectsProvider | null): void {
   if (!appState) throw new Error("AppState no inicializado.");
   projectsMethods = provider?.methods(appState) ?? {};
@@ -184,7 +193,7 @@ export function setRuntimePlayer(provider: PlayerProvider | null): void {
 }
 
 function updateLiveRegistry(): void {
-  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...projectsMethods, ...playerMethods });
+  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...projectsMethods, ...playerMethods });
 }
 
 /** Own methods only: `constructor`, `toString`, `__proto__`… must never resolve to inherited functions. */

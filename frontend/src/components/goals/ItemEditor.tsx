@@ -94,6 +94,7 @@ export function ItemEditor({ item, onClose }: { item: GoalItem; onClose: () => v
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
   const set = (patch: Partial<GoalItem>) => setF((x) => ({ ...x, ...patch }));
+  const habitsAvailable = useApp((s) => s.info?.habits_available !== false);
   const g = detail.goal;
   const repeating = Boolean(f.repeat);
 
@@ -363,9 +364,9 @@ export function ItemEditor({ item, onClose }: { item: GoalItem; onClose: () => v
               </div>
             </Section>
 
-            <Section label="Hábitos vinculados">
+            {habitsAvailable && <Section label="Hábitos vinculados">
               <HabitLinks value={f.habit_links ?? []} onChange={(habit_links) => set({ habit_links })} />
-            </Section>
+            </Section>}
             <Section label="Temas de estudio">
               <TopicLinks value={f.topic_links ?? []} onChange={(topic_links) => set({ topic_links })} />
               {(f.topic_links ?? []).length > 0 && <p className="mt-1 text-[11px] text-faint">Se cumple sola cuando el estudio de esos temas está dominado.</p>}

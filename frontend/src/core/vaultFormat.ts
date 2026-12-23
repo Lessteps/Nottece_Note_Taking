@@ -31,6 +31,7 @@ export const LAYOUT = {
   exercise_sessions: `${DATA_DIR}/ejercicio/sesiones/{year}.json`,
   exercise_routines: `${DATA_DIR}/ejercicio/rutinas.json`,
   exercise_checkins: `${DATA_DIR}/ejercicio/checkin/{year}.json`,
+  exercise_schedules: `${DATA_DIR}/ejercicio/horarios.json`,
   exercise_moves: `${DATA_DIR}/ejercicio/reprogramadas.json`,
   tasks_dir: `${DATA_DIR}/tareas`,
   task: `${DATA_DIR}/tareas/{id}.md`,

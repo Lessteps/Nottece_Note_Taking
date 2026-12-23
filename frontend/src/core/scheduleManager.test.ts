@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addDays, todayIso } from "./dates";
 import { ExerciseManager } from "./exerciseManager";
 import { ProjectManager } from "./projectManager";
+import { HabitManager } from "./habitManager";
 import { ScheduleManager } from "./scheduleManager";
 import { TaskManager } from "./taskManager";
 
@@ -147,7 +148,9 @@ describe("ScheduleManager", () => {
 
   it("does not throw ReferenceError when querying day with habits on rest days (0 exercises)", () => {
     const saturday = new Date(2026, 10, 7); // 2026-11-07
-    sm.habitMgr.add_habit("Hábito sábado", "⭐", [6], { in_calendar: true });
+    const habits = new HabitManager(tempDir);
+    sm = new ScheduleManager(tempDir, habits);
+    habits.add_habit("Hábito sábado", "⭐", [6], { in_calendar: true });
     expect(() => sm.day(saturday)).not.toThrow();
   });
 });

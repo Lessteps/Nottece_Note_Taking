@@ -8,10 +8,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [0.2.0] - 2026-12-22
 
-Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
+Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
 
 ### Added
-- **Optional modules**: Exercise, Finance, Nutrition, Projects, Goals, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one asks what to do with its data: keep it, so it is back if you reinstall, or move it to the vault trash. **Store → Trash** restores it, deletes it for good, or empties the whole trash to free up space.
+- **Optional modules**: Exercise, Finance, Nutrition, Projects, Goals, Habits, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one asks what to do with its data: keep it, so it is back if you reinstall, or move it to the vault trash. **Store → Trash** restores it, deletes it for good, or empties the whole trash to free up space.
 - Exercise: log every set, with RPE/RIR; start and finish a session with a summary; supersets and circuits; named routines for any day; cardio by time, distance and pace.
 - Exercise: suggested loads, record alerts, deload detection, weekly sets per muscle, a plate calculator, body measurements and progress photos.
 - Exercise: a morning check-in that adapts today's session and explains why, desktop reminders, and import of your history from a Strong or Hevy CSV.
@@ -37,6 +37,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals and the Engl
 ### Changed
 - The Calendar opens from the strip on the right edge, in every screen, instead of the sidebar.
 - Finance: new design for every screen.
+- Exercise: the time of each exercise in the calendar now belongs to Exercise, so it works without Habits. The ones you had set are kept.
 - Goals: a simpler design, in the style of Projects.
 - Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.
 
@@ -48,6 +49,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals and the Engl
 - The AI key is also encrypted on Linux desktops other than GNOME and KDE.
 
 ### Fixed
+- Exercise: setting the calendar time of one exercise no longer deletes the times of the others.
 - Data safety: files are now written in one step, so a power cut or a crash no longer leaves them half written.
 - Finance: the assistant no longer edits or deletes a movement it cannot identify with certainty.
 - Dates: "today" is always your local day, not the UTC one.

@@ -124,7 +124,8 @@ export function SubmetaTree() {
   const [habitNames, setHabitNames] = useState<Record<string, string>>({});
   const g = detail.goal;
 
-  if (!Object.keys(habitNames).length) {
+  const habitsAvailable = useApp((s) => s.info?.habits_available !== false);
+  if (habitsAvailable && !Object.keys(habitNames).length) {
     void api.habitsList().then((hs) => setHabitNames(Object.fromEntries(hs.map((h) => [h.id, `${h.icon} ${h.name}`])))).catch(() => undefined);
   }
   const act = async (fn: () => Promise<unknown>) => {
@@ -169,7 +170,7 @@ export function SubmetaTree() {
               <span className="text-[11.5px]" style={{ color: ink(PRIORITY_COLOURS[it.priority]) }}>{PRIORITY_GLYPHS[it.priority]} {PRIORITY_NAMES[it.priority]}</span>
               <span className="truncate text-[11.5px] text-dim">{it.schedule || "—"}</span>
               <span className="flex items-center gap-1"><BlockProgress value={it.progress} colour={g.colour} blocks={6} /></span>
-              <span className="truncate text-[11px] text-dim">{[...it.habit_links.map((h) => habitNames[h] ?? ""), ...(it.topic_progress?.links.map((l) => `📚 ${l.title} ${l.broken ? "(roto)" : `${l.pct}%`}`) ?? []),
+              <span className="truncate text-[11px] text-dim">{[...(habitsAvailable ? it.habit_links : []).map((h) => habitNames[h] ?? ""), ...(it.topic_progress?.links.map((l) => `📚 ${l.title} ${l.broken ? "(roto)" : `${l.pct}%`}`) ?? []),
                 ...(it.practice_progress?.links.map((l) => `🏋 ${l.label} ${l.broken ? "(roto)" : l.noData ? "(sin datos)" : `${l.pct}%`}`) ?? [])].filter(Boolean).join(", ")}</span>
                 <span className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                   <IconButton title="Subir" disabled={n === 0} onClick={() => void act(() => api.goalItemMove(g.id, it.id, it.parent, n - 1))}><ArrowUp size={12} /></IconButton>

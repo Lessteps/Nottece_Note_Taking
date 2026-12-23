@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { HomeModule } from "./HomeModule";
 import { api } from "../../lib/bridge";
+import { useApp } from "../../store/app";
 
 describe("HomeModule", () => {
   let container: HTMLDivElement;
@@ -125,6 +126,22 @@ describe("HomeModule", () => {
       expect(container.textContent).not.toContain("vas muy bien");
     } finally {
       act(() => root.unmount());
+    }
+  });
+
+  it("without the Habits module it shows nothing about habits, nor asks for them", async () => {
+    const { info } = useApp.getState();
+    useApp.setState({ info: { ...info, habits_available: false } as never });
+    const asked = [vi.spyOn(api, "habitsStats"), vi.spyOn(api, "habitsRange")];
+    const root = await mountHome();
+    try {
+      expect(container.querySelector('[data-testid="toggle-agenda"]')).not.toBeNull();
+      expect(container.querySelector("#habits-section")).toBeNull();
+      expect(container.textContent).not.toMatch(/hábitos/i);
+      for (const spy of asked) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      act(() => root.unmount());
+      useApp.setState({ info });
     }
   });
 

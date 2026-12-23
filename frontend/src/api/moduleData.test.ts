@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { ExerciseManager } from "../core/exerciseManager.js";
+import { HabitManager } from "../core/habitManager.js";
 import { NutritionManager } from "../core/nutritionManager.js";
 import { AppState } from "./appState.js";
 import { isSameData, moduleDataSummary, modulesWithData, moveAll, movesToTrash, trashModuleData } from "./moduleData.js";
@@ -33,7 +34,8 @@ it("nothing to ask about when there is no data, or only what the app writes by i
   const app = new AppState(vault);
   new ExerciseManager(vault).exercises();
   new NutritionManager(vault).foods();
-  for (const id of ["ejercicio", "finanzas", "alimentacion", "proyectos", "metas", "player"] as const) expect(moduleDataSummary(app, id)).toBeNull();
+  new HabitManager(vault).habits();
+  for (const id of ["ejercicio", "finanzas", "alimentacion", "proyectos", "metas", "habits", "player"] as const) expect(moduleDataSummary(app, id)).toBeNull();
 });
 
 it.each([
@@ -42,10 +44,11 @@ it.each([
   ["alimentacion", [".notevault/alimentacion/perfil.json"]],
   ["proyectos", [".notevault/proyectos/p1/p1.md"]],
   ["metas", [".notevault/metas/g1/goal.md", ".notevault/metas/registro/2026/11/2026-11-03.json"]],
+  ["habits", [".notevault/habits/habits_config.json", ".notevault/habits/2026/11/2026-11-03.md"]],
   ["player", [".notevault/estudio/fuentes/s1.json", "Inglés/Fuentes/Grabaciones/a.webm"]],
 ] as const)("%s: moves its data to the trash, whole, and nothing else", (id, own) => {
   const others = [".notevault/tareas/t1.md", ".notevault/estudio/metas/g.json", ".notevault/estudio/errores/e.json", "Inglés/Inglés.resumen.md", "Nota.md",
-    ...(["ejercicio", "finanzas", "alimentacion", "proyectos", "metas"] as const).filter((m) => m !== id).map((m) => `.notevault/${m}/x.json`)];
+    ...(["ejercicio", "finanzas", "alimentacion", "proyectos", "metas", "habits"] as const).filter((m) => m !== id).map((m) => `.notevault/${m}/x.json`)];
   for (const rel of [...own, ...others]) put(rel, rel);
   const app = new AppState(vault);
   trashModuleData(app, id, NOW);
