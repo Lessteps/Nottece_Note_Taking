@@ -60,7 +60,7 @@ vault/
 │   │   ├── restricciones.json
 │   │   ├── historial/YYYY/MM/YYYY-MM-DD.json
 │   │   └── uso/YYYY/MM/YYYY-MM-DD.json
-│   └── .papelera/                         lo borrado, nunca se elimina de verdad
+│   └── .papelera/                         lo borrado; solo se elimina de verdad desde Tienda → Papelera
 ├── .notevault-bookmarks.json              ⚠ global
 └── <lo que sea>/…                         las notas del usuario
 ```
@@ -519,11 +519,13 @@ sangría de 2 espacios, sin escapar caracteres no ASCII y con `\n` final.
 Borrar una meta, una submeta, un issue o un adjunto de módulo **mueve** el
 archivo (o la carpeta) a `.notevault/.papelera/<módulo>/`. Si ya existe un
 archivo con ese nombre se usa `nombre 1.ext`, `nombre 2.ext`… Nada se elimina
-de verdad desde la app.
+de verdad, salvo que la persona lo pida en **Tienda → Papelera**.
 
 Desinstalar un módulo eligiendo «Eliminar también mis datos» mueve sus carpetas a
 `.notevault/.papelera/modulos/<módulo>/<AAAA-MM-DD HH-MM-SS>/`, con la misma ruta
-que tenían en la bóveda. Para recuperarlas, devuélvelas a esa ruta. El reproductor
+que tenían en la bóveda. Si ya existe una copia de ese segundo se añade ` (2)`. Se restauran desde
+**Tienda → Papelera**, o devolviéndolas a mano a esa ruta. Si al restaurar hay
+datos nuevos del módulo, estos pasan a la papelera. El reproductor
 de inglés mueve `.notevault/estudio/fuentes` y la carpeta `Fuentes` del espacio de
 inglés; los demás, su carpeta de `.notevault`.
 

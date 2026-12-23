@@ -47,3 +47,10 @@ export interface ShownModuleData {
   vault: string;
   paths: string[];
 }
+
+/** The trash of the open vault: the data of modules, which can be restored from the app, and everything else. */
+export interface VaultTrash {
+  vault: string;
+  modules: { id: OfficialModuleId; /** When it was removed: `AAAA-MM-DD HH-MM-SS`. */ stamp: string; files: number; bytes: number }[];
+  other: { files: number; bytes: number };
+}
