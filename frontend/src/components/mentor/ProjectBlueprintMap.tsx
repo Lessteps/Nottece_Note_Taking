@@ -1803,7 +1803,7 @@ export function ProjectBlueprintMap({
                               type="button"
                               disabled={rootBusy}
                               onClick={() => void handleInitSddScaffold()}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                             >
                               Inicializar docs/ · specs/ · src/
                             </button>
@@ -2185,7 +2185,7 @@ export function ProjectBlueprintMap({
                         </span>
                         <span className="font-mono">{currentSession.verificationResult.score}/100</span>
                       </div>
-                      <p className="whitespace-pre-wrap leading-relaxed opacity-90">
+                      <p className="whitespace-pre-wrap leading-relaxed">
                         {currentSession.verificationResult.feedback}
                       </p>
                     </div>

@@ -1545,7 +1545,7 @@ export function ProjectStructureLab({
                       key={c.title}
                       className={cn(
                         "flex items-start gap-2.5 rounded-lg border p-2.5 transition-colors",
-                        c.done ? "border-mint/40 bg-mint/10" : "border-line bg-surface opacity-75",
+                        c.done ? "border-mint/40 bg-mint/10" : "border-line bg-surface",
                       )}
                     >
                       {c.done ? (
@@ -2006,7 +2006,7 @@ export function ProjectStructureLab({
                       key={c.title}
                       className={cn(
                         "flex items-start gap-2.5 rounded-lg border p-2.5 transition-colors",
-                        c.done ? "border-mint/40 bg-mint/10" : "border-line bg-surface opacity-75",
+                        c.done ? "border-mint/40 bg-mint/10" : "border-line bg-surface",
                       )}
                     >
                       {c.done ? (

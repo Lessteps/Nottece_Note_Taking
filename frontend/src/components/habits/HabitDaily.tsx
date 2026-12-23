@@ -300,7 +300,7 @@ export function HabitDaily() {
                 className={cn(
                   "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border",
                   allCompleted
-                    ? "bg-success/15 border-success/30 text-success"
+                    ? "border-success/60 text-success"
                     : doneCount > 0
                       ? "bg-accent-subtle border-accent/30 text-accent font-semibold"
                       : "bg-dark-surface border-border-subtle text-dark-on-surface-variant",
@@ -448,7 +448,7 @@ export function HabitDaily() {
                 // Grouped by Category / Area
                 Object.entries(categorizedHabits).map(([cat, catHabits]) => (
                   <div key={cat} className="space-y-1.5">
-                    <div className="px-2 pt-2 pb-1 text-label-sm font-semibold uppercase tracking-wider text-dark-on-surface-variant/80 flex items-center gap-2">
+                    <div className="px-2 pt-2 pb-1 text-label-sm font-semibold uppercase tracking-wider text-dark-on-surface-variant flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                       <span>{cat}</span>
                       <span className="font-code text-[10.5px]">({catHabits.length})</span>
@@ -669,7 +669,7 @@ export function HabitDaily() {
         className={cn(
           "group rounded-md border transition-all duration-120",
           isDone
-            ? "border-border-subtle/60 bg-dark-surface-variant/25 opacity-85"
+            ? "border-border-subtle/60 bg-dark-surface-variant/25"
             : "border-border-subtle bg-dark-surface-variant/40 hover:bg-dark-surface-variant/70 hover:border-border-strong",
           h.subtasks.length > 0 && "bg-dark-surface-variant/50",
         )}
@@ -714,8 +714,8 @@ export function HabitDaily() {
                   className={cn(
                     "inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border cursor-pointer transition-colors",
                     gymExpanded
-                      ? "bg-warning/20 text-warning border-warning/40"
-                      : "bg-warning/10 text-warning border-warning/25 hover:bg-warning/20",
+                      ? "bg-warning/10 text-warning border-warning/60"
+                      : "bg-warning/10 text-warning border-warning/25 hover:border-warning/60",
                   )}
                   title="Desplegar ejercicios del día"
                 >

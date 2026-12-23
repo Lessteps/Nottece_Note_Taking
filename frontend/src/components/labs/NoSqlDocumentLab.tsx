@@ -113,7 +113,7 @@ export function NoSqlDocumentLab({
           <button
             type="button"
             onClick={runQuery}
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-[11.5px] font-semibold text-white hover:bg-emerald-500"
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1 text-[11.5px] font-semibold text-white hover:bg-emerald-800"
           >
             <Play size={11} /> Ejecutar consulta
           </button>

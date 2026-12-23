@@ -292,7 +292,7 @@ export function SubplanCard({
               <li key={g.id} className="min-w-0 max-w-full">
                 <Chip large>
                   {g.title} · {n}
-                  {out > 0 && <span className="font-normal opacity-90"> (+{out} fuera de ruta)</span>}
+                  {out > 0 && <span className="font-normal"> (+{out} fuera de ruta)</span>}
                 </Chip>
               </li>
             );

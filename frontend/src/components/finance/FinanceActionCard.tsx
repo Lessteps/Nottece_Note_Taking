@@ -729,9 +729,9 @@ export function FinanceActionCard({
               isGasto
                 ? "bg-danger hover:bg-danger/80"
                 : isIngreso
-                  ? "bg-mint hover:bg-mint/80 text-black font-semibold"
+                  ? "bg-mint hover:bg-mint/80 text-bg font-semibold"
                   : isRetiro
-                    ? "bg-amber-600 hover:bg-amber-700 text-white font-medium"
+                    ? "bg-amber-700 hover:bg-amber-800 text-white font-medium"
                     : "bg-accent hover:bg-accent-strong",
             )}
           >

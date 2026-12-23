@@ -597,17 +597,31 @@ body {
   color: var(--nv-text);
 }
 [data-theme="light"] .hljs-keyword,
+[data-theme="light"] .hljs-selector-tag,
 [data-theme="light"] .hljs-built_in {
   color: #5a3ec6;
 }
-[data-theme="light"] .hljs-string {
-  color: #1f7a4d;
+[data-theme="light"] .hljs-string,
+[data-theme="light"] .hljs-attr,
+[data-theme="light"] .hljs-template-tag {
+  color: #1a6b43;
 }
-[data-theme="light"] .hljs-number {
-  color: #a0580c;
+[data-theme="light"] .hljs-number,
+[data-theme="light"] .hljs-literal {
+  color: #8a4a08;
 }
-[data-theme="light"] .hljs-title {
-  color: #1a6fc4;
+[data-theme="light"] .hljs-title,
+[data-theme="light"] .hljs-title.function_,
+[data-theme="light"] .hljs-section {
+  color: #14589f;
+}
+[data-theme="light"] .hljs-meta,
+[data-theme="light"] .hljs-decorator {
+  color: #9a3412;
+}
+[data-theme="light"] .hljs-type,
+[data-theme="light"] .hljs-title.class_ {
+  color: #0b5f58;
 }
 
 /* Real Code Editor Highlight Palette (VS Code Dark+ inspired) for code practice editor */
@@ -670,7 +684,7 @@ body {
 [data-theme="light"] .nv-code-highlight .hljs-built_in,
 [data-theme="light"] .nv-code-highlight .hljs-type,
 [data-theme="light"] .nv-code-highlight .hljs-title.class_ {
-  color: #0f766e;
+  color: #0b5f58;
 }
 [data-theme="light"] .nv-code-highlight .hljs-function .hljs-title,
 [data-theme="light"] .nv-code-highlight .hljs-title.function_ {
@@ -683,11 +697,11 @@ body {
 }
 [data-theme="light"] .nv-code-highlight .hljs-number,
 [data-theme="light"] .nv-code-highlight .hljs-literal {
-  color: #098658;
+  color: #07663f;
 }
 [data-theme="light"] .nv-code-highlight .hljs-comment,
 [data-theme="light"] .nv-code-highlight .hljs-quote {
-  color: #6b7280;
+  color: var(--nv-faint);
   font-style: italic;
 }
 [data-theme="light"] .nv-code-highlight .hljs-variable,

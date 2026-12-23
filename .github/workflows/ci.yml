@@ -74,7 +74,7 @@ jobs:
       - run: npm run build
       - name: Pruebas de bóveda, notas y módulos en Electron (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s '-screen 0 1440x900x24' npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts store.spec.ts exercise-availability.spec.ts light-contrast.spec.ts mentor-subjects.spec.ts --workers=1
+        run: xvfb-run -a -s '-screen 0 1440x900x24' npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts store.spec.ts exercise-availability.spec.ts light-contrast.spec.ts light-contrast-practice.spec.ts mentor-subjects.spec.ts --workers=1
       - name: Pruebas de bóveda, notas y módulos en Electron (Windows)
         if: runner.os == 'Windows'
         run: npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts store.spec.ts mentor-subjects.spec.ts --workers=1

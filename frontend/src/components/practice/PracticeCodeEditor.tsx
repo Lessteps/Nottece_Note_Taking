@@ -636,7 +636,7 @@ export function PracticeCodeEditor({
             ) : (
               <>
                 <Play size={12} className="fill-current" />
-                <span>Run <kbd className="hidden font-mono text-[9.5px] opacity-75 md:inline">(Ctrl+↵)</kbd></span>
+                <span>Run <kbd className="hidden font-mono text-[9.5px] md:inline">(Ctrl+↵)</kbd></span>
               </>
             )}
           </button>
@@ -956,7 +956,7 @@ export function PracticeCodeEditor({
             ) : (
               <div className="flex items-center justify-between text-faint">
                 <span>Press Run or Ctrl+Enter to run in the interactive terminal.</span>
-                <span className="text-[11px] opacity-60">Shortcut: Ctrl+Enter</span>
+                <span className="text-[11px]">Shortcut: Ctrl+Enter</span>
               </div>
             )}
           </div>

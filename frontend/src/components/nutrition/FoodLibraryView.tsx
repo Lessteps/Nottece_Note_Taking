@@ -283,7 +283,7 @@ export function FoodLibraryView() {
                     <span className="text-rose-400 font-medium">{f.fat}g G</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 opacity-80 transition-opacity group-hover:opacity-100">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={(e) => handleOpenQuickConsume(e, f)}
@@ -359,7 +359,7 @@ export function FoodLibraryView() {
                       Total prep: {r.total_calories} kcal
                     </span>
 
-                    <div className="flex items-center gap-1.5 opacity-80 transition-opacity group-hover:opacity-100">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={(e) => handleOpenQuickConsumeRecipe(e, r)}

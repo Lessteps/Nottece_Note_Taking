@@ -124,7 +124,7 @@ export function RestTimerBar() {
                   type="button"
                   title="Completar ejercicio ahora"
                   onClick={completeNow}
-                  className="flex items-center gap-1 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors"
+                  className="flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors"
                 >
                   <Check size={12} /> Listo
                 </button>
@@ -148,7 +148,7 @@ export function RestTimerBar() {
               <button
                 type="button"
                 onClick={stop}
-                className="rounded-xl bg-emerald-500 px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-emerald-400 transition-colors"
+                className="rounded-xl bg-emerald-700 px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-emerald-800 transition-colors"
               >
                 Continuar
               </button>

@@ -939,7 +939,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                   data-testid="gym-run-deterministic-btn"
                   disabled={running}
                   onClick={() => void handleRunDeterministic()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {running ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={14} />}
                   Ejecutar y Verificar ({activeExercise.datasets.length} datasets)
@@ -974,7 +974,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                         <span>{ds.label} ({ds.visibility === "hidden" ? "Oculto" : "Visible"})</span>
                         <span className={ds.passed ? "text-emerald-300" : "text-rose-300"}>{ds.passed ? "PASS" : "FAIL"}</span>
                       </div>
-                      {ds.error && <p className="mt-1 text-[11px] opacity-90">{ds.error}</p>}
+                      {ds.error && <p className="mt-1 text-[11px]">{ds.error}</p>}
                     </div>
                   ))}
                 </div>
@@ -1040,7 +1040,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                       <span>{c.shortLabel}</span>
                     </span>
                     {c.verticalSliceReady ? (
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-300">R0–R2</span>
+                      <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-300">R0–R2</span>
                     ) : (
                       <span className="font-mono text-[9.5px] text-faint">Próx.</span>
                     )}
@@ -1325,7 +1325,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                       type="button"
                       disabled={genBusy || !genJson.trim()}
                       onClick={() => void validateAndAcceptCustomJson(genJson)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                     >
                       <ShieldCheck size={13} /> Validar en PGlite y guardar
                     </button>
@@ -1386,7 +1386,7 @@ export function SkillGymView({ space: _space = "Programación" }: { space?: stri
                     className={cn(
                       "flex flex-col justify-between gap-3 rounded-xl border bg-panel p-4 transition",
                       !lock.unlocked
-                        ? "border-line/60 opacity-60"
+                        ? "border-dashed border-line"
                         : solved
                           ? "border-emerald-500/40"
                           : "border-line hover:border-accent/60",
