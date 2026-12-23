@@ -43,7 +43,7 @@ beforeEach(async () => {
   Object.assign(answers, {
     note_settings: notes, note_settings_set: (patch: object) => ({ ...notes, ...patch }), stats: { notes: 3 },
     ai_settings: { config: ai, providers: [{ key: "openai", label: "OpenAI", hint: "", bridge: false, default_url: "", default_model: "", default_models: [] }], models: [] },
-    ai_settings_save: (patch: object) => ({ ...ai, ...patch }),
+    ai_settings_save: (patch: object) => ({ ...ai, ...patch }), ai_detect: [],
     study_review_settings: { enabled: true, hour: 9 }, study_review_settings_set: (next: object) => next,
     get_rendering: { mode: "auto", angle: "default", liteEffects: false, reduceMotion: false }, set_rendering: {},
     gpu_status: { features: {}, active: [], angle: "" }, zoom_percent: 100, zoom_set: 110,

@@ -36,7 +36,7 @@ export const SECTIONS: Section[] = [
   { id: "appearance", label: "Apariencia", hint: "Cómo se ve la app.", Icon: Palette, View: AppearanceSection,
     settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
   { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,
-    settings: ["Conexión"], words: "ia proveedor modelo api key clave openai anthropic claude deepseek temperatura tokens" },
+    settings: ["En tu equipo", "Conexión", "Instrucciones de generación"], words: "ia proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens skills" },
   { id: "reminders", label: "Avisos", hint: "Qué te recuerda la app y cuándo.", Icon: Bell, View: RemindersSection,
     settings: ["Repasos pendientes", "Avisar a partir de las", "Probar los avisos"], words: "notificaciones recordatorios" },
   { id: "shortcuts", label: "Atajos de teclado", hint: "Todo lo que puedes hacer sin el ratón.", Icon: Keyboard, View: ShortcutsSection,

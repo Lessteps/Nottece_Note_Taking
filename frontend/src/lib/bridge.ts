@@ -9,7 +9,7 @@ import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
 import type {
-  AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
+  AiConfig, AiProvider, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
@@ -840,9 +840,10 @@ export const api = {
   vaultCreate: (name: string) => call<{ ok: boolean; fallback?: boolean; path?: string }>("vault_create", name),
   vaultOpen: (path: string) => call<{ ok: boolean; name: string; path: string }>("vault_open", path),
   knowledgeGraph: () => call<{ nodes: import("./graph").GraphNode[]; edges: import("./graph").GraphEdge[] }>("knowledge_graph"),
-  aiSettings: () => call<{ config: AiConfig; providers: AiProvider[]; models: string[] }>("ai_settings"),
+  aiSettings: () => call<{ config: AiConfig; providers: AiProvider[]; models: string[]; saved?: Record<string, AiSaved> }>("ai_settings"),
   aiSettingsSave: (fields: Partial<AiConfig> & { api_key?: string; clear_key?: boolean }) => call<AiConfig>("ai_settings_save", fields),
-  aiModels: () => call<string[]>("ai_models"),
+  aiModels: (refresh = false) => call<string[]>("ai_models", refresh),
+  aiDetect: () => call<DetectedAi[]>("ai_detect"),
   aiTest: () => call<{ ok: boolean; reply: string }>("ai_test"),
   aiWorkspace: (rel: string) => call<{ id: string; name: string; icon: string }>("ai_workspace", rel),
   aiChat: (history: Array<{ role: string; content: string }>, question: string, noteRel = "", selection = "") =>
