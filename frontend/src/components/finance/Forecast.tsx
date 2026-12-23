@@ -356,7 +356,7 @@ export function Forecast() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 @md:grid-cols-4">
                 <StatTile value={formatMoney(cf.starting_balance_cents, curr, cf.starting_balance_cents < 0)} label="Saldo inicial" />
                 <StatTile
                   value={formatMoney(cf.total_inflows_cents, curr)}
@@ -387,7 +387,7 @@ export function Forecast() {
                   <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-faint">
                     Resumen por cuenta líquida ({cf.horizon_days}d)
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @xl:grid-cols-3">
                     {cf.per_account.map((acc) => (
                       <button
                         key={acc.account_id}

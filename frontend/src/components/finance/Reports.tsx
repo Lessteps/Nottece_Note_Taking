@@ -149,7 +149,7 @@ export function Reports() {
 
         {valid && report && t && (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
               <Kpi label="Ingresos" value={money(t.income_cents)} delta={p ? pctChange(t.income_cents, p.income_cents) : null} />
               <Kpi label="Gastos" value={money(t.spent_cents)} delta={p ? pctChange(t.spent_cents, p.spent_cents) : null} invert />
               <Kpi label="Balance" value={money(t.net_cents)} delta={p ? pctChange(t.net_cents, p.net_cents) : null} />

@@ -35,8 +35,8 @@ export function MacroCards() {
   };
 
   return (
-    <div className="space-y-3" data-testid="macro-cards-container">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" data-testid="macro-cards">
+    <div className="@container space-y-3" data-testid="macro-cards-container">
+      <div className="grid grid-cols-1 gap-3 @xs:grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-5" data-testid="macro-cards">
       {/* Calorías */}
       <div className="flex flex-col justify-between rounded-xl border border-line bg-card/60 p-3.5 shadow-sm">
         <div className="flex items-center justify-between text-dim">

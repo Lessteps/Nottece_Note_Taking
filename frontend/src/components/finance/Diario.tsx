@@ -270,7 +270,7 @@ export function Diario() {
           )}
         </div>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-4">
       <section className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-line bg-card px-5 py-4 shadow-sm" data-diario-summary>
         <div className="min-w-0">
@@ -283,7 +283,7 @@ export function Diario() {
             {dailyAvg > 0 ? `promedio diario del mes ${formatMoney(dailyAvg, meta?.currency)}` : "sin promedio aún"}
           </div>
         </div>
-        <span className="hidden h-12 w-px bg-line sm:block" />
+        <span className="hidden h-12 w-px bg-line @md:block" />
         <div>
           <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Ahorro</div>
           <div className="text-[18px] font-semibold leading-tight" style={{ color: ink(TYPE_COLOURS.ahorro) }}>{formatMoney(t.ahorro - t.retiro, meta?.currency)}</div>
@@ -531,7 +531,7 @@ export function Diario() {
                   onChange={(e) => void toggleSaving(c, e.target.checked)} />
                 <span className={c.checked ? "text-faint" : "text-text"}>Ahorro {c.goal.name}{period}</span>
                 {c.goal.suggested_cents > 0 && <span className="text-[12px] text-dim">— {formatMoney(c.goal.suggested_cents, meta?.currency)}</span>}
-                <ProgressBar value={c.pace.saved} max={c.goal.target_cents} colour={c.goal.colour} height={5} label={`Avance de ${c.goal.name}`} className="ml-auto hidden w-28 sm:block" />
+                <ProgressBar value={c.pace.saved} max={c.goal.target_cents} colour={c.goal.colour} height={5} label={`Avance de ${c.goal.name}`} className="ml-auto hidden w-28 @md:block" />
                 <span className="text-[11px] text-faint">llevas {formatMoney(c.pace.saved, meta?.currency)} de {formatMoney(c.goal.target_cents, meta?.currency)} ({pct} %)</span>
               </label>
             );

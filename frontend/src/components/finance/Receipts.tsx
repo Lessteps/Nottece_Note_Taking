@@ -244,7 +244,7 @@ export function Receipts() {
       </div>
 
       {filtered.length > 0 && (
-        <div data-receipts-summary className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm lg:grid-cols-4">
+        <div data-receipts-summary className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm @2xl:grid-cols-4">
           {[
             { label: "Gasto facturado", value: formatMoney(spendTotal, baseCur), sub: "en moneda base", colour: TYPE_COLOURS.gasto },
             { label: "Mayor factura", value: biggest ? formatMoney(biggest.amount_cents, biggest.currency) : "—", sub: biggest ? biggest.what || biggest.filename : "", colour: undefined },
@@ -305,7 +305,7 @@ export function Receipts() {
           ) : undefined}
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 @md:grid-cols-2 @xl:grid-cols-3 @2xl:grid-cols-5 gap-3">
           {filtered.map((entry) => (
             <ReceiptCard
               key={`${entry.movement_id}:${entry.ref}`}

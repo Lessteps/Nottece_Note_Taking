@@ -230,7 +230,7 @@ export function Budget() {
               </div>
             ) : (
               <>
-                <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+                <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 @xl:grid-cols-4">
                   <div title={`Dividido entre ${safe.days_remaining} ${safe.days_remaining === 1 ? "día restante" : "días restantes"}`}>
                     <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Libre hoy</div>
                     <div className="text-[30px] font-semibold leading-tight tracking-tight" style={{ color: ink(safeColour(safe.status)) }}>
@@ -303,7 +303,7 @@ export function Budget() {
             ) : (
               <>
                 <ProgressBar value={totalUsed} max={totalBudget} height={5} label="Uso total de los sobres" className="mb-2" />
-                <div className="hidden grid-cols-[minmax(170px,1.2fr)_minmax(110px,1fr)_minmax(120px,0.8fr)_minmax(110px,0.8fr)_minmax(120px,auto)_auto] gap-x-3 px-1 pb-1 text-[10px] font-medium uppercase tracking-wider text-faint md:grid">
+                <div className="hidden grid-cols-[minmax(170px,1.2fr)_minmax(110px,1fr)_minmax(120px,0.8fr)_minmax(110px,0.8fr)_minmax(120px,auto)_auto] gap-x-3 px-1 pb-1 text-[10px] font-medium uppercase tracking-wider text-faint @xl:grid">
                   <span>Categoría</span><span>Uso</span><span className="text-right">Gastado / Presupuesto</span><span className="text-right">Proyección</span><span className="text-right">Estado</span><span />
                 </div>
                 <div className="divide-y divide-line">
@@ -316,7 +316,7 @@ export function Budget() {
                     const projOver = env.effective_budget_cents > 0 && projected > env.effective_budget_cents;
                     const share = totalUsed > 0 ? Math.round((env.used_cents / totalUsed) * 100) : 0;
                     return (
-                      <div key={env.category.id} data-envelope-row={env.category.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 first:pt-0 last:pb-0 md:grid-cols-[minmax(170px,1.2fr)_minmax(110px,1fr)_minmax(120px,0.8fr)_minmax(110px,0.8fr)_minmax(120px,auto)_auto]">
+                      <div key={env.category.id} data-envelope-row={env.category.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 first:pt-0 last:pb-0 @xl:grid-cols-[minmax(170px,1.2fr)_minmax(110px,1fr)_minmax(120px,0.8fr)_minmax(110px,0.8fr)_minmax(120px,auto)_auto]">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="truncate text-[13px] font-semibold" style={{ color: ink(env.category.colour) }}>
@@ -337,14 +337,14 @@ export function Budget() {
                             {env.used_cents > 0 && ` · ${share}% del gasto`}
                           </div>
                         </div>
-                        <div className="order-last col-span-2 md:order-none md:col-span-1">
+                        <div className="order-last col-span-2 @xl:order-none @xl:col-span-1">
                           <ProgressBar value={env.used_cents} max={env.effective_budget_cents} colour={over || hot ? tone : env.category.colour} height={7} label={`Uso de ${env.category.name}`} />
                           <div className="mt-0.5 font-mono text-[10.5px] text-dim">{Math.round(ratio * 100)}%</div>
                         </div>
-                        <div className="hidden text-right font-mono text-[12px] text-text md:block">
+                        <div className="hidden text-right font-mono text-[12px] text-text @xl:block">
                           {formatMoney(env.used_cents, curr)} <span className="text-faint">/ {formatMoney(env.effective_budget_cents, curr)}</span>
                         </div>
-                        <div className="hidden text-right font-mono text-[12px] md:block" style={{ color: projOver ? "var(--nv-danger)" : "var(--nv-dim)" }} title="Si mantienes el ritmo actual hasta fin de mes">
+                        <div className="hidden text-right font-mono text-[12px] @xl:block" style={{ color: projOver ? "var(--nv-danger)" : "var(--nv-dim)" }} title="Si mantienes el ritmo actual hasta fin de mes">
                           {env.used_cents > 0 ? formatMoney(projected, curr) : "—"}
                           {projOver && <span className="block text-[10px]">superaría el tope</span>}
                         </div>
@@ -358,7 +358,7 @@ export function Budget() {
                         </span>
                         <GhostButton
                           onClick={() => setCategoryEditing({ id: env.category.id, kind: "gasto" })}
-                          className="hidden py-0.5 text-[11.5px] md:inline-flex"
+                          className="hidden py-0.5 text-[11.5px] @xl:inline-flex"
                         >
                           Editar
                         </GhostButton>
@@ -394,7 +394,7 @@ export function Budget() {
               />
               Avisarme por notificación cuando algo venza hoy o mañana, o el saldo vaya a quedar en negativo
             </label>
-            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mb-3 grid grid-cols-2 gap-2 @md:grid-cols-4">
               <MiniStat label="Fijos / mes" value={formatMoney(fixed.monthly_expense_cents, curr)} colour={fixed.monthly_expense_cents > 0 ? TYPE_COLOURS.gasto : undefined} />
               <MiniStat label="Fijos / año" value={formatMoney(fixed.annual_expense_cents, curr)} colour={fixed.annual_expense_cents > 0 ? TYPE_COLOURS.gasto : undefined} />
               <MiniStat label="Próximos 30 días" value={String(overview.upcoming.length)} sub={upcomingTotal > 0 ? `${formatMoney(upcomingTotal, curr)} por pagar` : undefined} />
@@ -408,7 +408,7 @@ export function Budget() {
                 hint="No hay suscripciones, recurrentes ni fechas de tarjeta en los próximos 30 días."
               />
             ) : (
-              <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
                 {overview.upcoming.map((item) => {
                   const isCardDue = item.kind === "card_due";
                   const isUrgent = Boolean(item.urgent);
