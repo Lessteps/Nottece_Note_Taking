@@ -119,13 +119,19 @@ it("reads the topics again when the vault changes, also without Mentor", async (
   expect(topicSnaps(getAppState()!)).toHaveLength(count + 1);
 });
 
-it("stops what the AI was doing, and nothing is written in the plans after that", async () => {
-  ai.chat.mockImplementation((_config: unknown, _messages: unknown, options?: { signal?: AbortSignal }) => new Promise((_ok, fail) => {
+/** A slow AI: it stops when it is told to, as the real one does, and otherwise its answer comes late. */
+const silentAi = () => {
+  ai.chat.mockImplementation((_config: unknown, _messages: unknown, options?: { signal?: AbortSignal }) => new Promise((ok, fail) => {
     const signal = options?.signal ?? currentAiSignal();
     const stop = () => setTimeout(() => fail(Object.assign(new Error("Cancelado."), { name: "AbortError" })), 60);
-    if (signal?.aborted) stop();
-    else signal?.addEventListener("abort", stop);
+    if (!signal) setTimeout(() => ok("{}"), 400);
+    else if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop);
   }));
+};
+
+it("stops what the AI was doing, and nothing is written in the plans after that", async () => {
+  silentAi();
   vaultScan(getAppState()!); // the app reads the vault when it opens
   await call("mentor_execution_start", { id: planId, confirm: true });
   const chat = Promise.resolve(call("mentor_chat", { message: "Hola" })).catch((e: Error) => e);
@@ -140,6 +146,23 @@ it("stops what the AI was doing, and nothing is written in the plans after that"
   expect(files(at("mentor"))).toEqual(after);
   trashModuleData(getAppState()!, "mentor");
   await new Promise((ok) => setTimeout(ok, 100));
+  expect(fs.existsSync(at("mentor"))).toBe(false);
+});
+
+it.each([
+  ["mentor_records_rethink", {}],
+  ["mentor_handoff_scheme", { ai: true, perCell: 1, maxFiles: 30 }],
+])("does not bring back the trashed data when %s was waiting for the AI", async (method, options) => {
+  silentAi();
+  vaultScan(getAppState()!);
+  put(`${AREA}/4.2 Dos/4.2 Dos.practica.md`, PRACTICA(["pg_true_false", "implement"]));
+  call("mentor_record_save", { id: planId, areaKey: "backend", date: start, startedAt: Date.now() - 3_000_000, minutes: 45, mode: "theory", assigned: [{ folder: TOPIC, title: "Uno" }], assessment: { understood: 1, doubts: "no entiendo", notes: "x" } });
+  const pending = Promise.resolve(call(method, { id: planId, ...options })).catch((e: Error) => e);
+  await wait(() => ai.chat.mock.calls.length >= 1);
+
+  await setRuntimeMentor(null);
+  trashModuleData(getAppState()!, "mentor");
+  await pending;
   expect(fs.existsSync(at("mentor"))).toBe(false);
 });
 

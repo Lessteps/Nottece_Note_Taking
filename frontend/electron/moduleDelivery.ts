@@ -130,7 +130,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       const bytes = packages.read(id);
       if (bytes) {
         const prepared = await prepare(bytes);
-        activate(active = prepared.provider);
+        await activate(active = prepared.provider);
         contents = prepared.files;
         for (const [key, bytes] of contents) served.set(key, bytes);
         status = "active";
@@ -195,7 +195,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       }
       const prepared = await prepare(bytes);
       packages.install(id, bytes);
-      activate(active = prepared.provider);
+      await activate(active = prepared.provider);
       contents = prepared.files;
       for (const [key, bytes] of contents) served.set(key, bytes);
       status = "active";
