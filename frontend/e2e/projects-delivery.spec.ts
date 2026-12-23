@@ -30,7 +30,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
     await expect(projectButton()).toHaveCount(0);
     await expect(section()).toHaveCount(0);
-    await expect(page.locator("#metas-section")).toBeVisible();
+    await expect(page.locator("#metas-section")).toHaveCount(0); // Goals is not installed either
     await expect(call("projects_list")).rejects.toThrow(/método/i);
     await expectPaletteGoTo(page, "Proyectos", false);
     await expect(call("mentor_brief", {})).resolves.toBeDefined();
@@ -79,7 +79,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(card().getByText("No instalado", { exact: true })).toBeVisible();
     await close();
     await expect(section()).toHaveCount(0);
-    await expect(page.locator("#metas-section")).toBeVisible();
+    await expect(page.locator("#metas-section")).toHaveCount(0); // Goals is not installed either
     expect(existsSync(local)).toBe(false);
     await expect(call("projects_issue_delete", project.id, issue.id)).rejects.toThrow(/método/i);
     await expectPaletteGoTo(page, "Proyectos", false);

@@ -56,6 +56,7 @@ export function HomeModule() {
   const info = useApp((s) => s.info);
   const nutritionAvailable = info?.nutrition_available !== false;
   const projectsAvailable = info?.projects_available !== false;
+  const goalsAvailable = info?.goals_available !== false;
   const setModule = useApp((s) => s.setModule);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
@@ -178,7 +179,7 @@ export function HomeModule() {
 
   useEffect(() => {
     if (visible) void load();
-  }, [visible, load, info?.exercise_available, info?.finance_available, projectsAvailable]);
+  }, [visible, load, info?.exercise_available, info?.finance_available, projectsAvailable, goalsAvailable]);
 
   const act = async (fn: () => Promise<unknown>) => {
     try {
@@ -801,8 +802,8 @@ export function HomeModule() {
         )}
 
         {/* ── 7. MÓDULO DE METAS & PROYECTOS INTERACTIVO ──────────────── */}
-        <section
-          id="metas-section"
+        {(goalsAvailable || projectsAvailable) && <section
+          id={goalsAvailable ? "metas-section" : undefined}
           className="bg-card border border-line rounded-xl overflow-hidden transition shadow-sm"
         >
           {/* Cabecera colapsable */}
@@ -823,12 +824,12 @@ export function HomeModule() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-text tracking-tight">{projectsAvailable ? "Metas de Proyectos & Progreso Interactivo" : "Metas y progreso"}</h2>
+                  <h2 className="text-sm font-bold text-text tracking-tight">{!goalsAvailable ? "Proyectos y progreso" : projectsAvailable ? "Metas de Proyectos & Progreso Interactivo" : "Metas y progreso"}</h2>
                   <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full">
-                    Progreso de Objetivos • {projectsAvailable && `${activeProjects} Proyectos • `}{data.goals.list.length} Metas
+                    Progreso de Objetivos • {[projectsAvailable && `${activeProjects} Proyectos`, goalsAvailable && `${data.goals.list.length} Metas`].filter(Boolean).join(" • ")}
                   </span>
                 </div>
-                <p className="text-xs text-dim">{projectsAvailable ? "Proyectos y objetivos activos conectados a tus módulos de Proyectos y Metas" : "Objetivos activos de tu bóveda"}</p>
+                <p className="text-xs text-dim">{!goalsAvailable ? "Proyectos activos de tu bóveda" : projectsAvailable ? "Proyectos y objetivos activos conectados a tus módulos de Proyectos y Metas" : "Objetivos activos de tu bóveda"}</p>
               </div>
             </div>
 
@@ -857,7 +858,7 @@ export function HomeModule() {
                   {activeProjects === 0 && data.goals.list.length === 0 ? (
                     <div className="py-8 text-center text-xs text-faint space-y-2 border border-dashed border-line rounded-xl">
                       {projectsAvailable ? <Kanban size={24} className="mx-auto text-dim opacity-40" /> : <Flag size={24} className="mx-auto text-dim opacity-40" />}
-                      <p>{projectsAvailable ? "No tienes proyectos ni metas registradas en la vault." : "No tienes metas registradas en la bóveda."}</p>
+                      <p>{!goalsAvailable ? "No tienes proyectos registrados en la bóveda." : projectsAvailable ? "No tienes proyectos ni metas registradas en la vault." : "No tienes metas registradas en la bóveda."}</p>
                       <div className="flex justify-center gap-2 pt-1">
                         {projectsAvailable && <button
                           type="button"
@@ -866,13 +867,13 @@ export function HomeModule() {
                         >
                           Nuevo Proyecto
                         </button>}
-                        <button
+                        {goalsAvailable && <button
                           type="button"
                           onClick={() => setModule("metas")}
                           className="px-3 py-1.5 rounded-lg border border-line bg-surface text-text text-xs font-semibold hover:bg-hover transition cursor-pointer"
                         >
                           Nueva Meta
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   ) : (
@@ -1000,14 +1001,14 @@ export function HomeModule() {
 
                   return (
                     <div className="lg:col-span-6 p-4 rounded-xl bg-surface border border-line flex items-center justify-center text-xs text-faint">
-                      Selecciona un proyecto o meta para ver sus detalles.
+                      {goalsAvailable ? "Selecciona un proyecto o meta para ver sus detalles." : "Selecciona un proyecto para ver sus detalles."}
                     </div>
                   );
                 })()}
               </div>
             </div>
           )}
-        </section>
+        </section>}
 
         {/* ── 8. MÓDULO DE TAREAS ───────────────────── */}
         <section
@@ -1218,7 +1219,7 @@ export function HomeModule() {
             ]
           ).filter(({ key }) => (key !== "ejercicio" || exercise !== null) &&
             ((key !== "finanzas" && key !== "ahorros") || finance !== null) &&
-            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable)).map(({ key, label, icon, action }) => (
+            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable)).map(({ key, label, icon, action }) => (
             <button
               key={key}
               type="button"

@@ -59,6 +59,7 @@ export function CalendarModule() {
   const financeAvailable = useApp((s) => s.info?.finance_available);
   const exerciseAvailable = useApp((s) => s.info?.exercise_available);
   const projectsAvailable = useApp((s) => s.info?.projects_available);
+  const goalsAvailable = useApp((s) => s.info?.goals_available);
 
   const handleAutoPlanDailyGoals = async () => {
     autoBusyRef.current = true;
@@ -66,7 +67,7 @@ export function CalendarModule() {
     const targetDate = view === "dia" ? day : todayIso();
     try {
       const [todayGoalsRes, gymRes] = await Promise.all([
-        api.goalsToday(targetDate),
+        goalsAvailable === false ? { rows: [] } : api.goalsToday(targetDate),
         api.skillGymEventsRead?.().catch(() => ({ events: [] })),
       ]);
       const todayRows = todayGoalsRes.rows ?? [];
@@ -213,7 +214,7 @@ export function CalendarModule() {
       document.removeEventListener("visibilitychange", refreshIfIdle);
       window.clearInterval(timer);
     };
-  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable]);
+  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable]);
 
   const create = (kind: "event" | "task") => {
     const start = Math.min(23 * 60, (new Date().getHours() + 1) * 60);

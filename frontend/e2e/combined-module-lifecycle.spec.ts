@@ -6,6 +6,7 @@ import { todayIso } from "../src/core/dates";
 import { addSource } from "../src/core/english/sources";
 import { ExerciseManager } from "../src/core/exerciseManager";
 import { FinanceManager } from "../src/core/financeManager";
+import { GoalManager } from "../src/core/goalManager";
 import { NutritionManager } from "../src/core/nutritionManager";
 import { ProjectManager } from "../src/core/projectManager";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
@@ -14,7 +15,7 @@ import { sandboxEnv, uninstallKeepingData } from "./helpers";
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
 
-test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
+test("los seis módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
   test.setTimeout(150_000);
   const env = sandboxEnv();
   const vault = join(env.NV_E2E_HOME, "NoteVault");
@@ -22,6 +23,8 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
   const day = todayIso(now);
   const projects = new ProjectManager(vault);
   const project = projects.create("Proyecto combinado", { status: "En curso" });
+  const goals = new GoalManager(vault);
+  const goal = goals.create_goal("Meta combinada", { in_overview: true });
   const transcript = join(vault, "Combinado.srt");
   writeFileSync(transcript, "1\n00:00:01,000 --> 00:00:05,000\nTest transcript.\n");
   const source = addSource(vault, { title: "Podcast combinado", kind: "podcast", media: "", transcript });
@@ -31,6 +34,7 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
     { id: "alimentacion", label: "Alimentación", catalog: "nutrition", read: "nutri_day", args: [day], file: new NutritionManager(vault).dayPath(day) },
     { id: "proyectos", label: "Proyectos", catalog: "projects", read: "projects_list", args: [], file: projects.projectPath(project.id) },
     { id: "player", label: "Reproductor de inglés", catalog: "player", read: "en_source_list", args: [], file: join(vault, ".notevault", "estudio", "fuentes", `${source.id}.json`) },
+    { id: "metas", label: "Metas", catalog: "goals", read: "goals_list", args: [], file: goals.goal_path(goal.id) },
   ].map((module) => ({
     ...module,
     official: join(delivery!, "modules", JSON.parse(readFileSync(join(delivery!, "dist-electron", `${module.catalog}-catalog.json`), "utf8")).assetName),
@@ -79,6 +83,7 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
       await expect(section(modules[2]!).getByText("Comida combinada", { exact: true })).toBeVisible();
       await expect(section(modules[3]!).getByText("Proyecto combinado", { exact: true })).toBeVisible();
       await expect(call("en_source_list")).resolves.toMatchObject({ items: [expect.objectContaining({ id: source.id })] });
+      await expect(section(modules[5]!).getByText("Meta combinada", { exact: true }).first()).toBeVisible();
     };
     for (const sequence of [modules, [...modules].reverse()]) {
       for (const mod of sequence) {
@@ -112,8 +117,6 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
     const recording = join(vault, "Inglés", "Fuentes", "Grabaciones", "voz.webm");
     mkdirSync(dirname(recording), { recursive: true });
     writeFileSync(recording, "voice");
-    const goal = join(vault, ".notevault", "metas");
-    const goalsBefore = existsSync(goal);
     for (const [i, mod] of modules.entries()) {
       const mine = mod.id === "player" ? [mod.file, recording] : [mod.file];
       const original = mod.id === "player" ? [baseline[i]!, Buffer.from("voice")] : [baseline[i]!];
@@ -131,7 +134,6 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
       const [stamp] = readdirSync(trash);
       expect(mine.map((file) => readFileSync(join(trash, stamp!, relative(vault, file))))).toEqual(original);
       for (const sibling of modules.slice(i + 1)) expect(existsSync(sibling.file)).toBe(true);
-      expect(existsSync(goal)).toBe(goalsBefore);
       await close();
       await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
       await expect(call("cal_range", day, day)).resolves.toBeDefined();
@@ -139,6 +141,7 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
     expect(existsSync(transcript)).toBe(true); // it was outside the folders of the player
     for (const mod of modules) await install(mod);
     await expect(call("projects_list")).resolves.toEqual([]);
+    await expect(call("goals_list")).resolves.toEqual([]);
     await expect(call("en_source_list")).resolves.toMatchObject({ items: [] });
     await expect(section(modules[1]!)).not.toContainText(/531/);
     await expect(section(modules[2]!)).not.toContainText("Comida combinada");

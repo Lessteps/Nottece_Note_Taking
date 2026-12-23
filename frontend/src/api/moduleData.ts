@@ -56,6 +56,7 @@ export function dataFolders(app: AppState, id: ModuleDataId): string[] {
     case "finanzas": return [LAYOUT.finance_dir];
     case "alimentacion": return [LAYOUT.nutrition_dir];
     case "proyectos": return [LAYOUT.projects_dir];
+    case "metas": return [LAYOUT.goals_dir];
     // The library, and the transcripts and recordings, which are visible notes and files.
     case "player": return [path.relative(app.root, sourcesDir(app.root)).split(path.sep).join("/"), `${englishSpaceFolder(app) ?? "Inglés"}/Fuentes`];
   }

@@ -33,7 +33,7 @@ it("nothing to ask about when there is no data, or only what the app writes by i
   const app = new AppState(vault);
   new ExerciseManager(vault).exercises();
   new NutritionManager(vault).foods();
-  for (const id of ["ejercicio", "finanzas", "alimentacion", "proyectos", "player"] as const) expect(moduleDataSummary(app, id)).toBeNull();
+  for (const id of ["ejercicio", "finanzas", "alimentacion", "proyectos", "metas", "player"] as const) expect(moduleDataSummary(app, id)).toBeNull();
 });
 
 it.each([
@@ -41,10 +41,11 @@ it.each([
   ["finanzas", [".notevault/finanzas/2026/11/2026-11-03.json"]],
   ["alimentacion", [".notevault/alimentacion/perfil.json"]],
   ["proyectos", [".notevault/proyectos/p1/p1.md"]],
+  ["metas", [".notevault/metas/g1/goal.md", ".notevault/metas/registro/2026/11/2026-11-03.json"]],
   ["player", [".notevault/estudio/fuentes/s1.json", "Inglés/Fuentes/Grabaciones/a.webm"]],
 ] as const)("%s: moves its data to the trash, whole, and nothing else", (id, own) => {
-  const others = [".notevault/tareas/t1.md", ".notevault/metas/g1/goal.md", ".notevault/estudio/errores/e.json", "Inglés/Inglés.resumen.md", "Nota.md",
-    ...(["ejercicio", "finanzas", "alimentacion", "proyectos"] as const).filter((m) => m !== id).map((m) => `.notevault/${m}/x.json`)];
+  const others = [".notevault/tareas/t1.md", ".notevault/estudio/metas/g.json", ".notevault/estudio/errores/e.json", "Inglés/Inglés.resumen.md", "Nota.md",
+    ...(["ejercicio", "finanzas", "alimentacion", "proyectos", "metas"] as const).filter((m) => m !== id).map((m) => `.notevault/${m}/x.json`)];
   for (const rel of [...own, ...others]) put(rel, rel);
   const app = new AppState(vault);
   trashModuleData(app, id, NOW);

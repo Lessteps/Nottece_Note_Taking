@@ -5,11 +5,12 @@
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { api } from "../../lib/bridge";
 import type { MentorOverview, MentorProposeResult, MentorSessionRecord } from "../../lib/types";
+import { useApp } from "../../store/app";
 import { useNavState } from "../../store/navState";
 import { MentorModule } from "./MentorModule";
 
@@ -67,6 +68,9 @@ const click = async (el: Element | undefined) => {
   expect(el).toBeTruthy();
   await act(async () => { el!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 };
+
+// The view loads on demand: without this, the first test looks before it is there.
+beforeAll(() => import("./MentorToday"));
 
 beforeEach(() => {
   localStorage.clear();
@@ -277,4 +281,14 @@ describe("MentorModule: tiempo y objetivo de la sesión", () => {
     expect(blocks[1]!.textContent).toContain("Plan: Programación: Backend");
     expect(blocks[0]!.textContent).not.toContain("Plan:");
   });
+});
+
+it("says what to install when Goals is missing", async () => {
+  const { info } = useApp.getState();
+  useApp.setState({ info: { goals_available: false } as never });
+  useNavState.setState({ values: { "mentor.view": "metas" } });
+  await act(async () => { root.render(<MentorModule />); });
+  await flush();
+  expect(host.textContent).toContain("Instala Metas para ver tus metas en Mentor.");
+  useApp.setState({ info });
 });

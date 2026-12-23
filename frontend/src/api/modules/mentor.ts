@@ -64,7 +64,7 @@ const _derivedCache = new Map<string, {
 }>();
 import { cachedOutdatedByFolder } from "./skillFreshness.js";
 import { hubSnapshot } from "../../core/practice/recommender.js";
-import { FILTER_ACTIVE, ITEM_DONE } from "../../core/goalManager.js";
+import { FILTER_ACTIVE, ITEM_DONE } from "../../core/goalConstants.js";
 import { allocate, buildCandidates } from "../../core/mentor/candidates.js";
 import { buildPracticeTrack, practiceDayMinutes, practiceItemsFor, sanitizePracticeTrack, suggestionsOf, type PracticeItem } from "../../lib/practiceTrack.js";
 import { derivePracticeStatus, kataDates, manualPracticeOf, phasesDone, ppAreaDir, readPpProjects, type PracticeStatus } from "../../core/mentor/practiceState.js";
@@ -80,7 +80,7 @@ import {
   buildPlan,
   DELIVERABLE_STATUSES,
   deriveView,
-  mergePlans,
+  keepGoalLinks, mergePlans,
   MONTH_RE,
   PLAN_ID_RE,
   PlanStore,
@@ -191,7 +191,6 @@ import type { AppState } from "../appState.js";
 import { clampInt } from "../common.js";
 import { registerScanInvalidation, vaultScan } from "../vaultScan.js";
 import { parseTopicLink } from "../../core/practice/topicLinks.js";
-import { goalsApi } from "./goals.js";
 import { mentorAskApi } from "./mentorAsk.js";
 import { mentorCoverageApi } from "./mentorCoverage.js";
 import { designsOf } from "./mentorDesign.js";
@@ -291,7 +290,7 @@ export function briefContext(app: AppState, log: SessionLog): BriefContext {
   const now = new Date();
   return {
     today: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
-    goals: m.goals,
+    goals: m.goalsIntegration ?? undefined,
     tasks: m.tasks,
     projects: m.projectsIntegration ?? undefined,
     srs: new StudySRSManager(app.root),
@@ -345,15 +344,32 @@ function mostCommonSpace(folders: readonly string[]): string {
   return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Programación";
 }
 
-function planContext(app: AppState, today: string): PlanContext {
+/** The goals a draft is linked to. Without the Goals module they cannot be read, but the links must survive. */
+function draftGoals(draft: unknown): PlanContext["goals"] {
+  const out = new Map<string, PlanContext["goals"][number]>();
+  const subplans = (draft as { subplans?: unknown } | null | undefined)?.subplans;
+  for (const s of (Array.isArray(subplans) ? subplans : []) as any[]) {
+    for (const link of [{ goalId: s?.goalId }, ...(Array.isArray(s?.requiredGoals) ? s.requiredGoals : [])]) {
+      if (typeof link?.goalId !== "string" || !link.goalId) continue;
+      const goal: PlanContext["goals"][number] = out.get(link.goalId) ?? { id: link.goalId, name: "Meta enlazada", items: [] };
+      if (typeof link.itemId === "string" && link.itemId && !goal.items.some((i) => i.id === link.itemId)) goal.items.push({ id: link.itemId, name: "Submeta enlazada" });
+      out.set(goal.id, goal);
+    }
+  }
+  return [...out.values()];
+}
+
+/** `draft`: the one being refined or accepted. */
+function planContext(app: AppState, today: string, draft?: unknown): PlanContext {
   const m = app.mgrs();
+  const gm = m.goalsIntegration;
   return {
     month: today.slice(0, 7),
     today,
-    goals: m.goals.goals(FILTER_ACTIVE).map((g) => ({
+    goals: !gm ? draftGoals(draft) : gm.goals(FILTER_ACTIVE).map((g) => ({
       id: g.id,
       name: g.name,
-      items: m.goals.items(g.id).filter((i) => i.is_leaf && i.status !== ITEM_DONE).map((i) => ({ id: i.id, name: i.name })),
+      items: gm.items(g.id).filter((i) => i.is_leaf && i.status !== ITEM_DONE).map((i) => ({ id: i.id, name: i.name })),
     })),
     projects: (m.projectsIntegration?.projects() ?? []).filter((p) => p.status === "En curso" || p.status === "Planeado").map((p) => ({ id: p.id, name: p.name })),
   };
@@ -475,12 +491,14 @@ const toIso = (d: Date | null | undefined): string | null => (d ? localDate(d) :
 function goalScopes(app: AppState): GoalScope[] {
   const m = app.mgrs();
   const areaName = new Map(m.areas.areas().map((a) => [a.id, a.name]));
-  return m.goals.goals(FILTER_ACTIVE).map((g) => ({
+  const gm = m.goalsIntegration;
+  if (!gm) return [];
+  return gm.goals(FILTER_ACTIVE).map((g) => ({
     id: g.id,
     name: g.name,
     area: areaName.get(g.area) ?? "",
     end: toIso(g.end),
-    items: m.goals
+    items: gm
       .items(g.id)
       .filter((i) => i.is_leaf && i.status !== ITEM_DONE && i.topic_links.length > 0)
       .sort((a, b) => a.order - b.order || (a.start?.getTime() ?? Infinity) - (b.start?.getTime() ?? Infinity) || (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity) || a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" }))
@@ -503,8 +521,9 @@ function objectiveOptions(app: AppState, brief: ReturnType<typeof buildStudentBr
   const m = app.mgrs();
   const today = midnight();
   const goals: Array<{ goalId: string; name: string; area: string; kind: "daily" | "weekly" | "due" | "topics"; itemIds: string[]; hint: string }> = [];
-  for (const g of m.goals.goals(FILTER_ACTIVE)) {
-    const leaves = m.goals.items(g.id).filter((i) => i.is_leaf && i.status !== ITEM_DONE);
+  const gm = m.goalsIntegration;
+  for (const g of gm?.goals(FILTER_ACTIVE) ?? []) {
+    const leaves = gm!.items(g.id).filter((i) => i.is_leaf && i.status !== ITEM_DONE);
     const daily = leaves.filter((i) => i.repeating && i.rule.freq === "daily");
     const weekly = leaves.filter((i) => i.repeating && i.rule.freq !== "daily");
     const due = leaves.filter((i) => !i.repeating && i.due && (i.due.getTime() - today.getTime()) / DAY <= 7);
@@ -1201,7 +1220,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const prePrev = prePrev0 ? resolveBranches(prePrev0, allTopics, goalScopes(app).filter((g) => prePrev0.goalIds.includes(g.id)).map((g) => g.name), message) : null;
       const scopePrev = prePrev ? resolveScope(prePrev, allTopics, goalScopes(app)) : null;
       const catalog = scopePrev ? planCatalog(scopePrev, dynamicCatalogMax(prePrev!, scopePrev, today), `${prePrev?.freeObjective ?? ""} ${prePrev?.notes ?? ""} ${message}`) : buildTopicCatalog(snapsAll, request, { max: planMode ? 80 : 60 });
-      const planCtx = planContext(app, today);
+      const planCtx = planContext(app, today, prevPlan);
       const areas = app.mgrs().areas.areas().filter((a) => !a.archived);
       const chatLog = existing ?? chats().create();
       const turns = chatLog.append({ role: "user", content: message });
@@ -1263,6 +1282,8 @@ export function mentorApi(app: AppState, send?: SendFn) {
      * meta y sus submetas con `topic_links` mediante GoalManager.
      */
     mentor_goal_create(opts: unknown) {
+      const goals = app.mgrs().goalsIntegration;
+      if (!goals) throw new ApiError("Instala Metas para crear la meta.");
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, any>;
       const d = (o.draft && typeof o.draft === "object" ? o.draft : {}) as Record<string, any>;
       const sch = (d.schedule && typeof d.schedule === "object" ? d.schedule : {}) as Record<string, any>;
@@ -1292,7 +1313,6 @@ export function mentorApi(app: AppState, send?: SendFn) {
         throw new ApiError((e as Error).message);
       }
 
-      const goals = app.mgrs().goals;
       const name = String(d.name ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || "Nueva meta de estudio";
       const goal = goals.create_goal(name, {
         area: resolveArea(app, d.area),
@@ -1322,11 +1342,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
      */
     mentor_panels() {
       if (studyIndexCold(app)) return { loading: true as const };
-      const g = goalsApi(app);
-      const goals = (g.goals_list("activas") as any[]).map((card) => {
-        const detail = g.goals_get(card.id) as any;
-        return { card, items: (detail.items as any[]).map(slimItem) };
-      });
+      const goals = (app.goalsProvider?.panels(app) ?? []).map(({ card, items }) => ({ card, items: items.map(slimItem) }));
       const projects = (app.projectsProvider?.panels(app) ?? [])
         .map((p) => ({ ...p, issues: p.issues.map(slimIssue) }));
       const brief = buildStudentBrief(briefContext(app, log()));
@@ -1752,16 +1768,17 @@ export function mentorApi(app: AppState, send?: SendFn) {
       }
 
       const m = app.mgrs();
+      const gm = m.goalsIntegration;
       const dayStart = midnight();
       const goals: Record<string, { name: string; pct: number; items: Record<string, { name: string; pct: number }> }> = {};
       for (const s of plan.subplans) {
         for (const id of [s.goalId, ...s.requiredGoals.map((g) => g.goalId)]) {
           if (!id || goals[id]) continue;
-          const g = m.goals.get_goal(id);
-          if (!g) continue;
+          const g = gm?.get_goal(id);
+          if (!gm || !g) continue;
           const goalItems: Record<string, { name: string; pct: number }> = {};
-          for (const it of m.goals.items(id)) goalItems[it.id] = { name: it.name, pct: Math.round(Math.max(0, Math.min(1, m.goals.itemProgress(it, g, dayStart))) * 100) };
-          goals[id] = { name: g.name, pct: Math.round(Math.max(0, Math.min(1, m.goals.progress(g, dayStart))) * 100), items: goalItems };
+          for (const it of gm.items(id)) goalItems[it.id] = { name: it.name, pct: Math.round(Math.max(0, Math.min(1, gm.itemProgress(it, g, dayStart))) * 100) };
+          goals[id] = { name: g.name, pct: Math.round(Math.max(0, Math.min(1, gm.progress(g, dayStart))) * 100), items: goalItems };
         }
       }
       const projects: Record<string, { id: string; name: string; status: string }> = {};
@@ -1812,11 +1829,14 @@ export function mentorApi(app: AppState, send?: SendFn) {
         if (problem) throw new ApiError(problem);
       }
       const win = planWindow(typeof d.month === "string" ? d.month : undefined, today);
-      const ctx = planContext(app, today);
+      const ctx = planContext(app, today, d);
       const goalById = new Map(ctx.goals.map((g) => [g.id, g]));
       const projectIds = new Set(ctx.projects.map((p) => p.id));
       const snaps = new Map(topicSnaps(app).map((t) => [t.folder, t]));
       // las ramas excluidas no entran aunque el borrador las traiga (salvo lo que enlaza una meta elegida)
+      // sin Metas no se sabe qué temas enlaza la meta elegida: se respeta lo que trae el borrador
+      const goalsMissing = !app.mgrs().goalsIntegration;
+      const anyLinked = goalsMissing && !!pre?.goalIds.length;
       const linked = new Set(pre?.branches ? goalScopes(app).filter((g) => pre.goalIds.includes(g.id)).flatMap((g) => g.items.flatMap((i) => i.links.map((l) => l.folder))) : []);
 
       let seeds: SubplanSeed[] = [];
@@ -1830,7 +1850,7 @@ export function mentorApi(app: AppState, send?: SendFn) {
           const folder = String(t?.folder ?? "").replace(/\\/g, "/");
           const snap = snaps.get(folder);
           if (!snap || seen.has(folder)) continue;
-          if (pre && !branchAllowed(pre.branches, areaOfFolder(folder), branchOfFolder(folder)) && !linked.has(folder)) continue;
+          if (pre && !branchAllowed(pre.branches, areaOfFolder(folder), branchOfFolder(folder)) && !anyLinked && !linked.has(folder)) continue;
           seen.add(folder);
           const valid = new Set(Object.keys(snap.progress.skills));
           const skills = Array.isArray(t.skills) ? t.skills.map((x: unknown) => String(x).toLowerCase()).filter((x: string) => valid.has(x)) : [];
@@ -1892,7 +1912,10 @@ export function mentorApi(app: AppState, send?: SendFn) {
         let pid = planned.id;
         for (let n = 2; st.load(pid); n++) pid = `${planned.id}-${n}`;
         saved = st.save({ ...planned, id: pid, proposed: true });
-      } else saved = st.save(mergePlans(st.load(planned.id), planned));
+      } else {
+        const existing = st.load(planned.id);
+        saved = st.save(mergePlans(existing, goalsMissing ? keepGoalLinks(existing, planned) : planned));
+      }
       if (turn) chatFor(o.chatId)?.patch(turn.id, { acceptedPlan: saved.id });
       return {
         id: saved.id,

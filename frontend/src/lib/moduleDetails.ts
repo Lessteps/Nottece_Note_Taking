@@ -60,6 +60,19 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       { file: "proyectos-2", alt: "Resumen de un proyecto, con su progreso" },
     ],
   },
+  metas: {
+    features: [
+      "Divide cada meta en submetas, con plazos, prioridad y repeticiones.",
+      "Mira el avance de cada meta y lo que toca hoy.",
+      "Enlaza submetas con tus temas de estudio y tus hábitos: el avance se actualiza solo.",
+      "Muestra los vencimientos en el Calendario y en la Vista General.",
+    ],
+    data: ["Metas, submetas y registro diario: en tu bóveda, en .notevault/metas.", "Mentor lee tus metas para proponer planes y puede crear una cuando se lo pides."],
+    screenshots: [
+      { file: "metas-1", alt: "Tablero de Metas, con el avance de cada una" },
+      { file: "metas-2", alt: "Submetas de una meta" },
+    ],
+  },
   player: {
     features: [
       "Reproduce tus podcasts, películas y charlas con la transcripción al lado.",

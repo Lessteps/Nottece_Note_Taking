@@ -30,6 +30,7 @@ export interface AppInfo {
   exercise_available?: boolean;
   finance_available?: boolean;
   nutrition_available?: boolean;
+  goals_available?: boolean;
   projects_available?: boolean;
   player_available?: boolean;
   theme: "dark" | "light";

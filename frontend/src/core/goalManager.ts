@@ -14,6 +14,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { FILTER_ACTIVE, FILTER_ALL, FILTER_ARCHIVED, FILTER_DONE, FILTER_OVERDUE, FILTER_PAUSED, ITEM_DOING, ITEM_DONE, ITEM_TODO, STATUS_ACTIVE, STATUS_ARCHIVED, STATUS_DONE, STATUS_PAUSED } from "./goalConstants";
 import { AreaManager } from "./areaManager";
 import { addDays, formatDate, parseIsoDate, todayIso } from "./dates";
 import { HabitManager, habitActiveOn } from "./habitManager";
@@ -47,15 +48,11 @@ import {
   formatLayout,
   GOAL_FIELDS,
   GOAL_ITEM_FIELDS,
-  GOAL_ITEM_STATUSES,
-  GOAL_STATUSES,
   isSyncConflict,
   LAYOUT,
 } from "./vaultFormat";
 
-export const [STATUS_ACTIVE, STATUS_PAUSED, STATUS_DONE, STATUS_ARCHIVED] =
-  GOAL_STATUSES;
-export const [ITEM_TODO, ITEM_DOING, ITEM_DONE] = GOAL_ITEM_STATUSES;
+export * from "./goalConstants";
 
 export const GOAL_STATUS_COLOURS: Record<string, string> = {
   [STATUS_ACTIVE]: "#2383e2",
@@ -63,13 +60,6 @@ export const GOAL_STATUS_COLOURS: Record<string, string> = {
   [STATUS_DONE]: "#4ade80",
   [STATUS_ARCHIVED]: "#8b8b96",
 };
-
-export const FILTER_ACTIVE = "activas";
-export const FILTER_PAUSED = "pausa";
-export const FILTER_DONE = "completadas";
-export const FILTER_OVERDUE = "vencidas";
-export const FILTER_ARCHIVED = "archivadas";
-export const FILTER_ALL = "todas";
 
 export const LOG_BUCKET = "registro";
 

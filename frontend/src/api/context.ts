@@ -8,7 +8,8 @@ import { AreaManager } from "../core/areaManager.js";
 import { ApiError } from "../core/errors.js";
 import type { ExerciseManager } from "../core/exerciseManager.js";
 import type { FinanceCalendarSource, FinanceManager } from "../core/financeManager.js";
-import { GoalCalendarSource, GoalManager } from "../core/goalManager.js";
+import type { GoalManager } from "../core/goalManager.js";
+import type { GoalsProvider } from "./goalsProvider.js";
 import { HabitManager } from "../core/habitManager.js";
 import type { LibraryStore } from "../core/libraryStore.js";
 import type { NutritionManager } from "../core/nutritionManager.js";
@@ -27,14 +28,16 @@ export class Managers {
   tasks: TaskManager;
   readonly projectsIntegration: ProjectManager | null;
   areas: AreaManager;
-  goals: GoalManager;
+  readonly goalsIntegration: GoalManager | null;
   readonly financeIntegration: FinanceManager | null;
   private readonly nutritionIntegration: NutritionManager | null;
   schedule: ScheduleManager;
 
-  constructor(root: string, { exercise, finance, nutrition, projects }: {
+  constructor(root: string, { exercise, finance, goals, nutrition, projects }: {
     exercise?: { exercise: ExerciseManager; library: LibraryStore };
     finance?: { manager: FinanceManager; calendar: FinanceCalendarSource };
+    /** It needs the habits and the areas of this set. */
+    goals?: GoalsProvider | null;
     nutrition?: NutritionManager;
     projects?: { manager: ProjectManager; calendar: ProjectCalendarSource };
   } = {}) {
@@ -45,7 +48,8 @@ export class Managers {
     this.tasks = new TaskManager(root);
     this.projectsIntegration = projects?.manager ?? null;
     this.areas = new AreaManager(root);
-    this.goals = new GoalManager(root, this.habits, this.areas);
+    const goal = goals?.open(root, this.habits, this.areas);
+    this.goalsIntegration = goal?.manager ?? null;
     this.financeIntegration = finance?.manager ?? null;
     this.nutritionIntegration = nutrition ?? null;
     this.schedule = new ScheduleManager(
@@ -55,7 +59,7 @@ export class Managers {
       this.tasks,
       this.projectsIntegration,
     );
-    this.schedule.registerSource("metas", new GoalCalendarSource(this.goals));
+    if (goal) this.schedule.registerSource("metas", goal.calendar);
     if (projects) this.schedule.registerSource("proyectos", projects.calendar);
     if (finance) this.schedule.registerSource("finanzas", finance.calendar);
     this.schedule.registerSource("mentor", new MentorCalendarSource(root));
@@ -74,6 +78,11 @@ export class Managers {
   get finances(): FinanceManager {
     if (!this.financeIntegration) throw new ApiError("Finanzas no está disponible.");
     return this.financeIntegration;
+  }
+
+  get goals(): GoalManager {
+    if (!this.goalsIntegration) throw new ApiError("Metas no está disponible.");
+    return this.goalsIntegration;
   }
 
   get projects(): ProjectManager {
@@ -99,12 +108,14 @@ export class Managers {
       ex._logCache.clear();
     }
     this.exerciseLibrary?.invalidate();
-    const goals = this.goals as unknown as {
+    const goals = this.goalsIntegration as unknown as {
       _goalsCache: unknown;
       _itemsCache: Map<unknown, unknown>;
-    };
-    goals._goalsCache = null;
-    goals._itemsCache.clear();
+    } | null;
+    if (goals) {
+      goals._goalsCache = null;
+      goals._itemsCache.clear();
+    }
     return this;
   }
 }

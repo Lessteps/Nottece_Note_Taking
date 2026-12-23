@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { MentorDeliverableStatus, MentorPlanGet, MentorPlanStatus, MentorSubplan, MentorTopicState } from "../../lib/types";
 import { useApp } from "../../store/app";
+import { useGoals } from "../../store/goals";
 import { useMentor } from "../../store/mentor";
 import { useNavState } from "../../store/navState";
 import { useModuleVisible } from "../ModuleHost";
@@ -65,6 +66,12 @@ export function branchOf(sub: MentorSubplan): string {
   }
   const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   return top ? cleanBranch(top) : "";
+}
+
+export async function openGoalInMetas(id: string): Promise<void> {
+  if (useApp.getState().info?.goals_available === false) return;
+  await useGoals.getState().open(id);
+  useApp.getState().setModule("metas");
 }
 
 export async function openProjectInProyectos(id: string): Promise<void> {

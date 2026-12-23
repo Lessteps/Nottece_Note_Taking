@@ -15,6 +15,7 @@ import { useResizableWidth } from "../../lib/useResizableWidth";
 import type { MentorChatTurn } from "../../lib/types";
 import { useAssistant } from "../../store/assistant";
 import { planViewId, useMentor } from "../../store/mentor";
+import { useApp } from "../../store/app";
 import { useNavState } from "../../store/navState";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
@@ -96,6 +97,7 @@ export function PlanDraftChatCard({ turn, current }: { turn: MentorChatTurn; cur
 
 /** Borrador de meta en el chat: resumen compacto con las mismas acciones que el panel Metas. */
 export function DraftChatCard({ turn, current }: { turn: MentorChatTurn; current: boolean }) {
+  const goalsAvailable = useApp((s) => s.info?.goals_available !== false);
   const creating = useMentor((s) => s.creating);
   const createGoal = useMentor((s) => s.createGoal);
   const discard = useMentor((s) => s.discard);
@@ -118,12 +120,13 @@ export function DraftChatCard({ turn, current }: { turn: MentorChatTurn; current
           <span className="flex-none text-[11px] text-faint">Descartado</span>
         ) : null}
       </div>
+      {current && !goalsAvailable && !turn.createdGoalId && !turn.discarded && <p className="mt-2 text-[11.5px] text-dim">Instala Metas para crear esta meta.</p>}
       {current && !turn.createdGoalId && !turn.discarded && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => void createGoal()}
-            disabled={creating}
+            disabled={creating || !goalsAvailable}
             className="inline-flex items-center gap-1 rounded-md bg-accent px-2 py-1 text-[11.5px] font-medium text-white hover:bg-accent-strong disabled:opacity-60"
           >
             <Check size={12} /> Crear meta

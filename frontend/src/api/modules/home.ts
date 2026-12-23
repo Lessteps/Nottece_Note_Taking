@@ -1,7 +1,7 @@
 // Ported from notevault_app/webapp/modules/home.py
 // Vista General: today across every module, in one call.
 
-import { FILTER_ACTIVE } from "../../core/goalManager.js";
+import { FILTER_ACTIVE } from "../../core/goalConstants.js";
 import type { AppState } from "../appState.js";
 import { isoDate } from "../common.js";
 
@@ -103,10 +103,11 @@ export function homeApi(app: AppState) {
       const finance = mgrs.financeIntegration && app.financeProvider?.overview(mgrs.financeIntegration, todayStart);
 
       // 6. Goals
-      const goals = mgrs.goals
-        .goals(FILTER_ACTIVE)
-        .filter((g) => (g as Record<string, any>).in_overview);
-      const goalPairs = mgrs.goals.items_due_on(todayStart, goals);
+      const gm = mgrs.goalsIntegration;
+      const goals = gm
+        ?.goals(FILTER_ACTIVE)
+        .filter((g) => (g as Record<string, any>).in_overview) ?? [];
+      const goalPairs = gm?.items_due_on(todayStart, goals) ?? [];
 
       return {
         today: todayIsoStr,
@@ -121,7 +122,7 @@ export function homeApi(app: AppState) {
             name: g.name,
             icon: g.icon,
             colour: g.colour,
-            progress: mgrs.goals.progress(g, todayStart),
+            progress: gm!.progress(g, todayStart),
           })),
           items: goalPairs.map(([g, i]) => ({
             goal: { id: g.id, name: g.name, icon: g.icon, colour: g.colour },
@@ -134,7 +135,7 @@ export function homeApi(app: AppState) {
               target: i.target,
               unit: i.unit,
             },
-            done: mgrs.goals.is_done_on(i, todayStart),
+            done: gm!.is_done_on(i, todayStart),
           })),
           any: Boolean(goals.length),
         },

@@ -59,6 +59,7 @@ export function VaultSearchModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const showFoods = Boolean(onOpenFoodModal);
   const showProjects = useApp((s) => s.info?.projects_available !== false);
+  const showGoals = useApp((s) => s.info?.goals_available !== false);
   const [foods, setFoods] = useState<Array<{ name: string; cals: string; macros: string }>>([]);
 
   useEffect(() => {
@@ -155,7 +156,7 @@ export function VaultSearchModal({
           sectionId: "proyectos-section",
         });
       }
-      for (const g of data.goals.list) {
+      for (const g of showGoals ? data.goals.list : []) {
         list.push({
           id: `goal-${g.id}`,
           category: "goals",
@@ -222,7 +223,7 @@ export function VaultSearchModal({
     }
 
     return list;
-  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects]);
+  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects, showGoals]);
 
   // Filter items
   const filtered = useMemo(() => {
@@ -324,9 +325,9 @@ export function VaultSearchModal({
               ["habits", "Hábitos"],
               ["food", "Alimentación"],
               ["finance", "Finanzas"],
-              ["goals", showProjects ? "Proyectos & Metas" : "Metas"],
+              ["goals", !showGoals ? "Proyectos" : showProjects ? "Proyectos & Metas" : "Metas"],
             ] as const
-          ).filter(([cat]) => cat !== "food" || showFoods).map(([cat, label]) => {
+          ).filter(([cat]) => (cat !== "food" || showFoods) && (cat !== "goals" || showGoals || showProjects)).map(([cat, label]) => {
             const active = category === cat;
             return (
               <button
