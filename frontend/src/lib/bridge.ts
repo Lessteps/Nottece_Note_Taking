@@ -5,7 +5,8 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
-import type { ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
+import type { CommunityList } from "./community";
+import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type {
   AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
@@ -204,14 +205,21 @@ export const api = {
   officialPackageImport: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_import", id),
   officialPackageDownload: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_download", id),
   officialPackageCancel: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_cancel", id),
-  officialPackageData: (id: OfficialModuleId) => call<ModuleDataSummary | null>("official_package_data", id),
+  officialPackageData: (id: ModuleDataId) => call<ModuleDataSummary | null>("official_package_data", id),
   /** With `shown` (what the user accepted to remove) its data goes to the trash of the vault; without it, the data stays. */
   officialPackageUninstall: (id: OfficialModuleId, shown?: ShownModuleData) =>
     call<OfficialPackageStatus & { data?: "trashed" | "failed" }>("official_package_uninstall", id, ...(shown ? [shown] : [])),
+  /** `refresh`: reads the catalog from the network; without it, what is already known. */
+  communityList: (refresh: boolean) => call<CommunityList>("community_list", refresh),
+  /** `sha256`: of the version the user was shown, and whose permissions they accepted. */
+  communityInstall: (id: string, sha256: string) => call<CommunityList>("community_install", id, sha256),
+  /** `shown`: as in `officialPackageUninstall`. */
+  communityUninstall: (id: string, shown?: ShownModuleData) =>
+    call<CommunityList & { data?: "trashed" | "failed" }>("community_uninstall", id, ...(shown ? [shown] : [])),
   vaultTrash: () => call<VaultTrash | null>("vault_trash"),
-  vaultTrashRestore: (vault: string, id: OfficialModuleId, stamp: string) => call<{ ok: boolean }>("vault_trash_restore", vault, id, stamp),
+  vaultTrashRestore: (vault: string, id: ModuleDataId, stamp: string) => call<{ ok: boolean }>("vault_trash_restore", vault, id, stamp),
   /** For good. */
-  vaultTrashDelete: (vault: string, id: OfficialModuleId, stamp: string) => call<{ ok: boolean }>("vault_trash_delete", vault, id, stamp),
+  vaultTrashDelete: (vault: string, id: ModuleDataId, stamp: string) => call<{ ok: boolean }>("vault_trash_delete", vault, id, stamp),
   /** The whole trash, for good. `files`: how many the user was told it has. */
   vaultTrashEmpty: (vault: string, files: number) => call<{ ok: boolean }>("vault_trash_empty", vault, files),
   officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),

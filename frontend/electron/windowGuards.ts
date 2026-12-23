@@ -1,5 +1,6 @@
 import { shell, type BrowserWindow } from "electron";
 import { browserManager } from "./browserManager";
+import { adoptCommunityGuest, prepareCommunityGuest } from "./communityHost";
 import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl } from "./urlPolicy";
 
 /**
@@ -16,12 +17,13 @@ export function hardenWindow(win: BrowserWindow, devUrl: string | undefined, ind
     webPreferences.sandbox = true;
     webPreferences.webSecurity = true;
     webPreferences.allowRunningInsecureContent = false;
+    if (prepareCommunityGuest(webPreferences, params)) return;
     // Fixed instead of blocked (blocking leaves the browser black): always the app partition, only web origins.
     params.partition = "persist:nvweb";
     if (params.src && !isAllowedWebviewSrc(params.src)) params.src = "about:blank";
   });
   win.webContents.on("did-attach-webview", (_event, guestContents) => {
-    browserManager.attachGuest(guestContents);
+    if (!adoptCommunityGuest(guestContents)) browserManager.attachGuest(guestContents);
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isExternalWebUrl(url)) void shell.openExternal(url);

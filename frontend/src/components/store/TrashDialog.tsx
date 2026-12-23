@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
-import { officialModuleName, type VaultTrash } from "../../lib/moduleCatalog";
+import { isOfficialModuleId, officialModuleName, type VaultTrash } from "../../lib/moduleCatalog";
 import { moduleMessage } from "../../lib/moduleMessage";
 import { useApp } from "../../store/app";
 import { GhostButton, Modal, PrimaryButton } from "../common/forms";
@@ -17,7 +17,7 @@ const when = (stamp: string) => {
 interface Pending { question: string; confirm: string; done: string; run: () => Promise<unknown> }
 
 /** The trash of the open vault. Restoring is direct because nothing is lost; deleting for good asks first. */
-export function TrashDialog({ onClose }: { onClose: () => void }) {
+export function TrashDialog({ names, onClose }: { /** Of the community modules, by id. */ names: Record<string, string>; onClose: () => void }) {
   const [trash, setTrash] = useState<VaultTrash | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }) {
               {trash.modules.length > 0 && (
                 <ul aria-label="Datos de módulos" className="space-y-2">
                   {trash.modules.map(({ id, stamp, ...size }) => {
-                    const name = officialModuleName(id);
+                    const name = isOfficialModuleId(id) ? officialModuleName(id) : names[id] ?? id;
                     const of = `de ${name}, ${when(stamp)}`;
                     return (
                       <li key={`${id}/${stamp}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2">

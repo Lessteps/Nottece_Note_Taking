@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ideas rápidas</title>
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+  body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; background: Canvas; color: CanvasText; }
+  form { display: flex; gap: .5rem; }
+  input { flex: 1; font: inherit; padding: .4rem .6rem; }
+  button { font: inherit; padding: .4rem .8rem; }
+</style>
+</head>
+<body>
+<h1>Ideas rápidas</h1>
+<form><input aria-label="Idea" placeholder="Escribe una idea" required maxlength="200"><button>Añadir</button></form>
+<ul></ul>
+<button id="save">Guardar como nota</button>
+<p role="status"></p>
+<script>
+  // A module only has `notevault.request(method, ...args)`, which returns a promise.
+  const list = document.querySelector("ul");
+  const input = document.querySelector("input");
+  const status = document.querySelector("[role=status]");
+  const say = (text) => { status.textContent = text; };
+  let ideas = [];
+  const draw = () => list.replaceChildren(...ideas.map((idea) => Object.assign(document.createElement("li"), { textContent: idea })));
+
+  notevault.request("storage.get").then((saved) => { ideas = saved?.ideas ?? []; draw(); }).catch((e) => say(e.message));
+
+  document.querySelector("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    ideas.push(input.value);
+    input.value = "";
+    draw();
+    try { await notevault.request("storage.set", { ideas }); } catch (e) { say(e.message); }
+  });
+  document.querySelector("#save").addEventListener("click", async () => {
+    try {
+      const { path } = await notevault.request("notes.create", "Ideas rápidas", ideas.map((idea) => `- ${idea}`).join("\n") + "\n");
+      say(`Nota creada: ${path}`);
+    } catch (e) { say(e.message); }
+  });
+</script>
+</body>
+</html>

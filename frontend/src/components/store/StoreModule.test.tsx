@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { CommunityList, CommunityModule } from "../../lib/community";
 import { DOWNLOAD_CANCELLED, STORE_MODULES, type ModuleDataSummary } from "../../lib/moduleCatalog";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { useApp } from "../../store/app";
@@ -19,6 +20,7 @@ let availability: (id: string, active: boolean) => void;
 let progress: (id: string, percent: number | null) => void;
 let meetingTitle: string;
 let stored: ModuleDataSummary | null;
+let community: CommunityList;
 let moved: "trashed" | "failed";
 const meeting = () => ({ id: "acta-reunion", name: "Acta de reunión", description: "", fileName: "a.nvmodule", byteLength: 400, status: "active", title: meetingTitle });
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
@@ -34,6 +36,8 @@ const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unkno
     if (failure) throw new Error(`Error invoking remote method 'nv': ApiError: ${failure}`);
     statuses[id] = "active";
   }
+  if (method === "community_install") community = { ...community, modules: community.modules.map((m) => ({ ...m, status: "active", canOpen: true, newPermissions: [] })) };
+  if (method.startsWith("community_")) return community;
   if (method === "official_package_data") return stored;
   if (method === "official_package_uninstall") {
     statuses[id] = "missing";
@@ -52,6 +56,7 @@ const mount = async () => {
 beforeEach(async () => {
   statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", player: "missing" };
   modular = true;
+  community = { modules: [], offline: false };
   failure = "";
   started = "";
   meetingTitle = "";
@@ -264,4 +269,51 @@ it("says so when the data could not be moved", async () => {
   await click(button(dialog()!, "Continuar"));
   await click(button(dialog()!, "Desinstalar y mover los datos"));
   expect(useApp.getState().toasts.map((t) => [t.kind, t.text])).toEqual([["error", expect.stringContaining("siguen en la bóveda")]]);
+});
+
+const idea: CommunityModule = {
+  id: "mis-ideas", name: "Mis ideas", description: "Apunta ideas.", author: "Ana", version: "1.0.0", permissions: ["notes:read"],
+  file: "mis-ideas/mis-ideas-1.0.0.html", byteLength: 10, sha256: "a".repeat(64), status: "missing", newPermissions: [], canOpen: false,
+};
+const remount = async (module: Partial<CommunityModule>) => {
+  act(() => root.unmount());
+  container.remove();
+  community = { modules: [{ ...idea, ...module }], offline: false };
+  await mount();
+};
+const named = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === name);
+const ideaCard = () => document.querySelector('article[aria-label="Mis ideas"]')!;
+const ideaButton = (name: string) => [...ideaCard().querySelectorAll("button")].find((b) => b.textContent === name);
+const press = (button: HTMLElement | undefined) => act(async () => { button!.click(); });
+
+it("a community module shows who made it and is installed only after accepting its permissions", async () => {
+  await remount({});
+  expect(ideaCard().textContent).toContain("de Ana");
+  expect(ideaButton("Abrir")).toBeUndefined();
+  await press(ideaButton("Instalar"));
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Leer todas tus notas");
+  expect(invoke).not.toHaveBeenCalledWith("community_install", expect.anything());
+  await press(named("Aceptar e instalar"));
+  expect(invoke).toHaveBeenCalledWith("community_install", ["mis-ideas", idea.sha256]);
+  await press(ideaButton("Abrir"));
+  expect(document.querySelector("webview")!.getAttribute("src")).toBe("nvcommunity://mis-ideas/");
+  await act(async () => { document.querySelector("webview")!.dispatchEvent(new Event("close")); });
+  expect(document.querySelector("webview")).toBeNull();
+  await press(named("Volver a abrir"));
+  expect(document.querySelector("webview")).not.toBeNull();
+  await press([...document.querySelectorAll("button")].find((b) => b.textContent!.includes("Volver a la Tienda")));
+  expect(ideaCard()).not.toBeNull();
+});
+
+it("an update that asks for more shows only the new permissions, and a withdrawn module does not open", async () => {
+  await remount({ status: "outdated", canOpen: true, permissions: ["notes:read", "notes:create"], newPermissions: ["notes:create"] });
+  await press(ideaButton("Actualizar"));
+  const text = document.querySelector('[role="dialog"]')!.textContent!;
+  expect(text).toContain("Crear notas nuevas");
+  expect(text).not.toContain("Leer todas tus notas");
+  await press(named("Cancelar"));
+  await remount({ status: "blocked", canOpen: false });
+  expect(ideaCard().textContent).toContain("Se retiró esta versión");
+  expect(ideaButton("Abrir")).toBeUndefined();
+  expect(ideaButton("Desinstalar")).toBeDefined();
 });

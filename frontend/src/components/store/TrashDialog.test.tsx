@@ -28,7 +28,7 @@ beforeEach(async () => {
   (window as unknown as { nv: unknown }).nv = { invoke };
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
-  await act(async () => { root.render(<TrashDialog onClose={() => undefined} />); });
+  await act(async () => { root.render(<TrashDialog names={{}} onClose={() => undefined} />); });
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 const click = (name: string) => act(async () => { [...container.querySelectorAll("button")].find((b) => b.textContent!.trim() === name)!.click(); });

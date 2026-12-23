@@ -18,6 +18,7 @@ import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
 import { guardClose, mayDiscard, trackQuit } from "./closeGuard";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
+import { closeCommunityGuests, registerCommunityIpc, registerCommunityScheme } from "./communityHost";
 import { installZoom } from "./zoom";
 import { isAllowedCameraCheck, isAllowedCameraRequest } from "./mediaPermission";
 
@@ -204,7 +205,10 @@ function createWindow() {
   else void win.loadFile(path.join(__dirname, "../dist/index.html"));
 }
 
+// A module page must not reach the network, not even to look up the name of a server.
+app.commandLine.appendSwitch("blink-settings", "dnsPrefetchingEnabled=false");
 installCrashLog();
+registerCommunityScheme();
 trackQuit();
 
 // One instance per profile. A second one shares the same storage (LevelDB lock, config), so
@@ -243,9 +247,13 @@ app.whenReady().then(async () => {
   const state = initRegistry(undefined, {
     exerciseEnabled: !(process.env.NV_E2E_HOME && process.env.NV_E2E_WITHOUT_EXERCISE === "1"),
   });
-  state.onVaultOpened = restartFileWatcher;
+  state.onVaultOpened = (root) => {
+    closeCommunityGuests(); // what they have in memory belongs to the other vault
+    restartFileWatcher(root);
+  };
   for (const delivery of Object.values(officialDeliveries)) await delivery.init();
   registerIpc();
+  registerCommunityIpc();
   createWindow();
   startReviewNotifier();
   startFinanceNotifier();

@@ -4,8 +4,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { sourcesDir } from "../core/english/sources.js";
 import { toTrash, trashDir } from "../core/store.js";
-import { LAYOUT } from "../core/vaultFormat.js";
-import { OFFICIAL_MODULES, type ModuleDataSummary, type OfficialModuleId, type ShownModuleData } from "../lib/moduleCatalog.js";
+import { DATA_DIR, LAYOUT } from "../core/vaultFormat.js";
+import { isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type ModuleDataSummary, type OfficialModuleId, type ShownModuleData } from "../lib/moduleCatalog.js";
 import type { AppState } from "./appState.js";
 import { englishSpaceFolder } from "./modules/study.js";
 
@@ -45,8 +45,12 @@ function hasExercises(file: string): boolean {
   }
 }
 
+/** Where a community module keeps its data. Its id is already a safe folder name (communityCatalog.ts). */
+export const communityDataDir = (id: string): string => `${DATA_DIR}/comunidad/${id}`;
+
 /** The folders where a module keeps the user's data, relative to the vault. Only the module writes in them. */
-export function dataFolders(app: AppState, id: OfficialModuleId): string[] {
+export function dataFolders(app: AppState, id: ModuleDataId): string[] {
+  if (!isOfficialModuleId(id)) return [communityDataDir(id)];
   switch (id) {
     case "ejercicio": return [LAYOUT.exercise_dir];
     case "finanzas": return [LAYOUT.finance_dir];
@@ -95,18 +99,18 @@ export function measure(dir: string): { files: number; bytes: number } {
   return total;
 }
 
-const presentFolders = (app: AppState, id: OfficialModuleId): string[] =>
+const presentFolders = (app: AppState, id: ModuleDataId): string[] =>
   dataFolders(app, id).filter((rel) => fs.existsSync(path.join(app.root, rel)));
 
 /** Whether what would be moved now is what the user was shown: the same vault and the same folders. */
-export function isSameData(app: AppState, id: OfficialModuleId, shown: unknown): boolean {
+export function isSameData(app: AppState, id: ModuleDataId, shown: unknown): boolean {
   const { vault, paths } = (shown ?? {}) as Partial<ShownModuleData>;
   return vault === app.root && JSON.stringify(paths) === JSON.stringify(presentFolders(app, id));
 }
 
 /** What would leave the vault with the module; null when there is nothing of the user's. */
-export function moduleDataSummary(app: AppState, id: OfficialModuleId): ModuleDataSummary | null {
-  if (!modulesWithData(app).includes(id)) return null;
+export function moduleDataSummary(app: AppState, id: ModuleDataId): ModuleDataSummary | null {
+  if (isOfficialModuleId(id) ? !modulesWithData(app).includes(id) : !hasFile(path.join(app.root, communityDataDir(id)))) return null;
   const items = presentFolders(app, id).map((rel) => ({ path: rel, ...measure(path.join(app.root, rel)) }));
   return { vault: app.root, items };
 }
@@ -152,10 +156,10 @@ export function moveAll(moves: readonly (() => [from: string, to: string] | null
   }
 }
 
-export const moduleTrashDir = (root: string, id: OfficialModuleId): string => path.join(trashDir(root), "modulos", id);
+export const moduleTrashDir = (root: string, id: ModuleDataId): string => path.join(trashDir(root), "modulos", id);
 
 /** The moves that take the data of a module to the trash of the vault, with its same folders inside, so it can be put back. */
-export function movesToTrash(app: AppState, id: OfficialModuleId, now: Date): (() => [from: string, to: string] | null)[] {
+export function movesToTrash(app: AppState, id: ModuleDataId, now: Date): (() => [from: string, to: string] | null)[] {
   const two = (n: number): string => String(n).padStart(2, "0");
   const time = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
   let stamp = time;
@@ -168,7 +172,7 @@ export function movesToTrash(app: AppState, id: OfficialModuleId, now: Date): ((
 }
 
 /** Takes the data to the trash and then does the other moves, all or nothing. A failed attempt leaves no empty copy. */
-export function moveToTrashAnd(app: AppState, id: OfficialModuleId, now: Date, more: readonly (() => [from: string, to: string])[]): void {
+export function moveToTrashAnd(app: AppState, id: ModuleDataId, now: Date, more: readonly (() => [from: string, to: string])[]): void {
   const dir = moduleTrashDir(app.root, id);
   const before = subfolders(dir);
   try {
@@ -179,6 +183,6 @@ export function moveToTrashAnd(app: AppState, id: OfficialModuleId, now: Date, m
   }
 }
 
-export function trashModuleData(app: AppState, id: OfficialModuleId, now = new Date()): void {
+export function trashModuleData(app: AppState, id: ModuleDataId, now = new Date()): void {
   moveToTrashAnd(app, id, now, []);
 }

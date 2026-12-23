@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 // The ONLY thing exposed to the renderer. Mirrors window.pywebview.api's shape.
-contextBridge.exposeInMainWorld("nv", {
+// The page of a community module gets only its own door; the main process checks who is asking and what it may do.
+if ((globalThis as unknown as { location: { protocol: string } }).location.protocol === "nvcommunity:") {
+  contextBridge.exposeInMainWorld("notevault", {
+    request: async (method: string, ...args: unknown[]) => {
+      const answer = await ipcRenderer.invoke("nv-community", method, args) as { value?: unknown; error?: string };
+      if (answer.error !== undefined) throw new Error(answer.error);
+      return answer.value;
+    },
+  });
+} else contextBridge.exposeInMainWorld("nv", {
   invoke: (method: string, args: unknown[]) => ipcRenderer.invoke("nv", method, args),
   onModuleAvailability: (cb: (id: string, active: boolean) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, id: string, active: boolean) => cb(id, active);
