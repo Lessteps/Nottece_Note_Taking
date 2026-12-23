@@ -133,6 +133,16 @@ it("shows why it failed, but cancelling is not a failure", async () => {
   expect(card("Ejercicio").querySelector('[role="alert"]')).toBeNull();
 });
 
+it("forgets the error of a failed update once the module updates on its own", async () => {
+  failure = "No se pudo descargar.";
+  await click(button(card("Alimentación"), "Actualizar"));
+  expect(card("Alimentación").querySelector('[role="alert"]')!.textContent).toBe("No se pudo descargar.");
+  statuses.alimentacion = "active";
+  await act(async () => { availability("alimentacion", true); });
+  expect(card("Alimentación").textContent).toContain("Activo");
+  expect(card("Alimentación").querySelector('[role="alert"]')).toBeNull();
+});
+
 it("in a build with every module inside, there is nothing to install or remove", async () => {
   act(() => root.unmount());
   container.remove();

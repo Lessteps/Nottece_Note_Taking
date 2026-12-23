@@ -71,7 +71,8 @@ function ModuleHeading({ module, model, level: Title }: { module: CatalogModule;
 /** Everything that can be done with a module, with the progress and the result of each operation. */
 function ModuleActions({ module: { id, name }, model, percent, onModel, children }: ModuleProps & { children?: ReactNode }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  /** With the status it happened in: once the module moves on (it updated on its own), the error is old news. */
+  const [error, setError] = useState<{ text: string; status: Model["status"] } | null>(null);
   const [message, setMessage] = useState("");
   const official = isOfficialModuleId(id) ? id : null;
   const downloading = percent !== null;
@@ -80,14 +81,14 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
 
   const run = async (action: () => Promise<Model>, done = "") => {
     setBusy(true);
-    setError("");
+    setError(null);
     setMessage("");
     try {
       onModel(await action());
       setMessage(done);
     } catch (cause) {
       const text = moduleMessage(cause);
-      if (text !== DOWNLOAD_CANCELLED) setError(text);
+      if (text !== DOWNLOAD_CANCELLED) setError({ text, status: model.status });
     } finally {
       setBusy(false);
     }
@@ -128,7 +129,7 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
         )}
         {children}
       </div>
-      {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
+      {error?.status === model.status && <p role="alert" className="text-[13px] text-warn">{error.text}</p>}
       {message && <p role="status" className="text-[13px] text-dim">{message}</p>}
     </div>
   );

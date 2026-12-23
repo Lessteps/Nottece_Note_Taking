@@ -60,7 +60,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   let downloading: Promise<ReturnType<typeof getStatus>> | null = null;
   let cancelDownload = new AbortController();
   let progress: number | null = null;
-  /** The user cancelled a download: the automatic update waits until the app opens again. */
+  /** The user cancelled a download: the automatic update waits until they ask for one, or the app opens again. */
   let paused = false;
 
   function broadcast(channel: string, value: boolean | number | null) {
@@ -213,6 +213,12 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     return downloading;
   }
 
+  /** Asking for it by hand also brings back the automatic retry, in case this one fails. */
+  function downloadNow() {
+    paused = false;
+    return download();
+  }
+
   async function stopDownload() {
     cancelDownload.abort();
     await downloading?.catch(() => undefined);
@@ -224,5 +230,5 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     return getStatus();
   }
 
-  return { init, status: getStatus, change, download, cancel, isOutdated: () => status === "outdated" && !paused, update: download };
+  return { init, status: getStatus, change, download: downloadNow, cancel, isOutdated: () => status === "outdated", isPaused: () => paused, update: download };
 }
