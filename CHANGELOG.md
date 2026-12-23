@@ -29,6 +29,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects and the English pla
 - Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
 - **Store**, in the sidebar: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps.
 - Welcome: the first time, a bar at the top asks which modules you want to use. It does not block the app and you can skip it.
+- **App updates**: the app looks for new versions, downloads them in the background and installs them when you close it, or right away with **Restart now**. The `.deb` asks for your password first, and the portable version only tells you there is a new one. If you come from 0.1.0, install this version by hand one last time.
 - Modules: the ones you installed now update by themselves after an app update. Without connection the app opens anyway, the module shows as "Update pending" with your data intact, and it retries on its own.
 - Modules: if your vault has data of a module that is not installed (for example, coming from 0.1.0, which had them all built in), the app offers to install it. "Not now" is remembered.
 

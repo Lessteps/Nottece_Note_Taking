@@ -5,6 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
+import type { AppUpdateState } from "./appUpdate";
 import type { OfficialModuleId } from "./moduleCatalog";
 import type {
   AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
@@ -27,6 +28,7 @@ declare global {
     nv?: {
       invoke: (method: string, args: unknown[]) => Promise<unknown>;
       onModuleAvailability?: (cb: (id: OfficialModuleId, active: boolean) => void) => () => void;
+      onAppUpdate?: (cb: (state: AppUpdateState) => void) => () => void;
       onModuleProgress?: (cb: (id: OfficialModuleId, percent: number | null) => void) => () => void;
       setInteractiveRouteActive?: (active: boolean) => void;
       onInteractiveRouteZoom?: (cb: (action: "in" | "out") => void) => () => void;
@@ -199,6 +201,8 @@ export const api = {
   setRendering,
   gpuStatus,
   relaunchApp,
+  appUpdateState: () => call<AppUpdateState>("app_update_state"),
+  appUpdateInstall: () => call<{ ok: boolean }>("app_update_install"),
   optionalModuleStatus: () => call<OptionalModuleStatus>("optional_module_status"),
   officialPackageStatus: (id: OfficialModuleId) => call<OfficialPackageStatus | null>("official_package_status", id),
   officialPackageImport: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_import", id),

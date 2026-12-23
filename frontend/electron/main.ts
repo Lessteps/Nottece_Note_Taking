@@ -18,6 +18,7 @@ import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
 import { guardClose, mayDiscard, trackQuit } from "./closeGuard";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
+import { holdAppUpdate, startAppUpdates } from "./appUpdater";
 import { installZoom } from "./zoom";
 import { isAllowedCameraCheck, isAllowedCameraRequest } from "./mediaPermission";
 
@@ -193,6 +194,7 @@ function createWindow() {
         shutdownAllMediaServers();
         browserManager.destroy();
         fileWatcher?.stop();
+        holdAppUpdate();
         app.releaseSingleInstanceLock();
         app.relaunch();
         app.exit(0);
@@ -250,6 +252,7 @@ app.whenReady().then(async () => {
   startReviewNotifier();
   startFinanceNotifier();
   startExerciseNotifier();
+  startAppUpdates();
   // After an app update the installed modules need the package of the new version.
   void keepModulesUpdated(Object.values(officialDeliveries));
   // Works from any app, so a shot can be taken of whatever is in front.
