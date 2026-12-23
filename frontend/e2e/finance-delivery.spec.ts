@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { FinanceManager } from "../src/core/financeManager";
-import { expectPaletteGoTo, sandboxEnv } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -80,7 +80,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     await expect(section).toContainText(/931/);
 
     await manage();
-    await card.getByRole("button", { name: "Desinstalar", exact: true }).click();
+    await uninstallKeepingData(card);
     await expect(card.getByText("No instalado", { exact: true })).toBeVisible();
     await close();
     await expect(section).toHaveCount(0);

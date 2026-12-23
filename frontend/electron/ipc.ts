@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
-import { declinedModules, declineModules, modulesWithData, skipWelcome, welcomeSkipped } from "../src/api/moduleSuggestions";
+import { declinedModules, declineModules, skipWelcome, welcomeSkipped } from "../src/api/moduleSuggestions";
+import { isSameData, moduleDataSummary, modulesWithData, trashModuleData } from "../src/api/moduleData";
 import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
 import { isOfficialModuleId, OFFICIAL_MODULES, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
@@ -75,7 +76,7 @@ export function registerIpc(): void {
       case "official_package_import":
       case "official_package_download":
       case "official_package_cancel":
-      case "official_package_uninstall": {
+      case "official_package_data": {
         const [id] = args;
         if (args.length !== 1 || !isOfficialModuleId(id)) throw new Error("Módulo oficial inválido.");
         const delivery = officialDeliveries[id];
@@ -83,9 +84,30 @@ export function registerIpc(): void {
         if (method === "official_package_cancel") return delivery.cancel();
         if (method === "official_package_download") return delivery.download();
         if (method === "official_package_import") return delivery.change("import", appWindow());
-        const next = await delivery.change("uninstall", appWindow());
+        const state = getAppState();
+        return state ? moduleDataSummary(state, id) : null;
+      }
+      case "official_package_uninstall": {
+        const [id, shown] = args;
+        if (args.length > 2 || !isOfficialModuleId(id)) throw new Error("Módulo oficial inválido.");
+        // Only what the user was shown leaves: not another vault opened meanwhile, nor other folders.
+        const unchanged = () => {
+          const state = getAppState();
+          return !!state && isSameData(state, id, shown);
+        };
+        if (args.length === 2 && !unchanged()) throw new Error("Los datos del módulo cambiaron. Vuelve a intentarlo.");
+        const next = await officialDeliveries[id].change("uninstall", appWindow());
         declineModules([id]); // removing it is an answer: do not offer it again
-        return next;
+        if (args.length === 1) return next;
+        try {
+          // After uninstalling: by now nothing of the module can write there.
+          if (!unchanged()) throw new Error("the vault or its folders changed");
+          trashModuleData(getAppState()!, id);
+          return { ...next, data: "trashed" };
+        } catch (error) {
+          console.warn(`module data of ${id} not moved:`, error instanceof Error ? error.message : String(error));
+          return { ...next, data: "failed" };
+        }
       }
       case "official_module_notices": {
         const status = (id: OfficialModuleId) => officialDeliveries[id].status()?.status;

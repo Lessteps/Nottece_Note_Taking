@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DOWNLOAD_CANCELLED, STORE_MODULES } from "../../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, STORE_MODULES, type ModuleDataSummary } from "../../lib/moduleCatalog";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { useApp } from "../../store/app";
 import { StoreModule } from "./StoreModule";
@@ -18,6 +18,8 @@ let started: string;
 let availability: (id: string, active: boolean) => void;
 let progress: (id: string, percent: number | null) => void;
 let meetingTitle: string;
+let stored: ModuleDataSummary | null;
+let moved: "trashed" | "failed";
 const meeting = () => ({ id: "acta-reunion", name: "Acta de reunión", description: "", fileName: "a.nvmodule", byteLength: 400, status: "active", title: meetingTitle });
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   const id = args[0] as string;
@@ -32,7 +34,11 @@ const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unkno
     if (failure) throw new Error(`Error invoking remote method 'nv': ApiError: ${failure}`);
     statuses[id] = "active";
   }
-  if (method === "official_package_uninstall") statuses[id] = "missing";
+  if (method === "official_package_data") return stored;
+  if (method === "official_package_uninstall") {
+    statuses[id] = "missing";
+    if (args.length === 2) return { ...model(), data: moved };
+  }
   return model();
 });
 
@@ -49,6 +55,9 @@ beforeEach(async () => {
   failure = "";
   started = "";
   meetingTitle = "";
+  stored = null;
+  moved = "trashed";
+  useApp.setState({ toasts: [] });
   invoke.mockClear();
   (window as unknown as { nv: unknown }).nv = {
     invoke,
@@ -197,4 +206,62 @@ it("going back to a list that no longer has the module leaves the focus in the s
   await click(button(container, "Volver a la Tienda"));
   expect(cards()).not.toContain("Ejercicio");
   expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
+});
+
+const VAULT = "/home/ana/Mi bóveda";
+const dialog = () => container.querySelector<HTMLElement>('[role="dialog"]');
+const uninstalls = () => invoke.mock.calls.filter(([m]) => m === "official_package_uninstall").map(([, args]) => args);
+const askToUninstall = async () => {
+  stored = { vault: VAULT, items: [{ path: ".notevault/finanzas", files: 1, bytes: 1200 }, { path: "Otra", files: 1240, bytes: 3_500_000 }] };
+  await click(button(card("Finanzas"), "Desinstalar"));
+};
+
+it("a module without data is uninstalled without asking", async () => {
+  await click(button(card("Finanzas"), "Desinstalar"));
+  expect(dialog()).toBeNull();
+  expect(uninstalls()).toEqual([["finanzas"]]);
+});
+
+it("with data it asks, and keeping it is the default", async () => {
+  await askToUninstall();
+  expect(uninstalls()).toEqual([]);
+  expect(dialog()!.getAttribute("aria-label")).toBe("Desinstalar Finanzas");
+  expect(dialog()!.querySelector<HTMLInputElement>("input:checked")!.closest("label")!.textContent).toContain("Conservar mis datos");
+  await click(button(dialog()!, "Desinstalar"));
+  expect(uninstalls()).toEqual([["finanzas"]]);
+  expect(dialog()).toBeNull();
+  expect(card("Finanzas").textContent).toContain("No instalado");
+});
+
+it("removing the data shows what goes and from which vault, and needs a second confirmation", async () => {
+  await askToUninstall();
+  await click(dialog()!.querySelectorAll<HTMLElement>('input[type="radio"]')[1]);
+  await click(button(dialog()!, "Continuar"));
+  expect(uninstalls()).toEqual([]);
+  expect(dialog()!.contains(document.activeElement)).toBe(true);
+  for (const text of [VAULT, ".notevault/finanzas", "1 archivo · 1,2 KB", "Otra", "1240 archivos · 3,5 MB", "papelera"]) expect(dialog()!.textContent).toContain(text);
+  await click(button(dialog()!, "Desinstalar y mover los datos"));
+  expect(uninstalls()).toEqual([["finanzas", { vault: VAULT, paths: [".notevault/finanzas", "Otra"] }]]);
+  expect(useApp.getState().toasts.map((t) => [t.kind, t.text])).toEqual([["info", expect.stringContaining(".notevault/.papelera/modulos/finanzas")]]);
+});
+
+it("can go back or cancel at any step without uninstalling", async () => {
+  await askToUninstall();
+  await click(dialog()!.querySelectorAll<HTMLElement>('input[type="radio"]')[1]);
+  await click(button(dialog()!, "Continuar"));
+  await click(button(dialog()!, "Atrás"));
+  expect(button(dialog()!, "Continuar")).toBeDefined();
+  await click(button(dialog()!, "Cancelar"));
+  expect(dialog()).toBeNull();
+  expect(uninstalls()).toEqual([]);
+  expect(card("Finanzas").textContent).toContain("Activo");
+});
+
+it("says so when the data could not be moved", async () => {
+  moved = "failed";
+  await askToUninstall();
+  await click(dialog()!.querySelectorAll<HTMLElement>('input[type="radio"]')[1]);
+  await click(button(dialog()!, "Continuar"));
+  await click(button(dialog()!, "Desinstalar y mover los datos"));
+  expect(useApp.getState().toasts.map((t) => [t.kind, t.text])).toEqual([["error", expect.stringContaining("siguen en la bóveda")]]);
 });

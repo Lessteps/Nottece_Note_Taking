@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { NutritionManager } from "../src/core/nutritionManager";
-import { expectPaletteGoTo, sandboxEnv } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -74,7 +74,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
     await expect(section).toContainText("0.8 L");
 
     await manage();
-    await card.getByRole("button", { name: "Desinstalar", exact: true }).click();
+    await uninstallKeepingData(card);
     await expect(card.getByText("No instalado", { exact: true })).toBeVisible();
     await close();
     await expect(section).toHaveCount(0);

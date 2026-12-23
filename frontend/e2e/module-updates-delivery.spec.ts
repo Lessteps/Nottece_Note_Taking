@@ -3,7 +3,7 @@ import { _electron as electron, type ElectronApplication, type Page } from "play
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -79,7 +79,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
 
     // Uninstalling is an answer: it is not offered again.
     await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
-    await ui.page.getByRole("article", { name: "Finanzas", exact: true }).getByRole("button", { name: "Desinstalar", exact: true }).click();
+    await uninstallKeepingData(ui.page.getByRole("article", { name: "Finanzas", exact: true }));
     await expect(ui.module("Finanzas")).toHaveCount(0);
     ui = await start();
     await expect(ui.module("Proyectos")).toBeVisible();

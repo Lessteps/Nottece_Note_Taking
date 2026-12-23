@@ -2,13 +2,15 @@ import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Sear
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { api, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
-import { DOWNLOAD_CANCELLED, isOfficialModuleId, STORE_MODULES, type CatalogModule } from "../../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, isOfficialModuleId, STORE_MODULES, type CatalogModule, type ModuleDataSummary } from "../../lib/moduleCatalog";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { moduleMessage } from "../../lib/moduleMessage";
 import { useApp } from "../../store/app";
 import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
+import { formatSize } from "./formatSize";
 import { MeetingControls, MeetingImport } from "./MeetingControls";
+import { UninstallDialog } from "./UninstallDialog";
 
 /** `included`: this build has the module inside, so there is no package to manage. */
 type Model = OfficialPackageStatus | OptionalModuleStatus | { status: "included" };
@@ -32,11 +34,6 @@ const FILTERS = [["all", "Todos"], ["installed", "Instalados"], ["available", "D
 type Filter = (typeof FILTERS)[number][0];
 
 const plain = (text: string): string => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-function formatSize(bytes: number): string {
-  const [value, unit] = bytes >= 1_000_000 ? [bytes / 1_000_000, "MB"] : [Math.max(bytes / 1000, 0.1), "KB"];
-  return `${value.toLocaleString("es", { maximumFractionDigits: 1 })} ${unit}`;
-}
 
 const readStatus = async (id: string): Promise<Model> =>
   isOfficialModuleId(id) ? (await api.officialPackageStatus(id)) ?? { status: "included" } : api.optionalModuleStatus();
@@ -74,17 +71,20 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
   /** With the status it happened in: once the module moves on (it updated on its own), the error is old news. */
   const [error, setError] = useState<{ text: string; status: Model["status"] } | null>(null);
   const [message, setMessage] = useState("");
+  /** The data the user is being asked about before uninstalling. */
+  const [asking, setAsking] = useState<ModuleDataSummary | null>(null);
   const official = isOfficialModuleId(id) ? id : null;
   const downloading = percent !== null;
   const installLabel = INSTALL_LABEL[model.status];
   const meeting = !official && "fileName" in model ? model as OptionalModuleStatus : null;
 
-  const run = async (action: () => Promise<Model>, done = "") => {
+  const run = async (action: () => Promise<Model | null>, done = "") => {
     setBusy(true);
     setError(null);
     setMessage("");
     try {
-      onModel(await action());
+      const next = await action();
+      if (next) onModel(next);
       setMessage(done);
     } catch (cause) {
       const text = moduleMessage(cause);
@@ -92,6 +92,21 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
     } finally {
       setBusy(false);
     }
+  };
+
+  const uninstall = async (): Promise<Model | null> => {
+    if (!official) return api.optionalModuleUninstall();
+    const data = await api.officialPackageData(official);
+    if (!data) return api.officialPackageUninstall(official);
+    setAsking(data);
+    return null;
+  };
+  const uninstallWith = async ({ vault, items }: ModuleDataSummary): Promise<Model> => {
+    const { data, ...next } = await api.officialPackageUninstall(official!, { vault, paths: items.map((i) => i.path) });
+    // A toast: with the «Instalados» filter the card is gone by now.
+    if (data === "trashed") useApp.getState().toast("info", `${name} se desinstaló. Sus datos están en la papelera de la bóveda: .notevault/.papelera/modulos/${official}`);
+    else useApp.getState().toast("error", `${name} se desinstaló, pero sus datos no se pudieron mover y siguen en la bóveda. Si falta algo, búscalo en .notevault/.papelera/modulos/${official}`);
+    return next;
   };
 
   return (
@@ -125,10 +140,16 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
         {installLabel && meeting && <MeetingImport model={meeting} busy={busy} run={(action) => void run(action)} />}
         {model.status !== "missing" && model.status !== "included" && (
           <GhostButton disabled={busy && !downloading}
-            onClick={() => void run(() => (official ? api.officialPackageUninstall(official) : api.optionalModuleUninstall()))}>Desinstalar</GhostButton>
+            onClick={() => void run(uninstall)}>Desinstalar</GhostButton>
         )}
         {children}
       </div>
+      {asking && official && (
+        <UninstallDialog name={name} data={asking} onClose={() => setAsking(null)} onUninstall={(remove) => {
+          setAsking(null);
+          void run(() => (remove ? uninstallWith(asking) : api.officialPackageUninstall(official)));
+        }} />
+      )}
       {error?.status === model.status && <p role="alert" className="text-[13px] text-warn">{error.text}</p>}
       {message && <p role="status" className="text-[13px] text-dim">{message}</p>}
     </div>
@@ -245,7 +266,7 @@ export function StoreModule() {
       <div className="mx-auto max-w-6xl space-y-5 p-6">
         <header>
           <h1 className="text-[20px] font-bold text-text">Tienda</h1>
-          <p className="mt-1 text-[13px] text-dim">Instala solo lo que uses. Puedes quitarlo cuando quieras: tus datos se quedan en la bóveda.</p>
+          <p className="mt-1 text-[13px] text-dim">Instala solo lo que uses. Puedes quitarlo cuando quieras y elegir si conservas sus datos.</p>
         </header>
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative min-w-0 flex-1 basis-64">
