@@ -285,7 +285,7 @@ export function nutritionCoachApi(app: AppState) {
       if (!key) throw new ApiError("ID de conversación requerido.");
 
       const cfg = aiCfg();
-      if (!cfg.api_key || cfg.is_bridge) {
+      if (cfg.is_bridge || (cfg.info.needs_key && !cfg.api_key)) {
         return { title: titleFallback(q) };
       }
 

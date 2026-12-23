@@ -4,7 +4,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const hoisted = vi.hoisted(() => ({ store: {} as Record<string, unknown>, profiles: {} as Record<string, any> }));
+const hoisted = vi.hoisted(() => ({ store: {} as Record<string, unknown>, profiles: {} as Record<string, any>, models: vi.fn(), detect: vi.fn() }));
+
+vi.mock("../../core/localAgents.js", async (real) => ({ ...(await real<object>()), agentModels: hoisted.models }));
+vi.mock("../../core/aiDetect.js", () => ({ detectAi: hoisted.detect }));
 
 vi.mock("../appConfig.js", () => ({
   AppConfig: {
@@ -229,6 +232,27 @@ describe("assistant api", () => {
     expect(() => api.ai_settings_save({ claude_path: "/bin/sh" })).toThrow(ApiError);
     expect(() => api.ai_settings_save({ claude_path: "C:\\Windows\\System32\\cmd.exe" })).toThrow(ApiError);
     expect(() => api.ai_settings_save({ claude_path: "/usr/local/bin/claude" })).not.toThrow();
+  });
+
+  it("an installed tool never receives a key, and its models are asked once", async () => {
+    api.ai_settings_save({ provider: "openai", api_key: "sk-openai" });
+    const saved = api.ai_settings_save({ provider: "codex_cli" }) as Record<string, unknown>;
+    expect(saved).toMatchObject({ is_cli: true, is_bridge: false, has_key: false, model: "default" });
+    expect(hoisted.store.api_key).toBe("");
+    api.ai_settings_save({ provider: "opencode_cli" });
+    hoisted.models.mockResolvedValue(["default", "a/b"]);
+    expect(await api.ai_models()).toEqual(["default", "a/b"]);
+    await api.ai_models();
+    expect(hoisted.models).toHaveBeenCalledTimes(1);
+    await api.ai_models(true);
+    expect(hoisted.models).toHaveBeenCalledTimes(2);
+  });
+
+  it("the window gets what was found on this computer", async () => {
+    hoisted.detect.mockResolvedValue([{ provider: "codex_cli", name: "Codex", state: "ready", detail: "/bin/codex" }]);
+    api.ai_settings_save({ claude_path: "/opt/x/claude" });
+    expect(await api.ai_detect()).toHaveLength(1);
+    expect(hoisted.detect).toHaveBeenCalledWith({}, "/opt/x/claude");
   });
 
   describe("one key per provider", () => {

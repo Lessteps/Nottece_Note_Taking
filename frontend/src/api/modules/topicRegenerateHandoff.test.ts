@@ -94,6 +94,13 @@ describe("motores de regeneración según el modo de la IA", () => {
     expect(by(cc, "claude").available).toBe(true);
   });
 
+  it("una herramienta instalada que no es Claude: «app» sí, «Claude» no", () => {
+    const cx = view({ provider: "codex_cli", model: "default" });
+    expect(cx.mode).toBe("connection");
+    expect(by(cx, "app").available).toBe(true);
+    expect(by(cx, "claude").available).toBe(false);
+  });
+
   it("study_regen_engines lee los ajustes guardados", () => {
     expect(make().study_regen_engines().mode).toBe("bridge");
   });

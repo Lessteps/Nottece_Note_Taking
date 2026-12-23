@@ -13,6 +13,8 @@
 import { currentAiSignal } from "./aiAbort.js";
 import { CLAUDE_MODEL_ALIASES, DEFAULT_TIMEOUT_S, runClaudeCode } from "./claudeCode.js";
 import { anthropicBody, anthropicHeaders, CUT_MSG, explainHttp, openAiBody, REFUSED_MSG } from "./aiRequest.js";
+import { ANTIGRAVITY_CLI, CODEX_CLI, OPENCODE_CLI } from "./localAgentKeys.js";
+import { agentModels, runLocalAgent } from "./localAgents.js";
 import { FILES_DIRECTIVE, FILES_MODE, VAULT_MODE_DIRECTIVES } from "./assistantModes.js";
 
 // ── Provider catalogue ─────────────────────────────────────────────────────
@@ -25,6 +27,7 @@ export const OPENAI = "openai";
 export const GEMINI = "gemini";
 export const ANTHROPIC = "anthropic";
 export const CLAUDE_CODE = "claude_code";
+export { ANTIGRAVITY_CLI, CODEX_CLI, OPENCODE_CLI };
 export const BRIDGE_CLAUDE = "bridge_claude";
 export const BRIDGE_CHATGPT = "bridge_chatgpt";
 export const BRIDGE_ANTIGRAVITY = "bridge_antigravity";
@@ -48,6 +51,8 @@ export interface ProviderInfo {
   /** Offered in the model selector before (or instead of) asking the server. */
   default_models: string[];
   bridge: boolean;
+  /** A tool installed on this computer, used with the session it already has. */
+  cli: boolean;
 }
 
 function provider(
@@ -66,6 +71,7 @@ function provider(
     default_model: opts.default_model ?? "",
     default_models: opts.default_models ?? [],
     bridge: opts.bridge ?? false,
+    cli: opts.cli ?? false,
   };
 }
 
@@ -152,27 +158,49 @@ export const PROVIDERS: ProviderInfo[] = [
       "instalado e iniciado sesión (ejecuta `claude` una vez y haz /login). Se usa como chat " +
       "puro: sin acceso a archivos ni comandos.",
     {
+      cli: true,
       default_model: "sonnet",
       default_models: [...CLAUDE_MODEL_ALIASES, "default"],
     },
   ),
   provider(
+    CODEX_CLI,
+    "Codex (tu cuenta de ChatGPT, sin API key)",
+    "Usa el Codex instalado en este equipo con la sesión que ya tiene. Se usa como chat puro: sin terminal ni acceso a " +
+      "tus archivos. «default» es el modelo que Codex elige por su cuenta.",
+    { cli: true, default_model: "default", default_models: ["default"] },
+  ),
+  provider(
+    ANTIGRAVITY_CLI,
+    "Antigravity (tu cuenta de Google, sin API key)",
+    "Usa el CLI de Antigravity (`agy`) instalado en este equipo con la sesión que ya tiene. Se usa como chat puro: sin " +
+      "terminal ni acceso a tus archivos. «default» es el modelo que tengas elegido en Antigravity.",
+    { cli: true, default_model: "default", default_models: ["default"] },
+  ),
+  provider(
+    OPENCODE_CLI,
+    "OpenCode (los modelos que tengas en él)",
+    "Usa el OpenCode (versión 2 o posterior) instalado en este equipo con las cuentas que ya tiene. Se usa como chat puro: " +
+      "sin terminal ni acceso a tus archivos. Tus notas van al modelo que elijas: revisa sus condiciones si es gratuito.",
+    { cli: true, default_model: "default", default_models: ["default"] },
+  ),
+  provider(
     BRIDGE_CLAUDE,
-    "Claude web (sin API)",
+    "Claude web (copiar y pegar)",
     "Copia la pregunta con el contexto de la nota y abre claude.ai. " +
       "Pega la respuesta de vuelta en el panel.",
     { bridge: true },
   ),
   provider(
     BRIDGE_CHATGPT,
-    "ChatGPT web (sin API)",
+    "ChatGPT web (copiar y pegar)",
     "Copia la pregunta con el contexto de la nota y abre chatgpt.com. " +
       "Pega la respuesta de vuelta en el panel.",
     { bridge: true },
   ),
   provider(
     BRIDGE_ANTIGRAVITY,
-    "Antigravity (sin API)",
+    "Antigravity (copiar y pegar)",
     "Copia la pregunta con el contexto de la nota y abre Antigravity. " +
       "Pega la respuesta de vuelta en el panel.",
     { bridge: true },
@@ -230,7 +258,7 @@ export class AIConfig {
   temperature: number = 0.7;
   max_tokens: number = 1500;
   include_note: boolean = true;
-  /** Claude Code: ruta opcional de claude.exe y timeout (s) de cada llamada. */
+  /** Optional path of Claude Code, and the limit (s) of each call to an installed tool. */
   claude_path: string = "";
   claude_timeout_s: number = DEFAULT_TIMEOUT_S;
 
@@ -244,6 +272,10 @@ export class AIConfig {
 
   get is_bridge(): boolean {
     return BRIDGE_PROVIDERS.has(this.provider);
+  }
+
+  get is_cli(): boolean {
+    return PROVIDER_BY_KEY[this.provider]?.cli ?? false;
   }
 
   toDict(): Record<string, unknown> {
@@ -408,16 +440,25 @@ export async function sendChat(cfg: AIConfig, messages: ChatMessage[], options: 
     if (opts.signal?.aborted) throw new AIError("Cancelado.");
     return out;
   }
+  if (cfg.is_cli) {
+    const out = await runLocalAgent(
+      { provider: cfg.provider, model: cfg.model, claude_timeout_s: opts.timeoutMs ? Math.max(1, Math.ceil(opts.timeoutMs / 1000)) : cfg.claude_timeout_s },
+      messages,
+      { signal: opts.signal },
+    );
+    if (opts.signal?.aborted) throw new AIError("Cancelado.");
+    return out;
+  }
   if (cfg.provider === ANTHROPIC) return chatAnthropic(cfg, messages, opts);
   return chatOpenAiStyle(cfg, messages, opts);
 }
 
 /**
  * Whether `sendMultimodalChat` can carry an image for this provider. It only speaks the OpenAI chat format over HTTP, so
- * Claude Code (a local CLI that ignores base_url) and Anthropic (its own message format) are out, as are the bridges.
+ * the installed tools (which ignore base_url) and Anthropic (its own message format) are out, as are the bridges.
  */
 export function supportsImageInput(cfg: AIConfig): boolean {
-  return !cfg.is_bridge && cfg.provider !== CLAUDE_CODE && cfg.provider !== ANTHROPIC;
+  return !cfg.is_bridge && !cfg.is_cli && cfg.provider !== ANTHROPIC;
 }
 
 export const IMAGE_UNSUPPORTED_MSG =
@@ -455,6 +496,7 @@ export async function sendMultimodalChat(
 /** Ask an OpenAI-compatible server which models it has loaded. */
 export async function listModels(cfg: AIConfig): Promise<string[]> {
   if (cfg.provider === CLAUDE_CODE) return [...CLAUDE_MODEL_ALIASES, "default"];
+  if (cfg.is_cli) return agentModels(cfg.provider);
   if (cfg.is_bridge) return [];
   const anthropic = cfg.provider === ANTHROPIC;
   if (anthropic && !cfg.api_key) return [];
@@ -547,6 +589,7 @@ export async function streamChat(
     );
   }
   if (cfg.provider === CLAUDE_CODE) return runClaudeCode(cfg, messages, handlers);
+  if (cfg.is_cli) return runLocalAgent(cfg, messages, handlers);
   const anthropic = cfg.provider === ANTHROPIC;
   const base = cfg.base_url.replace(/\/+$/, "");
   const headers: Record<string, string> = { Accept: "text/event-stream" };

@@ -20,11 +20,12 @@
 // Se lanza el .exe real SIN shell: el shim `claude.cmd` de npm solo delega en
 // node_modules/@anthropic-ai/claude-code/bin/claude.exe, así que lo resolvemos.
 
-import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { AIError, type ChatMessage, type StreamHandlers } from "./aiClient.js";
+import { isFile, pathDirs, runCli, withWorkDir, type CliDeps } from "./cliRunner.js";
+
+export type { SpawnFn } from "./cliRunner.js";
 
 export const CLAUDE_MODEL_ALIASES = ["sonnet", "opus", "haiku"];
 export const DEFAULT_TIMEOUT_S = 180;
@@ -35,15 +36,7 @@ export interface ClaudeCodeConfig {
   claude_timeout_s: number;
 }
 
-export type SpawnFn = (cmd: string, args: string[], opts: Record<string, unknown>) => ChildProcess;
-
-/** Dependencias sustituibles en tests. */
-export interface ClaudeCodeDeps {
-  spawn?: SpawnFn;
-  exists?: (p: string) => boolean;
-  env?: NodeJS.ProcessEnv;
-  platform?: NodeJS.Platform;
-}
+export type ClaudeCodeDeps = CliDeps;
 
 const NOT_FOUND_MSG =
   "No se encontró Claude Code. Instálalo (npm i -g @anthropic-ai/claude-code) o indica la ruta de " +
@@ -58,7 +51,7 @@ function exeBehindShim(shim: string, exists: (p: string) => boolean): string | n
 }
 
 export function resolveClaudeExecutable(configured: string, deps: ClaudeCodeDeps = {}): string {
-  const exists = deps.exists ?? ((p: string) => { try { return fs.statSync(p).isFile(); } catch { return false; } });
+  const exists = deps.exists ?? isFile;
   const env = deps.env ?? process.env;
   const win = (deps.platform ?? process.platform) === "win32";
   const pick = (p: string): string | null => {
@@ -78,11 +71,11 @@ export function resolveClaudeExecutable(configured: string, deps: ClaudeCodeDeps
     throw new AIError(`La ruta de Claude Code configurada no existe o no es utilizable: ${cfgPath}\n${NOT_FOUND_MSG}`);
   }
 
-  const dirs = (env.PATH ?? env.Path ?? "").split(win ? ";" : ":").filter(Boolean);
+  const dirs = pathDirs(deps);
   const names = win ? ["claude.exe", "claude.cmd"] : ["claude"];
   for (const d of dirs) {
     for (const n of names) {
-      const hit = pick(path.join(d.replace(/^"|"$/g, ""), n));
+      const hit = pick(path.join(d, n));
       if (hit) return hit;
     }
   }
@@ -93,6 +86,7 @@ export function resolveClaudeExecutable(configured: string, deps: ClaudeCodeDeps
   } else if (env.HOME) {
     extra.push(path.join(env.HOME, ".local", "bin", "claude"), path.join(env.HOME, ".claude", "local", "claude"));
   }
+  if (!win) extra.push("/usr/local/bin/claude", "/opt/homebrew/bin/claude");
   for (const p of extra) {
     const hit = pick(p);
     if (hit) return hit;
@@ -187,117 +181,42 @@ export async function runClaudeCode(
 ): Promise<string> {
   const exe = resolveClaudeExecutable(cfg.claude_path, deps);
   const { system, prompt } = serializeMessages(messages);
-  const spawnFn: SpawnFn = deps.spawn ?? (nodeSpawn as unknown as SpawnFn);
-
-  // A fresh private folder per run: mkdtemp creates it atomically (mode 0700, owned by us), so a
-  // shared, pre-existing or symlinked path in the temp dir can never be reused or hijacked.
-  let workDir = "";
-  let systemFile: string | null = null;
-  try {
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), "notevault-claude-"));
-    if (system.trim()) {
-      systemFile = path.join(workDir, "system.txt");
-      fs.writeFileSync(systemFile, system, { encoding: "utf-8", mode: 0o600 });
-    }
-  } catch (e) {
-    if (workDir) fs.rm(workDir, { recursive: true, force: true }, () => undefined);
-    throw new AIError(`No se pudo preparar la carpeta temporal de Claude Code: ${e instanceof Error ? e.message : String(e)}`);
-  }
-
   const env: NodeJS.ProcessEnv = { ...(deps.env ?? process.env) };
   delete env.ANTHROPIC_API_KEY;
   delete env.ANTHROPIC_AUTH_TOKEN;
-  const timeoutMs = (Number(cfg.claude_timeout_s) > 0 ? Number(cfg.claude_timeout_s) : DEFAULT_TIMEOUT_S) * 1000;
 
-  try {
-    return await new Promise<string>((resolve, reject) => {
-      if (handlers.signal?.aborted) return resolve("");
-      let child: ChildProcess;
-      try {
-        child = spawnFn(exe, buildClaudeArgs(cfg.model, systemFile), {
-          cwd: workDir, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
-        });
-      } catch (e) {
-        return reject(new AIError(`No se pudo ejecutar Claude Code: ${e instanceof Error ? e.message : String(e)}`));
-      }
-
-      let answer = "";
-      let resultText: { text: string; isError: boolean } | null = null;
-      let stderr = "";
-      let buffer = "";
-      let settled = false;
-      let timedOut = false;
-      let aborted = false;
-      let killTimer: ReturnType<typeof setTimeout> | undefined;
-      const finish = (fn: () => void): void => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (killTimer !== undefined) clearTimeout(killTimer);
-        handlers.signal?.removeEventListener("abort", onAbort);
-        fn();
-      };
-      const kill = (): void => {
-        try {
-          child.kill("SIGTERM");
-        } catch {
-          try { child.kill(); } catch { /* ya terminó */ }
-        }
-        if (killTimer === undefined) {
-          killTimer = setTimeout(() => {
-            try { child.kill("SIGKILL"); } catch { /* ya terminó */ }
-          }, 500);
-          killTimer.unref?.();
-        }
-      };
-      const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
-      const onAbort = (): void => { aborted = true; kill(); };
-      handlers.signal?.addEventListener("abort", onAbort, { once: true });
-
-      const handleLine = (line: string): void => {
-        if (!line.trim()) return;
+  return withWorkDir("Claude Code", "notevault-claude-", async (cwd) => {
+    let systemFile: string | null = null;
+    if (system.trim()) {
+      systemFile = path.join(cwd, "system.txt");
+      fs.writeFileSync(systemFile, system, { encoding: "utf-8", mode: 0o600 });
+    }
+    let answer = "";
+    let resultText: { text: string; isError: boolean } | null = null;
+    const out = await runCli({
+      label: "Claude Code",
+      notFound: NOT_FOUND_MSG,
+      exe,
+      args: buildClaudeArgs(cfg.model, systemFile),
+      cwd,
+      env,
+      stdin: prompt,
+      timeoutS: Number(cfg.claude_timeout_s) > 0 ? Number(cfg.claude_timeout_s) : DEFAULT_TIMEOUT_S,
+      signal: handlers.signal,
+      spawn: deps.spawn,
+      onLine: (line) => {
         const p = parseStreamLine(line);
-        if (!p) return;
-        if (p.text) { answer += p.text; handlers.onDelta?.(p.text); }
-        else if (p.thinking) handlers.onThinking?.(p.thinking);
-        else if (p.result) resultText = p.result;
-      };
-
-      child.stdout?.setEncoding?.("utf8");
-      child.stdout?.on("data", (chunk: string | Buffer) => {
-        buffer += chunk.toString();
-        let nl: number;
-        while ((nl = buffer.indexOf("\n")) >= 0) {
-          handleLine(buffer.slice(0, nl).replace(/\r$/, ""));
-          buffer = buffer.slice(nl + 1);
-        }
-      });
-      child.stderr?.on("data", (chunk: string | Buffer) => { stderr = (stderr + chunk.toString()).slice(-4000); });
-      child.stdin?.on("error", () => { /* el proceso murió antes de leer: lo explica 'close' */ });
-
-      child.on("error", (err: NodeJS.ErrnoException) => finish(() => {
-        if (err.code === "ENOENT") reject(new AIError(NOT_FOUND_MSG));
-        else reject(new AIError(`No se pudo ejecutar Claude Code: ${err.message}`));
-      }));
-      child.on("close", (code: number | null) => finish(() => {
-        if (buffer.trim()) handleLine(buffer);
-        if (aborted) return resolve(answer);
-        if (timedOut) {
-          return reject(new AIError(`Claude Code tardó más de ${Math.round(timeoutMs / 1000)} s y se canceló.`, { transient: true }));
-        }
-        const res = resultText as { text: string; isError: boolean } | null;
-        if (res?.isError) return reject(new AIError(translateError(res.text || stderr)));
-        if (code !== 0 && !answer && !res?.text) {
-          return reject(new AIError(translateError(stderr || `código de salida ${code}`)));
-        }
-        resolve(answer || res?.text || "");
-      }));
-
-      try {
-        child.stdin?.end(prompt, "utf8");
-      } catch { /* lo cubre 'error'/'close' */ }
+        if (p?.text) { answer += p.text; handlers.onDelta?.(p.text); }
+        else if (p?.thinking) handlers.onThinking?.(p.thinking);
+        else if (p?.result) resultText = p.result;
+      },
     });
-  } finally {
-    fs.rm(workDir, { recursive: true, force: true }, () => undefined);
-  }
+    if (out.aborted) return answer;
+    const res = resultText as { text: string; isError: boolean } | null;
+    if (res?.isError) throw new AIError(translateError(res.text || out.stderr));
+    if (out.code !== 0 && !answer && !res?.text) {
+      throw new AIError(translateError(out.stderr || `código de salida ${out.code}`));
+    }
+    return answer || res?.text || "";
+  });
 }
