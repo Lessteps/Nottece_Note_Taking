@@ -21,7 +21,8 @@ import { domainOfSubject } from "../../core/practice/domain.js";
 import { branchFromPath, ENGLISH_BRANCH_BRIEF, ENGLISH_BRANCHES, ENGLISH_VOCABULARY_FOLDER, LEGACY_VOCABULARY_FOLDER, type EnglishBranch } from "../../lib/englishSkillData.js";
 import { ApiError } from "../../core/errors.js";
 import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
-import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
+import { ownInstructions, readSkillTemplates } from "../../core/practice/skillTemplates.js";
+import { INSTRUCTION_LIMITS } from "../../lib/instructionLimits.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { curriculumGapsPrompt } from "./curriculumCoverage.js";
@@ -154,8 +155,8 @@ function aiConfig(): AIConfig {
   return cfg;
 }
 
-const skillText = (app: AppState, spaceFolder: string, name: string, max = 6000): string =>
-  readSkillTemplates(app.root, spaceFolder).find((s) => s.title === name)?.content.slice(0, max) ?? "";
+const skillText = (app: AppState, spaceFolder: string, name: keyof typeof INSTRUCTION_LIMITS): string =>
+  readSkillTemplates(app.root, spaceFolder).find((s) => s.title === name)?.content.slice(0, INSTRUCTION_LIMITS[name]) ?? "";
 
 /** Writes a canvas only when it is not there yet: a map the learner has edited is never overwritten. */
 function writeMapOnce(file: string, map: unknown): void {
@@ -295,7 +296,7 @@ export const theoryMessagesFor = (
       content:
         "You are a rigorous programming teacher writing NoteVault's theory notes, ALL IN ENGLISH (explanations, code comments and cards). Follow this vault skill TO THE LETTER: " +
         "it is a contract (same headings, same fields), because the topic map is generated automatically from the note.\n\n" +
-        skillText(app, spaceFolder, "resumen_teorico_skill", 12000),
+        skillText(app, spaceFolder, "resumen_teorico_skill") + ownInstructions(app.root, spaceFolder),
     },
     {
       role: "user",
@@ -313,7 +314,7 @@ export const theoryMessagesFor = (
       content:
         "Eres un profesor riguroso que escribe las notas de teoría de NoteVault, en español. Sigue AL PIE DE LA LETRA esta skill de la bóveda: " +
         "es un contrato (mismos encabezados, mismos campos), porque de esa nota se genera automáticamente el mapa del tema.\n\n" +
-        skillText(app, spaceFolder, "resumen_teorico_skill"),
+        skillText(app, spaceFolder, "resumen_teorico_skill") + ownInstructions(app.root, spaceFolder),
     },
     {
       role: "user",
@@ -504,7 +505,7 @@ export function studySpaceApi(app: AppState) {
                   : "Diseñas el mapa de dependencias de un área de estudio. Responde SOLO con JSON: " +
                     '{"dependencies":[{"from":"<tema previo>","to":"<tema que lo necesita>","label":"<motivo en 2-6 palabras>"}]}. ' +
                     "Usa nombres EXACTOS de la lista, solo dependencias reales (un tema puede necesitar varios previos), siempre de un tema anterior a uno posterior. ") +
-                skillText(app, folder, "mapa_skill", 2500),
+                skillText(app, folder, "mapa_skill"),
             },
             { role: "user", content: `Área: ${area.name}\nTemas:\n${area.topics.map((t) => `- ${t.name}`).join("\n")}` },
           ]);
@@ -583,7 +584,7 @@ export function studySpaceApi(app: AppState) {
       if (domainOfSubject(name) === "english") {
         // English: each branch gets its OWN syllabus, specialised in what that branch teaches (one call per branch).
         const chat = new ChatLog(undefined, `Espacio de estudio: ${space || name}`, cfg.model);
-        const temario = skillText(app, space || name, "temario_skill", 3500) || ENGLISH_DEFAULT_SKILLS.temario_skill!.slice(0, 3500);
+        const temario = skillText(app, space || name, "temario_skill") || ENGLISH_DEFAULT_SKILLS.temario_skill!;
         const areas: SpaceArea[] = [];
         for (const id of branchesInScope(scope)) {
           const b = ENGLISH_BRANCHES.find((x) => x.id === id)!;
@@ -616,7 +617,7 @@ export function studySpaceApi(app: AppState) {
       }
       const programming = domainOfSubject(name) === "programming";
       // el skill de programación incluye la política de profundidad y cobertura (áreas de referencia): no se recorta a 3000
-      const skill = skillText(app, space || name, "temario_skill", programming ? 9000 : 3000);
+      const skill = skillText(app, space || name, "temario_skill");
       const system = programming
         ? "You are a curriculum designer. You propose the syllabus of a programming area, in English. Answer ONLY with JSON: " +
           '{"areas":[{"name":"1 Area name","topics":[{"name":"1.1 Topic name"}]}]}. ' +

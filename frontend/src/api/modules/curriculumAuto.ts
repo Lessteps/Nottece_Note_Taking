@@ -13,7 +13,7 @@ import { withAiSignal } from "../../core/aiAbort.js";
 import { AIConfig } from "../../core/aiClient.js";
 import { curriculumAreas } from "../../core/curriculum/catalog.js";
 import { ApiError } from "../../core/errors.js";
-import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
+import { ownInstructions, readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
 import { generateConcept } from "../../../tools/kb_canvas";
 import type { CurriculumArea } from "../../lib/curriculum.js";
@@ -73,7 +73,7 @@ export function curriculumAutoApi(app: AppState, hooks: AutoHooks = {}) {
 
   const skillsOf = (space: string): CurriculumSkills => {
     const all = readSkillTemplates(app.root, space);
-    return { resumenTeorico: all.find((s) => s.title === "resumen_teorico_skill")?.content };
+    return { resumenTeorico: all.find((s) => s.title === "resumen_teorico_skill")?.content, propias: ownInstructions(app.root, space) || undefined };
   };
 
   /** Lo que el generador del mapa rechazaría (menos los prerrequisitos, que no se validan aquí). */

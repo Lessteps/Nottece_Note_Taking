@@ -144,6 +144,13 @@ describe("la tarea para el agente externo", () => {
     expect(read(exercises.task)).toContain("GUIDE_FOR_BEGINNERS");
   });
 
+  it("lleva las instrucciones propias a todo, y una sola vez aunque haya varios archivos de ejercicios", async () => {
+    put(".notevault/skills/Programación/Mías.md", "REGLA_PROPIA");
+    const times = async (what: string) => read((await make().study_topic_regenerate_handoff([A, B], what, true)).task).split("REGLA_PROPIA").length - 1;
+    for (const what of ["theory", "exercises"]) expect(await times(what), what).toBe(1);
+    expect(await times("practice")).toBeGreaterThan(0);
+  });
+
   it("incluye la guía y el progreso registrado del plan en el handoff sin confundir orden con dominio", async () => {
     put(".notevault/mentor/plans/2026-10-06_2027-04-05.json", JSON.stringify({
       id: "2026-10-06_2027-04-05", start: "2026-10-06", end: "2027-04-05", name: "Ruta junior", rationale: "Automatizar procesos", subplans: [{ id: "s1", area: "Backend", objective: "Crear APIs", notes: "Explicar desde cero", topics: [

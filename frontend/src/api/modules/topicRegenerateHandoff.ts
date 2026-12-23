@@ -38,7 +38,8 @@ import type { AppState } from "../appState.js";
 import { withGenerationLock } from "./generationLock.js";
 import { regenEngines, type RegenEnginesView } from "./regenEngines.js";
 import { invalidateVaultCaches } from "../vaultInvalidate.js";
-import { classifyForTopic, findTopicManifest, readTheoryNotes, skillTemplates, vocabularyWords } from "./study.js";
+import { practiceGuidance } from "../../core/practice/skillTemplates.js";
+import { classifyForTopic, findTopicManifest, readTheoryNotes, vocabularyWords } from "./study.js";
 import { isCompleteTheory, sanitizeRequires, theoryMessagesFor } from "./studySpace.js";
 import { copyInto, posix, sameFile, stamp, type RegenWhat } from "./topicRegenerate.js";
 
@@ -240,7 +241,7 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
       branch: cls.branch,
       catalog,
       theory: fs.existsSync(topicAbs) ? readTheoryNotes(app, topicAbs) : [],
-      templates: skillTemplates(app, folder),
+      guidance: practiceGuidance(app.root, folder),
       currentSkills: manifest.skills,
     });
     const context = topicLearningContext(app, folder);
@@ -257,7 +258,9 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
     const found = findTopicManifest(app, folder);
     if (!found) throw new ApiError("Esta carpeta no tiene un manifiesto de tema.");
     const topicAbs = app.resolve(found.manifest.folder || folder, { allowRoot: true });
-    const theoryNotes: TheoryNoteContext[] = [...readTheoryNotes(app, topicAbs).filter((t) => !t.title.startsWith("_tema")), ...skillTemplates(app, folder)];
+    const theoryNotes: TheoryNoteContext[] = readTheoryNotes(app, topicAbs).filter((t) => !t.title.startsWith("_tema"));
+    // The note may be written by this same task: its exercises are asked for all the same.
+    if (!theoryNotes.length) theoryNotes.push({ rel: "", title: found.manifest.title, content: "There is no theory note yet: use the one this task writes." });
     const config = {
       skill,
       difficulty: Math.min(3, Math.max(1, difficulty)) as DifficultyLevel,
@@ -644,6 +647,9 @@ export function topicRegenerateHandoffApi(app: AppState, hooks: HandoffHooks = {
         }
         if (steps.includes("exercises")) {
           const additive = topicMissingOnly(t.folder);
+          // Once for the whole task: inside every request it would be repeated for each skill and difficulty.
+          const guidance = practiceGuidance(app.root, t.folder);
+          if (guidance) md.push(`Every exercise of this topic also follows **${skillRef(guidance, "Practice instructions of the subject")}** (the output format of the requests wins).`, "");
           if (steps.includes("practice")) {
             md.push(
               `#### Exercises — one file per skill × difficulty of YOUR practice plan${t.replaceExercises ? " (full update: replaces outdated exercises)" : ""}`,

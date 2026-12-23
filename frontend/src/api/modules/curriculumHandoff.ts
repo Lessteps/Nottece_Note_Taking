@@ -21,7 +21,7 @@ import { parseFrontmatter } from "../../core/frontmatter.js";
 import { curriculumAreas } from "../../core/curriculum/catalog.js";
 import { parseExercise } from "../../core/practice/exerciseNote.js";
 import { evictExerciseIndexPrefix } from "../../core/practice/exerciseIndex.js";
-import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
+import { ownInstructions, readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { catalogFor } from "../../core/practice/skillSelection.js";
 import { generateConcept, readConcept } from "../../../tools/kb_canvas";
 import { repairTopicType } from "../../lib/curriculumRepair.js";
@@ -232,6 +232,7 @@ export function curriculumHandoffApi(app: AppState, hooks: CurriculumHandoffHook
       temario: get("temario_skill"),
       mapa: get("mapa_skill"),
       ejercicios: get("ejercicios_skill", "ejercicio_skill", "exercises_skill"),
+      propias: ownInstructions(app.root, space).trim() || undefined,
     };
   };
 
