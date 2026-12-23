@@ -84,6 +84,8 @@ jobs:
             frontend/delivery/release/*.exe
             frontend/delivery/release/*.AppImage
             frontend/delivery/release/*.deb
+            frontend/delivery/release/latest*.yml
+            frontend/delivery/release/*.blockmap
             frontend/delivery/modules/*.nvmodule
           if-no-files-found: error
 

@@ -15,6 +15,7 @@ import { RightPanel } from "./components/notes/RightPanel";
 import { renameEntry } from "./components/notes/noteActions";
 import { openDailyNote } from "./components/notes/dailyNoteAction";
 import { DialogHost, MenuHost } from "./components/ui";
+import { AppUpdateNotice } from "./components/AppUpdateNotice";
 import { ModuleNotice } from "./components/ModuleNotice";
 import { SupportNotice } from "./components/SupportNotice";
 import { PomodoroTicker } from "./components/mentor/PomodoroTicker";
@@ -344,6 +345,7 @@ export function App() {
     <div className="flex h-full flex-col">
       <TopBar />
       <VaultMigrationNotice />
+      <AppUpdateNotice />
       <ModuleNotice />
       <div
         className="relative flex min-h-0 flex-1"
