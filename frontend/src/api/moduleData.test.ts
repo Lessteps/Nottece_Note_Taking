@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { ExerciseManager } from "../core/exerciseManager.js";
 import { NutritionManager } from "../core/nutritionManager.js";
 import { AppState } from "./appState.js";
-import { isSameData, moduleDataSummary, modulesWithData, trashModuleData } from "./moduleData.js";
+import { isSameData, moduleDataSummary, modulesWithData, moveAll, movesToTrash, trashModuleData } from "./moduleData.js";
 
 let vault: string;
 beforeEach(() => { vault = fs.mkdtempSync(path.join(os.tmpdir(), "nv-module-data-")); });
@@ -93,9 +93,8 @@ it("a second time does not mix with what was already in the trash", () => {
 it("if a folder cannot be moved, everything stays where it was", () => {
   put(".notevault/estudio/fuentes/s1.json", "list");
   put("Inglés/Fuentes/a.webm", "audio");
-  // A file where the second folder would go: its move fails after the first one is done.
-  put(`${TRASH}/player/2026-12-23 09-05-07/Inglés`, "in the way");
   const before = files();
-  expect(() => trashModuleData(new AppState(vault), "player", NOW)).toThrow();
+  const [first] = movesToTrash(new AppState(vault), "player", NOW);
+  expect(() => moveAll([first!, () => { throw new Error("EBUSY"); }])).toThrow("EBUSY");
   expect(files()).toEqual(before);
 });

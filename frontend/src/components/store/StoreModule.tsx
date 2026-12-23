@@ -1,4 +1,4 @@
-import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Search, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { api, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
@@ -10,6 +10,7 @@ import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { formatSize } from "./formatSize";
 import { MeetingControls, MeetingImport } from "./MeetingControls";
+import { TrashDialog } from "./TrashDialog";
 import { UninstallDialog } from "./UninstallDialog";
 
 /** `included`: this build has the module inside, so there is no package to manage. */
@@ -104,8 +105,8 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
   const uninstallWith = async ({ vault, items }: ModuleDataSummary): Promise<Model> => {
     const { data, ...next } = await api.officialPackageUninstall(official!, { vault, paths: items.map((i) => i.path) });
     // A toast: with the «Instalados» filter the card is gone by now.
-    if (data === "trashed") useApp.getState().toast("info", `${name} se desinstaló. Sus datos están en la papelera de la bóveda: .notevault/.papelera/modulos/${official}`);
-    else useApp.getState().toast("error", `${name} se desinstaló, pero sus datos no se pudieron mover y siguen en la bóveda. Si falta algo, búscalo en .notevault/.papelera/modulos/${official}`);
+    if (data === "trashed") useApp.getState().toast("info", `${name} se desinstaló. Puedes restaurar sus datos desde Papelera, en la Tienda.`);
+    else useApp.getState().toast("error", `${name} se desinstaló, pero sus datos no se pudieron mover y siguen en la bóveda. Si falta algo, míralo en Papelera, en la Tienda.`);
     return next;
   };
 
@@ -214,6 +215,7 @@ export function StoreModule() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState("");
+  const [trash, setTrash] = useState(false);
   const root = useRef<HTMLElement>(null);
 
   const load = useCallback((id: string) => {
@@ -264,10 +266,14 @@ export function StoreModule() {
   return (
     <section ref={root} aria-label="Tienda" className="min-w-0 flex-1 overflow-y-auto bg-bg">
       <div className="mx-auto max-w-6xl space-y-5 p-6">
-        <header>
-          <h1 className="text-[20px] font-bold text-text">Tienda</h1>
-          <p className="mt-1 text-[13px] text-dim">Instala solo lo que uses. Puedes quitarlo cuando quieras y elegir si conservas sus datos.</p>
+        <header className="flex flex-wrap items-start gap-3">
+          <div className="min-w-0 flex-1 basis-72">
+            <h1 className="text-[20px] font-bold text-text">Tienda</h1>
+            <p className="mt-1 text-[13px] text-dim">Instala solo lo que uses. Puedes quitarlo cuando quieras y elegir si conservas sus datos.</p>
+          </div>
+          <GhostButton onClick={() => setTrash(true)}><Trash2 size={14} aria-hidden="true" /> Papelera</GhostButton>
         </header>
+        {trash && <TrashDialog onClose={() => setTrash(false)} />}
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative min-w-0 flex-1 basis-64">
             <Search size={14} aria-hidden="true" className="absolute top-1/2 left-2.5 -translate-y-1/2 text-faint" />

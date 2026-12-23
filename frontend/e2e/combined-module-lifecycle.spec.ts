@@ -142,6 +142,25 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
     await expect(call("en_source_list")).resolves.toMatchObject({ items: [] });
     await expect(section(modules[1]!)).not.toContainText(/531/);
     await expect(section(modules[2]!)).not.toContainText("Comida combinada");
+
+    // From the trash each one comes back whole, with its module running, and what is left can be emptied.
+    await manage();
+    await page.getByRole("button", { name: "Papelera", exact: true }).click();
+    const trashDialog = page.getByRole("dialog", { name: "Papelera", exact: true });
+    for (const mod of modules) {
+      await trashDialog.getByRole("button", { name: new RegExp(`^Restaurar los datos de ${mod.label},`) }).last().click();
+      await expect.poll(() => existsSync(mod.file) && readFileSync(mod.file).equals(baseline[modules.indexOf(mod)]!)).toBe(true);
+    }
+    expect(readFileSync(recording, "utf8")).toBe("voice");
+    await expect(trashDialog.getByRole("button", { name: "Vaciar papelera", exact: true })).toBeEnabled();
+    await trashDialog.getByRole("button", { name: "Vaciar papelera", exact: true }).click();
+    await trashDialog.getByRole("button", { name: "Vaciar papelera", exact: true }).click();
+    await expect(trashDialog).toContainText("está vacía");
+    expect(readdirSync(join(vault, ".notevault", ".papelera"))).toEqual([]);
+    await page.keyboard.press("Escape");
+    await close();
+    await checkSections();
+    checkData();
     expect(errors).toEqual([]);
   } finally {
     await app?.close();

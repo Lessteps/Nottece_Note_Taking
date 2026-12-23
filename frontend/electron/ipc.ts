@@ -2,6 +2,8 @@ import { BrowserWindow, ipcMain } from "electron";
 import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
 import { declinedModules, declineModules, skipWelcome, welcomeSkipped } from "../src/api/moduleSuggestions";
 import { isSameData, moduleDataSummary, modulesWithData, trashModuleData } from "../src/api/moduleData";
+import { deleteTrashed, emptyTrash, readTrash, restoreTrashed } from "../src/api/moduleTrash";
+import type { AppState } from "../src/api/appState";
 import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
 import { isOfficialModuleId, OFFICIAL_MODULES, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
@@ -15,6 +17,13 @@ import { officialDeliveries } from "./exerciseDelivery";
 /** The window that sent the call: its own title-bar buttons act on itself, never on whichever window has focus. */
 function senderWindow(sender: Electron.WebContents): BrowserWindow | null {
   return BrowserWindow.fromWebContents(sender);
+}
+
+/** The open vault, if it is still the one the user was shown. */
+function shownVault(vault: unknown): AppState {
+  const state = getAppState();
+  if (!state || state.root !== vault) throw new Error("La bóveda abierta cambió. Vuelve a intentarlo.");
+  return state;
 }
 
 export function registerIpc(): void {
@@ -116,6 +125,24 @@ export function registerIpc(): void {
           console.warn(`module data of ${id} not moved:`, error instanceof Error ? error.message : String(error));
           return { ...next, data: "failed" };
         }
+      }
+      case "vault_trash": {
+        const state = getAppState();
+        return state ? readTrash(state) : null;
+      }
+      case "vault_trash_restore":
+      case "vault_trash_delete": {
+        const [vault, id, stamp] = args;
+        if (args.length !== 3 || !isOfficialModuleId(id) || typeof stamp !== "string") throw new Error("Copia inválida.");
+        if (method === "vault_trash_delete") deleteTrashed(shownVault(vault), id, stamp);
+        else await officialDeliveries[id].whileOff(() => restoreTrashed(shownVault(vault), id, stamp));
+        return { ok: true };
+      }
+      case "vault_trash_empty": {
+        const [vault, files] = args;
+        if (args.length !== 2 || typeof files !== "number") throw new Error("Papelera inválida.");
+        emptyTrash(shownVault(vault), files);
+        return { ok: true };
       }
       case "official_module_notices": {
         const status = (id: OfficialModuleId) => officialDeliveries[id].status()?.status;
