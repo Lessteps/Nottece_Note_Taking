@@ -17,6 +17,6 @@ Antes se guardaban en el hábito `gym` (`exercise_schedules`). Ahora son de Ejer
 
 - Mientras ese archivo no exista, se leen los del hábito `gym`. El primer cambio copia todos al archivo nuevo.
 - Si se quita Hábitos junto con sus datos, los horarios se copian antes de moverlos a la papelera.
-- El valor antiguo se conserva en `habits_config.json`, pero deja de usarse. Una versión anterior de la app no ve los cambios hechos después.
+- El valor antiguo se conserva en `habits_config.json`, pero deja de usarse. Una versión anterior de la app no ve los cambios hechos después. Si se mueven a la papelera los datos de Ejercicio y luego se vuelve a crear el mismo ejercicio, reaparece esa hora antigua hasta que se cambie.
 
 `habitsBoundary.test.ts` y `habits-delivery.spec.ts` comprueban la app con y sin el módulo.

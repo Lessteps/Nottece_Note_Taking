@@ -127,4 +127,15 @@ describe("GymExercisesList", () => {
     expect(useCalendar.getState().selectedOccId).toBe("ex_ex1_2026-11-07");
     expect(useApp.getState().module).toBe("calendario");
   });
+
+  it("al poner la hora de un ejercicio envía solo ese, no los demás", async () => {
+    const onUpdate = vi.fn();
+    await act(async () => {
+      root.render(<GymExercisesList day="2026-11-07" habit={mockHabit} onUpdate={onUpdate} />);
+    });
+    act(() => {
+      container.querySelectorAll<HTMLButtonElement>('button[title*="en el calendario"]')[1]!.click();
+    });
+    expect(onUpdate).toHaveBeenCalledWith({ ex2: { time: "11:00", duration_min: 20, rest_min: 2, in_calendar: true } });
+  });
 });
