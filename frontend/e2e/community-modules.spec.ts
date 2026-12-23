@@ -19,6 +19,15 @@ const inGuest = <T>(app: ElectronApplication, code: string) => app.evaluate(asyn
   return guest ? guest.executeJavaScript(code) as Promise<unknown> : "no guest";
 }, code) as Promise<T>;
 
+/** What the network log says about a name: which step, and with what. */
+function eventsNaming(log: string, name: string): string[] {
+  const { constants, events } = JSON.parse(log) as {
+    constants: { logEventTypes: Record<string, number> }; events: { type: number; params?: unknown }[];
+  };
+  const step = (type: number) => Object.entries(constants.logEventTypes).find(([, id]) => id === type)?.[0];
+  return events.filter((e) => JSON.stringify(e.params ?? {}).includes(name)).map((e) => `${step(e.type)} ${JSON.stringify(e.params)}`);
+}
+
 let server: Server;
 let hits: string[];
 let files: Record<string, Buffer | string>;
@@ -146,7 +155,7 @@ test("un módulo hostil no sale a la red, ni navega, ni llega a la app", async (
     await app.evaluate(({ session }) => session.fromPartition("community-hostil").netLog.stopLogging());
     const text = readFileSync(log, "utf8");
     expect(text).toContain("nv-control.invalid");
-    expect([...new Set(text.match(/nv-leak-[a-z-]+/g) ?? [])]).toEqual([]);
+    expect(eventsNaming(text, "nv-leak-")).toEqual([]);
     expect(hits).toEqual([]);
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
     expect(await inGuest(app, "location.href")).toBe("nvcommunity://hostil/");
