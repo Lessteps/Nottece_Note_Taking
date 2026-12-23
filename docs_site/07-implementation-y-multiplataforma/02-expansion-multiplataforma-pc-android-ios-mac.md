@@ -58,7 +58,7 @@ graph TD
 ### 3.1. PC Windows (Producción Activa)
 - **Tecnología:** Electron 44 + Node.js 20/22 + React 19 + Tailwind v4.
 - **Acceso a Disco:** `node:fs` con soporte completo para rutas Windows (`\` normalizadas internamente a `/`).
-- **Empaquetado:** Generación de instalador NSIS en `frontend/release/NoteVault Setup 0.1.0.exe` y versión portable en `win-unpacked/NoteVault.exe`.
+- **Empaquetado:** Generación de instalador NSIS en `frontend/release/NoteVault-Setup-<versión>.exe` y versión portable en `win-unpacked/NoteVault.exe`.
 - **Comando de Compilación:**
   ```bash
   cd frontend && npm run electron:build
