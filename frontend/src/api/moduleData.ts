@@ -3,7 +3,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { sourcesDir } from "../core/english/sources.js";
-import { toTrash } from "../core/store.js";
+import { toTrash, trashDir } from "../core/store.js";
 import { LAYOUT } from "../core/vaultFormat.js";
 import { OFFICIAL_MODULES, type ModuleDataSummary, type OfficialModuleId, type ShownModuleData } from "../lib/moduleCatalog.js";
 import type { AppState } from "./appState.js";
@@ -46,7 +46,7 @@ function hasExercises(file: string): boolean {
 }
 
 /** The folders where a module keeps the user's data, relative to the vault. Only the module writes in them. */
-function dataFolders(app: AppState, id: OfficialModuleId): string[] {
+export function dataFolders(app: AppState, id: OfficialModuleId): string[] {
   switch (id) {
     case "ejercicio": return [LAYOUT.exercise_dir];
     case "finanzas": return [LAYOUT.finance_dir];
@@ -70,7 +70,7 @@ export function modulesWithData(app: AppState): OfficialModuleId[] {
 }
 
 /** Files and bytes inside a folder. A link counts as one file: it is what would be moved. What cannot be read is left out. */
-function measure(dir: string): { files: number; bytes: number } {
+export function measure(dir: string): { files: number; bytes: number } {
   const total = { files: 0, bytes: 0 };
   let entries: fs.Dirent[] = [];
   try {
@@ -103,28 +103,41 @@ export function moduleDataSummary(app: AppState, id: OfficialModuleId): ModuleDa
   return { vault: app.root, items };
 }
 
-/**
- * Moves the data of a module to the trash of the vault, with its same folders inside, so putting it back is moving it back.
- * All or nothing: if one folder cannot be moved, the ones already moved return to their place.
- */
-export function trashModuleData(app: AppState, id: OfficialModuleId, now = new Date()): void {
-  const two = (n: number): string => String(n).padStart(2, "0");
-  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
+/** Moves every folder, or none: if one cannot be moved, the ones already moved return to their place. */
+export function moveAll(moves: readonly (() => [from: string, to: string] | null)[]): void {
   const moved: [from: string, to: string][] = [];
   try {
-    for (const rel of dataFolders(app, id)) {
-      const from = path.join(app.root, rel);
-      const to = toTrash(app.root, from, path.join("modulos", id, stamp, path.dirname(rel)));
-      if (to) moved.push([from, to]);
+    for (const move of moves) {
+      const done = move();
+      if (done) moved.push(done);
     }
   } catch (error) {
     for (const [from, to] of moved.reverse()) {
       try {
         fs.renameSync(to, from);
       } catch (undo) {
-        console.warn("module data left in the trash:", to, undo); // the others still go back
+        console.warn("module data left at:", to, undo); // the others still go back
       }
     }
     throw error;
   }
+}
+
+export const moduleTrashDir = (root: string, id: OfficialModuleId): string => path.join(trashDir(root), "modulos", id);
+
+/** The moves that take the data of a module to the trash of the vault, with its same folders inside, so it can be put back. */
+export function movesToTrash(app: AppState, id: OfficialModuleId, now: Date): (() => [from: string, to: string] | null)[] {
+  const two = (n: number): string => String(n).padStart(2, "0");
+  const time = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
+  let stamp = time;
+  for (let n = 2; fs.existsSync(path.join(moduleTrashDir(app.root, id), stamp)); n++) stamp = `${time} (${n})`;
+  return dataFolders(app, id).map((rel) => () => {
+    const from = path.join(app.root, rel);
+    const to = toTrash(app.root, from, path.join("modulos", id, stamp, path.dirname(rel)));
+    return to ? [from, to] : null;
+  });
+}
+
+export function trashModuleData(app: AppState, id: OfficialModuleId, now = new Date()): void {
+  moveAll(movesToTrash(app, id, now));
 }

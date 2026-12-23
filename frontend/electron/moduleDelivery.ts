@@ -55,6 +55,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   let catalog: Catalog | undefined;
   let packages: OptionalModulePackages;
   let status: Status = "missing";
+  let active: Provider | null = null;
   let contents = new Map<string, Buffer>();
   let changing = false;
   let downloading: Promise<ReturnType<typeof getStatus>> | null = null;
@@ -128,7 +129,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       const bytes = packages.read(id);
       if (bytes) {
         const prepared = await prepare(bytes);
-        activate(prepared.provider);
+        activate(active = prepared.provider);
         contents = prepared.files;
         for (const [key, bytes] of contents) served.set(key, bytes);
         status = "active";
@@ -158,7 +159,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     try {
       if (action === "uninstall") {
         packages.uninstall(id);
-        activate(null);
+        activate(active = null);
         for (const key of contents.keys()) served.delete(key);
         contents.clear();
         status = "missing";
@@ -193,13 +194,29 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       }
       const prepared = await prepare(bytes);
       packages.install(id, bytes);
-      activate(prepared.provider);
+      activate(active = prepared.provider);
       contents = prepared.files;
       for (const [key, bytes] of contents) served.set(key, bytes);
       status = "active";
       notify(true);
       return getStatus();
     } finally {
+      changing = false;
+    }
+  }
+
+  /** Runs something that replaces the data of the module under its feet: it is turned off meanwhile, and reads it again after. */
+  async function whileOff(action: () => void): Promise<void> {
+    if (!catalog || !active) return action();
+    if (changing) throw new ApiError("Ya hay una operación en curso.");
+    changing = true;
+    try {
+      activate(null);
+      notify(false);
+      action();
+    } finally {
+      activate(active);
+      notify(true);
       changing = false;
     }
   }
@@ -230,5 +247,5 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     return getStatus();
   }
 
-  return { init, status: getStatus, change, download: downloadNow, cancel, isOutdated: () => status === "outdated", isPaused: () => paused, update: download };
+  return { init, status: getStatus, change, whileOff, download: downloadNow, cancel, isOutdated: () => status === "outdated", isPaused: () => paused, update: download };
 }

@@ -242,7 +242,7 @@ it("removing the data shows what goes and from which vault, and needs a second c
   for (const text of [VAULT, ".notevault/finanzas", "1 archivo · 1,2 KB", "Otra", "1240 archivos · 3,5 MB", "papelera"]) expect(dialog()!.textContent).toContain(text);
   await click(button(dialog()!, "Desinstalar y mover los datos"));
   expect(uninstalls()).toEqual([["finanzas", { vault: VAULT, paths: [".notevault/finanzas", "Otra"] }]]);
-  expect(useApp.getState().toasts.map((t) => [t.kind, t.text])).toEqual([["info", expect.stringContaining(".notevault/.papelera/modulos/finanzas")]]);
+  expect(useApp.getState().toasts.map((t) => [t.kind, t.text])).toEqual([["info", expect.stringContaining("Papelera")]]);
 });
 
 it("can go back or cancel at any step without uninstalling", async () => {

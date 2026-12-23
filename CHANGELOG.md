@@ -11,7 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
 
 ### Added
-- **Optional modules**: Exercise, Finance, Nutrition, Projects, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one asks what to do with its data: keep it, so it is back if you reinstall, or move it to the vault trash.
+- **Optional modules**: Exercise, Finance, Nutrition, Projects, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one asks what to do with its data: keep it, so it is back if you reinstall, or move it to the vault trash. **Store → Trash** restores it, deletes it for good, or empties the whole trash to free up space.
 - Exercise: log every set, with RPE/RIR; start and finish a session with a summary; supersets and circuits; named routines for any day; cardio by time, distance and pace.
 - Exercise: suggested loads, record alerts, deload detection, weekly sets per muscle, a plate calculator, body measurements and progress photos.
 - Exercise: a morning check-in that adapts today's session and explains why, desktop reminders, and import of your history from a Strong or Hevy CSV.

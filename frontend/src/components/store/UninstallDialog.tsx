@@ -44,7 +44,7 @@ export function UninstallDialog({ name, data, onClose, onUninstall }: {
             ))}
           </ul>
           <p>Se mueve todo lo que hay en esas carpetas, también lo que hayas añadido tú. Las demás bóvedas no cambian.</p>
-          <p>Nada se borra de forma definitiva: para recuperarlo, devuelve las carpetas a su lugar desde <span className="font-mono text-xs break-all">.notevault/.papelera/modulos</span>.</p>
+          <p>Nada se borra de forma definitiva: puedes restaurarlo cuando quieras desde <strong className="font-semibold text-text">Papelera</strong>, en la Tienda.</p>
         </div>
       ) : (
         <fieldset className="space-y-2">
