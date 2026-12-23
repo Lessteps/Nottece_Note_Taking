@@ -6,7 +6,7 @@
 // with a per-run token. Both reject with an Error carrying Python's message.
 
 import type { AppUpdateState } from "./appUpdate";
-import type { OfficialModuleId } from "./moduleCatalog";
+import type { ModuleDataSummary, OfficialModuleId, ShownModuleData } from "./moduleCatalog";
 import type {
   AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
@@ -208,7 +208,10 @@ export const api = {
   officialPackageImport: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_import", id),
   officialPackageDownload: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_download", id),
   officialPackageCancel: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_cancel", id),
-  officialPackageUninstall: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_uninstall", id),
+  officialPackageData: (id: OfficialModuleId) => call<ModuleDataSummary | null>("official_package_data", id),
+  /** With `shown` (what the user accepted to remove) its data goes to the trash of the vault; without it, the data stays. */
+  officialPackageUninstall: (id: OfficialModuleId, shown?: ShownModuleData) =>
+    call<OfficialPackageStatus & { data?: "trashed" | "failed" }>("official_package_uninstall", id, ...(shown ? [shown] : [])),
   officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),
   officialModulesSkipWelcome: () => call<{ ok: boolean }>("official_modules_skip_welcome"),
   officialModulesDecline: (ids: OfficialModuleId[]) => call<{ ok: boolean }>("official_modules_decline", ids),

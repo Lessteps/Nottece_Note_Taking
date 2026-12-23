@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { _electron as electron } from "playwright";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { addSource } from "../src/core/english/sources";
 import { ExerciseManager } from "../src/core/exerciseManager";
@@ -9,13 +9,13 @@ import { FinanceManager } from "../src/core/financeManager";
 import { NutritionManager } from "../src/core/nutritionManager";
 import { ProjectManager } from "../src/core/projectManager";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
 
 test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const env = sandboxEnv();
   const vault = join(env.NV_E2E_HOME, "NoteVault");
   const now = new Date();
@@ -83,7 +83,7 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
     for (const sequence of [modules, [...modules].reverse()]) {
       for (const mod of sequence) {
         await manage();
-        await card(mod).getByRole("button", { name: "Desinstalar", exact: true }).click();
+        await uninstallKeepingData(card(mod));
         await expect(card(mod).getByText("No instalado", { exact: true })).toBeVisible();
         await close();
         expect(existsSync(mod.installed)).toBe(false);
@@ -107,6 +107,41 @@ test("los cinco módulos coexisten y sobreviven dos ciclos de reinstalación", a
     await viewHome();
     await checkSections();
     checkData();
+
+    // Now removing the data too: each file goes to the trash as it was, and nothing of it comes back with the module.
+    const recording = join(vault, "Inglés", "Fuentes", "Grabaciones", "voz.webm");
+    mkdirSync(dirname(recording), { recursive: true });
+    writeFileSync(recording, "voice");
+    const goal = join(vault, ".notevault", "metas");
+    const goalsBefore = existsSync(goal);
+    for (const [i, mod] of modules.entries()) {
+      const mine = mod.id === "player" ? [mod.file, recording] : [mod.file];
+      const original = mod.id === "player" ? [baseline[i]!, Buffer.from("voice")] : [baseline[i]!];
+      await manage();
+      await card(mod).getByRole("button", { name: "Desinstalar", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: `Desinstalar ${mod.label}`, exact: true });
+      await dialog.getByRole("radio", { name: /^Eliminar también mis datos/ }).check();
+      await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
+      await expect(dialog).toContainText(vault);
+      expect(mine.map((file) => existsSync(file))).toEqual(mine.map(() => true));
+      await dialog.getByRole("button", { name: "Desinstalar y mover los datos", exact: true }).click();
+      await expect(card(mod).getByText("No instalado", { exact: true })).toBeVisible();
+      expect(mine.map((file) => existsSync(file))).toEqual(mine.map(() => false));
+      const trash = join(vault, ".notevault", ".papelera", "modulos", mod.id);
+      const [stamp] = readdirSync(trash);
+      expect(mine.map((file) => readFileSync(join(trash, stamp!, relative(vault, file))))).toEqual(original);
+      for (const sibling of modules.slice(i + 1)) expect(existsSync(sibling.file)).toBe(true);
+      expect(existsSync(goal)).toBe(goalsBefore);
+      await close();
+      await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+      await expect(call("cal_range", day, day)).resolves.toBeDefined();
+    }
+    expect(existsSync(transcript)).toBe(true); // it was outside the folders of the player
+    for (const mod of modules) await install(mod);
+    await expect(call("projects_list")).resolves.toEqual([]);
+    await expect(call("en_source_list")).resolves.toMatchObject({ items: [] });
+    await expect(section(modules[1]!)).not.toContainText(/531/);
+    await expect(section(modules[2]!)).not.toContainText("Comida combinada");
     expect(errors).toEqual([]);
   } finally {
     await app?.close();
