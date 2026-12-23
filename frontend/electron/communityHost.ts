@@ -69,11 +69,14 @@ export function prepareCommunityGuest(webPreferences: Electron.WebPreferences, p
   params.partition = partition(id);
   delete params.allowpopups;
   webPreferences.preload = getPreloadPath();
+  webPreferences.additionalArguments = ["--nv-community"];
   webPreferences.disableDialogs = true;
   webPreferences.webviewTag = false;
   webPreferences.enableWebSQL = false;
   return true;
 }
+
+const isHome = (url: string, id: string): boolean => url.split("#")[0] === communityUrl(id);
 
 const guests = new Map<number, { id: string; call: ReturnType<typeof createCommunityApi> }>();
 
@@ -97,6 +100,8 @@ export function adoptCommunityGuest(guest: WebContents): boolean {
   guest.on("will-navigate", stay);
   guest.on("will-frame-navigate", stay);
   guest.on("will-redirect", stay);
+  // `about:blank` asks nobody: the page ends if it leaves its address. A `#section` is still the same page.
+  guest.on("did-navigate", (_event, url) => { if (!isHome(url, id)) guest.close(); });
   return true;
 }
 
@@ -110,15 +115,20 @@ export function closeCommunityGuests(id?: string): void {
 }
 
 export function registerCommunityIpc(): void {
-  ipcMain.handle("nv-community", async (event, method: unknown, args: unknown) => {
+  ipcMain.handle("nv-community", async (event, request: unknown) => {
     const guest = guests.get(event.sender.id);
     const frame = event.senderFrame;
-    if (!guest || !frame || frame !== event.sender.mainFrame || frame.url !== communityUrl(guest.id)) throw new Error("Llamada no autorizada.");
+    if (!guest || !frame || frame !== event.sender.mainFrame || !isHome(frame.url, guest.id)) throw new Error("Llamada no autorizada.");
+    const start = performance.now();
     try {
-      return { value: await guest.call(method, args) };
+      return { value: await guest.call(request) };
     } catch (error) {
       // Only messages written for people: others may carry paths of this computer.
       return { error: error instanceof ApiError ? error.message : "No se pudo completar la operación." };
+    } finally {
+      // The module waits longer the more it asked for, so it never takes more than a part of the time of the app.
+      const spent = performance.now() - start;
+      if (spent > 5) await new Promise((done) => setTimeout(done, Math.min(spent * 3, 2000)));
     }
   });
 }

@@ -95,6 +95,14 @@ test("un módulo hostil no sale a la red, ni navega, ni llega a la app", async (
 
     expect(await inGuest(app, "[typeof nv, typeof require, typeof process, typeof notevault.request].join()")).toBe("undefined,undefined,undefined,function");
     expect(await inGuest(app, `notevault.request("notes.read", "Diario.md").then((n) => n.content)`)).toBe("secreto");
+    // Small to send and huge to read: the app must stay awake.
+    const answer = inGuest(app, `(() => { let a = []; for (let i = 0; i < 24; i++) a = [a, a]; notevault.request("storage.set", a).catch(() => 0); location.hash = "x"; return 1; })()`);
+    const before = Date.now();
+    await page.evaluate(() => (window as any).nv.invoke("community_list", [false]));
+    expect(Date.now() - before).toBeLessThan(900);
+    await answer;
+    expect(await inGuest(app, `notevault.request("storage.get").then(() => "still answers", (e) => e.message)`)).toBe("still answers");
+    await inGuest(app, `history.replaceState(null, "", location.pathname)`);
     const refused = await inGuest<Record<string, string>>(app, `(async () => {
       const o = ${JSON.stringify(origin)}, tries = {
         fetch: () => fetch(o + "fetch"),
@@ -142,6 +150,9 @@ test("un módulo hostil no sale a la red, ni navega, ni llega a la app", async (
     expect(hits).toEqual([]);
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
     expect(await inGuest(app, "location.href")).toBe("nvcommunity://hostil/");
+    // The one address that can be reached without asking ends the module.
+    await inGuest(app, `void setTimeout(() => { location.href = "about:blank"; }, 50)`);
+    await expect(page.getByText("El módulo se cerró")).toBeVisible();
   } finally {
     await app.close();
   }

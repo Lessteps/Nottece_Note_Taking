@@ -108,6 +108,25 @@ describe("installing", () => {
     await store.install("mis-ideas", v3.sha256);
     expect(store.running("mis-ideas")!.permissions).toEqual(["notes:read"]);
   });
+  it("does not put back a module uninstalled while another one was updating", async () => {
+    const other = (version: string, page: string) => ({ ...entry(version, page), id: "otro", file: `otro/otro-${version}.html` });
+    files["otro/otro-1.0.0.html"] = "<p>1";
+    publish([v1, other("1.0.0", "<p>1")]);
+    let store = open();
+    await store.refresh();
+    await store.install("mis-ideas", v1.sha256);
+    await store.install("otro", v1.sha256);
+    const v2 = entry("1.1.0", "<p>22");
+    files[v2.file] = files["otro/otro-1.1.0.html"] = "<p>22";
+    publish([v2, other("1.1.0", "<p>22")]);
+    store = new CommunityModules(dir, async (file) => {
+      if (file === v2.file) store.uninstall("otro");
+      return Buffer.from(files[file]!);
+    });
+    await store.refresh();
+    expect(store.running("mis-ideas")!.version).toBe("1.1.0");
+    expect(store.running("otro")).toBeNull();
+  });
   it("a withdrawn version stops opening, is closed, and stays blocked without connection", async () => {
     const store = open();
     await store.refresh();
@@ -125,7 +144,11 @@ describe("installing", () => {
 describe("what a module can do", () => {
   let app: AppState;
   let clock: number;
-  const api = (...permissions: string[]) => createCommunityApi(app, entry("1.0.0", "x", permissions), () => clock);
+  /** Sends each request as the preload does. */
+  const api = (...permissions: string[]) => {
+    const call = createCommunityApi(app, entry("1.0.0", "x", permissions), () => clock);
+    return (method: unknown, args: unknown[]) => call(JSON.stringify([method, ...args]));
+  };
   beforeEach(() => {
     clock = 1_000_000;
     app = new AppState(dir);
@@ -141,18 +164,50 @@ describe("what a module can do", () => {
     expect(call("storage.get", [])).toEqual({ a: 1 });
     expect(fs.existsSync(path.join(app.root, ".notevault/comunidad/mis-ideas/datos.json"))).toBe(true);
     await expect(async () => call("notes.list", [])).rejects.toThrow("permiso");
-    expect(() => call("notes.read", ["Diario.md"])).toThrow("permiso");
+    await expect(async () => call("notes.read", ["Diario.md"])).rejects.toThrow("permiso");
     expect(() => call("notes.create", ["a", "b"])).toThrow("permiso");
     expect(() => call("storage.set", ["x".repeat(5 * 1024 * 1024)])).toThrow("máximo");
     for (const method of ["read_note", "constructor", "__proto__", 3]) expect(() => call(method, [])).toThrow("desconocida");
   });
+  it("takes only text of a limited size, so nothing can grow while it is read", () => {
+    const call = createCommunityApi(app, entry("1.0.0", "x"));
+    let bomb: unknown[] = [];
+    for (let i = 0; i < 40; i++) bomb = [bomb, bomb];
+    for (const wrong of [["storage.set", bomb], "x".repeat(7 * 1024 * 1024), "{}", "no", null]) expect(() => call(wrong)).toThrow();
+    // Deep data would grow with the indentation of a readable file.
+    const deep = `${"[".repeat(1000)}${"1,".repeat(50_000)}1${"]".repeat(1000)}`;
+    call(`["storage.set",${deep}]`);
+    expect(fs.statSync(path.join(app.root, ".notevault/comunidad/mis-ideas/datos.json")).size).toBeLessThan(200_000);
+  });
+  it.each(["comunidad", "comunidad/mis-ideas", "comunidad/mis-ideas/datos.json"])("does not keep data through a link at %s", (rel) => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nv-outside-"));
+    const target = rel.endsWith(".json") ? path.join(outside, "datos.json") : outside;
+    if (rel.endsWith(".json")) fs.writeFileSync(target, "1");
+    const link = path.join(app.root, ".notevault", rel);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(target, link, rel.endsWith(".json") ? "file" : "junction");
+    expect(() => api()("storage.get", [])).toThrow("enlace");
+    expect(() => api()("storage.set", [2])).toThrow("enlace");
+    fs.rmSync(outside, { recursive: true });
+  });
+  it("does not read notes the app keeps out of the list", async () => {
+    const hidden = ["Privado/h.md", "vendor/h.md", "attachments/h.md"];
+    for (const rel of hidden) {
+      fs.mkdirSync(path.join(app.root, path.dirname(rel)), { recursive: true });
+      fs.writeFileSync(path.join(app.root, rel), "oculto");
+    }
+    fs.writeFileSync(path.join(app.root, ".notevault", "explorer-ignore.txt"), "Privado\n");
+    const call = api("notes:read");
+    expect(await call("notes.list", [])).toEqual([{ path: "Diario.md", title: "Diario" }]);
+    for (const rel of hidden) await expect(async () => call("notes.read", [rel])).rejects.toThrow("no existe");
+  });
   it("reads visible notes and nothing else", async () => {
     const call = api("notes:read");
     expect(await call("notes.list", [])).toEqual([{ path: "Diario.md", title: "Diario" }]);
-    expect(call("notes.read", ["Diario.md"])).toMatchObject({ content: "secreto" });
+    expect(await call("notes.read", ["Diario.md"])).toMatchObject({ content: "secreto" });
     fs.writeFileSync(path.join(dir, "..", "nv-outside.md"), "fuera");
     for (const rel of [".notevault/x/a.md", "./.notevault/x/a.md", "../nv-outside.md", path.join(dir, "..", "nv-outside.md"), "/etc/passwd", "Diario.txt", null]) {
-      expect(() => call("notes.read", [rel])).toThrow();
+      await expect(async () => call("notes.read", [rel])).rejects.toThrow();
     }
     fs.rmSync(path.join(dir, "..", "nv-outside.md"));
   });

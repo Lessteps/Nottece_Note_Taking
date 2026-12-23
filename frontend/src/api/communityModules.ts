@@ -89,15 +89,16 @@ export class CommunityModules {
     }
     for (const { id, sha256, status, newPermissions } of this.list()) {
       if (status !== "outdated" || newPermissions.length) continue;
-      await this.install(id, sha256).catch((error: Error) => console.warn(`community module ${id} not updated:`, error.message));
+      await this.install(id, sha256, true).catch((error: Error) => console.warn(`community module ${id} not updated:`, error.message));
     }
     return { modules: this.list(), offline: false };
   }
 
-  /** Installs exactly what the user was shown: `sha256` fixes the file, and with it its permissions. */
-  async install(id: string, sha256: string): Promise<void> {
+  /** Installs exactly what the user was shown: `sha256` fixes the file, and with it its permissions. `update`: only if it is still installed. */
+  async install(id: string, sha256: string, update = false): Promise<void> {
     const entry = this.catalog.modules.find((m) => m.id === id);
     if (!entry || entry.sha256 !== sha256 || this.isBlocked(entry)) throw new ApiError("Este módulo cambió. Actualiza la Tienda y vuelve a intentarlo.");
+    if (update && !this.installed.some((m) => m.id === id)) return; // removed while others were updating
     if (this.busy.has(id)) throw new ApiError("Ya hay una operación en curso.");
     this.busy.add(id);
     try {
