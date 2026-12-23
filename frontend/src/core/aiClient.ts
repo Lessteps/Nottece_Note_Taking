@@ -12,6 +12,7 @@
 
 import { currentAiSignal } from "./aiAbort.js";
 import { CLAUDE_MODEL_ALIASES, DEFAULT_TIMEOUT_S, runClaudeCode } from "./claudeCode.js";
+import { anthropicBody, anthropicHeaders, CUT_MSG, explainHttp, openAiBody, REFUSED_MSG } from "./aiRequest.js";
 import { FILES_DIRECTIVE, FILES_MODE, VAULT_MODE_DIRECTIVES } from "./assistantModes.js";
 
 // ── Provider catalogue ─────────────────────────────────────────────────────
@@ -111,8 +112,8 @@ export const PROVIDERS: ProviderInfo[] = [
       needs_key: true,
       needs_url: true,
       default_url: "https://api.openai.com/v1",
-      default_model: "gpt-4o-mini",
-      default_models: ["gpt-4o-mini", "gpt-4o"],
+      default_model: "gpt-6-luna",
+      default_models: ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"],
     },
   ),
   provider(
@@ -126,9 +127,9 @@ export const PROVIDERS: ProviderInfo[] = [
       default_model: "models/gemini-3.5-flash-lite",
       default_models: [
         "models/gemini-3.5-flash-lite",
-        "models/gemini-3.1-flash-lite",
-        "models/gemini-3.5-flash",
         "models/gemini-3.8-flash",
+        "models/gemini-4-neon",
+        "models/gemini-4-carbon",
       ],
     },
   ),
@@ -140,8 +141,8 @@ export const PROVIDERS: ProviderInfo[] = [
       needs_key: true,
       needs_url: true,
       default_url: "https://api.anthropic.com/v1",
-      default_model: "claude-sonnet-4-6",
-      default_models: ["claude-sonnet-4-6", "claude-opus-4-6"],
+      default_model: "claude-sonnet-5-6",
+      default_models: ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"],
     },
   ),
   provider(
@@ -350,7 +351,7 @@ async function postJson(
     signal?.removeEventListener("abort", onAbort);
   }
   if (!resp.ok) {
-    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, { status: resp.status, transient: isTransientStatus(resp.status) });
+    throw new AIError(explainHttp(resp.status, text), { status: resp.status, transient: isTransientStatus(resp.status) });
   }
   try {
     return JSON.parse(text);
@@ -363,13 +364,7 @@ async function chatOpenAiStyle(cfg: AIConfig, messages: ChatMessage[], opts: Sen
   const url = cfg.base_url.replace(/\/+$/, "") + "/chat/completions";
   const headers: Record<string, string> = {};
   if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
-  const payload = {
-    model: cfg.model,
-    messages,
-    temperature: cfg.temperature,
-    max_tokens: cfg.max_tokens,
-    stream: false,
-  };
+  const payload = openAiBody(cfg, messages, false);
   const data = (await postJson(url, payload, headers, opts.timeoutMs, opts.signal)) as {
     choices?: { message?: { content?: string } }[];
   };
@@ -383,20 +378,11 @@ async function chatOpenAiStyle(cfg: AIConfig, messages: ChatMessage[], opts: Sen
 async function chatAnthropic(cfg: AIConfig, messages: ChatMessage[], opts: SendOpts = {}): Promise<string> {
   const url = cfg.base_url.replace(/\/+$/, "") + "/messages";
   if (!cfg.api_key) throw new AIError("Falta la API key de Anthropic.");
-  const headers = { "x-api-key": cfg.api_key, "anthropic-version": "2023-06-01" };
-  const system = messages
-    .filter((m) => m.role === "system")
-    .map((m) => m.content)
-    .join("\n");
-  const convo = messages.filter((m) => m.role !== "system");
-  const payload = {
-    model: cfg.model,
-    system,
-    messages: convo,
-    max_tokens: cfg.max_tokens,
-    temperature: cfg.temperature,
+  const data = (await postJson(url, anthropicBody(cfg, messages), anthropicHeaders(cfg), opts.timeoutMs, opts.signal)) as {
+    content?: { text?: string }[];
+    stop_reason?: string;
   };
-  const data = (await postJson(url, payload, headers, opts.timeoutMs, opts.signal)) as { content?: { text?: string }[] };
+  if (data?.stop_reason === "refusal") throw new AIError(REFUSED_MSG);
   const parts = data?.content;
   if (!Array.isArray(parts)) {
     throw new AIError(`Respuesta inesperada de Anthropic:\n${JSON.stringify(data).slice(0, 400)}`);
@@ -455,13 +441,7 @@ export async function sendMultimodalChat(
   const url = cfg.base_url.replace(/\/+$/, "") + "/chat/completions";
   const headers: Record<string, string> = {};
   if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
-  const payload = {
-    model: cfg.model,
-    messages,
-    temperature: cfg.temperature,
-    max_tokens: cfg.max_tokens,
-    stream: false,
-  };
+  const payload = openAiBody(cfg, messages, false);
   const data = (await postJson(url, payload, headers, opts.timeoutMs, opts.signal)) as {
     choices?: { message?: { content?: string } }[];
   };
@@ -475,10 +455,12 @@ export async function sendMultimodalChat(
 /** Ask an OpenAI-compatible server which models it has loaded. */
 export async function listModels(cfg: AIConfig): Promise<string[]> {
   if (cfg.provider === CLAUDE_CODE) return [...CLAUDE_MODEL_ALIASES, "default"];
-  if (cfg.is_bridge || cfg.provider === ANTHROPIC) return [];
-  const url = cfg.base_url.replace(/\/+$/, "") + "/models";
-  const headers: Record<string, string> = {};
-  if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
+  if (cfg.is_bridge) return [];
+  const anthropic = cfg.provider === ANTHROPIC;
+  if (anthropic && !cfg.api_key) return [];
+  const url = cfg.base_url.replace(/\/+$/, "") + (anthropic ? "/models?limit=1000" : "/models");
+  const headers: Record<string, string> = anthropic ? anthropicHeaders(cfg) : {};
+  if (cfg.api_key && !anthropic) headers["Authorization"] = `Bearer ${cfg.api_key}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   let data: { data?: { id?: string }[] };
@@ -486,7 +468,7 @@ export async function listModels(cfg: AIConfig): Promise<string[]> {
     const resp = await fetch(url, { headers, signal: controller.signal });
     const text = await resp.text();
     if (!resp.ok) {
-      throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, {
+      throw new AIError(explainHttp(resp.status, text), {
         status: resp.status,
         transient: isTransientStatus(resp.status),
       });
@@ -523,14 +505,14 @@ export interface StreamHandlers {
 }
 
 /** One SSE line -> the token it carries, or null when it carries none. */
-function tokenFromSse(line: string): { text?: string; thinking?: string } | null {
+function tokenFromSse(line: string): { text?: string; thinking?: string; stop?: string } | null {
   if (!line.startsWith("data:")) return null; // `event:`/`id:` lines and blanks
   const payload = line.slice(5).trim();
   if (!payload || payload === "[DONE]") return null;
   let obj: {
-    choices?: { delta?: { content?: string | null; reasoning_content?: string | null } }[];
+    choices?: { delta?: { content?: string | null; reasoning_content?: string | null }; finish_reason?: string | null }[];
     type?: string;
-    delta?: { text?: string; thinking?: string };
+    delta?: { text?: string; thinking?: string; stop_reason?: string | null };
   };
   try {
     obj = JSON.parse(payload);
@@ -544,6 +526,8 @@ function tokenFromSse(line: string): { text?: string; thinking?: string } | null
     if (obj.delta?.text) return { text: obj.delta.text };
     if (obj.delta?.thinking) return { thinking: obj.delta.thinking };
   }
+  const stop = obj.choices?.[0]?.finish_reason ?? (obj.type === "message_delta" ? obj.delta?.stop_reason : undefined);
+  if (stop) return { stop };
   return null;
 }
 
@@ -571,26 +555,12 @@ export async function streamChat(
   if (anthropic) {
     if (!cfg.api_key) throw new AIError("Falta la API key de Anthropic.");
     url = base + "/messages";
-    headers["x-api-key"] = cfg.api_key;
-    headers["anthropic-version"] = "2023-06-01";
-    payload = {
-      model: cfg.model,
-      system: messages.filter((m) => m.role === "system").map((m) => m.content).join("\n"),
-      messages: messages.filter((m) => m.role !== "system"),
-      max_tokens: cfg.max_tokens,
-      temperature: cfg.temperature,
-      stream: true,
-    };
+    Object.assign(headers, anthropicHeaders(cfg));
+    payload = { ...anthropicBody(cfg, messages), stream: true };
   } else {
     if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
     url = base + "/chat/completions";
-    payload = {
-      model: cfg.model,
-      messages,
-      temperature: cfg.temperature,
-      max_tokens: cfg.max_tokens,
-      stream: true,
-    };
+    payload = openAiBody(cfg, messages, true);
   }
 
   const timeoutMs = handlers.timeoutMs ?? 120_000;
@@ -637,7 +607,7 @@ export async function streamChat(
     if (idleTimer !== undefined) clearTimeout(idleTimer);
     handlers.signal?.removeEventListener("abort", onCallerAbort);
     const text = await resp.text().catch(() => "");
-    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, {
+    throw new AIError(explainHttp(resp.status, text), {
       status: resp.status,
       transient: isTransientStatus(resp.status),
     });
@@ -652,6 +622,7 @@ export async function streamChat(
   const decoder = new TextDecoder();
   let buffer = "";
   let answer = "";
+  let stop = "";
   const emitLine = (rawLine: string) => {
     const line = rawLine.replace(/\r$/, "");
     if (!line) return;
@@ -661,7 +632,7 @@ export async function streamChat(
       handlers.onDelta?.(token.text);
     } else if (token?.thinking) {
       handlers.onThinking?.(token.thinking);
-    }
+    } else if (token?.stop) stop = token.stop;
   };
   try {
     for (;;) {
@@ -695,6 +666,8 @@ export async function streamChat(
       /* already released */
     }
   }
+  if (stop === "refusal") throw new AIError(REFUSED_MSG);
+  if (!answer && (stop === "length" || stop === "max_tokens")) throw new AIError(CUT_MSG);
   return answer;
 }
 
