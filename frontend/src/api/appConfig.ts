@@ -143,6 +143,28 @@ function exists(p: string): boolean {
   return fs.existsSync(p);
 }
 
+export interface AiProfile {
+  base_url: string;
+  model: string;
+  api_key: string;
+}
+
+/** The key goes to disk encrypted whenever the system offers it. */
+function sealKey(cfg: object): Record<string, unknown> {
+  const next = { ...cfg } as Record<string, unknown>;
+  delete next.api_key_enc;
+  const ss = getSafeStorage();
+  if (ss && typeof next.api_key === "string" && next.api_key) {
+    try {
+      next.api_key_enc = ss.encryptString(next.api_key).toString("base64");
+      delete next.api_key;
+    } catch {
+      /* fallback to plaintext when keyring fails */
+    }
+  }
+  return next;
+}
+
 export const AppConfig = {
   // ── Theme ────────────────────────────────────────────────────────────────
   get_theme(): string {
@@ -302,19 +324,35 @@ export const AppConfig = {
   },
   set_ai_config(cfg: Record<string, unknown>): void {
     const s = read();
-    const next = { ...cfg };
-    const ss = getSafeStorage();
-    if (ss && typeof next.api_key === "string" && next.api_key) {
-      try {
-        next.api_key_enc = ss.encryptString(next.api_key).toString("base64");
-        delete next.api_key;
-      } catch {
-        /* fallback to plaintext when keyring fails */
+    s.ai = sealKey(cfg);
+    write(s);
+  },
+
+  /** What was last used with each provider, so that changing provider does not lose its key. */
+  get_ai_profiles(): Record<string, AiProfile> {
+    const saved = read().ai_profiles;
+    const out: Record<string, AiProfile> = {};
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return out;
+    const text = (v: unknown): string => (typeof v === "string" ? v : "");
+    for (const [provider, raw] of Object.entries(saved as Record<string, unknown>)) {
+      if (!raw || typeof raw !== "object") continue;
+      const p = raw as Record<string, unknown>;
+      let key = text(p.api_key);
+      if (!key && text(p.api_key_enc)) {
+        try {
+          key = getSafeStorage()?.decryptString(Buffer.from(text(p.api_key_enc), "base64")) ?? "";
+        } catch {
+          key = "";
+        }
       }
-    } else {
-      delete next.api_key_enc;
+      out[provider] = { base_url: text(p.base_url), model: text(p.model), api_key: key };
     }
-    s.ai = next;
+    return out;
+  },
+  set_ai_profile(provider: string, profile: AiProfile): void {
+    const s = read();
+    const saved = s.ai_profiles && typeof s.ai_profiles === "object" && !Array.isArray(s.ai_profiles) ? s.ai_profiles : {};
+    s.ai_profiles = { ...saved, [provider]: sealKey({ ...profile }) };
     write(s);
   },
 

@@ -240,6 +240,9 @@ export function assistantApi(app: AppState) {
       return {
         config: publicCfg(cfg),
         models: cfg.info.default_models,
+        saved: Object.fromEntries(
+          Object.entries(AppConfig.get_ai_profiles()).map(([k, p]) => [k, { base_url: p.base_url, model: p.model, has_key: Boolean(p.api_key) }]),
+        ),
         providers: PROVIDERS.map((p) => ({
           key: p.key,
           label: p.label,
@@ -260,14 +263,20 @@ export function assistantApi(app: AppState) {
       }
       const f = fields as Record<string, unknown>;
       const cfg = aiCfg();
-      const prevProvider = cfg.provider;
+      const prev = { provider: cfg.provider, base_url: cfg.base_url, model: cfg.model, api_key: cfg.api_key };
       const originOf = (u: string): string => {
         try { return new URL(u).origin; } catch { return ""; }
       };
-      const prevOrigin = originOf(cfg.base_url);
+      const prevOrigin = originOf(prev.base_url);
       const provider = (f.provider as string) ?? cfg.provider;
       if (!(provider in PROVIDER_BY_KEY)) throw new ApiError("Proveedor desconocido.");
       cfg.provider = provider;
+      const known = AppConfig.get_ai_profiles()[provider];
+      if (provider !== prev.provider) {
+        const info = PROVIDER_BY_KEY[provider]!;
+        cfg.base_url = known?.base_url || info.default_url || cfg.base_url;
+        cfg.model = known?.model || info.default_model || cfg.model;
+      }
       if ("base_url" in f) {
         const url = oneLine(f.base_url, 300);
         if (url && (!["http", "https"].includes(schemeOf(url)) || !hasHost(url))) {
@@ -279,11 +288,14 @@ export function assistantApi(app: AppState) {
         cfg.model = oneLine(f.model, 200) || PROVIDER_BY_KEY[provider]!.default_model;
       }
       const nextOrigin = originOf(cfg.base_url);
-      const endpointChanged = cfg.provider !== prevProvider || (prevOrigin !== "" && nextOrigin !== prevOrigin);
-      if (f.clear_key || (endpointChanged && !f.api_key)) {
+      const endpointChanged = cfg.provider !== prev.provider || (prevOrigin !== "" && nextOrigin !== prevOrigin);
+      if (f.clear_key) {
         cfg.api_key = "";
       } else if (f.api_key) {
         cfg.api_key = oneLine(f.api_key, 400);
+      } else if (endpointChanged) {
+        // A key only goes back to the address it was saved for.
+        cfg.api_key = known && nextOrigin !== "" && originOf(known.base_url) === nextOrigin ? known.api_key : "";
       }
       if (cfg.api_key && cfg.base_url) {
         try {
@@ -329,6 +341,11 @@ export function assistantApi(app: AppState) {
         if (Number.isFinite(n)) cfg.claude_timeout_s = Math.max(10, Math.min(1800, Math.trunc(n)));
       }
       if ("include_note" in f) cfg.include_note = Boolean(f.include_note);
+      // The previous provider is remembered too: it may have been saved before there was one entry for each.
+      if (prev.provider !== cfg.provider && prev.api_key) {
+        AppConfig.set_ai_profile(prev.provider, { base_url: prev.base_url, model: prev.model, api_key: prev.api_key });
+      }
+      AppConfig.set_ai_profile(cfg.provider, { base_url: cfg.base_url, model: cfg.model, api_key: cfg.api_key });
       AppConfig.set_ai_config(cfg.toDict());
       return publicCfg(cfg);
     },
