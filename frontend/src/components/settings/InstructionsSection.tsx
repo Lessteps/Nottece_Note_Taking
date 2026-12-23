@@ -4,10 +4,10 @@ import { ClipboardCopy, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
-import { OWN_INSTRUCTION_LIMIT } from "../../lib/instructionLimits";
+import { joinOwnInstructions, OWN_INSTRUCTION_LIMIT, OWN_INSTRUCTIONS_LIMIT } from "../../lib/instructionLimits";
 import type { OwnInstruction, SkillInfo } from "../../lib/types";
 import { useApp } from "../../store/app";
-import { useInstructionDrafts } from "../../store/instructionDrafts";
+import { type OwnDraft, useInstructionDrafts } from "../../store/instructionDrafts";
 import { GhostButton, input, inputBase, PrimaryButton } from "../common/forms";
 import { cn, confirmAction } from "../ui";
 import { Group, Row } from "./parts";
@@ -99,6 +99,8 @@ function Texts({ subject, skills, vault, reload }: { subject: string; skills: Sk
     setBusy(what);
     try { say(await job()); } catch (e) { say(`⚠ ${(e as Error).message}`); } finally { setBusy(""); }
   };
+  /** The draft as it is by now, not as it was when this was drawn. */
+  const draftNow = () => useInstructionDrafts.getState().texts[key];
   const save = () => run("save", async () => {
     await api.skillsSave({ subject, kind, text });
     setSaved((now) => (now?.key === key ? { key, text } : now));
@@ -110,7 +112,7 @@ function Texts({ subject, skills, vault, reload }: { subject: string; skills: Sk
   const recover = (versionId: string | null) => run("version", async () => {
     const r = versionId ? await api.skillsGet({ subject, kind, versionId }) : await api.skillsDefault({ subject, kind });
     if (!r.text) return "La app no trae un texto original para esta instrucción.";
-    if (dirty && !(await confirmAction("¿Reemplazar lo que escribiste?", "Tienes cambios sin guardar en esta instrucción.", "Reemplazar"))) return "";
+    if (draftNow() !== undefined && !(await confirmAction("¿Reemplazar lo que escribiste?", "Tienes cambios sin guardar en esta instrucción.", "Reemplazar"))) return "";
     write(r.text);
     return "Está en el editor. Pulsa «Guardar» para usarla.";
   });
@@ -121,6 +123,7 @@ function Texts({ subject, skills, vault, reload }: { subject: string; skills: Sk
       return "Prompt copiado. Pégalo en tu IA y trae aquí su respuesta.";
     }
     if (!r.proposal) return "La IA no propuso ningún cambio.";
+    if (draftNow() !== texts[key] && !(await confirmAction("¿Usar la propuesta de la IA?", `Llegó la de «${KINDS[kind].label}» de ${subject}, pero el texto cambió mientras la escribía. Si la usas, reemplaza lo que hay en el editor.`, "Usar la propuesta"))) return "";
     write(r.proposal);
     setRequest("");
     return `Propuesta de la IA en el editor: ${count(words(r.proposal))} (antes ${count(words(text))}). Revísala antes de guardar.`;
@@ -187,7 +190,7 @@ function Own({ subject, vault }: { subject: string; vault: string }) {
   const key = `${vault}|${subject}`;
   const draft = useInstructionDrafts((s) => s.own[key]);
   const setOwn = useInstructionDrafts((s) => s.setOwn);
-  const setDraft = (d: typeof draft | null) => setOwn(key, d ?? null);
+  const setDraft = (d: OwnDraft | null) => setOwn(key, d);
   const apply = async (job: Promise<OwnInstruction[]>, done?: () => void) => {
     setBusy(true);
     try { setItems(await job); setError(""); done?.(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -197,6 +200,13 @@ function Own({ subject, vault }: { subject: string; vault: string }) {
     api.skillsCustomList(subject).then((list) => { if (alive) setItems(Array.isArray(list) ? list : []); }, (e: Error) => { if (alive) setError(e.message); });
     return () => { alive = false; };
   }, [subject]);
+
+  const save = (sent: OwnDraft) => apply(api.skillsCustomSave({ subject, ...sent }), () => {
+    // What was typed while it was being saved is still a draft, of something that exists by now.
+    const now = useInstructionDrafts.getState().own[key];
+    if (now === sent) setOwn(key, null);
+    else if (now?.name.trim() === sent.name.trim()) setOwn(key, { ...now, isNew: false });
+  });
 
   return (
     <Group title="Tus instrucciones">
@@ -208,6 +218,9 @@ function Own({ subject, vault }: { subject: string; vault: string }) {
           }}>Eliminar</GhostButton>
         </Row>
       ))}
+      {joinOwnInstructions(items).length > OWN_INSTRUCTIONS_LIMIT && (
+        <p className="px-4 py-3 text-[12px] text-warn">La IA lee los primeros {OWN_INSTRUCTIONS_LIMIT.toLocaleString("es")} caracteres de tus instrucciones, por orden de nombre, y entre todas suman más: las últimas no se tienen en cuenta.</p>
+      )}
       {draft ? (
         <div className="space-y-3 p-4">
           <input aria-label="Nombre de la instrucción" className={input} value={draft.name} disabled={!draft.isNew} maxLength={60} placeholder="Nombre" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
@@ -215,11 +228,11 @@ function Own({ subject, vault }: { subject: string; vault: string }) {
             placeholder="Por ejemplo: usa ejemplos de fútbol y evita las palabras técnicas" onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
           <div className="flex flex-wrap justify-end gap-2">
             <GhostButton onClick={() => { setDraft(null); setError(""); }} disabled={busy}>Cancelar</GhostButton>
-            <PrimaryButton disabled={busy || !draft.name.trim() || !draft.text.trim()} onClick={() => void apply(api.skillsCustomSave({ subject, ...draft }), () => setDraft(null))}>Guardar instrucción</PrimaryButton>
+            <PrimaryButton disabled={busy || !draft.name.trim() || !draft.text.trim()} onClick={() => void save(draft)}>Guardar instrucción</PrimaryButton>
           </div>
         </div>
       ) : (
-        <Row label="Agregar una instrucción" hint={`Con tus palabras. La IA la sigue, además de los textos de abajo, al escribir notas, práctica y ejercicios de ${subject}.`}>
+        <Row label="Agregar una instrucción" hint={`Con tus palabras. La IA la sigue, además de los textos de abajo, al armar el temario y escribir notas, práctica y ejercicios de ${subject}.`}>
           <GhostButton onClick={() => setDraft({ name: "", text: "", isNew: true })} disabled={busy}>Agregar</GhostButton>
         </Row>
       )}

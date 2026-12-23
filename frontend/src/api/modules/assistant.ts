@@ -19,7 +19,7 @@ import {
   type ChatMessage,
 } from "../../core/aiClient.js";
 import { applyAssistantAction, planAssistantAction } from "../../core/assistantActions.js";
-import { buildModeContext, FILES_MODE, isVaultMode } from "../../core/assistantModes.js";
+import { buildModeContext, FILES_MODE, isVaultMode, MODE_SKILLS } from "../../core/assistantModes.js";
 import { detectFileKind } from "../../core/fileKind.js";
 import { parseFrontmatter } from "../../core/frontmatter.js";
 import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
@@ -205,7 +205,7 @@ export function assistantApi(app: AppState) {
   const selectionContext = (folders: string[], picked: ReturnType<typeof readSelectedFiles>): string => {
     const wanted = new Set(picked.flatMap((p) => p.skills));
     const skills = picked.length ? readSkillTemplates(app.root, picked[0]!.path).filter((s) => wanted.has(s.title)) : [];
-    return buildModeContext({ skills, folders: existingFolders(folders), files: picked });
+    return buildModeContext({ skills, whole: [...wanted], folders: existingFolders(folders), files: picked });
   };
 
   /** The vault's skills and, for a new topic, the area being worked on. */
@@ -235,7 +235,7 @@ export function assistantApi(app: AppState) {
       }
     }
     const noteFolder = noteRel.includes("/") ? noteRel.slice(0, noteRel.lastIndexOf("/")) : "";
-    return buildModeContext({ skills: readSkillTemplates(app.root, noteRel), areaFolder, areaTopics, noteFolder, matrix: mode === "matriz" ? matrixContext(noteRel) : undefined, folders: existingFolders(folders), files: picked });
+    return buildModeContext({ skills: readSkillTemplates(app.root, noteRel), whole: isVaultMode(mode) ? MODE_SKILLS[mode] : [], areaFolder, areaTopics, noteFolder, matrix: mode === "matriz" ? matrixContext(noteRel) : undefined, folders: existingFolders(folders), files: picked });
   };
 
   /** A structured reply (a whole syllabus as JSON) does not fit the chat's small token budget. */

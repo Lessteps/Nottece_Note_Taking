@@ -584,7 +584,7 @@ export function studySpaceApi(app: AppState) {
       if (domainOfSubject(name) === "english") {
         // English: each branch gets its OWN syllabus, specialised in what that branch teaches (one call per branch).
         const chat = new ChatLog(undefined, `Espacio de estudio: ${space || name}`, cfg.model);
-        const temario = skillText(app, space || name, "temario_skill") || ENGLISH_DEFAULT_SKILLS.temario_skill!;
+        const temario = (skillText(app, space || name, "temario_skill") || ENGLISH_DEFAULT_SKILLS.temario_skill!) + ownInstructions(app.root, space || name);
         const areas: SpaceArea[] = [];
         for (const id of branchesInScope(scope)) {
           const b = ENGLISH_BRANCHES.find((x) => x.id === id)!;
@@ -632,13 +632,14 @@ export function studySpaceApi(app: AppState) {
         "Áreas y temas numerados en orden natural de aprendizaje (Fase 0 = área 0 si hace falta), 6–12 temas por área, " +
         'nombres sin / \\ : * ? " < > |. ' +
         (skill ? `\nSigue esta skill de la bóveda:\n${skill}` : "");
+      const own = ownInstructions(app.root, space || name);
       const user =
         `Materia: ${name}.\n` +
         (scope.trim() ? `Alcance: ${scope.trim()}.\n` : "Alcance: las áreas principales de la materia.\n") +
         (objective.trim() ? `Objetivo del estudiante: ${objective.trim()}.\n` : "") +
         (existing.length ? `Áreas que YA existen en «${space}» (no las repitas; continúa la numeración): ${existing.join("; ")}.\n` : "") +
         (programming ? referenceGapsSection(app, space || name) : "");
-      const reply = await askStructured(cfg, [{ role: "system", content: system }, { role: "user", content: user }]);
+      const reply = await askStructured(cfg, [{ role: "system", content: system + own }, { role: "user", content: user }]);
       const areas = parseProposal(reply);
       const chat = new ChatLog(undefined, `Espacio de estudio: ${space || name}`, cfg.model);
       // DeepSeek answered JSON; the chat shows it as the outline it describes.

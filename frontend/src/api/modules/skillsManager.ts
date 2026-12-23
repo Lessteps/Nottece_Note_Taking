@@ -188,8 +188,9 @@ export function skillsManagerApi(app: AppState, hooks: { now?: () => Date; ask?:
     const subject = String(o.subject ?? "");
     const name = String(o.name ?? "").trim();
     if (!subjects().includes(subject)) throw new ApiError("Esa materia no tiene skills.");
-    // Es un nombre de archivo, también en Windows.
-    if (named && !/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,59}$/u.test(name)) throw new ApiError("El nombre solo puede llevar letras, números, espacios y guiones (hasta 60).");
+    // Es un nombre de archivo, también en Windows. Uno que ya está en la carpeta (puesto a mano) siempre se puede cambiar o eliminar.
+    const valid = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,59}$/u.test(name) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(name);
+    if (named && !valid && !listOwn(subject).some((s) => s.name === name)) throw new ApiError("El nombre solo puede llevar letras, números, espacios y guiones (hasta 60).");
     return { subject, name, file: path.join(ownInstructionsDir(app.root, subject), `${name}.md`) };
   };
   const listOwn = (subject: string): OwnInstruction[] => {

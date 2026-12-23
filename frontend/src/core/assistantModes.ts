@@ -4,6 +4,8 @@
  * `src/core`); a test keeps both lists in step.
  */
 
+import { INSTRUCTION_LIMITS } from "../lib/instructionLimits.js";
+
 export const VAULT_MODE_IDS = ["temario", "canvas", "tema", "matriz"] as const;
 export type VaultModeId = (typeof VAULT_MODE_IDS)[number];
 
@@ -77,11 +79,21 @@ export const FILES_DIRECTIVE = [
   ACTION_PROTOCOL,
 ].join("\n\n");
 
+/** The instructions each mode is about: they go whole; of the others, the start. */
+export const MODE_SKILLS: Record<VaultModeId, readonly string[]> = {
+  temario: ["temario_skill", "subtemas_skill"],
+  canvas: ["mapa_skill", "canvas_skill"],
+  tema: ["resumen_teorico_skill", "practica_skill"],
+  matriz: ["practica_skill"],
+};
 const MAX_SKILL_CHARS = 3000;
+const WHOLE_SKILL_CHARS = 8000;
 
 /** The dynamic part of a mode's prompt: the vault's skills and the area being worked on. */
 export function buildModeContext(input: {
   skills: ReadonlyArray<{ title: string; content: string }>;
+  /** titles of the skills that go up to their own limit */
+  whole?: readonly string[];
   areaFolder?: string;
   areaTopics?: readonly string[];
   /** folder of the open note: files that belong to its topic go there */
@@ -94,10 +106,12 @@ export function buildModeContext(input: {
   files?: ReadonlyArray<{ path: string; label: string; content: string; truncated?: boolean }>;
 }): string {
   const parts: string[] = [];
+  const limitOf = (title: string): number =>
+    input.whole?.includes(title) ? (INSTRUCTION_LIMITS as Record<string, number>)[title] ?? WHOLE_SKILL_CHARS : MAX_SKILL_CHARS;
   if (input.skills.length) {
     parts.push(
       "Vault skills (follow them):\n" +
-        input.skills.map((s) => `### ${s.title}\n${s.content.slice(0, MAX_SKILL_CHARS).trim()}`).join("\n\n"),
+        input.skills.map((s) => `### ${s.title}\n${s.content.slice(0, limitOf(s.title)).trim()}`).join("\n\n"),
     );
   }
   if (input.areaFolder) {

@@ -162,3 +162,56 @@ it("says what to do when no subject has instructions yet, and why it failed", as
   await act(async () => root.unmount()); await mount();
   expect(box.querySelector('[role="alert"]')!.textContent).toBe("disco");
 });
+
+it("what is typed while the AI writes, or while it is saved, is not lost", async () => {
+  let proposal!: (r: unknown) => void;
+  answers.skills_ai_edit = () => new Promise((ok) => { proposal = ok; });
+  await type(field("Qué quieres cambiar"), "más corta");
+  await click(button("Proponer con la IA"));
+  await act(async () => root.unmount());
+  await mount();
+  await type(editor(), "LO QUE ESCRIBÍ");
+  await act(async () => { proposal({ proposal: "PROPUESTA" }); });
+  await settle();
+  expect(editor().value).toBe("LO QUE ESCRIBÍ");
+  await act(async () => { useDialog.getState().req!.resolve(false); });
+  await settle();
+  expect(editor().value).toBe("LO QUE ESCRIBÍ");
+
+  let saved!: (r: unknown) => void;
+  answers.skills_custom_save = () => new Promise((ok) => { saved = ok; });
+  await click(button("Agregar"));
+  await type(field("Nombre de la instrucción"), "Una");
+  await type(field("Tu instrucción"), "uno");
+  await click(button("Guardar instrucción"));
+  await act(async () => root.unmount());
+  await mount();
+  await type(field("Tu instrucción"), "uno y dos");
+  await act(async () => { saved([{ name: "Una", text: "uno" }]); });
+  await settle();
+  expect(Object.values(useInstructionDrafts.getState().own)).toEqual([{ name: "Una", text: "uno y dos", isNew: false }]);
+});
+
+it("warns when the person's own instructions are more than the AI reads", async () => {
+  answers.skills_custom_list = [1, 2, 3, 4].map((n) => ({ name: `N${n}`, text: "x".repeat(4000) }));
+  await act(async () => root.unmount()); await mount();
+  expect(box.textContent).toContain("La IA lee los primeros 12.000 caracteres de tus instrucciones");
+});
+
+it("another instruction started while one is being saved keeps its own name", async () => {
+  let saved!: (r: unknown) => void;
+  answers.skills_custom_save = () => new Promise((ok) => { saved = ok; });
+  await click(button("Agregar"));
+  await type(field("Nombre de la instrucción"), "Una");
+  await type(field("Tu instrucción"), "uno");
+  await click(button("Guardar instrucción"));
+  await act(async () => root.unmount());
+  await mount();
+  await click(button("Cancelar"));
+  await click(button("Agregar"));
+  await type(field("Nombre de la instrucción"), "Otra");
+  await type(field("Tu instrucción"), "dos");
+  await act(async () => { saved([{ name: "Una", text: "uno" }]); });
+  await settle();
+  expect(Object.values(useInstructionDrafts.getState().own)).toEqual([{ name: "Otra", text: "dos", isNew: true }]);
+});

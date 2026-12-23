@@ -31,7 +31,7 @@ describe("gestor de skills", () => {
     expect(readSkillTemplates(dir, "Programación/tema").some((s) => s.title === "revisar_ejercicios" && s.content.includes("Comprobar pistas"))).toBe(true);
     expect(readSkillTemplates(dir, "Matemáticas/tema").some((s) => s.title === "revisar_ejercicios")).toBe(false);
     expect(() => api.skills_custom_save({ subject: "Programación", name: "revisar_ejercicios", text: "otro", isNew: true })).toThrow("Ya existe");
-    for (const name of ["../escape", "a/b", ".oculta", "", "CON:1"]) expect(() => api.skills_custom_save({ subject: "Programación", name, text: "otro", isNew: true }), name).toThrow("nombre");
+    for (const name of ["../escape", "a/b", ".oculta", "", "CON:1", "con", "LPT1"]) expect(() => api.skills_custom_save({ subject: "Programación", name, text: "otro", isNew: true }), name).toThrow("nombre");
   });
 
   it("una instrucción propia se puede cambiar y eliminar (va a la papelera), y admite un nombre normal", () => {

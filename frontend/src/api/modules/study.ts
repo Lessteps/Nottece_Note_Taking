@@ -1124,6 +1124,7 @@ export function studyApi(app: AppState) {
           difficulty: 2,
           quantity: (quantity || "3-5") as QuantityOption,
           assistance: "no_help",
+          guidance: practiceGuidance(app.root, folder),
           words: words.map((w) => `${w.word} — ${w.meaning} (${w.part_of_speech}, ${w.level})`),
           wordIds: words.map((w) => w.id),
         },

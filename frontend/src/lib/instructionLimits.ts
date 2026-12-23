@@ -11,3 +11,7 @@ export const INSTRUCTION_LIMITS = {
 /** The person's own instructions: each one, and all of a subject together. */
 export const OWN_INSTRUCTION_LIMIT = 4_000;
 export const OWN_INSTRUCTIONS_LIMIT = 12_000;
+
+/** The person's own instructions as the AI gets them, before the limit. */
+export const joinOwnInstructions = (own: ReadonlyArray<{ name: string; text: string }>): string => own.map((s) => `### ${s.name}\n${s.text.trim()}`).join("\n\n");
+

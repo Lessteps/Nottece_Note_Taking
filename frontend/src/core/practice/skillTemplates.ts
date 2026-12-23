@@ -6,7 +6,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { INSTRUCTION_LIMITS, OWN_INSTRUCTIONS_LIMIT } from "../../lib/instructionLimits.js";
+import { INSTRUCTION_LIMITS, joinOwnInstructions, OWN_INSTRUCTION_LIMIT, OWN_INSTRUCTIONS_LIMIT } from "../../lib/instructionLimits.js";
 
 export interface SkillTemplate {
   /** vault-relative path, POSIX */
@@ -24,30 +24,41 @@ const subjectOf = (folderRel: string): string => {
 /** Where the person's own instructions for a subject are kept. */
 export const ownInstructionsDir = (rootAbs: string, subject: string): string => path.join(rootAbs, ".notevault", "skills", subject);
 
-/** Templates from the subject folder of `folderRel` and from the vault root (whichever exist): the subject's come first, so they win. */
+/** The `_skills` of the subject of `folderRel`, and those of the vault root that the subject does not have. */
+function sharedTemplates(rootAbs: string, subject: string): SkillTemplate[] {
+  const own = subject ? readDir(rootAbs, path.join(rootAbs, subject, "_skills")) : [];
+  return [...own, ...readDir(rootAbs, path.join(rootAbs, "_skills")).filter((g) => !own.some((s) => s.title === g.title))];
+}
+
+/** Everything that guides the AI in the subject of `folderRel`: its `_skills`, the vault's, and what the person added. */
 export function readSkillTemplates(rootAbs: string, folderRel: string): SkillTemplate[] {
   const subject = subjectOf(folderRel);
-  const dirs = [path.join(rootAbs, "_skills")];
-  if (subject) dirs.unshift(path.join(rootAbs, subject, "_skills"));
-  if (subject) dirs.push(ownInstructionsDir(rootAbs, subject));
-  return dirs.flatMap((dir) => readDir(rootAbs, dir));
+  return [...sharedTemplates(rootAbs, subject), ...(subject ? readDir(rootAbs, ownInstructionsDir(rootAbs, subject)) : [])];
 }
 
 /** What the person added for this subject, ready for a prompt; empty when there is nothing. */
 export function ownInstructions(rootAbs: string, folderRel: string): string {
   const subject = subjectOf(folderRel);
   const own = subject ? readDir(rootAbs, ownInstructionsDir(rootAbs, subject)).sort((a, b) => a.title.localeCompare(b.title)) : [];
-  const text = own.map((s) => `### ${s.title}\n${s.content.trim()}`).join("\n\n").slice(0, OWN_INSTRUCTIONS_LIMIT);
+  const text = joinOwnInstructions(own.map((s) => ({ name: s.title, text: s.content }))).slice(0, OWN_INSTRUCTIONS_LIMIT);
   return text && `\n\n## The student's own instructions for this subject (follow them; the required headings, fields and output format stay as they are)\n\n${text}`;
 }
 
-/** What practice plans and exercises follow: the practice and exercise instructions of the subject, and the person's own. */
+/** Files that guide something other than practice. */
+const NOT_PRACTICE = new Set(["resumen_teorico_skill", "mapa_skill", "canvas_skill", "temario_skill", "subtemas_skill", "atomic_skill", "atomic_practice_skill"]);
+/** The exercise instructions, under every name they have had. */
+const EXERCISE_NAMES = ["ejercicios_skill", "ejercicio_skill", "exercises_skill"];
+
+/** What practice plans and exercises follow: the practice and exercise instructions, any other note left in `_skills`, and the person's own. */
 export function practiceGuidance(rootAbs: string, folderRel: string): string {
-  const all = readSkillTemplates(rootAbs, folderRel);
-  const parts = (["practica_skill", "ejercicios_skill"] as const).flatMap((name) => {
-    const found = all.find((s) => s.title === name);
-    return found?.content.trim() ? [`### ${name}\n${found.content.slice(0, INSTRUCTION_LIMITS[name]).trim()}`] : [];
-  });
+  const all = sharedTemplates(rootAbs, subjectOf(folderRel)).filter((s) => s.content.trim() && !NOT_PRACTICE.has(s.title));
+  const exercises = EXERCISE_NAMES.flatMap((name) => all.find((s) => s.title === name) ?? [])[0];
+  const part = (s: SkillTemplate | undefined, limit: number): string[] => (s ? [`### ${s.title}\n${s.content.slice(0, limit).trim()}`] : []);
+  const parts = [
+    ...part(all.find((s) => s.title === "practica_skill"), INSTRUCTION_LIMITS.practica_skill),
+    ...part(exercises, INSTRUCTION_LIMITS.ejercicios_skill),
+    ...all.filter((s) => s.title !== "practica_skill" && !EXERCISE_NAMES.includes(s.title)).flatMap((s) => part(s, OWN_INSTRUCTION_LIMIT)),
+  ];
   return (parts.join("\n\n") + ownInstructions(rootAbs, folderRel)).trim();
 }
 
