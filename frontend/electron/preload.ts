@@ -1,7 +1,29 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 // The ONLY thing exposed to the renderer. Mirrors window.pywebview.api's shape.
-contextBridge.exposeInMainWorld("nv", {
+// The page of a community module gets only its own door; the main process checks who is asking and what it may do.
+// It is told by an argument of its process, not by its address, which the page could change.
+if (process.argv.includes("--nv-community")) {
+  // WebRTC looks up the name of any server in DNS, past the proxy and the page policy, and a name can carry text out.
+  // This runs in every frame (nodeIntegrationInSubFrames) before the page can use it, and its constructor is only there.
+  contextBridge.executeInMainWorld({
+    func: () => {
+      for (const name of Object.getOwnPropertyNames(globalThis)) if (/^(?:webkit)?RTC/.test(name)) delete (globalThis as Record<string, unknown>)[name];
+    },
+  });
+  let last: Promise<unknown> = Promise.resolve();
+  if (process.isMainFrame) contextBridge.exposeInMainWorld("notevault", {
+    // As text and one at a time: a module can slow itself down, but not the app.
+    request: async (method: string, ...args: unknown[]) => {
+      const text = JSON.stringify([method, ...args]);
+      const sent = last.then(() => ipcRenderer.invoke("nv-community", text));
+      last = sent.catch(() => undefined);
+      const answer = await sent as { value?: unknown; error?: string };
+      if (answer.error !== undefined) throw new Error(answer.error);
+      return answer.value;
+    },
+  });
+} else contextBridge.exposeInMainWorld("nv", {
   invoke: (method: string, args: unknown[]) => ipcRenderer.invoke("nv", method, args),
   onModuleAvailability: (cb: (id: string, active: boolean) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, id: string, active: boolean) => cb(id, active);

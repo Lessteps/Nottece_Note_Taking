@@ -60,6 +60,7 @@ vault/
 │   │   ├── restricciones.json
 │   │   ├── historial/YYYY/MM/YYYY-MM-DD.json
 │   │   └── uso/YYYY/MM/YYYY-MM-DD.json
+│   ├── comunidad/<módulo>/datos.json      datos de cada módulo de la comunidad (JSON libre, máximo 5 MB)
 │   └── .papelera/                         lo borrado; solo se elimina de verdad desde Tienda → Papelera
 ├── .notevault-bookmarks.json              ⚠ global
 └── <lo que sea>/…                         las notas del usuario

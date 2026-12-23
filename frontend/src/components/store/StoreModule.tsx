@@ -1,6 +1,7 @@
 import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import type { CommunityList } from "../../lib/community";
 import { api, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
 import { DOWNLOAD_CANCELLED, isOfficialModuleId, STORE_MODULES, type CatalogModule, type ModuleDataSummary } from "../../lib/moduleCatalog";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
@@ -8,6 +9,8 @@ import { moduleMessage } from "../../lib/moduleMessage";
 import { useApp } from "../../store/app";
 import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
+import { CommunitySection } from "./CommunitySection";
+import { CommunityView } from "./CommunityView";
 import { formatSize } from "./formatSize";
 import { MeetingControls, MeetingImport } from "./MeetingControls";
 import { TrashDialog } from "./TrashDialog";
@@ -216,6 +219,9 @@ export function StoreModule() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState("");
   const [trash, setTrash] = useState(false);
+  const [community, setCommunity] = useState<CommunityList | null>(null);
+  /** The community module on screen. */
+  const [running, setRunning] = useState("");
   const root = useRef<HTMLElement>(null);
 
   const load = useCallback((id: string) => {
@@ -234,6 +240,15 @@ export function StoreModule() {
     const offProgress = window.nv?.onModuleProgress?.((id, percent) => setProgress((all) => ({ ...all, [id]: percent })));
     return () => { offAvailability?.(); offProgress?.(); };
   }, [load]);
+
+  useEffect(() => {
+    // First what is already known, and then what the catalog says now.
+    let live = true;
+    const show = (list: CommunityList) => { if (live) setCommunity(list); };
+    api.communityList(false).then(show).then(() => api.communityList(true)).then(show)
+      .catch(() => { if (live) setCommunity((known) => ({ modules: known?.modules ?? [], offline: true })); });
+    return () => { live = false; };
+  }, []);
 
   const wanted = plain(query.trim());
   const found = STORE_MODULES.filter((m) => models[m.id] && plain(`${m.name} ${m.description}`).includes(wanted));
@@ -254,6 +269,11 @@ export function StoreModule() {
     // Back to where the page was opened from, or to the search box if the filter no longer shows that module.
     (root.current?.querySelector<HTMLElement>(`[data-module-page="${from}"]`) ?? root.current?.querySelector("input"))?.focus();
   };
+  const runs = community?.modules.find((m) => m.id === running);
+  if (runs) return <CommunityView module={runs} onBack={() => setRunning("")} />;
+
+  const others = (community?.modules ?? []).filter((m) => plain(`${m.name} ${m.description} ${m.author}`).includes(wanted));
+  const inFilter = (m: { status: string }, by: Filter) => by === "all" || (m.status === "missing") === (by === "available");
   const page = STORE_MODULES.find((m) => m.id === open && models[m.id]);
 
   if (page) {
@@ -273,7 +293,7 @@ export function StoreModule() {
           </div>
           <GhostButton onClick={() => setTrash(true)}><Trash2 size={14} aria-hidden="true" /> Papelera</GhostButton>
         </header>
-        {trash && <TrashDialog onClose={() => setTrash(false)} />}
+        {trash && <TrashDialog names={Object.fromEntries((community?.modules ?? []).map((m) => [m.id, m.name]))} onClose={() => setTrash(false)} />}
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative min-w-0 flex-1 basis-64">
             <Search size={14} aria-hidden="true" className="absolute top-1/2 left-2.5 -translate-y-1/2 text-faint" />
@@ -284,19 +304,22 @@ export function StoreModule() {
             {FILTERS.map(([id, label]) => (
               <GhostButton key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}
                 className={cn(filter === id && "border-accent bg-accent-soft text-text")}>
-                {`${label} ${found.filter((m) => matches(m, id)).length}`}
+                {`${label} ${found.filter((m) => matches(m, id)).length + others.filter((m) => inFilter(m, id)).length}`}
               </GhostButton>
             ))}
           </div>
         </div>
         {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
         {loading && <p role="status" className="text-[13px] text-dim">Cargando módulos…</p>}
-        {!loading && !shown.length && <p role="status" className="py-10 text-center text-[13px] text-dim">Ningún módulo coincide con lo que buscas.</p>}
+        {!loading && !shown.length && !others.some((m) => inFilter(m, filter)) && <p role="status" className="py-10 text-center text-[13px] text-dim">Ningún módulo coincide con lo que buscas.</p>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
           {shown.map((m) => (
             <StoreCard key={m.id} {...props(m)} onOpen={() => show(m.id)} />
           ))}
         </div>
+        {community && (
+          <CommunitySection list={community} shown={others.filter((m) => inFilter(m, filter))} onList={setCommunity} onOpen={setRunning} />
+        )}
       </div>
     </section>
   );

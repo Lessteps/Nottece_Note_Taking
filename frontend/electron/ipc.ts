@@ -5,12 +5,14 @@ import { isSameData, moduleDataSummary, modulesWithData, trashModuleData } from 
 import { deleteTrashed, emptyTrash, readTrash, restoreTrashed } from "../src/api/moduleTrash";
 import type { AppState } from "../src/api/appState";
 import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
-import { isOfficialModuleId, OFFICIAL_MODULES, type OfficialModuleId } from "../src/lib/moduleCatalog";
+import { isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { switchVault } from "./closeGuard";
 import { isIpcAllowed } from "./urlPolicy";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
+import { isCommunityId } from "../src/api/communityCatalog";
+import { closeCommunityGuests, community } from "./communityHost";
 import { appUpdateState, holdAppUpdate, installAppUpdate } from "./appUpdater";
 import { officialDeliveries } from "./exerciseDelivery";
 
@@ -24,6 +26,32 @@ function shownVault(vault: unknown): AppState {
   const state = getAppState();
   if (!state || state.root !== vault) throw new Error("La bóveda abierta cambió. Vuelve a intentarlo.");
   return state;
+}
+
+function dataSummary(id: ModuleDataId) {
+  const state = getAppState();
+  return state ? moduleDataSummary(state, id) : null;
+}
+
+/** Uninstalls and, if the user accepted it (`shown` has one element), takes the data of the module to the trash. */
+async function removeModule(id: ModuleDataId, shown: [unknown] | [], uninstall: () => void | Promise<void>): Promise<{ data?: "trashed" | "failed" }> {
+  // Only what the user was shown leaves: not another vault opened meanwhile, nor other folders.
+  const unchanged = () => {
+    const state = getAppState();
+    return !!state && isSameData(state, id, shown[0]);
+  };
+  if (shown.length && !unchanged()) throw new Error("Los datos del módulo cambiaron. Vuelve a intentarlo.");
+  await uninstall();
+  if (!shown.length) return {};
+  try {
+    // After uninstalling: by now nothing of the module can write there.
+    if (!unchanged()) throw new Error("the vault or its folders changed");
+    trashModuleData(getAppState()!, id);
+    return { data: "trashed" };
+  } catch (error) {
+    console.warn(`module data of ${id} not moved:`, error instanceof Error ? error.message : String(error));
+    return { data: "failed" };
+  }
 }
 
 export function registerIpc(): void {
@@ -95,36 +123,40 @@ export function registerIpc(): void {
       case "official_package_cancel":
       case "official_package_data": {
         const [id] = args;
+        if (method === "official_package_data" && args.length === 1 && isCommunityId(id)) return dataSummary(id);
         if (args.length !== 1 || !isOfficialModuleId(id)) throw new Error("Módulo oficial inválido.");
         const delivery = officialDeliveries[id];
         if (method === "official_package_status") return delivery.status();
         if (method === "official_package_cancel") return delivery.cancel();
         if (method === "official_package_download") return delivery.download();
         if (method === "official_package_import") return delivery.change("import", appWindow());
-        const state = getAppState();
-        return state ? moduleDataSummary(state, id) : null;
+        return dataSummary(id);
+      }
+      case "community_list": {
+        const [refresh] = args;
+        return refresh === true ? await community().refresh() : { modules: community().list(), offline: false };
+      }
+      case "community_install": {
+        const [id, sha256] = args;
+        if (args.length !== 2 || !isCommunityId(id) || typeof sha256 !== "string") throw new Error("Módulo inválido.");
+        await community().install(id, sha256);
+        return { modules: community().list(), offline: false };
+      }
+      case "community_uninstall": {
+        const [id, shown] = args;
+        if (args.length > 2 || !isCommunityId(id)) throw new Error("Módulo inválido.");
+        const data = await removeModule(id, args.length === 2 ? [shown] : [], () => { community().uninstall(id); });
+        return { modules: community().list(), offline: false, ...data };
       }
       case "official_package_uninstall": {
         const [id, shown] = args;
         if (args.length > 2 || !isOfficialModuleId(id)) throw new Error("Módulo oficial inválido.");
-        // Only what the user was shown leaves: not another vault opened meanwhile, nor other folders.
-        const unchanged = () => {
-          const state = getAppState();
-          return !!state && isSameData(state, id, shown);
-        };
-        if (args.length === 2 && !unchanged()) throw new Error("Los datos del módulo cambiaron. Vuelve a intentarlo.");
-        const next = await officialDeliveries[id].change("uninstall", appWindow());
-        declineModules([id]); // removing it is an answer: do not offer it again
-        if (args.length === 1) return next;
-        try {
-          // After uninstalling: by now nothing of the module can write there.
-          if (!unchanged()) throw new Error("the vault or its folders changed");
-          trashModuleData(getAppState()!, id);
-          return { ...next, data: "trashed" };
-        } catch (error) {
-          console.warn(`module data of ${id} not moved:`, error instanceof Error ? error.message : String(error));
-          return { ...next, data: "failed" };
-        }
+        let next: unknown;
+        const data = await removeModule(id, args.length === 2 ? [shown] : [], async () => {
+          next = await officialDeliveries[id].change("uninstall", appWindow());
+          declineModules([id]); // removing it is an answer: do not offer it again
+        });
+        return { ...(next as object), ...data };
       }
       case "vault_trash": {
         const state = getAppState();
@@ -133,9 +165,13 @@ export function registerIpc(): void {
       case "vault_trash_restore":
       case "vault_trash_delete": {
         const [vault, id, stamp] = args;
-        if (args.length !== 3 || !isOfficialModuleId(id) || typeof stamp !== "string") throw new Error("Copia inválida.");
+        if (args.length !== 3 || !(isOfficialModuleId(id) || isCommunityId(id)) || typeof stamp !== "string") throw new Error("Copia inválida.");
         if (method === "vault_trash_delete") deleteTrashed(shownVault(vault), id, stamp);
-        else await officialDeliveries[id].whileOff(() => restoreTrashed(shownVault(vault), id, stamp));
+        else if (isOfficialModuleId(id)) await officialDeliveries[id].whileOff(() => restoreTrashed(shownVault(vault), id, stamp));
+        else {
+          closeCommunityGuests(id);
+          restoreTrashed(shownVault(vault), id, stamp);
+        }
         return { ok: true };
       }
       case "vault_trash_empty": {

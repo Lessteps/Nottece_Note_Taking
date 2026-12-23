@@ -35,6 +35,9 @@ export const officialModuleName = (id: OfficialModuleId): string => OFFICIAL_MOD
 
 export const isOfficialModuleId = (id: unknown): id is OfficialModuleId => OFFICIAL_MODULES.some((m) => m.id === id);
 
+/** An official module, or the id of a community one. Its data is kept, removed and restored the same way. */
+export type ModuleDataId = OfficialModuleId | (string & {});
+
 /** The data of a module in the open vault: what leaves if the user uninstalls with it. */
 export interface ModuleDataSummary {
   /** Path of the vault it was read from. */
@@ -51,6 +54,6 @@ export interface ShownModuleData {
 /** The trash of the open vault: the data of modules, which can be restored from the app, and everything else. */
 export interface VaultTrash {
   vault: string;
-  modules: { id: OfficialModuleId; /** When it was removed: `AAAA-MM-DD HH-MM-SS`. */ stamp: string; files: number; bytes: number }[];
+  modules: { id: ModuleDataId; /** When it was removed: `AAAA-MM-DD HH-MM-SS`. */ stamp: string; files: number; bytes: number }[];
   other: { files: number; bytes: number };
 }
