@@ -50,6 +50,38 @@ describe.each([
     s().newConversation();
   });
 
+  it("opening the conversation already on screen does not cut its answer", async () => {
+    let finish = (_: unknown) => {};
+    wire("ChatStream").mockImplementation(async (id: string) => {
+      emit({ id, type: "delta", text: "par" });
+      return new Promise((ok) => { finish = ok; }).then(() => ({ reply: "parcial y final", stopped: false }));
+    });
+    wire("ConversationGet").mockResolvedValue({ id: "c1", title: "q1", messages: [{ role: "user", content: "q1" }] });
+    const asked = s().ask("q1");
+    await vi.waitFor(() => expect(shown()).toEqual([["user", "q1"], ["assistant", "par"]]));
+    s().setHistory(true);
+    await s().openConversation(s().conversationId);
+    expect(s().historyOpen).toBe(false);
+    expect(shown()).toEqual([["user", "q1"], ["assistant", "par"]]);
+    expect(wire("ChatCancel")).not.toHaveBeenCalled();
+    finish(null);
+    await asked;
+    expect(s().busy).toBe(false);
+    expect(wire("ConversationSave").mock.calls.at(-1)![1].map((m: { content: string }) => m.content)).toEqual(["q1", "par"]);
+  });
+
+  it("stopping before the request leaves does not send it", async () => {
+    let saved = (_: unknown) => {};
+    wire("ConversationSave").mockImplementationOnce(() => new Promise((ok) => { saved = ok; }));
+    const asked = s().ask("q1");
+    await s().stop();
+    saved({ id: "c1", title: "q1" });
+    await asked;
+    expect(wire("ChatStream")).not.toHaveBeenCalled();
+    expect(s().busy).toBe(false);
+    expect(s().messages.at(-1).stopped).toBe(true);
+  });
+
   it("shows the answer as it arrives, saves it and names the conversation", async () => {
     wire("ChatStream").mockImplementation(async (id: string) => {
       emit({ id: "other", type: "delta", text: "ajeno" });

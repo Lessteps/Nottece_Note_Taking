@@ -11,7 +11,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useAssistant } from "../../store/assistant";
 import { useApp } from "../../store/app";
-import { useAssistantChoice } from "../assistant/assistants";
+import { useAssistantChoice } from "../../store/assistantChoice";
 import { AssistantPanel } from "./AssistantPanel";
 
 let host: HTMLDivElement;

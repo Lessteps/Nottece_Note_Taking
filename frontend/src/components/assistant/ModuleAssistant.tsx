@@ -17,7 +17,8 @@ import { GhostButton } from "../common/forms";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { AssistantHeader } from "./AssistantHeader";
-import { ASSISTANTS, type AssistantId } from "./assistants";
+import type { AssistantId } from "../../store/assistantChoice";
+import { ASSISTANTS } from "./assistants";
 import { useCodeCopy } from "./useCodeCopy";
 
 const WIDTH_KEY = "nv.assistant.width";

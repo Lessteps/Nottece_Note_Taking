@@ -5,7 +5,8 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useApp } from "../../store/app";
 import { openMenu } from "../ui";
-import { ASSISTANTS, assistantChoices, useAssistantChoice, type AssistantId } from "./assistants";
+import { useAssistantChoice, type AssistantId } from "../../store/assistantChoice";
+import { ASSISTANTS, assistantChoices } from "./assistants";
 
 export function AssistantHeader({ current, title, badges, children }: {
   current: AssistantId;

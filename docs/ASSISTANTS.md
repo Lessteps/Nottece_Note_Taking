@@ -8,6 +8,7 @@ assistant of their own get the general one, which says it does not know their da
 |---|---|---|
 | Who can answer (name, icon) and who answers now | `frontend/src/components/assistant/assistants.ts` | App |
 | Panel: messages, copy and paste, history, cards | `frontend/src/components/assistant/ModuleAssistant.tsx` | App |
+| Who was picked, by hand or by an action | `frontend/src/store/assistantChoice.ts` | App |
 | State: streaming, saving, leaving a conversation | `frontend/src/store/moduleChat.ts` | App |
 | Requests, titles, cancelling, conversations on disk | `frontend/src/api/moduleChat.ts` | Bundled in each module's backend |
 | Profile: what it knows, what it may propose | the module (`NutritionCoachAssistant.tsx`, `nutritionCoach.ts`…) | Module |

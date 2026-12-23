@@ -178,6 +178,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         // Saved as soon as it is asked: closing the app mid-answer does not lose the question.
         await persist();
         if (mine !== visit) return;
+        if (get().messages.find((m) => m.id === answerId)?.stopped) return set({ busy: false, streamingId: null });
 
         const started = Date.now();
         let notice = "";
@@ -214,6 +215,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
 
       stop: async () => {
         const id = get().streamingId;
+        if (id) patch(id, () => ({ stopped: true }));
         if (id) await wire.cancel(id).catch(() => undefined);
       },
 
@@ -248,6 +250,8 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
       },
 
       openConversation: async (id) => {
+        // Already on screen, maybe with an answer on its way: reading the file would take it back.
+        if (id === get().conversationId) return set({ historyOpen: false });
         const conv = await wire.get(id).catch(() => null);
         if (!conv) return;
         leave(true);

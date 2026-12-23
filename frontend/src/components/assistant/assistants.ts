@@ -2,11 +2,9 @@
 // comes with its module, so a module that is not installed takes its assistant with it.
 
 import { Apple, Dumbbell, Sparkles, Target, Wallet, type LucideIcon } from "lucide-react";
-import { create } from "zustand";
 import type { AppInfo } from "../../lib/types";
-import { isModuleAvailable, useApp, type ModuleId } from "../../store/app";
-
-export type AssistantId = "general" | "alimentacion" | "ejercicio" | "finanzas" | "mentor";
+import { isModuleAvailable, type ModuleId } from "../../store/app";
+import type { AssistantId } from "../../store/assistantChoice";
 
 export const ASSISTANTS: Record<AssistantId, { name: string; about: string; icon: LucideIcon }> = {
   general: { name: "Asistente general", about: "Tus notas y cualquier pregunta.", icon: Sparkles },
@@ -15,15 +13,6 @@ export const ASSISTANTS: Record<AssistantId, { name: string; about: string; icon
   finanzas: { name: "Asesor Financiero", about: "Tus gastos, presupuesto y metas de ahorro.", icon: Wallet },
   mentor: { name: "Mentor", about: "Tus metas y planes de estudio.", icon: Target },
 };
-
-/** The one the person picked by hand. It lasts until they go to another module. */
-export const useAssistantChoice = create<{ picked: AssistantId | null; pick: (id: AssistantId) => void }>((set) => ({
-  picked: null,
-  pick: (picked) => set({ picked }),
-}));
-useApp.subscribe((s, before) => {
-  if (s.module !== before.module) useAssistantChoice.setState({ picked: null });
-});
 
 /** The Mentor writes in its own screen, so it is only offered there. */
 export function assistantChoices(module: ModuleId, info: AppInfo | null): AssistantId[] {

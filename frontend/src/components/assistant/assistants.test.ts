@@ -3,7 +3,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AppInfo } from "../../lib/types";
 import { useApp } from "../../store/app";
-import { assistantChoices, currentAssistant, useAssistantChoice } from "./assistants";
+import { useAssistant } from "../../store/assistant";
+import { useMentor } from "../../store/mentor";
+import { useAssistantChoice } from "../../store/assistantChoice";
+import { assistantChoices, currentAssistant } from "./assistants";
 
 const info = (flags: Partial<AppInfo> = {}) => flags as AppInfo;
 
@@ -40,5 +43,23 @@ describe("who answers in the right panel", () => {
     expect(useAssistantChoice.getState().picked).toBe("finanzas");
     useApp.setState({ module: "tareas" });
     expect(useAssistantChoice.getState().picked).toBeNull();
+  });
+
+  it("an action that writes in another chat brings that chat to the front", async () => {
+    const who = () => currentAssistant(useApp.getState().module, info(), useAssistantChoice.getState().picked);
+    useAssistantChoice.getState().pick("finanzas");
+    void useAssistant.getState().ask("Evalúa mi transcripción");
+    expect(who()).toBe("general");
+    useAssistantChoice.getState().pick("finanzas");
+    useAssistant.getState().show();
+    expect(who()).toBe("general");
+    expect(useAssistant.getState().open).toBe(true);
+
+    useApp.setState({ module: "mentor" });
+    for (const start of ["startGoalChat", "startPlanChat"] as const) {
+      useAssistantChoice.getState().pick("general");
+      await useMentor.getState()[start]();
+      expect(who()).toBe("mentor");
+    }
   });
 });
