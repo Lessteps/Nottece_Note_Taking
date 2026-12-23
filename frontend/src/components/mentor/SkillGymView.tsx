@@ -182,6 +182,7 @@ function GymCascadeDropdown({
       {open && (
         <div
           role="listbox"
+          data-theme="dark"
           data-testid={`${testId}-menu`}
           className="absolute left-0 right-0 z-40 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-line-strong bg-[#151821] p-1.5 shadow-2xl"
         >

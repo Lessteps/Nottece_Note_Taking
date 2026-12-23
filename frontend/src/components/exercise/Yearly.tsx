@@ -11,6 +11,7 @@ import { YearGrid } from "../common/YearGrid";
 import { Header } from "../habits/parts";
 import { cn } from "../ui";
 import { ORANGE, useFail } from "./parts";
+import { ink } from "../../lib/ink";
 
 export function Yearly() {
   const fail = useFail();
@@ -72,7 +73,7 @@ export function Yearly() {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
             {data?.breakdown.map((b) => (
               <div key={b.day} className="rounded-xl border border-line bg-card p-3">
-                <div className="mb-1.5 text-[12.5px] font-semibold" style={{ color: ORANGE }}>
+                <div className="mb-1.5 text-[12.5px] font-semibold" style={{ color: ink(ORANGE) }}>
                   {dayName(b.day)}
                   <span className="ml-2 font-normal text-faint">{b.rows.length} ejercicios</span>
                 </div>
@@ -83,7 +84,7 @@ export function Yearly() {
                       <span className="min-w-0 flex-1 truncate text-dim">{r.name}</span>
                       <span
                         className="font-mono text-[11px]"
-                        style={{ color: pct >= 1 ? "var(--nv-mint)" : pct >= 0.5 ? ORANGE : "var(--nv-faint)" }}
+                        style={{ color: ink(pct >= 1 ? "var(--nv-mint)" : pct >= 0.5 ? ORANGE : "var(--nv-faint)") }}
                       >
                         {r.done}/{r.total} {Math.round(pct * 100)}%
                       </span>

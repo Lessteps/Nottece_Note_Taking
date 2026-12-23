@@ -18,6 +18,7 @@ import { catColour } from "../goals/Submetas";
 import { cn } from "../ui";
 import { openTopic } from "./openTopic";
 import { AreaRow, CARD_CLASS, dayText, Disclosure, hm, LoadState, PanelPage, useMentorPanels } from "./parts";
+import { ink } from "../../lib/ink";
 
 export async function openGoalInMetas(id: string): Promise<void> {
   await useGoals.getState().open(id);
@@ -160,7 +161,7 @@ export function GoalAccordion({
             {PRIORITY_GLYPHS[card.priority]} {PRIORITY_NAMES[card.priority]}
           </Chip>
         </div>
-        <div className="mt-1.5 text-[11px]" style={{ color: lineColour }}>
+        <div className="mt-1.5 text-[11px]" style={{ color: ink(lineColour) }}>
           {card.status !== "Activa" ? `${card.status} · ` : ""}
           {line}
         </div>

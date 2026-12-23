@@ -138,7 +138,7 @@ const [off, setOff] = usePersistedNav<string[]>("ejercicio.grafico.grupos", []);
               className={cn(
                 "flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] transition-colors",
                 on ? "text-text" : "text-faint",
-                !has && "opacity-40",
+                !has && "opacity-75",
               )}
               style={{ borderColor: on ? COLOURS[g] : "var(--nv-line)" }}
             >

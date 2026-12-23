@@ -19,6 +19,7 @@ import {
 import { cn } from "../ui";
 import { BodyFigure, BodyPair } from "./BodyFigure";
 import { ORANGE } from "./parts";
+import { ink } from "../../lib/ink";
 
 /** Las filas de un día, con los identificadores que pinta el cuerpo. */
 export function muscleRows(day: ExerciseDay | null | undefined, list: Exercise[]): MuscleExercise[] {
@@ -181,7 +182,7 @@ export function MuscleFocusCard({ rows, series, size = "card", footer, className
             key={g}
             className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px]"
             style={{
-              color: ORANGE,
+              color: ink(ORANGE),
               background: `color-mix(in srgb, ${ORANGE} 12%, transparent)`,
               boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ORANGE} 32%, transparent)`,
             }}
@@ -218,7 +219,7 @@ export function MuscleFocusCard({ rows, series, size = "card", footer, className
 
       <div className="mt-1.5 flex items-baseline gap-1.5">
         <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint">Target</span>
-        <span data-target className="text-[11.5px] font-semibold" style={{ color: ORANGE }}>
+        <span data-target className="text-[11.5px] font-semibold" style={{ color: ink(ORANGE) }}>
           {main.slice(0, 3).map((m) => granularName(m.id)).join(" & ") || "sin foco"}
         </span>
       </div>
@@ -241,7 +242,7 @@ export function MuscleFocusCard({ rows, series, size = "card", footer, className
 
       <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] uppercase tracking-[0.14em] text-faint">
         <span>{side === "front" ? "Vista anterior" : side === "back" ? "Vista posterior" : "Anterior + posterior"}</span>
-        <span style={{ color: ORANGE }}>
+        <span style={{ color: ink(ORANGE) }}>
           {rows.length > 0 && done === rows.length ? "Sesión completa" : "Estímulo previsto"}
         </span>
       </div>
@@ -302,7 +303,7 @@ export function MuscleFocusCard({ rows, series, size = "card", footer, className
               <span
                 className="grid h-7 w-7 flex-none place-items-center rounded-full font-mono text-[11px]"
                 style={{
-                  color: ORANGE,
+                  color: ink(ORANGE),
                   background: `color-mix(in srgb, ${ORANGE} 14%, transparent)`,
                   boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ORANGE} 32%, transparent)`,
                 }}

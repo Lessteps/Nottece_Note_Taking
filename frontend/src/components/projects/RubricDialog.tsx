@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { Modal, PrimaryButton, GhostButton } from "../common/forms";
+import { ink } from "../../lib/ink";
 
 const CRITERIA: Array<[string, string, number]> = [
   ["Corrección", "El resultado es correcto y cumple los requisitos.", 3],
@@ -24,7 +25,7 @@ export function RubricDialog({ title, initial, onClose, onDone }: {
   const colour = pct >= 80 ? "var(--nv-mint)" : pct >= 50 ? "var(--nv-warn)" : "var(--nv-danger)";
   return (
     <Modal title={`Rúbrica — ${title}`} onClose={onClose} width={560}
-      footer={<><span className="font-mono text-[13px]" style={{ color: colour }}>{total}/{max} · {pct}%</span><span className="flex-1" />
+      footer={<><span className="font-mono text-[13px]" style={{ color: ink(colour) }}>{total}/{max} · {pct}%</span><span className="flex-1" />
         <GhostButton onClick={onClose}>Cancelar</GhostButton>
         <PrimaryButton onClick={() => onDone({ total, max, pct, scores })}>Aplicar</PrimaryButton></>}>
       {CRITERIA.map(([name, hint, m]) => (

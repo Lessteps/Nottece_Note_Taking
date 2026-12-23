@@ -324,7 +324,7 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
                       transformOrigin: "top left",
                     }}
                   >
-                    <span className="mr-2 font-mono text-xs opacity-70">{String(sectionIndex + 1).padStart(2, "0")}</span>
+                    <span className="mr-2 font-mono text-xs">{String(sectionIndex + 1).padStart(2, "0")}</span>
                     {path.area} · {layout.doneCounts[sectionIndex]}/{path.rows.length}
                   </h4>
                   <ol aria-label={`Temas de ${path.area} en orden`}>
@@ -379,7 +379,7 @@ export function InteractiveRoute({ area, rows, onInformative, routes, returnLabe
                           <span className={cn("relative z-10 mb-2 min-h-5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide", isMissing ? "text-danger" : isTheoryOnly && !row.done ? "bg-warn/15 text-warn" : isCurrent && !row.done ? "bg-accent-soft text-accent-text" : "text-faint")}>{row.title.match(/^2\.1\.3(?:\s|$)/) && !isMissing ? "Aviso · " : ""}{label}</span>
                           <button type="button" aria-pressed={active} aria-current={isCurrent ? "step" : undefined} aria-label={`${index + 1} de ${path.rows.length}: ${row.title}. ${label}${row.pct ? `, ${row.pct}% de avance` : ""}`} onClick={() => setSelectedPath(row.folder)} className={cn("relative z-10 grid h-16 w-16 place-items-center rounded-full border-4 shadow-sm transition-transform hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent", isMissing ? "border-danger/60 bg-panel text-danger" : isTheoryOnly && !row.done ? "border-warn/60 bg-panel text-warn" : row.done ? "border-mint/50 bg-mint text-bg" : isCurrent && !locked ? "border-accent/45 bg-accent text-white" : "border-line-strong bg-panel text-faint", active && "ring-4 ring-accent/30")}>{isMissing ? <X size={26} aria-hidden /> : isTheoryOnly && !row.done ? <BookOpen size={24} aria-hidden /> : row.done ? <Check size={26} strokeWidth={3} aria-hidden /> : locked && !reviewMode ? <Lock size={22} aria-hidden /> : <Star size={25} fill="currentColor" aria-hidden />}</button>
                           <span className="mt-3 px-2 text-[12.5px] font-semibold leading-snug text-text">{row.title}{row.revisionAddedAt && <span className="ml-1 rounded bg-mint/10 px-1 text-[10px] text-mint">Nuevo</span>}</span>
-                          <span className={cn("mt-1 font-mono text-[10px]", isMissing ? "text-danger/80" : isTheoryOnly && !row.done ? "text-warn" : "text-faint")}>{subLabel}</span>
+                          <span className={cn("mt-1 font-mono text-[10px]", isMissing ? "text-danger" : isTheoryOnly && !row.done ? "text-warn" : "text-faint")}>{subLabel}</span>
                         </li>
                       );
                     })}

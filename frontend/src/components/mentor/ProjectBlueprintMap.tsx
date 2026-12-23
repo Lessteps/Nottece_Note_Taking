@@ -1346,6 +1346,7 @@ export function ProjectBlueprintMap({
             dragRef.current = null;
             setPanning(false);
           }}
+          data-theme="dark"
           className={cn(
             "relative min-h-[480px] flex-1 overflow-hidden bg-[#0b0d12] select-none",
             panning ? "cursor-grabbing" : "cursor-grab",

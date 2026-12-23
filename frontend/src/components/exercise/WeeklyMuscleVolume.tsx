@@ -9,6 +9,7 @@ import type { ExerciseDay } from "../../lib/types";
 import { calculateWeeklyVolume, type MuscleGroupVolume } from "../../lib/volumeCalculator";
 import { useExercise } from "../../store/exercise";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 export function WeeklyMuscleVolume() {
   const list = useExercise((s) => s.list);
@@ -97,16 +98,16 @@ export function WeeklyMuscleVolume() {
           <span>Rangos de volumen semanal basados en ciencia de hipertrofia:</span>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-800/60 px-2 py-0.5 text-slate-300 border border-slate-700">
+          <span className="inline-flex items-center gap-1 rounded-md bg-slate-500/15 px-2 py-0.5 text-dim border border-slate-500/40">
             <span className="h-1.5 w-1.5 rounded-full bg-slate-400" /> &lt;6 series: Mantenimiento
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-sky-950/60 px-2 py-0.5 text-sky-300 border border-sky-800">
+          <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/15 px-2 py-0.5 text-sky-300 border border-sky-500/40">
             <span className="h-1.5 w-1.5 rounded-full bg-sky-400" /> 6 - 9 series: Estímulo base
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-950/60 px-2 py-0.5 text-emerald-300 border border-emerald-800 font-semibold">
+          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-300 border border-emerald-500/40 font-semibold">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 10 - 20 series: Óptimo hipertrofia
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-950/60 px-2 py-0.5 text-amber-300 border border-amber-800">
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-300 border border-amber-500/40">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> &gt;20 series: Fatiga alta / MRV
           </span>
         </div>
@@ -145,7 +146,7 @@ function MuscleGroupCard({ data }: { data: MuscleGroupVolume }) {
         <span
           className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold border"
           style={{
-            color: data.levelColor,
+            color: ink(data.levelColor),
             borderColor: `color-mix(in srgb, ${data.levelColor} 30%, transparent)`,
             backgroundColor: `color-mix(in srgb, ${data.levelColor} 10%, transparent)`,
           }}

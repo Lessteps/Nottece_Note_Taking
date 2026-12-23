@@ -7,7 +7,7 @@ import { cn } from "../ui";
 
 // GitHub-style contribution palette: Vibrant, clearly illuminated green levels (never dull/black on dark background)
 const GREEN_LEVELS = [
-  "#161b22", // Level 0: Empty / Inactive (0 habits completed)
+  "var(--nv-line)", // Level 0: Empty / Inactive (0 habits completed)
   "#1f883d", // Level 1: At least 1 habit completed / low percentage (vibrant emerald green, clearly visible, never black)
   "#2ea043", // Level 2: Medium progress (34% to 66%)
   "#3fb950", // Level 3: High progress (67% to 99%)
@@ -182,7 +182,7 @@ export function HabitHeatmap({
       {/* Header controls & stats */}
       <div className="flex flex-col gap-3 pb-3 border-b border-border-subtle/70 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 font-headline text-body-md font-semibold text-white">
+          <div className="flex items-center gap-1.5 font-headline text-body-md font-semibold text-dark-on-surface">
             <TrendingUp size={17} className="text-accent" />
             <span>Matriz de Actividad y Hábitos</span>
           </div>
@@ -267,7 +267,7 @@ export function HabitHeatmap({
         >
           <div className="min-w-[760px] flex flex-col gap-1 select-none">
             {/* Month labels row */}
-            <div className="flex text-[11px] font-code text-dark-on-surface-variant/80 pl-6 h-4 relative">
+            <div className="flex text-[11px] font-code text-dark-on-surface-variant pl-6 h-4 relative">
               {monthLabels.map((lbl) => (
                 <span
                   key={`${lbl.col}-${lbl.text}`}
@@ -282,7 +282,7 @@ export function HabitHeatmap({
             {/* Grid rows (Days of the week x Weeks) */}
             <div className="flex gap-1.5 items-start">
               {/* Day of week labels (L, M, X, J, V, S, D) */}
-              <div className="flex flex-col gap-[3px] text-[10px] font-code text-dark-on-surface-variant/70 pr-1 select-none">
+              <div className="flex flex-col gap-[3px] text-[10px] font-code text-dark-on-surface-variant pr-1 select-none">
                 {dayNames.map((name, i) => (
                   <span
                     key={name + i}
@@ -405,7 +405,7 @@ export function HabitHeatmap({
             className="fixed pointer-events-none z-50 transform -translate-x-1/2 -translate-y-full mb-1.5 px-2.5 py-1.5 rounded bg-dark-surface/95 border border-border-strong text-dark-on-surface shadow-lg text-[11.5px] font-medium backdrop-blur-xs flex flex-col gap-0.5 whitespace-nowrap animate-in fade-in zoom-in-95 duration-100"
             style={{ left: `${hoveredCell.x}px`, top: `${hoveredCell.y - 8}px` }}
           >
-            <div className="font-semibold text-white">{hoveredCell.text}</div>
+            <div className="font-semibold text-dark-on-surface">{hoveredCell.text}</div>
             {hoveredCell.subText && (
               <div className="text-dark-on-surface-variant text-[10.5px]">
                 {hoveredCell.subText}
@@ -426,7 +426,7 @@ export function HabitHeatmap({
               </span>
             ) : (
               <span>
-                Hábito individual: <span className="text-success font-medium">Verde brillante</span> con <strong className="text-white">1 solo cumplimiento</strong> de {selectedHabit?.name || "el hábito"}.
+                Hábito individual: <span className="text-success font-medium">Verde brillante</span> con <strong className="text-dark-on-surface">1 solo cumplimiento</strong> de {selectedHabit?.name || "el hábito"}.
               </span>
             )}
           </div>

@@ -37,7 +37,7 @@ export function MiniMonth({ value, onPick }: { value: string; onPick: (d: string
               className={cn(
                 "mx-auto grid h-6 w-6 place-items-center rounded-full text-[11px]",
                 iso === today ? "bg-accent text-white" : iso === value ? "bg-accent-soft text-accent-text" : "",
-                iso !== today && iso !== value && (d.getMonth() === ym[1] ? "text-dim hover:bg-hover" : "text-faint/60 hover:bg-hover"),
+                iso !== today && iso !== value && (d.getMonth() === ym[1] ? "text-dim hover:bg-hover" : "text-faint hover:bg-hover"),
               )}
             >
               {d.getDate()}

@@ -13,6 +13,7 @@ import { IconChip, ProgressBar } from "../common/kit";
 import { ACCOUNT_TYPE_ICONS, ACCOUNT_TYPE_LABELS } from "./AccountDialog";
 import { ReconcileDialog } from "./ReconcileDialog";
 import { MovementTable } from "./parts";
+import { ink } from "../../lib/ink";
 
 const GROUP_ORDER: FinAccountType[] = [
   "banco",
@@ -231,7 +232,7 @@ export function Accounts() {
                           className="grid h-9 w-9 flex-none place-items-center rounded-xl text-[17px]"
                           style={{ background: `color-mix(in srgb, ${acc.colour} 18%, transparent)` }}
                         >
-                          {(() => { const I = ACCOUNT_TYPE_ICONS[acc.type]; return <I size={17} style={{ color: acc.colour }} />; })()}
+                          {(() => { const I = ACCOUNT_TYPE_ICONS[acc.type]; return <I size={17} style={{ color: ink(acc.colour) }} />; })()}
                         </span>
                         <div className="min-w-[140px] flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

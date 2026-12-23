@@ -278,7 +278,7 @@ export function VaultSearchModal({
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-[10vh] backdrop-blur-xs animate-in fade-in duration-150"
       onMouseDown={onClose}
     >
-      <DialogBox aria-label="Buscar en la bóveda" onEscape={onClose}
+      <DialogBox data-theme="dark" aria-label="Buscar en la bóveda" onEscape={onClose}
         className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#2e2e34] bg-[#1a1a1e] shadow-2xl transition-all"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}

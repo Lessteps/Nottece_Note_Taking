@@ -265,7 +265,7 @@ export function TopicGeneralView({ topicData, snap, onOpenConfigurator, onPracti
                       if (manifest.plan && required === 0) {
                         return (
                           <td key={d} className="px-2 py-2.5">
-                            <div className="mx-auto flex h-7 w-[76px] items-center justify-center font-mono text-[11px] text-faint/50" title="El plan de la IA no incluye este nivel">—</div>
+                            <div className="mx-auto flex h-7 w-[76px] items-center justify-center font-mono text-[11px] text-faint" title="El plan de la IA no incluye este nivel">—</div>
                           </td>
                         );
                       }

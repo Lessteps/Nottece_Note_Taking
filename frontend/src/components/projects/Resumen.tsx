@@ -5,6 +5,7 @@ import { issueById, useProjects } from "../../store/projects";
 import { BarList, BlockProgress, Columns, Donut, LineChart } from "../common/charts";
 import { GhostButton, PRIORITY_COLOURS, PRIORITY_NAMES } from "../common/forms";
 import { Panel, StatTile } from "../common/StatTile";
+import { ink } from "../../lib/ink";
 
 const STATUS_COLOURS = ["#8b8b96", "#2383e2", "#a78bfa", "#ff9632", "#38bdf8", "#facc15"];
 
@@ -39,7 +40,7 @@ export function Resumen() {
             if (!goal) return null;
             return (
               <div key={g.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
-                <span style={{ color: goal.type_colour }}>{goal.icon}</span>
+                <span style={{ color: ink(goal.type_colour) }}>{goal.icon}</span>
                 <button type="button" onClick={() => openSubmeta(goal.id)} className="min-w-0 truncate text-[13.5px] font-medium text-text hover:underline">
                   <span className="mr-1.5 font-mono text-[11px] text-faint">{goal.key}</span>{goal.title}
                 </button>

@@ -6,6 +6,7 @@ import { api } from "../../lib/bridge";
 import { useMentor } from "../../store/mentor";
 import { BlockProgress as BlockBar } from "../common/charts";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 /** Cabecera + avisos de carga/errores + contenido; los paneles de datos la comparten. */
 export function PanelPage({ title, subtitle, children, wide, action, a11y }: { title: string; subtitle?: string; children: ReactNode; wide?: boolean; action?: ReactNode; /** tipografía y contraste reforzados (vistas accesibles del Mentor) */ a11y?: boolean }) {
@@ -155,7 +156,7 @@ export function CardRow({ children, label }: { children: ReactNode; label: strin
 export function AreaRow({ title, colour, count, noun, avg, children }: { title: string; colour: string; count: number; noun: [string, string]; avg?: number; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] font-semibold" style={{ color: colour }}>
+      <h2 className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] font-semibold" style={{ color: ink(colour) }}>
         {title}
         {avg !== undefined && <BlockBar value={avg} colour={colour} blocks={10} />}
         <span className="text-[11.5px] font-normal text-faint">{count} {count === 1 ? noun[0] : noun[1]}</span>

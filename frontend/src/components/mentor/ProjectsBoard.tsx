@@ -24,6 +24,7 @@ import { ProjectFolder } from "./ProjectFolder";
 import { ProjectsHub } from "./ProjectsHub";
 import type { PlanDeliverable } from "../../lib/planAreas";
 import type { Loaded } from "./planShared";
+import { ink } from "../../lib/ink";
 
 type RealLink = { projectId: string; name: string; issues: { total: number; done: number }; monthId: string };
 const DETAIL_TABS = [
@@ -329,7 +330,7 @@ export function ProjectsBoard({ data, mode }: { data: Loaded; mode: "planeacion"
                 <p className="text-[13px] text-faint">Mes {m.n} de {m.of} · se entrega el {dateLabel(m.dueDate)}</p>
                 <ProgressBar pct={m.pct} label={`Avance de ${m.title}`} />
                 <div className="flex flex-wrap gap-1" aria-label="Semanas del mes">
-                  {m.weeks.map((w) => <span key={w.id} title={`Semana ${w.week}: ${w.title}`} className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1 text-[11.5px] font-semibold" style={{ borderColor: DSTATUS_COLOUR[w.status], color: DSTATUS_COLOUR[w.status] }}>S{w.week}</span>)}
+                  {m.weeks.map((w) => <span key={w.id} title={`Semana ${w.week}: ${w.title}`} className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1 text-[11.5px] font-semibold" style={{ borderColor: DSTATUS_COLOUR[w.status], color: ink(DSTATUS_COLOUR[w.status]) }}>S{w.week}</span>)}
                 </div>
                 <p className="text-[13px] text-dim" data-testid="board-month-missing">{miss.pieces ? `Faltan ${plural(miss.pieces, "pieza", "piezas")} · ${plural(miss.weeks, "semana", "semanas")}${miss.late ? ` · ${miss.late} atrasadas` : ""}` : "Completo"}{link ? ` · proyecto real ${link.issues.done}/${link.issues.total}` : ""}</p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-1">

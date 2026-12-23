@@ -15,6 +15,7 @@ import {
   filterRows, SubmetaCardGrid, SubmetaFilters, SubmetaTable, ViewToggle, type SubmetaRow, type SubmetaView,
 } from "../common/SubmetaTable";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 const STATUS_COLOURS = ["#8b8b96", "#2383e2", "#a78bfa", "#ff9632", "#38bdf8", "#facc15"];
 
@@ -72,7 +73,7 @@ function SubmetaStats({ id }: { id: string }) {
         <PrimaryButton onClick={() => setCreating({ parent: goal.id, type: "Tarea" })}><Plus size={14} /> Tarea</PrimaryButton>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-[26px]" style={{ color: goal.type_colour }}>{goal.icon}</span>
+        <span className="text-[26px]" style={{ color: ink(goal.type_colour) }}>{goal.icon}</span>
         <div className="min-w-0">
           <div className="font-mono text-[11px] font-semibold text-faint">{goal.key}</div>
           <h2 className="truncate text-[20px] font-bold text-text">{goal.title}</h2>

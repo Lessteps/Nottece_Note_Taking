@@ -18,6 +18,7 @@ import { cn } from "../ui";
 import { Header, NavButtons } from "../habits/parts";
 import { MuscleMini, muscleRows } from "./MuscleFocus";
 import { ORANGE, useFail } from "./parts";
+import { ink } from "../../lib/ink";
 
 /** The square a cell gets, same idea as the habit check. */
 function ExerciseCheck({ done, disabled, label, onToggle }: {
@@ -134,7 +135,7 @@ function Grid({ days, focus = false }: { days: string[]; focus?: boolean }) {
           {grouped.map((group) => (
             <Fragment key={group.day.key}>
               <tr className="border-b border-line bg-elevated/40">
-                <td colSpan={days.length + 2} className="px-4 py-1 text-[11px] font-semibold" style={{ color: ORANGE }}>
+                <td colSpan={days.length + 2} className="px-4 py-1 text-[11px] font-semibold" style={{ color: ink(ORANGE) }}>
                   {group.day.glyph} {group.day.name}
                   <span className="ml-2 font-normal text-faint">{group.day.subtitle}</span>
                 </td>

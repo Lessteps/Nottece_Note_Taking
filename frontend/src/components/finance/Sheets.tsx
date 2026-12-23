@@ -17,6 +17,7 @@ import { IconChip, ProgressBar } from "../common/kit";
 import { Panel } from "../common/StatTile";
 import { cn } from "../ui";
 import { MovementTable, Tiles, totals, TYPE_COLOURS, TYPE_LABELS, type GroupedRow } from "./parts";
+import { ink } from "../../lib/ink";
 
 type Kind = "semanal" | "mensual" | "anual";
 
@@ -709,10 +710,10 @@ export function Sheet() {
                 {[...yearRows, t].map((r, i) => (
                   <div key={i} className={cn("grid grid-cols-[140px_repeat(5,1fr)] border-b border-line px-3 py-1.5 text-[12.5px] last:border-b-0", i === 12 && "font-semibold")}>
                     <span className="capitalize text-dim">{i === 12 ? `TOTAL ${parseIso(first).getFullYear()}` : MONTHS_ES[i]}</span>
-                    <span className="text-right font-mono" style={{ color: TYPE_COLOURS.gasto }}>{formatMoney(r.gasto)}</span>
-                    <span className="text-right font-mono" style={{ color: TYPE_COLOURS.ingreso }}>{formatMoney(r.ingreso)}</span>
-                    <span className="text-right font-mono" style={{ color: TYPE_COLOURS.ahorro }}>{formatMoney(r.ahorro)}</span>
-                    <span className="text-right font-mono" style={{ color: TYPE_COLOURS.retiro }}>{formatMoney(r.retiro)}</span>
+                    <span className="text-right font-mono" style={{ color: ink(TYPE_COLOURS.gasto) }}>{formatMoney(r.gasto)}</span>
+                    <span className="text-right font-mono" style={{ color: ink(TYPE_COLOURS.ingreso) }}>{formatMoney(r.ingreso)}</span>
+                    <span className="text-right font-mono" style={{ color: ink(TYPE_COLOURS.ahorro) }}>{formatMoney(r.ahorro)}</span>
+                    <span className="text-right font-mono" style={{ color: ink(TYPE_COLOURS.retiro) }}>{formatMoney(r.retiro)}</span>
                     <span className="text-right font-mono" style={{ color: r.balance >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}>{formatMoney(r.balance, meta?.currency, true)}</span>
                   </div>
                 ))}

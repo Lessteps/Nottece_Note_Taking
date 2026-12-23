@@ -190,7 +190,7 @@ export function HabitDaily() {
             Hábitos
           </span>
           <span className="text-dark-on-surface-variant/40">/</span>
-          <span className="font-semibold text-white flex items-center gap-1.5">
+          <span className="font-semibold text-dark-on-surface flex items-center gap-1.5">
             <CheckCircle2 size={16} className="text-accent" />
             Registro Diario
           </span>
@@ -209,7 +209,7 @@ export function HabitDaily() {
             </button>
             <div className="px-2.5 py-0.5 text-body-sm font-medium flex items-center gap-2 text-dark-on-surface">
               <Calendar size={15} className="text-dark-on-surface-variant" />
-              <span className="font-headline font-semibold text-white">
+              <span className="font-headline font-semibold text-dark-on-surface">
                 {capitalizedWeekday} {shortDate(day)}
               </span>
             </div>
@@ -226,7 +226,7 @@ export function HabitDaily() {
           <button
             type="button"
             onClick={() => void setDay(todayIso())}
-            className="px-2.5 py-1 text-label-md font-label border border-border-subtle hover:border-border-strong rounded bg-dark-surface-variant text-dark-on-surface hover:text-white transition-colors cursor-pointer"
+            className="px-2.5 py-1 text-label-md font-label border border-border-subtle hover:border-border-strong rounded bg-dark-surface-variant text-dark-on-surface hover:text-dark-on-surface transition-colors cursor-pointer"
           >
             Hoy
           </button>
@@ -238,7 +238,7 @@ export function HabitDaily() {
               useCalendar.getState().setDay(day);
               useApp.getState().setModule("calendario");
             }}
-            className="flex items-center gap-1.5 px-3 py-1 text-label-md font-label border border-border-subtle hover:border-border-strong rounded bg-dark-surface-variant text-dark-on-surface hover:text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 text-label-md font-label border border-border-subtle hover:border-border-strong rounded bg-dark-surface-variant text-dark-on-surface hover:text-dark-on-surface transition-colors cursor-pointer"
           >
             <CalendarCheck size={14} className="text-dark-on-surface-variant" />
             <span>Ver en calendario</span>
@@ -266,7 +266,7 @@ export function HabitDaily() {
               <CheckSquare size={22} className="text-accent" />
             </div>
             <div>
-              <h1 className="font-headline text-headline-lg font-bold text-white tracking-tight">
+              <h1 className="font-headline text-headline-lg font-bold text-dark-on-surface tracking-tight">
                 Diaria
               </h1>
               <p className="text-body-sm text-dark-on-surface-variant mt-0.5">
@@ -333,7 +333,7 @@ export function HabitDaily() {
                 className={cn(
                   "flex items-center gap-2 px-3 py-1.5 rounded-sm font-label text-label-md transition-colors cursor-pointer",
                   activeTab === "list"
-                    ? "border-b-2 border-accent text-white bg-accent-subtle/40 font-semibold"
+                    ? "border-b-2 border-accent text-dark-on-surface bg-accent-subtle/40 font-semibold"
                     : "border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-variant",
                 )}
               >
@@ -350,7 +350,7 @@ export function HabitDaily() {
                 className={cn(
                   "flex items-center gap-2 px-3 py-1.5 rounded-sm font-label text-label-md transition-colors cursor-pointer",
                   activeTab === "timeline"
-                    ? "border-b-2 border-accent text-white bg-accent-subtle/40 font-semibold"
+                    ? "border-b-2 border-accent text-dark-on-surface bg-accent-subtle/40 font-semibold"
                     : "border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-variant",
                 )}
               >
@@ -364,7 +364,7 @@ export function HabitDaily() {
                 className={cn(
                   "flex items-center gap-2 px-3 py-1.5 rounded-sm font-label text-label-md transition-colors cursor-pointer",
                   activeTab === "category"
-                    ? "border-b-2 border-accent text-white bg-accent-subtle/40 font-semibold"
+                    ? "border-b-2 border-accent text-dark-on-surface bg-accent-subtle/40 font-semibold"
                     : "border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-variant",
                 )}
               >
@@ -430,7 +430,7 @@ export function HabitDaily() {
           <section className="lg:col-span-7 flex flex-col gap-3 w-full">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
-                <span className="font-headline text-headline-md text-white font-semibold">
+                <span className="font-headline text-headline-md text-dark-on-surface font-semibold">
                   Hábitos de hoy
                 </span>
                 <span className="text-label-sm font-code text-dark-on-surface-variant bg-dark-surface-variant px-2 py-0.5 rounded border border-border-subtle">
@@ -451,7 +451,7 @@ export function HabitDaily() {
                     <div className="px-2 pt-2 pb-1 text-label-sm font-semibold uppercase tracking-wider text-dark-on-surface-variant/80 flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                       <span>{cat}</span>
-                      <span className="font-code text-[10.5px] opacity-60">({catHabits.length})</span>
+                      <span className="font-code text-[10.5px]">({catHabits.length})</span>
                     </div>
                     {catHabits.map((h) => renderHabitItem(h))}
                   </div>
@@ -493,7 +493,7 @@ export function HabitDaily() {
                       type="button"
                       title={`Editar hábito: ${h.name}`}
                       onClick={() => setEditingHabitId(h.id)}
-                      className="group inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-dark-surface px-2.5 py-1 text-dark-on-surface-variant transition-colors hover:border-border-strong hover:text-white cursor-pointer text-body-sm"
+                      className="group inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-dark-surface px-2.5 py-1 text-dark-on-surface-variant transition-colors hover:border-border-strong hover:text-dark-on-surface cursor-pointer text-body-sm"
                     >
                       <span className="text-[13px]">{h.icon || "•"}</span>
                       <span className="truncate max-w-[160px]">{h.name}</span>
@@ -512,7 +512,7 @@ export function HabitDaily() {
               <div className="flex items-center justify-between border-b border-border-subtle/70 pb-3">
                 <div className="flex items-center gap-2">
                   <NotebookPen size={18} className="text-accent" />
-                  <h2 className="font-headline text-headline-md text-white font-semibold">
+                  <h2 className="font-headline text-headline-md text-dark-on-surface font-semibold">
                     Notas del día
                   </h2>
                 </div>
@@ -538,7 +538,7 @@ export function HabitDaily() {
                   <button
                     type="button"
                     onClick={() => insertSnippet("**Importante:** ")}
-                    className="hover:text-white p-1 rounded hover:bg-dark-surface transition-colors cursor-pointer"
+                    className="hover:text-dark-on-surface p-1 rounded hover:bg-dark-surface transition-colors cursor-pointer"
                     title="Insertar negrita"
                   >
                     <strong>B</strong>
@@ -546,7 +546,7 @@ export function HabitDaily() {
                   <button
                     type="button"
                     onClick={() => insertSnippet("- [ ] ")}
-                    className="hover:text-white p-1 rounded hover:bg-dark-surface transition-colors cursor-pointer"
+                    className="hover:text-dark-on-surface p-1 rounded hover:bg-dark-surface transition-colors cursor-pointer"
                     title="Insertar lista"
                   >
                     • Lista
@@ -554,7 +554,7 @@ export function HabitDaily() {
                   <button
                     type="button"
                     onClick={() => insertSnippet("[Enlace](https://)")}
-                    className="hover:text-white p-1 rounded hover:bg-dark-surface transition-colors cursor-pointer"
+                    className="hover:text-dark-on-surface p-1 rounded hover:bg-dark-surface transition-colors cursor-pointer"
                     title="Insertar enlace"
                   >
                     🔗 Link
@@ -569,7 +569,7 @@ export function HabitDaily() {
               <div className="flex items-center justify-between border-b border-border-subtle/70 pb-3">
                 <div className="flex items-center gap-2">
                   <BookOpen size={18} className="text-accent" />
-                  <h2 className="font-headline text-headline-md text-white font-semibold">
+                  <h2 className="font-headline text-headline-md text-dark-on-surface font-semibold">
                     Diario de reflexión
                   </h2>
                 </div>
@@ -623,7 +623,7 @@ export function HabitDaily() {
                 <button
                   type="button"
                   onClick={() => void flushText()}
-                  className="px-3 py-1 text-label-md font-label bg-dark-surface hover:bg-dark-surface/80 border border-border-subtle hover:border-border-strong text-dark-on-surface hover:text-white rounded transition-colors cursor-pointer"
+                  className="px-3 py-1 text-label-md font-label bg-dark-surface hover:bg-dark-surface/80 border border-border-subtle hover:border-border-strong text-dark-on-surface hover:text-dark-on-surface rounded transition-colors cursor-pointer"
                 >
                   Archivar entrada
                 </button>
@@ -634,7 +634,7 @@ export function HabitDaily() {
             <div className="rounded-lg border border-border-subtle bg-dark-surface p-4 flex flex-col gap-2.5">
               <div className="flex items-center gap-2 text-dark-on-surface">
                 <Lightbulb size={16} className="text-accent" />
-                <span className="text-label-md font-semibold font-headline text-white">
+                <span className="text-label-md font-semibold font-headline text-dark-on-surface">
                   Regla de consistencia
                 </span>
               </div>
@@ -695,7 +695,7 @@ export function HabitDaily() {
               <span
                 className={cn(
                   "text-body-md font-medium truncate transition-colors",
-                  isDone ? "text-dark-on-surface-variant line-through" : "text-white",
+                  isDone ? "text-dark-on-surface-variant line-through" : "text-dark-on-surface",
                 )}
               >
                 {h.name}
@@ -762,7 +762,7 @@ export function HabitDaily() {
                 "transition-all cursor-pointer p-1 rounded",
                 h.in_calendar
                   ? "opacity-100 bg-accent-subtle text-accent border border-accent/30"
-                  : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-dark-on-surface-variant hover:text-white hover:bg-dark-surface",
+                  : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface",
               )}
             >
               {h.in_calendar ? <CalendarCheck size={14} /> : <Calendar size={14} />}
@@ -772,7 +772,7 @@ export function HabitDaily() {
             <IconButton
               title={`Editar hábito: ${h.name}`}
               onClick={() => setEditingHabitId(h.id)}
-              className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 text-dark-on-surface-variant hover:text-white hover:bg-dark-surface p-1 rounded cursor-pointer"
+              className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface p-1 rounded cursor-pointer"
             >
               <Pencil size={13} />
             </IconButton>
@@ -799,7 +799,7 @@ export function HabitDaily() {
                 return (
                   <label
                     key={s.id}
-                    className="flex items-center gap-2.5 text-body-sm text-dark-on-surface hover:text-white cursor-pointer select-none group/sub"
+                    className="flex items-center gap-2.5 text-body-sm text-dark-on-surface hover:text-dark-on-surface cursor-pointer select-none group/sub"
                   >
                     <input
                       type="checkbox"

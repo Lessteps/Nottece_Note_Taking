@@ -13,10 +13,11 @@ import { normalizeMinutes } from "../../lib/peek";
 import { nowLocal, shortDate, todayIso } from "../../lib/tasks";
 import { MiniMonth } from "../calendar/MiniMonth";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 /** The peek's palette: grey labels, near-white values. */
-export const PEEK_LABEL = "#8a8a8a";
-export const PEEK_TEXT = "#e6e6e6";
+export const PEEK_LABEL = "var(--nv-faint)";
+export const PEEK_TEXT = "var(--nv-text)";
 /** The row hover wash (no borders anywhere in the property list). */
 const ROW_HOVER = "hover:bg-white/[0.04]";
 
@@ -68,7 +69,7 @@ export function PeekValue({ ref, children, chip, colour, className, title, muted
       onClick={onClick}
       className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[14px] outline-none hover:bg-white/[0.06] focus-visible:ring-1 focus-visible:ring-accent", className)}
       style={chip
-        ? { color: colour ?? "var(--nv-dim)", background: `color-mix(in srgb, ${colour ?? "var(--nv-dim)"} 16%, transparent)` }
+        ? { color: ink(colour ?? "var(--nv-dim)"), background: `color-mix(in srgb, ${colour ?? "var(--nv-dim)"} 16%, transparent)` }
         : muted ? { color: PEEK_LABEL } : undefined}
     >
       {children}

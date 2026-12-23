@@ -10,6 +10,7 @@ import { useGoals } from "../../store/goals";
 import { Chip, inputBase, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
 import { cn } from "../ui";
 import { catColour } from "./Submetas";
+import { ink } from "../../lib/ink";
 
 const COLUMN_TONE: Record<string, string> = { Hecha: "var(--nv-mint)", "En curso": "var(--nv-info)" };
 
@@ -71,7 +72,7 @@ export function SubmetaBoard() {
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
               onDrop={(e) => { e.preventDefault(); if (drag) void move(drag, col); setDrag(null); setOver(null); }}>
               <header className="flex items-center gap-2 px-3 py-2.5">
-                <span className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: COLUMN_TONE[col] ?? "var(--nv-dim)" }}>{col}</span>
+                <span className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: ink(COLUMN_TONE[col] ?? "var(--nv-dim)") }}>{col}</span>
                 {col === "Hecha" && <span className="text-mint">✓</span>}
                 <span className="font-mono text-[11px] text-faint">{list.length}</span>
               </header>
@@ -87,7 +88,7 @@ export function SubmetaBoard() {
                         {it.is_priority ? "⭐ " : ""}{it.name}
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[12px]" style={{ color: PRIORITY_COLOURS[it.priority] }} title={PRIORITY_NAMES[it.priority]}>{PRIORITY_GLYPHS[it.priority]}</span>
+                        <span className="font-mono text-[12px]" style={{ color: ink(PRIORITY_COLOURS[it.priority]) }} title={PRIORITY_NAMES[it.priority]}>{PRIORITY_GLYPHS[it.priority]}</span>
                         {it.category && <Chip colour={catColour(it.category)}>{it.category}</Chip>}
                         {it.due && <Chip colour={it.late ? "var(--nv-danger)" : undefined}>⏰ {shortDate(it.due)}</Chip>}
                         {it.schedule && !it.due && <span className="text-[11px] text-faint">📅 {it.schedule}</span>}

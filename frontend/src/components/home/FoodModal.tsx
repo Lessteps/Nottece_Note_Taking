@@ -44,7 +44,7 @@ export function FoodModal({ open, mealName, onClose, onAddFood }: FoodModalProps
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs animate-in fade-in duration-150"
       onMouseDown={onClose}
     >
-      <DialogBox aria-label={`Añadir Alimento a ${mealName}`} onEscape={onClose}
+      <DialogBox data-theme="dark" aria-label={`Añadir Alimento a ${mealName}`} onEscape={onClose}
         className="w-full max-w-md overflow-hidden rounded-xl border border-[#2e2e34] bg-[#1a1a1e] p-5 shadow-2xl space-y-4"
         onMouseDown={(e) => e.stopPropagation()}
       >

@@ -11,6 +11,7 @@ import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { EmptyState, IconChip } from "../common/kit";
 import { cn, confirmAction, DialogBox } from "../ui";
 import { TYPE_COLOURS } from "./parts";
+import { ink } from "../../lib/ink";
 
 function ReceiptCard({
   entry,
@@ -84,7 +85,7 @@ function ReceiptCard({
           </div>
           <span
             className="flex-none font-mono text-[13px] font-semibold"
-            style={{ color: TYPE_COLOURS[entry.type] }}
+            style={{ color: ink(TYPE_COLOURS[entry.type]) }}
           >
             {formatMoney(entry.amount_cents, entry.currency)}
           </span>
@@ -252,7 +253,7 @@ export function Receipts() {
           ].map((t) => (
             <div key={t.label} className="bg-card px-4 py-2.5">
               <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{t.label}</div>
-              <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: t.colour } : undefined}>{t.value}</div>
+              <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: ink(t.colour) } : undefined}>{t.value}</div>
               <div className="truncate text-[11px] text-faint">{t.sub}</div>
             </div>
           ))}

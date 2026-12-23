@@ -34,6 +34,7 @@ export function RestTimerBar() {
     <div
       role="region"
       aria-label="Temporizador de descanso"
+      data-theme={completed ? "dark" : undefined}
       className={cn(
         "fixed bottom-5 right-6 z-40 flex w-[340px] flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-md transition-all duration-300",
         completed

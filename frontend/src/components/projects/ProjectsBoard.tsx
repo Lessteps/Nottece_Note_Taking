@@ -10,6 +10,7 @@ import { useProjects } from "../../store/projects";
 import { BlockProgress, Sparkline } from "../common/charts";
 import { Chip, inputBase, PrimaryButton } from "../common/forms";
 import { cn, openMenu } from "../ui";
+import { ink } from "../../lib/ink";
 
 export function ProjectsBoard() {
   const cards = useProjects((s) => s.cards);
@@ -70,7 +71,7 @@ export function ProjectsBoard() {
       <div className="space-y-6">
         {groups.map(([title, colour, items]) => (
           <section key={title || "all"}>
-            {title && <h2 className="mb-2.5 flex items-center gap-2 text-[14px] font-semibold" style={{ color: colour }}>{title}<span className="text-[12px] font-normal text-faint">{items.length}</span></h2>}
+            {title && <h2 className="mb-2.5 flex items-center gap-2 text-[14px] font-semibold" style={{ color: ink(colour) }}>{title}<span className="text-[12px] font-normal text-faint">{items.length}</span></h2>}
             <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">
               {items.map((p) => {
                 const s = p.summary;

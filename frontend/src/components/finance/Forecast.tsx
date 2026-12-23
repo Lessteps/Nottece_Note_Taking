@@ -14,6 +14,7 @@ import { DeltaBadge, IconChip, ProgressBar } from "../common/kit";
 import { Panel, StatTile } from "../common/StatTile";
 import { cn } from "../ui";
 import { TYPE_COLOURS } from "./parts";
+import { ink } from "../../lib/ink";
 
 interface HistPoint { label: string; value: number }
 interface ProjPoint { label: string; day: number; value: number }
@@ -433,7 +434,7 @@ export function Forecast() {
                             <span className="min-w-0 flex-1 truncate text-text">{ev.title}</span>
                             <span
                               className="font-mono"
-                              style={{ color: isIn ? TYPE_COLOURS.ingreso : TYPE_COLOURS.gasto }}
+                              style={{ color: ink(isIn ? TYPE_COLOURS.ingreso : TYPE_COLOURS.gasto) }}
                             >
                               {isIn ? "+" : "-"}{formatMoney(ev.amount_cents, curr)}
                             </span>

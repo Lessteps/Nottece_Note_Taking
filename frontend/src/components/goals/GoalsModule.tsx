@@ -12,6 +12,7 @@ import { AreaDialog, ChecklistDialog, GoalDialog } from "./GoalDialogs";
 import { GoalsBoard } from "./GoalsBoard";
 import { GoalView } from "./GoalView";
 import { TodayList } from "./TodayList";
+import { ink } from "../../lib/ink";
 
 const FILTERS: Array<[string, string]> = [["todas", "Todas"], ["activas", "Activas"], ["pausa", "En pausa"], ["completadas", "Completadas"], ["vencidas", "Vencidas"], ["archivadas", "Archivadas"]];
 
@@ -22,7 +23,7 @@ function NavItem({ active, onClick, icon, label, count, colour, onContextMenu, c
   return (
     <button type="button" onClick={onClick} onContextMenu={onContextMenu} title={collapsed ? label : undefined}
       className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px]", active ? "bg-accent-soft text-text" : "text-dim hover:bg-hover", collapsed && "justify-center")}>
-      <span className="w-4 text-center shrink-0" style={{ color: colour }}>{icon}</span>
+      <span className="w-4 text-center shrink-0" style={{ color: ink(colour) }}>{icon}</span>
       {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
       {!collapsed && count ? <span className="font-mono text-[10.5px] text-faint">{count}</span> : null}
     </button>

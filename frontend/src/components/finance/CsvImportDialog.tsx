@@ -18,6 +18,7 @@ import { useFinance } from "../../store/finance";
 import { GhostButton, inputBase, Modal, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { TYPE_COLOURS, TYPE_LABELS } from "./parts";
+import { ink } from "../../lib/ink";
 
 export interface CsvImportDialogProps {
   isOpen: boolean;
@@ -540,7 +541,7 @@ export function CsvImportDialog({ isOpen, onClose }: CsvImportDialogProps) {
                               inputBase,
                               "py-0.5 px-1.5 text-[11px] w-full",
                             )}
-                            style={{ color: TYPE_COLOURS[r.type] }}
+                            style={{ color: ink(TYPE_COLOURS[r.type]) }}
                           >
                             {(["gasto", "ingreso", "ahorro", "retiro"] as const).map(
                               (t) => (
@@ -586,7 +587,7 @@ export function CsvImportDialog({ isOpen, onClose }: CsvImportDialogProps) {
                         </td>
                         <td
                           className="p-2 text-right font-mono font-medium"
-                          style={{ color: TYPE_COLOURS[r.type] }}
+                          style={{ color: ink(TYPE_COLOURS[r.type]) }}
                         >
                           {r.type === "gasto" ? "- " : "+ "}
                           {formatMoney(r.amount_cents)}

@@ -54,7 +54,7 @@ function VideoPlayer({ ex, onBack }: { ex: Exercise; onBack: () => void }) {
       </div>
       {/* El video se letterboxea dentro de la tarjeta: `object-contain` sobre una
           caja que mide exactamente el marco evita que un clip 4:3 se salga. */}
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
+      <div data-theme="dark" className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
         {src && <video key={src.url} src={src.url} controls autoPlay className="h-full w-full object-contain" />}
       </div>
       <div className="flex flex-wrap gap-4 text-[12.5px] text-dim">

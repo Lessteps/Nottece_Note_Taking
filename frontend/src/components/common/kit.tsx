@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 export type Tone = "good" | "warn" | "bad" | "neutral";
 
@@ -64,7 +65,7 @@ export function DeltaBadge({ value, suffix = "%", invert, className }: {
   return (
     <span
       className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold", className)}
-      style={{ color: colour, background: `color-mix(in srgb, ${colour} 14%, transparent)` }}
+      style={{ color: ink(colour), background: `color-mix(in srgb, ${colour} 14%, transparent)` }}
     >
       <span aria-hidden>{flat ? "–" : up ? "▲" : "▼"}</span>
       {shown}
@@ -83,7 +84,7 @@ export function IconChip({ children, colour = "var(--nv-accent)", size = 32 }: {
     <span
       aria-hidden
       className="grid flex-none place-items-center rounded-xl"
-      style={{ width: size, height: size, color: colour, background: `color-mix(in srgb, ${colour} 16%, transparent)` }}
+      style={{ width: size, height: size, color: ink(colour), background: `color-mix(in srgb, ${colour} 16%, transparent)` }}
     >
       {children}
     </span>

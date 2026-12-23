@@ -20,6 +20,7 @@ import { ProjectFolder } from "./ProjectFolder";
 import { GeneralCards } from "./PracticeCard";
 import { SectionCard, SectionHeading } from "./planKit";
 import type { Loaded } from "./planShared";
+import { ink } from "../../lib/ink";
 
 const PRACTICE_COLOUR = "var(--nv-practice, #c58be0)";
 
@@ -75,7 +76,7 @@ export function RunProjects({ plan, data, m }: { plan: MentorPlan; data: Loaded;
         )}
         {track?.weeklyProject && (
           <div className="mt-3 space-y-1.5 border-t border-line pt-3" data-testid="run-pp-project">
-            <h4 className="text-[15px] font-semibold" style={{ color: PRACTICE_COLOUR }}>Cómo se construye: las cuatro fases de programming_practice</h4>
+            <h4 className="text-[15px] font-semibold" style={{ color: ink(PRACTICE_COLOUR) }}>Cómo se construye: las cuatro fases de programming_practice</h4>
             <p className="text-[14px] text-dim">El proyecto semanal se alimenta del proyecto full stack de la semana: especificar, construir, defender y cerrar con el postmortem. Las piezas de cada día son las que lo van completando.</p>
             <GeneralCards track={track} status={data.practice} today={m.today} only={["project"]} />
           </div>

@@ -577,7 +577,7 @@ export function ReceiptScannerModal() {
                   </div>
                 ) : (
                   <>
-                    <div className="relative overflow-hidden rounded-xl border border-line bg-black aspect-video flex items-center justify-center">
+                    <div data-theme="dark" className="relative overflow-hidden rounded-xl border border-line bg-black aspect-video flex items-center justify-center">
                       <video
                         ref={videoRef}
                         autoPlay
@@ -641,7 +641,7 @@ export function ReceiptScannerModal() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">
             <div className="space-y-2">
-              <div className="relative overflow-hidden rounded-xl border border-line bg-black/50 flex items-center justify-center max-h-72 min-h-[180px]">
+              <div data-theme="dark" className="relative overflow-hidden rounded-xl border border-line bg-black/50 flex items-center justify-center max-h-72 min-h-[180px]">
                 {imagePreview.startsWith("data:application/pdf") ? (
                   <div className="flex flex-col items-center gap-2 p-6 text-center text-dim" data-testid="receipt-pdf-preview">
                     <FileText size={40} className="text-accent" />

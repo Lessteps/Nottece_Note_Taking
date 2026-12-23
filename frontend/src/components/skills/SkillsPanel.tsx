@@ -165,7 +165,7 @@ export function SkillsPanel() {
               className={cn("flex-1 rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition-colors", kind === s.kind ? "bg-accent text-white" : "bg-card text-dim hover:bg-hover hover:text-text")}
             >
               <span className="block">{SHORT[s.kind]}</span>
-              <span className={cn("block font-mono text-[10.5px]", kind === s.kind ? "text-white/80" : "text-faint")}>v {s.version ?? "—"}</span>
+              <span className={cn("block font-mono text-[10.5px]", kind === s.kind ? "text-white/90" : "text-faint")}>v {s.version ?? "—"}</span>
             </button>
           ))}
         </div>

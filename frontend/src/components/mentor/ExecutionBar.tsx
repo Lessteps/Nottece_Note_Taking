@@ -13,6 +13,7 @@ import { useModuleVisible } from "../ModuleHost";
 import { cn, confirmAction } from "../ui";
 import { useExecution } from "./PlanExecution";
 import { openPlanSection } from "./planShared";
+import { ink } from "../../lib/ink";
 
 const FINISHED_VISIBLE_MS = 10 * 60 * 1000;
 
@@ -86,7 +87,7 @@ export function ExecutionBar({ planId, onOpenPlan }: { planId: string; /** lleva
       <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-baseline gap-x-2 text-[14px]">
-            <span className="font-semibold" style={{ color: colour }}>{RUN_STATUS_LABEL[st.status]}</span>
+            <span className="font-semibold" style={{ color: ink(colour) }}>{RUN_STATUS_LABEL[st.status]}</span>
             <span className="min-w-0 truncate text-dim" data-testid="exec-bar-label">{p.label}</span>
           </div>
           <div className="mt-1.5 flex items-center gap-3">
@@ -179,7 +180,7 @@ export function ExecutionAside({ planId }: { planId: string }) {
     <section aria-label="Generación de notas" data-testid="exec-aside" className="mt-5 rounded-xl border border-line bg-card p-3 text-[13.5px]">
       <div className="flex items-center gap-2">
         <h3 className="min-w-0 flex-1 text-[12px] font-semibold uppercase tracking-wider text-faint">Generación de notas</h3>
-        <span className="flex-none text-[12.5px] font-semibold" style={{ color: colour }}>{RUN_STATUS_LABEL[st.status]}</span>
+        <span className="flex-none text-[12.5px] font-semibold" style={{ color: ink(colour) }}>{RUN_STATUS_LABEL[st.status]}</span>
       </div>
       <div className="mt-2 flex items-center gap-2">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-hover" role="progressbar" aria-label="Progreso de la generación" aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100}>

@@ -3,6 +3,7 @@ import { formatMoney } from "../../lib/money";
 import type { FinGoal, FinPace, HomeOverview } from "../../lib/types";
 import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { cn } from "../ui";
+import { ink } from "../../lib/ink";
 
 type Props = {
   finance: NonNullable<HomeOverview["finance"]>;
@@ -20,7 +21,7 @@ function Stat({ label, value, colour }: { label: string; value: string; colour: 
   return (
     <div className="rounded-xl border border-line bg-surface px-3 py-2">
       <span className="block text-[11px] text-dim">{label}</span>
-      <span className="font-mono text-[15px] font-semibold" style={{ color: colour }}>{value}</span>
+      <span className="font-mono text-[15px] font-semibold" style={{ color: ink(colour) }}>{value}</span>
     </div>
   );
 }
@@ -43,7 +44,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
               <span
                 className="rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold"
                 style={{
-                  color: monthBalance < 0 ? DANGER : MINT,
+                  color: ink(monthBalance < 0 ? DANGER : MINT),
                   background: `color-mix(in srgb, ${monthBalance < 0 ? DANGER : MINT} 14%, transparent)`,
                 }}
               >
@@ -68,7 +69,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
             onClick={(e) => { e.stopPropagation(); openModule(); }}
             className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-text transition hover:bg-hover"
           >
-            <PlusCircle size={14} style={{ color: MINT }} />
+            <PlusCircle size={14} style={{ color: ink(MINT) }} />
             <span>Registrar Ingreso</span>
           </button>
           <button
@@ -76,7 +77,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
             onClick={(e) => { e.stopPropagation(); openModule(); }}
             className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-text transition hover:bg-hover"
           >
-            <PiggyBank size={14} style={{ color: SAVINGS }} />
+            <PiggyBank size={14} style={{ color: ink(SAVINGS) }} />
             <span>Registrar Ahorro</span>
           </button>
         </div>
@@ -168,7 +169,7 @@ export default function HomeFinance({ finance: f, finGoalsList, open, toggle, op
                   </div>
                   <span
                     className="inline-flex items-center gap-1 font-mono text-xs font-semibold"
-                    style={{ color: c.checked ? MINT : "var(--nv-faint, var(--nv-dim))" }}
+                    style={{ color: ink(c.checked ? MINT : "var(--nv-faint, var(--nv-dim))") }}
                   >
                     {c.checked && <Check size={13} aria-hidden />}
                     {c.checked ? "Aportado" : "Pendiente"}

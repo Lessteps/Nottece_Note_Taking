@@ -49,7 +49,8 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects and the English pla
 - Finance: the assistant no longer edits or deletes a movement it cannot identify with certainty.
 - Dates: "today" is always your local day, not the UTC one.
 - Vault: files changed or deleted outside the app show up without restarting it.
-- Readability: secondary text, and the green, amber, red and blue text of the light theme, now reach the 4.5:1 contrast of WCAG AA on every screen.
+- Readability: in the light theme, text in color (amounts, categories, labels, macros, calendar events) is now dark enough to read, following the 4.5:1 contrast of WCAG AA. Secondary text is also clearer in both themes. An automatic test walks the main screens of every module to keep it that way.
+- Habits: in the light theme, the titles of the daily view and the activity matrix were white on beige, and the empty days of the matrix were black.
 - Dialogs: opening one moves the keyboard focus into it, Tab stays inside, Escape closes only the top one, and the focus returns to where it was.
 - Dialogs: the same now applies to the ones with their own design (event editor, routines, issue and submeta detail, command palette, note switcher, version history, workout timer and others). The ones you could not close with Escape now do, except exams, the plan review and the session log you must fill in.
 - Overview: with no habits it shows 0/0 instead of a made-up 0/5.

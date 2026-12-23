@@ -16,6 +16,7 @@ import { EmptyState, IconChip, ProgressBar } from "../common/kit";
 import { StatTile } from "../common/StatTile";
 import { cn, confirmAction } from "../ui";
 import { MoneyInput, MovementTable } from "./parts";
+import { ink } from "../../lib/ink";
 
 const GOAL_COLOURS = ["#33b679", "#039be5", "#8e24aa", "#f6bf26", "#e67c73", "#3f51b5", "#f4511e", "#0b8043"];
 const STATUS_COLOURS: Record<string, string> = { Activa: "#2383e2", "En pausa": "#ff9632", Cumplida: "#4ade80" };
@@ -208,7 +209,7 @@ function GoalDetail({ id }: { id: string }) {
         }}><Trash2 size={13} /> Eliminar</GhostButton>
       </div>
       <div className="flex items-center gap-3">
-        <Target size={26} style={{ color: g.colour }} />
+        <Target size={26} style={{ color: ink(g.colour) }} />
         <h1 className="text-[23px] font-semibold text-text">{g.name}</h1>
         <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
         <span className="text-[12px] text-faint">{cadenceText(g)}</span>
@@ -219,7 +220,7 @@ function GoalDetail({ id }: { id: string }) {
             <div className="font-mono text-[28px] font-semibold leading-none text-text">{formatMoney(p.saved)}</div>
             <div className="mt-1 text-[12px] text-faint">de {formatMoney(g.target_cents)}</div>
           </div>
-          <span className="font-mono text-[22px] font-bold" style={{ color: g.colour || "var(--nv-mint)" }}>
+          <span className="font-mono text-[22px] font-bold" style={{ color: ink(g.colour || "var(--nv-mint)") }}>
             {g.target_cents ? Math.min(100, Math.round((100 * p.saved) / g.target_cents)) : 0} %
           </span>
         </div>
@@ -310,7 +311,7 @@ export function FinGoals() {
             ].map((t) => (
               <div key={t.label} className="bg-card px-4 py-2.5">
                 <div className="text-[10.5px] font-medium uppercase tracking-wide text-faint">{t.label}</div>
-                <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: t.colour } : undefined}>{t.value}</div>
+                <div className="truncate font-mono text-[17px] font-semibold text-text" style={t.colour ? { color: ink(t.colour) } : undefined}>{t.value}</div>
                 <div className="truncate text-[11px] text-faint">{t.sub}</div>
               </div>
             ))}
@@ -327,13 +328,13 @@ export function FinGoals() {
           return (
             <button key={g.id} type="button" onClick={() => openGoal(g.id)} className="rounded-2xl border border-line bg-card p-3.5 text-left shadow-sm transition hover:border-line-strong" style={{ borderTop: `3px solid ${g.colour}` }}>
               <div className="flex items-center gap-2.5">
-                <Target size={17} style={{ color: g.colour }} />
+                <Target size={17} style={{ color: ink(g.colour) }} />
                 <span className="flex-1 truncate text-[14.5px] font-semibold text-text">{g.name}</span>
                 <Chip colour={STATUS_COLOURS[g.status]}>{g.status}</Chip>
               </div>
               <div className="mt-2.5 flex items-end justify-between">
                 <span className="font-mono text-[18px] font-semibold text-text">{formatMoney(g.pace.saved)}</span>
-                <span className="font-mono text-[13px] font-bold" style={{ color: g.colour }}>{pct} %</span>
+                <span className="font-mono text-[13px] font-bold" style={{ color: ink(g.colour) }}>{pct} %</span>
               </div>
               <div className="mb-1 text-[11.5px] text-faint">de {formatMoney(g.target_cents)} · falta {formatMoney(g.pace.remaining)}</div>
               <ProgressBar value={g.pace.saved} max={g.target_cents} colour={g.colour || "var(--nv-accent)"} height={8} label={`Progreso ${g.name}`} />

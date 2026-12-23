@@ -1439,7 +1439,7 @@ export function ProjectStructureLab({
 
                 {/* Subvista 1: Árbol ASCII */}
                 {step1SubTab === "ascii" ? (
-                  <div className="min-h-[280px] bg-[#18181B] text-[#E4E4E7] font-mono text-[12.5px] p-4 overflow-x-auto">
+                  <div data-theme="dark" className="min-h-[280px] bg-[#18181B] text-[#E4E4E7] font-mono text-[12.5px] p-4 overflow-x-auto">
                     <div className="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3 text-[11.5px] text-zinc-400">
                       <span className="font-semibold text-zinc-100">{reqs.projectName}/</span>
                       <span className="text-[11px]">UTF-8 · {paths.length} elementos</span>
@@ -1501,7 +1501,7 @@ export function ProjectStructureLab({
                         </div>
 
                         {/* Bloque de Código Sintáctico */}
-                        <div className="rounded-lg border border-zinc-800 bg-[#121214] p-3 overflow-x-auto text-[12px] font-mono text-zinc-200">
+                        <div data-theme="dark" className="rounded-lg border border-zinc-800 bg-[#121214] p-3 overflow-x-auto text-[12px] font-mono text-zinc-200">
                           <pre className="leading-relaxed whitespace-pre font-mono">
                             {selectedFileTemplate.code}
                           </pre>
@@ -1887,7 +1887,7 @@ export function ProjectStructureLab({
                   </div>
                 ) : (
                   /* Vista 2: Consola de Terminal en Vivo */
-                  <div className="flex flex-col bg-[#0A0D12] text-zinc-200">
+                  <div data-theme="dark" className="flex flex-col bg-[#0A0D12] text-zinc-200">
                     {/* Barra de Título Estilo Mac/Linux */}
                     <div className="flex items-center justify-between border-b border-zinc-800 bg-[#12161F] px-4 py-2 text-[11.5px]">
                       <div className="flex items-center gap-2">
