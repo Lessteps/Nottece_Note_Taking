@@ -37,7 +37,12 @@ let host: HTMLDivElement;
 let root: Root;
 
 const flush = () => act(async () => { await Promise.resolve(); });
-const mount = async () => { await act(async () => { root.render(<AssistantPanel />); }); await flush(); };
+const mount = async () => {
+  await act(async () => { root.render(<AssistantPanel />); });
+  // The panel of the Mentor is a separate file: it takes a moment the first time.
+  await vi.waitFor(async () => { await flush(); expect(host.childElementCount).toBeGreaterThan(0); }, 10_000);
+  await flush();
+};
 const button = (label: string | RegExp, within: ParentNode = host) =>
   [...within.querySelectorAll("button")].find((b) => (typeof label === "string" ? b.textContent?.includes(label) : label.test(b.textContent ?? "")))!;
 const click = async (el: Element | undefined) => {

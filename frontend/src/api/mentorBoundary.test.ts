@@ -33,7 +33,7 @@ const put = (rel: string, text: string) => {
   fs.writeFileSync(path.join(vault, rel), text);
 };
 const files = (dir: string): string[] => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
-  .filter((f) => f.isFile()).map((f) => { const file = path.join(f.parentPath, f.name); return `${path.relative(dir, file)}\n${fs.readFileSync(file, "utf8")}`; }).sort();
+  .filter((f) => f.isFile()).map((f) => { const file = path.join(f.parentPath, f.name); return `${path.relative(dir, file).replaceAll("\\", "/")}\n${fs.readFileSync(file, "utf8")}`; }).sort();
 const blocks = () => (Object.values(call("cal_range", start, end)).flat() as { source: string }[]).filter((o) => o.source === "mentor");
 const wait = async (ready: () => boolean) => { for (let i = 0; !ready(); i++) { if (i > 200) throw new Error("timeout"); await new Promise((ok) => setTimeout(ok, 20)); } };
 
