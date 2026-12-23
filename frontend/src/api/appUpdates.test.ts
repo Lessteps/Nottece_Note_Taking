@@ -117,3 +117,28 @@ it("a relaunch asked for another reason does not install at the same time", () =
   updates.skipOnQuit();
   expect(updater.autoInstallOnAppQuit).toBe(false);
 });
+
+describe("looking for an update by hand", () => {
+  it.each([
+    ["available", { isUpdateAvailable: true }],
+    ["latest", { isUpdateAvailable: false }],
+    ["failed", null], // electron-updater answers null when it cannot look
+  ])("%s", async (answer, result) => {
+    const { updates } = start();
+    updater.checkForUpdates.mockResolvedValueOnce(result);
+    expect(await updates.checkNow()).toBe(answer);
+  });
+
+  it("says it failed without a connection", async () => {
+    const { updates } = start();
+    updater.checkForUpdates.mockRejectedValueOnce(new Error("offline"));
+    expect(await updates.checkNow()).toBe("failed");
+  });
+
+  it("does not look again when one is ready", async () => {
+    const { updates } = start();
+    updater.emit("update-downloaded", { version: "0.3.0" });
+    expect(await updates.checkNow()).toBe("available");
+    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+  });
+});

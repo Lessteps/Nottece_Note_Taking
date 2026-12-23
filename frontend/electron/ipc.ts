@@ -13,7 +13,9 @@ import { isIpcAllowed } from "./urlPolicy";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 import { isCommunityId } from "../src/api/communityCatalog";
 import { closeCommunityGuests, community } from "./communityHost";
-import { appUpdateState, holdAppUpdate, installAppUpdate } from "./appUpdater";
+import { zoomPercent } from "../src/core/zoomLevel";
+import { appAbout, appUpdateState, checkAppUpdate, holdAppUpdate, installAppUpdate } from "./appUpdater";
+import { applyZoomAction, getCurrentZoomLevel } from "./zoom";
 import { officialDeliveries } from "./exerciseDelivery";
 
 /** The window that sent the call: its own title-bar buttons act on itself, never on whichever window has focus. */
@@ -112,6 +114,16 @@ export function registerIpc(): void {
         return { ok: true };
       case "app_update_state":
         return appUpdateState();
+      case "app_update_check":
+        return await checkAppUpdate();
+      case "app_about":
+        return appAbout();
+      case "zoom_percent":
+        return zoomPercent(getCurrentZoomLevel());
+      case "zoom_set":
+        if (args[0] !== "in" && args[0] !== "out" && args[0] !== "reset") throw new Error("Tamaño inválido.");
+        applyZoomAction(args[0]);
+        return zoomPercent(getCurrentZoomLevel());
       case "app_update_install":
         return { ok: await installAppUpdate() };
       case "relaunch_app":
