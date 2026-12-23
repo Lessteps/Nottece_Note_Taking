@@ -28,6 +28,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos y el reprod
 - **Tienda**, en la barra lateral: todos los módulos con su descripción, tamaño y estado, un buscador y filtros, y botones para instalarlos, abrirlos, actualizarlos o desinstalarlos. Las descargas muestran su progreso y se pueden cancelar. Cada módulo tiene una ficha con capturas, qué hace y qué datos guarda.
 - **Módulos de la comunidad** en la Tienda: cualquiera puede proponer uno, y solo aparece después de revisarlo. Funcionan aislados, sin internet y solo con los permisos que aceptes. Mira [`community-modules/`](../../community-modules/README.es.md).
 - Bienvenida: la primera vez, una franja arriba pregunta qué módulos quieres usar. No bloquea la app y se puede omitir.
+- **Actualizaciones de la app**: busca versiones nuevas, las descarga en segundo plano y las instala al cerrarla, o en el momento con **Reiniciar ahora**. El `.deb` pide antes tu contraseña, y la versión portátil solo avisa de que hay una nueva. Si vienes de la 0.1.0, instala esta versión a mano por última vez.
 - Módulos: los que instalaste ahora se actualizan solos al actualizar la app. Sin conexión, la app abre igual, el módulo queda como «Actualización pendiente» con tus datos intactos y se reintenta solo.
 - Módulos: si tu bóveda tiene datos de un módulo que no está instalado (por ejemplo, si vienes de la 0.1.0, que los traía todos), la app te ofrece instalarlo. «Ahora no» se recuerda.
 

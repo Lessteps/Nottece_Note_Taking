@@ -83,6 +83,12 @@ export async function switchVault<T>(sender: BrowserWindow | null, main: unknown
 }
 
 let quitting = false;
+let closing = () => false;
+
+/** `ready` says when every window was already checked and the app is on its way out: the windows then close at once. */
+export function allowClose(ready: () => boolean): void {
+  closing = ready;
+}
 
 /** Call once: remembers that a close comes from quitting the app, so the quit resumes after the check. */
 export function trackQuit(): void {
@@ -94,7 +100,7 @@ export function guardClose(win: BrowserWindow): void {
   let cleared = false;
   let checking = false;
   win.on("close", (event) => {
-    if (cleared) return;
+    if (cleared || closing()) return;
     event.preventDefault();
     if (checking) return;
     checking = true;

@@ -57,7 +57,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -104,4 +104,15 @@ jobs:
           node tools/verify-exercise-installer.mjs $env:NV_EXERCISE_APP_PATH delivery/modules
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run test:e2e -- exercise-delivery.spec.ts finance-delivery.spec.ts nutrition-delivery.spec.ts projects-delivery.spec.ts player-delivery.spec.ts combined-module-lifecycle.spec.ts module-updates-delivery.spec.ts --workers=1
+          exit $LASTEXITCODE
+      # Last: it replaces the copy installed above with a newer one, downloaded from a local server.
+      - name: Probar que la app instalada se actualiza sola (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          node -e "const f='delivery/package.json',fs=require('fs'),p=JSON.parse(fs.readFileSync(f));p.version='99.0.0';fs.writeFileSync(f,JSON.stringify(p))"
+          $electron = node -p "require('electron/package.json').version"
+          node node_modules/electron-builder/cli.js --projectDir delivery --win nsis --publish never "--config.electronVersion=$electron" "--config.directories.output=next"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/verify-app-update.mjs (Join-Path $env:RUNNER_TEMP 'notevault-nsis-smoke/NoteVault.exe') delivery/next 99.0.0
           exit $LASTEXITCODE

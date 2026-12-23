@@ -23,6 +23,16 @@ NoteVault lleva todo lo necesario dentro: **no tienes que instalar nada más** (
 - **Paquete `.deb` (Ubuntu, Debian y derivadas):** descarga `NoteVault-<versión>-amd64.deb` e instálalo con doble clic o con `sudo apt install ./NoteVault-<versión>-amd64.deb`. Aparece en el menú de aplicaciones.
 - **AppImage:** descarga `NoteVault-<versión>-x86_64.AppImage`, hazlo ejecutable y ábrelo. Necesita FUSE 2 (`sudo apt install libfuse2t64`); sin ella, ábrelo con `--appimage-extract-and-run`.
 
+## Actualizaciones
+
+NoteVault consulta en GitHub si hay una versión nueva al abrirse y cada seis horas. Solo descarga el instalador: no envía nada sobre ti ni tus notas.
+
+- **Instalador de Windows y AppImage:** se descarga en segundo plano y se instala al cerrar la app, o con **Reiniciar ahora**. El archivo AppImage pasa a llevar el nombre de la versión nueva: si creaste un acceso directo, actualízalo.
+- **`.deb`:** se descarga en segundo plano; **Instalar y reiniciar** pide tu contraseña.
+- **Portátil:** avisa de que hay una versión nueva y abre la página de descarga.
+
+Cada descarga se compara con la huella publicada en la versión y se rechaza si no coincide. Tu bóveda no se toca.
+
 ## macOS y desarrollo (desde el código fuente)
 
 Todavía no hay paquete para macOS. Requisitos: **Node.js 20 o superior** y **npm 10 o superior**.

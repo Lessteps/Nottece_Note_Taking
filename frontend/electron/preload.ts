@@ -36,6 +36,12 @@ if (process.argv.includes("--nv-community")) {
     ipcRenderer.on("nv-module-progress", handler);
     return () => ipcRenderer.removeListener("nv-module-progress", handler);
   },
+  /** There is a new version of the app (channel: nv-app-update). */
+  onAppUpdate: (cb: (state: any) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: any) => cb(state);
+    ipcRenderer.on("nv-app-update", handler);
+    return () => ipcRenderer.removeListener("nv-app-update", handler);
+  },
   setInteractiveRouteActive: (active: boolean) => ipcRenderer.send("nv-interactive-route-active", active),
   onInteractiveRouteZoom: (cb: (action: "in" | "out") => void) => {
     const handler = (_event: Electron.IpcRendererEvent, action: "in" | "out") => cb(action);

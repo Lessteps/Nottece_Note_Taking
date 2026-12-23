@@ -13,6 +13,7 @@ import { isIpcAllowed } from "./urlPolicy";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 import { isCommunityId } from "../src/api/communityCatalog";
 import { closeCommunityGuests, community } from "./communityHost";
+import { appUpdateState, holdAppUpdate, installAppUpdate } from "./appUpdater";
 import { officialDeliveries } from "./exerciseDelivery";
 
 /** The window that sent the call: its own title-bar buttons act on itself, never on whichever window has focus. */
@@ -109,6 +110,13 @@ export function registerIpc(): void {
       case "browser_destroy":
         browserManager.destroy();
         return { ok: true };
+      case "app_update_state":
+        return appUpdateState();
+      case "app_update_install":
+        return { ok: await installAppUpdate() };
+      case "relaunch_app":
+        holdAppUpdate();
+        break;
       case "official_package_status":
       case "official_package_import":
       case "official_package_download":

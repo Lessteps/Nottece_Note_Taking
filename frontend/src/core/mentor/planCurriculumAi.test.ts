@@ -59,7 +59,7 @@ describe("generación por bloques con IA simulada", () => {
     expect(r.aiUsed).toBe(true);
     expect(r.curriculum.source).toBe("ai");
     expect(r.curriculum.weeks.map((w) => w.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    const json = JSON.stringify(r.curriculum);
+    const json = JSON.stringify({ ...r.curriculum, generatedAt: "" }); // the time of the run may contain a 500
     expect(json).not.toMatch(/2031|500|INVENTADO/);
     const w1 = r.curriculum.weeks[0]!;
     expect(w1.exercises.find((e) => e.source === "ai")!.topic).toBe("DB/1");
