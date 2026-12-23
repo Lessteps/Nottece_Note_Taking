@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   });
   win = await app.firstWindow();
   await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
-  await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Calendario" }).click();
+  await win.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
   await expect(win.getByRole("button", { name: "Crear" })).toBeVisible({ timeout: 15_000 });
 });
 

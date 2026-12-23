@@ -452,7 +452,8 @@ export const IconRail = memo(function IconRail() {
   // Dynamic metrics from actual app stores
   const habitsLog = useHabits((s) => s.log);
   const exerciseList = useExercise((s) => s.list);
-  const availableModules = MODULES.filter(({ id }) => isModuleAvailable(id, info));
+  // The calendar is always there, but it opens from the right-hand strip (PanelLaunchers).
+  const availableModules = MODULES.filter(({ id }) => id !== "calendario" && isModuleAvailable(id, info));
   const goalCards = useGoals((s) => s.cards);
 
   const tasks = useTasks((s) => s.tasks);
@@ -466,8 +467,6 @@ export const IconRail = memo(function IconRail() {
     switch (id) {
       case "home":
         return "Home";
-      case "calendario":
-        return "Hoy";
       case "habits":
         return habitsBadge ?? defaultBadge ?? "";
       case "ejercicio":

@@ -129,6 +129,22 @@ describe("PanelLaunchers", () => {
   });
 });
 
+describe("PanelLaunchers: Calendario", () => {
+  it.each(["notas", "home", "ejercicio", "mentor", "calendario"])("opens the calendar from %s", (module) => {
+    useApp.setState({ openTabs: [], activeTabId: null });
+    mount(module);
+    expect(byLabel("Calendario").getAttribute("aria-current")).toBe(module === "calendario" ? "page" : null);
+    act(() => byLabel("Calendario").click());
+    expect(useApp.getState().activeTabId).toBe("module:calendario");
+  });
+
+  it("is there too for whoever had already ordered the buttons", () => {
+    localStorage.setItem("nv.launcherOrder", JSON.stringify(["pages", "assistant"]));
+    mount();
+    expect(byLabel("Calendario")).not.toBeNull();
+  });
+});
+
 describe("PanelLaunchers: Mentor", () => {
   it("muestra 'Mentor' justo debajo de 'Asistente IA' y abre la pestaña completa del Mentor", () => {
     mount();

@@ -71,7 +71,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     const occurrence = { id: `saving:${goal.id}`, source: "finanzas" };
     const calendar = async () => (await call("cal_range", day, day) as Record<string, unknown[]>)[day] ?? [];
     expect(await calendar()).toEqual(expect.arrayContaining([expect.objectContaining(occurrence)]));
-    await rail.getByRole("button", { name: "Calendario", exact: true }).click();
+    await page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
     await page.getByRole("button", { name: "Agenda", exact: true }).click();
     await expect(savingReminder.first()).toBeVisible();
     const ledger = new FinanceManager(vault).dayPath(new Date());
@@ -93,7 +93,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     expect(await calendar()).not.toEqual(expect.arrayContaining([expect.objectContaining(occurrence)]));
     await expect(call("cal_set_done", day, occurrence.id, true)).rejects.toThrow(/Finanzas no está disponible/);
     expect(readFileSync(ledger)).toEqual(original);
-    await rail.getByRole("button", { name: "Calendario", exact: true }).click();
+    await page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
     await expect(savingReminder).toHaveCount(0);
     await rail.getByRole("button", { name: "Vista General", exact: true }).click();
     await app.evaluate(({ dialog }, file) => {
@@ -103,7 +103,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     await install();
     await expect(section).toContainText(/931/);
     expect(await calendar()).toEqual(expect.arrayContaining([expect.objectContaining(occurrence)]));
-    await rail.getByRole("button", { name: "Calendario", exact: true }).click();
+    await page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
     await expect(savingReminder.first()).toBeVisible();
     expect(readFileSync(ledger)).toEqual(original);
     await app.close();

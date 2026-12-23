@@ -65,7 +65,9 @@ const shots = [
   ["ejercicio", "Ejercicio"],
 ];
 for (const [file, label] of shots) {
-  await rail.getByRole("button", { name: label }).click();
+  // The calendar opens from the right-hand strip; the rest, from the rail.
+  const from = file === "calendario" ? win.getByRole("complementary", { name: "Acceso panel lateral" }) : rail;
+  await from.getByRole("button", { name: label, exact: true }).click();
   await win.waitForTimeout(1500);
   await win.screenshot({ path: join(OUT, `${file}.png`) });
   console.log("captura", file);

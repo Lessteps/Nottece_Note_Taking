@@ -40,10 +40,10 @@ test("Vista General y ambas barras funcionan sin Ejercicio y el entrenamiento re
     await expect(page.locator("#ejercicio-section")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
     await expect(page.locator("#sidebarLinks")).toBeVisible();
-    await expect(rail.getByRole("button", { name: "Calendario", exact: true })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true })).toBeVisible();
 
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 800));
-    await expect(rail.getByRole("button", { name: "Calendario", exact: true })).toHaveAttribute("title", "Calendario");
+    await expect(page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true })).toHaveAttribute("title", "Calendario");
     await expect(rail.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
 
     await page.keyboard.press("ControlOrMeta+Shift+P");

@@ -35,7 +35,7 @@ test("NV-SUP-001 el aviso «Ayúdanos» sale solo, no tapa la app y se puede apa
   await expect(notice.getByRole("button", { name: "Apoyar con PayPal" })).toBeVisible();
 
   // No bloquea: la app sigue respondiendo con el aviso a la vista.
-  await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Calendario" }).click();
+  await win.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
   await expect(notice).toBeVisible();
 
   await notice.getByRole("button", { name: "No volver a mostrar" }).click();

@@ -269,9 +269,11 @@ describe("IconRail", () => {
 
     const nav = container.querySelector('nav[aria-label="Módulos"]');
     expect(nav).not.toBeNull();
-    for (const label of ["Notas", "Tareas", "Calendario", "Mentor"]) {
+    for (const label of ["Notas", "Tareas", "Mentor"]) {
       expect(nav!.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
+    // The calendar opens from the right-hand strip, in every module.
+    expect(nav!.querySelector('button[aria-label="Calendario"]')).toBeNull();
   });
 
   it("renders collapsed initially and expands to Notion sidebar on toggle", () => {
