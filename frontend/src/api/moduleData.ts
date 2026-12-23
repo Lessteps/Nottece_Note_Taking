@@ -1,0 +1,130 @@
+// The user's data of each module: what is in the vault, and how it leaves when they uninstall with it.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { sourcesDir } from "../core/english/sources.js";
+import { toTrash } from "../core/store.js";
+import { LAYOUT } from "../core/vaultFormat.js";
+import { OFFICIAL_MODULES, type ModuleDataSummary, type OfficialModuleId, type ShownModuleData } from "../lib/moduleCatalog.js";
+import type { AppState } from "./appState.js";
+import { englishSpaceFolder } from "./modules/study.js";
+
+/** Deeper than any module layout (year/month/day): it also ends a folder linked to its own parent. */
+const MAX_DEPTH = 6;
+
+/** True when `dir` holds, at any depth, a visible file that `counts` accepts. Links are followed. */
+function hasFile(dir: string, counts: (file: string) => boolean = () => true, depth = 0): boolean {
+  if (depth > MAX_DEPTH) return false;
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false; // missing or unreadable: nothing to offer
+  }
+  return entries.some((entry) => {
+    if (entry.name.startsWith(".")) return false;
+    const file = path.join(dir, entry.name);
+    let kind: fs.Dirent | fs.Stats = entry;
+    if (entry.isSymbolicLink()) {
+      try {
+        kind = fs.statSync(file);
+      } catch {
+        return false; // broken link
+      }
+    }
+    return kind.isDirectory() ? hasFile(file, counts, depth + 1) : kind.isFile() && counts(file);
+  });
+}
+
+function hasExercises(file: string): boolean {
+  try {
+    const data: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+    return !Array.isArray(data) || data.length > 0;
+  } catch {
+    return true; // damaged, but somebody's
+  }
+}
+
+/** The folders where a module keeps the user's data, relative to the vault. Only the module writes in them. */
+function dataFolders(app: AppState, id: OfficialModuleId): string[] {
+  switch (id) {
+    case "ejercicio": return [LAYOUT.exercise_dir];
+    case "finanzas": return [LAYOUT.finance_dir];
+    case "alimentacion": return [LAYOUT.nutrition_dir];
+    case "proyectos": return [LAYOUT.projects_dir];
+    // The library, and the transcripts and recordings, which are visible notes and files.
+    case "player": return [path.relative(app.root, sourcesDir(app.root)).split(path.sep).join("/"), `${englishSpaceFolder(app) ?? "Inglés"}/Fuentes`];
+  }
+}
+
+/** The modules this vault has the user's data for. What the app writes by itself on a first visit does not count. */
+export function modulesWithData(app: AppState): OfficialModuleId[] {
+  const at = (rel: string): string => path.join(app.root, rel);
+  const counts: Partial<Record<OfficialModuleId, (file: string) => boolean>> = {
+    // The first visit writes an empty routine.
+    ejercicio: (file) => file !== at(LAYOUT.exercises) || hasExercises(file),
+    // The first visit writes the default foods.
+    alimentacion: (file) => file !== at(LAYOUT.nutrition_foods),
+  };
+  return OFFICIAL_MODULES.map((m) => m.id).filter((id) => dataFolders(app, id).some((rel) => hasFile(at(rel), counts[id])));
+}
+
+/** Files and bytes inside a folder. A link counts as one file: it is what would be moved. What cannot be read is left out. */
+function measure(dir: string): { files: number; bytes: number } {
+  const total = { files: 0, bytes: 0 };
+  let entries: fs.Dirent[] = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    /* no permission, or gone meanwhile */
+  }
+  for (const entry of entries) {
+    const file = path.join(dir, entry.name);
+    const { files, bytes } = entry.isDirectory() ? measure(file) : { files: 1, bytes: fs.lstatSync(file, { throwIfNoEntry: false })?.size ?? 0 };
+    total.files += files;
+    total.bytes += bytes;
+  }
+  return total;
+}
+
+const presentFolders = (app: AppState, id: OfficialModuleId): string[] =>
+  dataFolders(app, id).filter((rel) => fs.existsSync(path.join(app.root, rel)));
+
+/** Whether what would be moved now is what the user was shown: the same vault and the same folders. */
+export function isSameData(app: AppState, id: OfficialModuleId, shown: unknown): boolean {
+  const { vault, paths } = (shown ?? {}) as Partial<ShownModuleData>;
+  return vault === app.root && JSON.stringify(paths) === JSON.stringify(presentFolders(app, id));
+}
+
+/** What would leave the vault with the module; null when there is nothing of the user's. */
+export function moduleDataSummary(app: AppState, id: OfficialModuleId): ModuleDataSummary | null {
+  if (!modulesWithData(app).includes(id)) return null;
+  const items = presentFolders(app, id).map((rel) => ({ path: rel, ...measure(path.join(app.root, rel)) }));
+  return { vault: app.root, items };
+}
+
+/**
+ * Moves the data of a module to the trash of the vault, with its same folders inside, so putting it back is moving it back.
+ * All or nothing: if one folder cannot be moved, the ones already moved return to their place.
+ */
+export function trashModuleData(app: AppState, id: OfficialModuleId, now = new Date()): void {
+  const two = (n: number): string => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
+  const moved: [from: string, to: string][] = [];
+  try {
+    for (const rel of dataFolders(app, id)) {
+      const from = path.join(app.root, rel);
+      const to = toTrash(app.root, from, path.join("modulos", id, stamp, path.dirname(rel)));
+      if (to) moved.push([from, to]);
+    }
+  } catch (error) {
+    for (const [from, to] of moved.reverse()) {
+      try {
+        fs.renameSync(to, from);
+      } catch (undo) {
+        console.warn("module data left in the trash:", to, undo); // the others still go back
+      }
+    }
+    throw error;
+  }
+}

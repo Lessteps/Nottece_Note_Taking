@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,4 +21,12 @@ export async function expectPaletteGoTo(page: Page, label: string, offered: bool
   await expect(goTo(label)).toHaveCount(offered ? 1 : 0);
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
+}
+
+/** «Desinstalar» on a store card of a module that has data in the vault: it asks, and this keeps the data. */
+export async function uninstallKeepingData(card: Locator): Promise<void> {
+  await card.getByRole("button", { name: "Desinstalar", exact: true }).click();
+  const dialog = card.page().getByRole("dialog", { name: /^Desinstalar / });
+  await expect(dialog.getByRole("radio", { name: /^Conservar mis datos/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Desinstalar", exact: true }).click();
 }

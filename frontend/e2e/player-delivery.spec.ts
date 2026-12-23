@@ -3,7 +3,7 @@ import { _electron as electron } from "playwright";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addSource } from "../src/core/english/sources";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -97,7 +97,7 @@ test("Reproductor se quita sin perder la biblioteca ni interrumpir el repaso", a
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
     const url = await audio.getAttribute("src");
     await manage();
-    await card().getByRole("button", { name: "Desinstalar" }).click();
+    await uninstallKeepingData(card());
     await expect(card().getByText("No instalado", { exact: true })).toBeVisible();
     await close();
     await expect(mini).toHaveCount(0);

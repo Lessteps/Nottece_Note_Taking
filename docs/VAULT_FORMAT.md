@@ -521,6 +521,12 @@ archivo (o la carpeta) a `.notevault/.papelera/<módulo>/`. Si ya existe un
 archivo con ese nombre se usa `nombre 1.ext`, `nombre 2.ext`… Nada se elimina
 de verdad desde la app.
 
+Desinstalar un módulo eligiendo «Eliminar también mis datos» mueve sus carpetas a
+`.notevault/.papelera/modulos/<módulo>/<AAAA-MM-DD HH-MM-SS>/`, con la misma ruta
+que tenían en la bóveda. Para recuperarlas, devuélvelas a esa ruta. El reproductor
+de inglés mueve `.notevault/estudio/fuentes` y la carpeta `Fuentes` del espacio de
+inglés; los demás, su carpeta de `.notevault`.
+
 ## Áreas
 
 ### `.notevault/areas/<area-id>.json`

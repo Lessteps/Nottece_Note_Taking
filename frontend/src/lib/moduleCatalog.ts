@@ -13,11 +13,11 @@ export interface CatalogModule {
 }
 
 export const OFFICIAL_MODULES = [
-  { id: "ejercicio", name: "Ejercicio", description: "Rutinas, biblioteca y seguimiento. Desinstalar no borra tu historial.", source: "official" },
-  { id: "finanzas", name: "Finanzas", description: "Movimientos, presupuestos y metas de ahorro. Desinstalar no borra tus datos financieros.", source: "official" },
-  { id: "alimentacion", name: "Alimentación", description: "Diario de comidas, agua y macronutrientes. Desinstalar no borra tus registros.", source: "official" },
-  { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, incidencias y vencimientos. Desinstalar no borra tus proyectos.", source: "official" },
-  { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz. Desinstalar no borra tus fuentes ni grabaciones.", source: "official" },
+  { id: "ejercicio", name: "Ejercicio", description: "Rutinas, biblioteca y seguimiento.", source: "official" },
+  { id: "finanzas", name: "Finanzas", description: "Movimientos, presupuestos y metas de ahorro.", source: "official" },
+  { id: "alimentacion", name: "Alimentación", description: "Diario de comidas, agua y macronutrientes.", source: "official" },
+  { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, incidencias y vencimientos.", source: "official" },
+  { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
 ] as const satisfies readonly CatalogModule[];
 
 /** The meeting template: official too, but published on its own and driven by its own API. */
@@ -34,3 +34,16 @@ export type OfficialModuleId = (typeof OFFICIAL_MODULES)[number]["id"];
 export const officialModuleName = (id: OfficialModuleId): string => OFFICIAL_MODULES.find((m) => m.id === id)!.name;
 
 export const isOfficialModuleId = (id: unknown): id is OfficialModuleId => OFFICIAL_MODULES.some((m) => m.id === id);
+
+/** The data of a module in the open vault: what leaves if the user uninstalls with it. */
+export interface ModuleDataSummary {
+  /** Path of the vault it was read from. */
+  vault: string;
+  items: { path: string; files: number; bytes: number }[];
+}
+
+/** What the user saw before accepting to remove it. */
+export interface ShownModuleData {
+  vault: string;
+  paths: string[];
+}

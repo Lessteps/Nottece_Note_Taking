@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { ProjectManager } from "../src/core/projectManager";
-import { expectPaletteGoTo, sandboxEnv } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -75,7 +75,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     const checkFiles = () => files.forEach((file, index) => expect(readFileSync(file)).toEqual(original[index]));
 
     await manage();
-    await card().getByRole("button", { name: "Desinstalar", exact: true }).click();
+    await uninstallKeepingData(card());
     await expect(card().getByText("No instalado", { exact: true })).toBeVisible();
     await close();
     await expect(section()).toHaveCount(0);

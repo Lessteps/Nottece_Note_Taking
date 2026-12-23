@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ExerciseManager } from "../core/exerciseManager.js";
 import { NutritionManager } from "../core/nutritionManager.js";
 import { AppState } from "./appState.js";
-import { declinedModules, declineModules, modulesWithData, skipWelcome, welcomeSkipped } from "./moduleSuggestions.js";
+import { modulesWithData } from "./moduleData.js";
+import { declinedModules, declineModules, skipWelcome, welcomeSkipped } from "./moduleSuggestions.js";
 
 let root: string;
 let vault: string;

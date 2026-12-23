@@ -9,7 +9,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.
 
 ### Añadido
-- **Módulos opcionales**: Ejercicio, Finanzas, Alimentación, Proyectos, el reproductor de inglés y una plantilla de actas de reunión ahora se instalan por separado, para que cada persona tenga solo lo que usa. Desinstalar uno nunca borra sus datos.
+- **Módulos opcionales**: Ejercicio, Finanzas, Alimentación, Proyectos, el reproductor de inglés y una plantilla de actas de reunión ahora se instalan por separado, para que cada persona tenga solo lo que usa. Al desinstalar uno eliges qué hacer con sus datos: conservarlos, para que vuelvan si lo reinstalas, o moverlos a la papelera de la bóveda.
 - Ejercicio: registro de cada serie, con RPE/RIR; sesiones con inicio, fin y resumen; superseries y circuitos; rutinas con nombre para cualquier día; cardio por tiempo, distancia y ritmo.
 - Ejercicio: cargas sugeridas, aviso de récords, detección de descarga, series semanales por músculo, calculadora de discos, medidas corporales y fotos de progreso.
 - Ejercicio: un registro de cómo amaneces que adapta la sesión de hoy y explica por qué, recordatorios de escritorio e importación de tu historial desde un CSV de Strong o Hevy.
