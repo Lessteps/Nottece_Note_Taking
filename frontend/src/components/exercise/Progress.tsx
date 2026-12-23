@@ -12,7 +12,7 @@
 // y pasas a Músculos, lo que ves es el mes.
 
 import { WhatWorks } from "./Readiness";
-import { Header } from "../habits/parts";
+import { Header } from "../common/ModuleHeader";
 import { ExerciseMonth, ExerciseWeek } from "./Grids";
 import { ProgressGraph } from "./ProgressGraph";
 import { ProgressMap } from "./ProgressMap";

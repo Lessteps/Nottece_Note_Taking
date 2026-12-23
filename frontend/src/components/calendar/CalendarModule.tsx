@@ -60,6 +60,7 @@ export function CalendarModule() {
   const exerciseAvailable = useApp((s) => s.info?.exercise_available);
   const projectsAvailable = useApp((s) => s.info?.projects_available);
   const goalsAvailable = useApp((s) => s.info?.goals_available);
+  const habitsAvailable = useApp((s) => s.info?.habits_available);
 
   const handleAutoPlanDailyGoals = async () => {
     autoBusyRef.current = true;
@@ -214,7 +215,7 @@ export function CalendarModule() {
       document.removeEventListener("visibilitychange", refreshIfIdle);
       window.clearInterval(timer);
     };
-  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable]);
+  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable, habitsAvailable]);
 
   const create = (kind: "event" | "task") => {
     const start = Math.min(23 * 60, (new Date().getHours() + 1) * 60);

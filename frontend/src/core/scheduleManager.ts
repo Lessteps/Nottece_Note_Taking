@@ -12,7 +12,8 @@ import * as path from "node:path";
 import { addDays, todayIso, weekday } from "./dates";
 import { ApiError } from "./errors";
 import type { ExerciseManager } from "./exerciseManager";
-import { HabitManager } from "./habitManager";
+import { readExerciseSchedules } from "./exerciseSchedules";
+import type { HabitManager } from "./habitManager";
 import type { ProjectManager } from "./projectManager";
 import { parseDate, Recurrence } from "./recurrence";
 import {
@@ -86,7 +87,8 @@ export class ScheduleManager {
   agendaEventsDir: string;
   agendaSettings: string;
 
-  habitMgr: HabitManager;
+  /** Null while the Habits module is missing. */
+  habitMgr: HabitManager | null;
   private readonly exerciseMgr: ExerciseCalendarPort | null;
   taskMgr: TaskManager;
   projectMgr: ProjectManager | null;
@@ -102,7 +104,7 @@ export class ScheduleManager {
 
   constructor(
     vaultRoot: string,
-    habitMgr?: HabitManager | null,
+    habitMgr: HabitManager | null = null,
     exerciseMgr: ExerciseCalendarPort | null = null,
     taskMgr?: TaskManager | null,
     projectMgr: ProjectManager | null = null,
@@ -113,7 +115,7 @@ export class ScheduleManager {
     this.agendaEventsDir = path.join(this.vaultRoot, LAYOUT.agenda_events_dir);
     this.agendaSettings = path.join(this.vaultRoot, LAYOUT.agenda_settings);
 
-    this.habitMgr = habitMgr || new HabitManager(this.vaultRoot);
+    this.habitMgr = habitMgr;
     // The app supplies Exercise while it is available; Calendar never starts it.
     this.exerciseMgr = exerciseMgr;
     this.taskMgr = taskMgr || new TaskManager(this.vaultRoot);
@@ -640,10 +642,9 @@ export class ScheduleManager {
 
     // 5. Exercises
     const exercise = this.exerciseMgr;
-    const gymHabit = exercise ? this.habitMgr.habits().find((h) => h.id === "gym") : undefined;
-    const schedules = (gymHabit?.exercise_schedules as Record<string, { time?: string; duration_min?: number; in_calendar?: boolean; rest_min?: number }> | undefined) || {};
 
     const dayExercises = (exercise?.exercisesOn ? exercise.exercisesOn(d) : exercise?.exercises_for_day(wkey)) ?? [];
+    const schedules = dayExercises.length ? readExerciseSchedules(this.vaultRoot) : {};
     if (exercise && dayExercises.length > 0) {
       const isDone = exercise.day_pct(d) >= 1.0;
       // A session moved here shows at the hour it was moved to.
@@ -691,9 +692,10 @@ export class ScheduleManager {
     }
 
     // 6. Habits
-    const habitsToday = this.habitMgr.habits_for_day(d);
-    if (habitsToday.length > 0) {
-      const log = this.habitMgr.get_day(d);
+    const habitMgr = this.habitMgr;
+    const habitsToday = habitMgr?.habits_for_day(d) ?? [];
+    if (habitMgr && habitsToday.length > 0) {
+      const log = habitMgr.get_day(d);
       const grouped: Record<string, any>[] = [];
       const hasScheduledExercises = dayExercises.some((ex) => {
         const s = schedules[ex.id];
@@ -841,6 +843,7 @@ export class ScheduleManager {
       }
     }
     if (occurrenceId.startsWith(HABIT_PREFIX)) {
+      if (!this.habitMgr) throw new ApiError("Hábitos no está disponible.");
       this.habitMgr.setDone(d, occurrenceId.slice(HABIT_PREFIX.length), done);
       return;
     }

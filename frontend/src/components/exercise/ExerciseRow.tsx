@@ -15,7 +15,7 @@ import { fmtClock } from "../../lib/practiceTimer";
 import { parseRestSecs } from "../../lib/parseRest";
 import { parseRestSeconds, useRestTimer } from "../../store/restTimer";
 import { useWorkoutTimer } from "../../store/workoutTimer";
-import { useHabits } from "../../store/habits";
+import { useExerciseSchedules } from "../../store/exerciseSchedules";
 import { directExerciseFramesUrls, parseExerciseSteps } from "../../lib/exerciseFrames";
 import { entrySets, summarizeSets, type ExerciseSet } from "../../lib/exerciseSets";
 import { parseExerciseSets } from "../../lib/exerciseScheduler";
@@ -112,8 +112,8 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet =
   const [done, setDone] = useState(Boolean(entry.done));
   const [drafts, setDrafts] = useState<SetDraft[]>(() => draftsFor(entrySets(entry), planned));
   const [notes, setNotes] = useState(entry.notes ?? "");
-  const gymHabit = useHabits((s) => s.habits.find((h) => h.id === "gym"));
-  const sched = gymHabit?.exercise_schedules?.[ex.id];
+  const sched = useExerciseSchedules((s) => s.schedules[ex.id]);
+  useEffect(() => { void useExerciseSchedules.getState().load(); }, []);
   const [editingTime, setEditingTime] = useState(false);
   const [schedTime, setSchedTime] = useState(sched?.time ?? "");
   const [schedDur, setSchedDur] = useState(sched?.duration_min ? String(sched.duration_min) : "20");
@@ -419,17 +419,9 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet =
             <button
               type="button"
               onClick={() => {
-                const currentSchedules = { ...(gymHabit?.exercise_schedules ?? {}) };
-                if (schedTime) {
-                  currentSchedules[ex.id] = {
-                    time: schedTime,
-                    duration_min: Number(schedDur) || 20,
-                    in_calendar: true,
-                  };
-                } else {
-                  delete currentSchedules[ex.id];
-                }
-                void useHabits.getState().update("gym", { exercise_schedules: currentSchedules });
+                void useExerciseSchedules.getState().update({
+                  [ex.id]: schedTime ? { time: schedTime, duration_min: Number(schedDur) || 20, in_calendar: true } : null,
+                });
                 setEditingTime(false);
               }}
               title="Guardar horario"

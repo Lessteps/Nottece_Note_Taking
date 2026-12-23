@@ -640,3 +640,19 @@ describe("la fila de un ejercicio", () => {
     }
   });
 });
+
+it("giving an exercise its hour changes only that exercise", async () => {
+  invoke.mockClear();
+  const { host, cleanup } = render(<ExerciseRow ex={CON_VIDEO} day="2026-10-01" entry={{}} onChanged={() => undefined} />);
+  const button = (title: string) => host.querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
+  await act(async () => button("Asignar horario para el calendario").click());
+  const time = host.querySelector<HTMLInputElement>('input[type="time"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(time, "18:00");
+    time.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => button("Guardar horario").click());
+  const saved = invoke.mock.calls.filter(([method]) => /update/.test(method)) as unknown[][];
+  expect(saved).toEqual([["ex_schedules_update", [{ e1: { time: "18:00", duration_min: 20, in_calendar: true } }]]]);
+  cleanup();
+});

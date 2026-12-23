@@ -1,10 +1,11 @@
 import type { ExerciseProvider } from "../src/api/exerciseProvider";
 import type { FinanceProvider } from "../src/api/financeProvider";
 import type { GoalsProvider } from "../src/api/goalsProvider";
+import type { HabitsProvider } from "../src/api/habitsProvider";
 import type { NutritionProvider } from "../src/api/nutritionProvider";
 import type { ProjectsProvider } from "../src/api/projectsProvider";
 import type { PlayerProvider } from "../src/api/playerProvider";
-import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { createModuleDelivery } from "./moduleDelivery";
 
@@ -47,6 +48,13 @@ const goalsDelivery = createModuleDelivery({
   acceptsAsset: rendererAsset,
 });
 
+const habitsDelivery = createModuleDelivery({
+  id: "habits", title: officialModuleName("habits"), manifestName: "habits-catalog.json", exportName: "habitsProvider",
+  activate: setRuntimeHabits,
+  valid: (value): value is HabitsProvider => hasMethods(value, ["open", "methods"]),
+  acceptsAsset: rendererAsset,
+});
+
 const playerDelivery = createModuleDelivery({
   id: "player", title: officialModuleName("player"), manifestName: "player-catalog.json", exportName: "playerProvider",
   activate: setRuntimePlayer,
@@ -60,5 +68,6 @@ export const officialDeliveries = {
   alimentacion: nutritionDelivery,
   proyectos: projectsDelivery,
   metas: goalsDelivery,
+  habits: habitsDelivery,
   player: playerDelivery,
 } satisfies Record<OfficialModuleId, unknown>;

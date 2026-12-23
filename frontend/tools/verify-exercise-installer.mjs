@@ -14,6 +14,7 @@ for (const [stem, id, marker] of [
   ["nutrition", "alimentacion", "nutri_water_set"],
   ["projects", "proyectos", "projects_issue_create"],
   ["goals", "metas", "goals_item_promote"],
+  ["habits", "habits", "habits_add_subtask"],
   ["player", "player", "en_source_list"],
 ]) {
   const catalog = JSON.parse(extractFile(archive, `dist-electron/${stem}-catalog.json`).toString("utf8"));

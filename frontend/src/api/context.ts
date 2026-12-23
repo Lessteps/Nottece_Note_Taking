@@ -10,7 +10,7 @@ import type { ExerciseManager } from "../core/exerciseManager.js";
 import type { FinanceCalendarSource, FinanceManager } from "../core/financeManager.js";
 import type { GoalManager } from "../core/goalManager.js";
 import type { GoalsProvider } from "./goalsProvider.js";
-import { HabitManager } from "../core/habitManager.js";
+import type { HabitManager } from "../core/habitManager.js";
 import type { LibraryStore } from "../core/libraryStore.js";
 import type { NutritionManager } from "../core/nutritionManager.js";
 import type { ProjectCalendarSource, ProjectManager } from "../core/projectManager.js";
@@ -20,7 +20,7 @@ import { TaskManager } from "../core/taskManager.js";
 
 export class Managers {
   root: string;
-  habits: HabitManager;
+  readonly habitsIntegration: HabitManager | null;
   readonly exerciseIntegration: ExerciseManager | null;
   /** La biblioteca propia. Comparte vault y caché con el resto: vive aquí para
    * que dos llamadas seguidas no relean el fichero. */
@@ -33,28 +33,29 @@ export class Managers {
   private readonly nutritionIntegration: NutritionManager | null;
   schedule: ScheduleManager;
 
-  constructor(root: string, { exercise, finance, goals, nutrition, projects }: {
+  constructor(root: string, { exercise, finance, goals, habits, nutrition, projects }: {
     exercise?: { exercise: ExerciseManager; library: LibraryStore };
     finance?: { manager: FinanceManager; calendar: FinanceCalendarSource };
-    /** It needs the habits and the areas of this set. */
+    /** It needs the habits, when they are installed, and the areas of this set. */
     goals?: GoalsProvider | null;
+    habits?: HabitManager;
     nutrition?: NutritionManager;
     projects?: { manager: ProjectManager; calendar: ProjectCalendarSource };
   } = {}) {
     this.root = root;
-    this.habits = new HabitManager(root);
+    this.habitsIntegration = habits ?? null;
     this.exerciseIntegration = exercise?.exercise ?? null;
     this.exerciseLibrary = exercise?.library ?? null;
     this.tasks = new TaskManager(root);
     this.projectsIntegration = projects?.manager ?? null;
     this.areas = new AreaManager(root);
-    const goal = goals?.open(root, this.habits, this.areas);
+    const goal = goals?.open(root, this.habitsIntegration, this.areas);
     this.goalsIntegration = goal?.manager ?? null;
     this.financeIntegration = finance?.manager ?? null;
     this.nutritionIntegration = nutrition ?? null;
     this.schedule = new ScheduleManager(
       root,
-      this.habits,
+      this.habitsIntegration,
       this.exerciseIntegration ?? undefined,
       this.tasks,
       this.projectsIntegration,
@@ -85,6 +86,11 @@ export class Managers {
     return this.goalsIntegration;
   }
 
+  get habits(): HabitManager {
+    if (!this.habitsIntegration) throw new ApiError("Hábitos no está disponible.");
+    return this.habitsIntegration;
+  }
+
   get projects(): ProjectManager {
     if (!this.projectsIntegration) throw new ApiError("Proyectos no está disponible.");
     return this.projectsIntegration;
@@ -98,7 +104,7 @@ export class Managers {
   /** Forget in-memory caches that are not checked against the disk. In the
    * Python app this defended against the classic Qt app writing in between. */
   fresh(): Managers {
-    this.habits.reload();
+    this.habitsIntegration?.reload();
     const ex = this.exerciseIntegration as unknown as {
       _exercises: unknown;
       _logCache: Map<unknown, unknown>;

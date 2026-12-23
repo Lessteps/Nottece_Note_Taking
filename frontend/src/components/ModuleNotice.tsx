@@ -86,7 +86,7 @@ export function ModuleNotice() {
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-dim">Las notas, las tareas, los hábitos y el calendario ya vienen incluidos. Puedes cambiar esto cuando quieras en la Tienda.</p>
+            <p className="mt-1.5 text-xs text-dim">Las notas, las tareas y el calendario ya vienen incluidos. Puedes cambiar esto cuando quieras en la Tienda.</p>
           </fieldset>
           <GhostButton disabled={busy} onClick={() => void skip()}>Ahora no</GhostButton>
           <PrimaryButton disabled={busy || !chosen.length}

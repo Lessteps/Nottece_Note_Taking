@@ -21,7 +21,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     let page = await app.firstWindow();
     const rail = page.getByRole("navigation", { name: "Módulos", exact: true });
     await rail.getByRole("button", { name: "Vista General", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     const workout = page.locator("#ejercicio-section");
     await expect(workout).toHaveCount(0);
     await expect(rail.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
@@ -87,7 +87,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     expect(existsSync(note)).toBe(true);
     await closeManager();
     await expect(workout).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+    await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     await expect(rail.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
     await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
 

@@ -3,6 +3,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { sourcesDir } from "../core/english/sources.js";
+import { keepExerciseSchedules } from "../core/exerciseSchedules.js";
+import { DEFAULT_HABITS } from "../core/habitDefaults.js";
 import { toTrash, trashDir } from "../core/store.js";
 import { DATA_DIR, LAYOUT } from "../core/vaultFormat.js";
 import { isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type ModuleDataSummary, type OfficialModuleId, type ShownModuleData } from "../lib/moduleCatalog.js";
@@ -45,6 +47,15 @@ function hasExercises(file: string): boolean {
   }
 }
 
+function hasOwnHabits(file: string): boolean {
+  try {
+    const { habits } = JSON.parse(fs.readFileSync(file, "utf8")) as { habits?: unknown };
+    return !Array.isArray(habits) || (habits.length > 0 && JSON.stringify(habits) !== JSON.stringify(DEFAULT_HABITS));
+  } catch {
+    return true; // damaged, but somebody's
+  }
+}
+
 /** Where a community module keeps its data. Its id is already a safe folder name (communityCatalog.ts). */
 export const communityDataDir = (id: string): string => `${DATA_DIR}/comunidad/${id}`;
 
@@ -57,6 +68,7 @@ export function dataFolders(app: AppState, id: ModuleDataId): string[] {
     case "alimentacion": return [LAYOUT.nutrition_dir];
     case "proyectos": return [LAYOUT.projects_dir];
     case "metas": return [LAYOUT.goals_dir];
+    case "habits": return [LAYOUT.habits_dir];
     // The library, and the transcripts and recordings, which are visible notes and files.
     case "player": return [path.relative(app.root, sourcesDir(app.root)).split(path.sep).join("/"), `${englishSpaceFolder(app) ?? "Inglés"}/Fuentes`];
   }
@@ -68,6 +80,8 @@ export function modulesWithData(app: AppState): OfficialModuleId[] {
   const counts: Partial<Record<OfficialModuleId, (file: string) => boolean>> = {
     // The first visit writes an empty routine.
     ejercicio: (file) => file !== at(LAYOUT.exercises) || hasExercises(file),
+    // The first visit writes the default habits.
+    habits: (file) => file !== at(LAYOUT.habits_config) || hasOwnHabits(file),
     // The first visit writes the default foods.
     alimentacion: (file) => file !== at(LAYOUT.nutrition_foods),
   };
@@ -174,6 +188,7 @@ export function movesToTrash(app: AppState, id: ModuleDataId, now: Date): (() =>
 
 /** Takes the data to the trash and then does the other moves, all or nothing. A failed attempt leaves no empty copy. */
 export function moveToTrashAnd(app: AppState, id: ModuleDataId, now: Date, more: readonly (() => [from: string, to: string])[]): void {
+  if (id === "habits") keepExerciseSchedules(app.root);
   const dir = moduleTrashDir(app.root, id);
   const before = subfolders(dir);
   try {

@@ -6,8 +6,8 @@ import { goalsApi } from "./modules/goals.js";
 import type { Registry } from "./registry.js";
 
 export interface GoalsProvider {
-  /** Goals read the habits they are linked to and the life areas, which stay in the app. */
-  open(root: string, habits: HabitManager, areas: AreaManager): { manager: GoalManager; calendar: GoalCalendarSource };
+  /** Goals read the habits they are linked to and the life areas, which stay in the app. Habits are null while that module is missing. */
+  open(root: string, habits: HabitManager | null, areas: AreaManager): { manager: GoalManager; calendar: GoalCalendarSource };
   methods(app: AppState): Registry;
   /** The goals in progress with their sub-goals, for Mentor's read-only panel. */
   panels(app: AppState): Array<{ card: Record<string, any>; items: Array<Record<string, any>> }>;

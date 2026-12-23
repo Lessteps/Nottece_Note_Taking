@@ -45,6 +45,7 @@ export function appApi(app: AppState) {
         finance_available: app.financeProvider !== null,
         nutrition_available: app.nutritionProvider !== null,
         goals_available: app.goalsProvider !== null,
+        habits_available: app.habitsProvider !== null,
         projects_available: app.projectsProvider !== null,
         player_available: app.playerProvider !== null,
         theme: AppConfig.get_theme(),

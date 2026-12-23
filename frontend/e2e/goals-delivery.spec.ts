@@ -39,7 +39,7 @@ test("Metas se reinstala sin perder nada ni interrumpir Vista General, Calendari
     /** Everything that used goals still opens, and says nothing about an error. */
     const checkWithout = async () => {
       await open("Vista General");
-      await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
+      await expect(page.getByTestId("toggle-agenda")).toBeVisible();
       await expect(section).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Metas", exact: true })).toHaveCount(0);
       await expectPaletteGoTo(page, "Metas", false);

@@ -137,6 +137,7 @@ un cliente que no las use debe conservarlas al reescribir el archivo:
 | `colour` | `"#33b679"` | Color del bloque. |
 | `notes` | `"texto"` | Notas libres. |
 | `area` | `"programacion"` | Id del [área](#áreas) del hábito. |
+| `exercise_schedules` | `{…}` | Solo en `gym`, y solo por compatibilidad: ver `ejercicio/horarios.json`. |
 
 Con `repeat` presente, `days` se reescribe con todos los días de la semana,
 para que un cliente antiguo que solo lee `days` no oculte el hábito.
@@ -330,6 +331,21 @@ El chequeo de la mañana de cada día, con el que se adapta la sesión de hoy.
 - `plan` (opcional): la sesión que eligió el usuario si cambió la propuesta:
   `full`, `reduced`, `express` o `push`.
 - Una entrada incompleta o una fecha inválida se ignoran al leer.
+
+### `.notevault/ejercicio/horarios.json`
+
+La hora de cada ejercicio en el calendario, por id de ejercicio.
+
+```json
+{"schedules": {"sentadilla": {"time": "18:00", "duration_min": 25, "in_calendar": true}}}
+```
+
+- `time` y `end_time`: `HH:MM`. `duration_min` y `rest_min`: minutos.
+- `start_date` y `end_date` (opcionales): fecha ISO o `null`.
+- Con `in_calendar: false` no aparece en el calendario, aunque tenga hora.
+- Si el archivo no existe, se lee `exercise_schedules` del hábito `gym` en
+  `habits_config.json`, donde se guardaba antes. El primer cambio escribe aquí
+  todos los horarios y desde entonces el valor del hábito no se usa.
 
 ### `.notevault/ejercicio/reprogramadas.json`
 
