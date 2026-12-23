@@ -14,8 +14,9 @@ const start = (mode: "auto" | "ask" | "manual" = "auto", mayQuit = async () => t
   updater = new FakeUpdater();
   states = [];
   const released = vi.fn();
-  const updates = createAppUpdates({ updater, mode, mayQuit, releaseLock: released, onChange: (s) => states.push(s) });
-  return { updates, released };
+  const taken = vi.fn();
+  const updates = createAppUpdates({ updater, mode, mayQuit, releaseLock: released, takeLock: taken, onChange: (s) => states.push(s) });
+  return { updates, released, taken };
 };
 beforeEach(() => { vi.useFakeTimers(); vi.spyOn(console, "warn").mockImplementation(() => undefined); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -95,12 +96,20 @@ it("two clicks install once", async () => {
 });
 
 it("if installing fails the app stays open, guards the edits again and offers the download page", async () => {
-  const { updates } = start("ask");
+  const { updates, taken } = start("ask");
   updater.emit("update-downloaded", { version: "0.3.0" });
   updater.quitAndInstall.mockImplementation(() => { updater.emit("error", new Error("password cancelled")); });
   await expect(updates.install()).resolves.toBe(false);
   expect(updates.leaving()).toBe(false);
+  expect(taken).toHaveBeenCalledTimes(1); // a second copy must not open on the same vault
   expect(updates.state()).toEqual({ status: "manual", version: "0.3.0" });
+});
+
+it("after the password dialog the windows save again: the user could type meanwhile", async () => {
+  const { updates } = start("ask");
+  updater.emit("update-downloaded", { version: "0.3.0" });
+  await expect(updates.install()).resolves.toBe(true);
+  expect(updates.leaving()).toBe(false);
 });
 
 it("a relaunch asked for another reason does not install at the same time", () => {

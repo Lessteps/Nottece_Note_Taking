@@ -34,18 +34,20 @@ export function updateMode({ packaged, platform, env, packageType }: {
   return env.APPIMAGE ? "auto" : "none";
 }
 
-export function createAppUpdates({ updater, mode, mayQuit, releaseLock, onChange }: {
+export function createAppUpdates({ updater, mode, mayQuit, releaseLock, takeLock, onChange }: {
   updater: Updater;
   mode: Exclude<UpdateMode, "none">;
   /** Saves what is pending in every window, or asks. False: the user keeps editing. */
   mayQuit: () => Promise<boolean>;
   /** The new version opens before this one is gone: it must be able to take the single-instance lock. */
   releaseLock: () => void;
+  /** The app stays open after all. */
+  takeLock: () => void;
   onChange: (state: AppUpdateState) => void;
 }) {
   let current: AppUpdateState = { status: "none" };
   let installing = false;
-  let leaving = false;
+  let started = false;
   const set = (next: AppUpdateState) => {
     current = next;
     onChange(next);
@@ -57,8 +59,9 @@ export function createAppUpdates({ updater, mode, mayQuit, releaseLock, onChange
   updater.on("update-downloaded", ({ version }) => set({ status: "ready", version, needsPassword: mode === "ask" }));
   updater.on("error", (error) => {
     console.warn("app update:", error.message);
-    if (!leaving) return; // looking for it or downloading it: the next round tries again
-    leaving = false;
+    if (!started) return; // looking for it or downloading it: the next round tries again
+    started = false;
+    takeLock();
     if (current.status === "ready") set({ status: "manual", version: current.version });
   });
 
@@ -71,8 +74,11 @@ export function createAppUpdates({ updater, mode, mayQuit, releaseLock, onChange
   return {
     state: () => current,
     start: () => { setTimeout(() => void check(), FIRST_CHECK).unref?.(); },
-    /** True while the app closes to install: the windows were already saved and must not ask again. */
-    leaving: () => leaving,
+    /**
+     * True while the app closes for an installer that does not wait for it: the windows were already saved and must not
+     * ask again. The .deb is already installed by then, and they save once more what was typed during the password dialog.
+     */
+    leaving: () => started && mode === "auto",
     /** Closes the app, installs and opens it again. False when it did not happen. */
     install: async (): Promise<boolean> => {
       if (installing || current.status !== "ready") return false;
@@ -80,10 +86,10 @@ export function createAppUpdates({ updater, mode, mayQuit, releaseLock, onChange
       try {
         // Before starting the installer: on Windows it ends the app without waiting for it.
         if (!(await mayQuit())) return false;
-        leaving = true;
+        started = true;
         releaseLock();
         updater.quitAndInstall(true, true);
-        return leaving;
+        return started;
       } finally {
         installing = false;
       }
