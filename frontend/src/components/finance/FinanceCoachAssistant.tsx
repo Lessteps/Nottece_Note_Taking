@@ -28,7 +28,7 @@ import { formatMoney } from "../../lib/money";
 import { toggleFace } from "../../lib/panelFaces";
 import { useResizableWidth } from "../../lib/useResizableWidth";
 import { useApp } from "../../store/app";
-import { useAssistant } from "../../store/assistant";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { useFinance } from "../../store/finance";
 import { useFinanceCoach, type FinanceCoachMessage } from "../../store/financeCoach";
 import { splitFinanceAction } from "../../lib/financeCoachActions";
@@ -71,7 +71,6 @@ export function FinanceCoachAssistant() {
   const contextData = useFinanceCoach((s) => s.contextData);
 
   const sidebar = useFinance((s) => s.sidebar);
-  const setSettings = useAssistant((s) => s.setSettings);
 
   const [input, setInput] = useState("");
   const { width, onResizeStart } = useResizableWidth(WIDTH_KEY, { defaultWidth: 360, min: MIN_WIDTH, max: MAX_WIDTH });
@@ -178,7 +177,7 @@ export function FinanceCoachAssistant() {
               {
                 label: "Ajustes de IA…",
                 icon: <Settings2 size={13} />,
-                onSelect: () => setSettings(true),
+                onSelect: () => useSettingsDialog.getState().show("ai"),
               },
               {
                 label: "Renombrar conversación…",

@@ -6,7 +6,7 @@ import { Bot, Cpu, Settings2, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { RegenEngineId, RegenEnginesView } from "../../lib/types";
-import { useAssistant } from "../../store/assistant";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { useRegenEngine } from "../../store/regenEngine";
 import { GhostButton } from "../common/forms";
 import { cn } from "../ui";
@@ -80,7 +80,7 @@ export function RegenEngineChoice({ aiCalls = 0 }: { /** llamadas a la IA aproxi
         </p>
       )}
       {view && (info("app")?.available === false || info("claude")?.available === false) && (
-        <GhostButton onClick={() => useAssistant.getState().setSettings(true)} data-testid="engine-settings">
+        <GhostButton onClick={() => useSettingsDialog.getState().show("ai")} data-testid="engine-settings">
           <Settings2 size={14} aria-hidden /> Abrir los ajustes de IA
         </GhostButton>
       )}

@@ -26,6 +26,7 @@ test("la Tienda se abre desde la barra y desde Configuración, busca y abre los 
     await expect(page.getByTestId("nutrition-module")).toBeVisible();
     await rail.getByRole("button", { name: "Vista General", exact: true }).click();
     await page.getByRole("button", { name: "Configuración", exact: true }).click();
+    await page.getByRole("dialog", { name: "Configuración" }).getByRole("button", { name: "Módulos", exact: true }).click();
     await page.getByRole("button", { name: "Abrir la Tienda", exact: true }).click();
     await expect(store).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);

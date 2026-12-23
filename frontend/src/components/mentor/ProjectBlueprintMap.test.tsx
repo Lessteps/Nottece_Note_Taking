@@ -13,9 +13,6 @@ vi.mock("../../store/app", () => ({
 vi.mock("../../store/mentorTesting", () => ({
   useMentorTesting: (selector: (s: { enabled: boolean }) => unknown) => selector({ enabled: false }),
 }));
-vi.mock("../settings/SettingsDialog", () => ({
-  useSettingsDialog: (selector: (s: { set: () => void }) => unknown) => selector({ set: vi.fn() }),
-}));
 
 const samplePlan = {
   id: "full-stack",

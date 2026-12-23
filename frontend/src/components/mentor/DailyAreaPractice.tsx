@@ -6,7 +6,7 @@ import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { useMentorTesting } from "../../store/mentorTesting";
-import { useSettingsDialog } from "../settings/SettingsDialog";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { chainSignalsOf, planChain, type ChainMonth, type ChainWeek } from "../../lib/planChain";
 import { planMonths } from "../../lib/planSchedule";
 import { addMonthsToDate } from "../../lib/planTime";
@@ -32,7 +32,7 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
   const toast = useApp((state) => state.toast);
   const testingMode = useMentorTesting((s) => s.enabled);
   const hydrateTestingMode = useMentorTesting((s) => s.hydrate);
-  const openSettings = useSettingsDialog((s) => s.set);
+  const openSettings = useSettingsDialog((s) => s.show);
   useEffect(() => {
     void hydrateTestingMode();
   }, [hydrateTestingMode]);
@@ -246,7 +246,7 @@ export function DailyAreaPractice({ plan, data, m, practice, onProjects }: { pla
         </span>
         <button
           type="button"
-          onClick={() => openSettings(true)}
+          onClick={() => openSettings("mentor")}
           className="rounded-lg border border-amber-500/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-500/15"
         >
           Configuración

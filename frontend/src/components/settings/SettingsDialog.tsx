@@ -1,346 +1,158 @@
-// Configuración dialog: Rendimiento (GPU, backend ANGLE, modo lite, reducción de movimiento)
-// y Apariencia (tema claro / oscuro).
+// Settings: one window for the whole app. Each section is its own file; this one has the list, the search and the frame.
+import { Bell, Bot, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { isModuleAvailable, useApp, type ModuleId } from "../../store/app";
+import { useSettingsDialog, type SettingsSection } from "../../store/panelToggles";
+import { inputBase } from "../common/forms";
+import { cn, DialogBox, IconButton } from "../ui";
+import { AboutSection } from "./AboutSection";
+import { AiSection } from "./AiSection";
+import { AppearanceSection } from "./AppearanceSection";
+import { GeneralSection } from "./GeneralSection";
+import { MentorSection } from "./MentorSection";
+import { ModulesSection } from "./ModulesSection";
+import { PerformanceSection } from "./PerformanceSection";
+import { RemindersSection } from "./RemindersSection";
+import { ShortcutsSection } from "./ShortcutsSection";
 
-import { AlertCircle, Check, Moon, RefreshCw, Sparkles, Sun, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
-import { api } from "../../lib/bridge";
-import type { AngleBackend, GpuStatus, RenderingMode, RenderingSettings } from "../../lib/types";
-import { applyRenderingSettings, isModuleAvailable, useApp } from "../../store/app";
-import { useMentorTesting } from "../../store/mentorTesting";
-import { useSettingsDialog } from "../../store/panelToggles";
-import { useRouteReview } from "../../store/routeReview";
-import { GhostButton, input, Modal, PrimaryButton } from "../common/forms";
-import { cn } from "../ui";
+interface Section {
+  id: SettingsSection;
+  label: string;
+  hint: string;
+  Icon: LucideIcon;
+  View: ComponentType;
+  /** What the search finds: the exact title of a group or a row of the section. */
+  settings: string[];
+  /** Other words the user may look for the whole section with. */
+  words?: string;
+  /** Only with this module. */
+  module?: ModuleId;
+}
 
-export { useSettingsDialog };
-
-const ANGLE_OPTIONS: Array<{ value: AngleBackend; label: string }> = [
-  { value: "default", label: "Automático (predeterminado)" },
-  { value: "d3d11", label: "Direct3D 11" },
-  { value: "d3d11on12", label: "D3D11on12" },
-  { value: "gl", label: "OpenGL" },
-  { value: "d3d9", label: "Direct3D 9" },
-  { value: "vulkan", label: "Vulkan" },
+/** The everyday ones first, the technical ones last. */
+export const SECTIONS: Section[] = [
+  { id: "general", label: "General", hint: "Tu vault y dónde se guardan las notas.", Icon: SlidersHorizontal, View: GeneralSection,
+    settings: ["Tu vault", "Carpeta de las notas diarias", "Carpeta de las plantillas", "Plantilla de la nota diaria"], words: "bóveda" },
+  { id: "appearance", label: "Apariencia", hint: "Cómo se ve la app.", Icon: Palette, View: AppearanceSection,
+    settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
+  { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,
+    settings: ["Conexión"], words: "ia proveedor modelo api key clave openai anthropic claude deepseek temperatura tokens" },
+  { id: "reminders", label: "Avisos", hint: "Qué te recuerda la app y cuándo.", Icon: Bell, View: RemindersSection,
+    settings: ["Repasos pendientes", "Avisar a partir de las", "Probar los avisos"], words: "notificaciones recordatorios" },
+  { id: "shortcuts", label: "Atajos de teclado", hint: "Todo lo que puedes hacer sin el ratón.", Icon: Keyboard, View: ShortcutsSection,
+    settings: ["En toda la app", "Paneles y tamaño", "Al escribir una nota", "Dibujo LaTeX"], words: "teclas" },
+  { id: "modules", label: "Módulos", hint: "Lo que agregaste a la app.", Icon: LayoutGrid, View: ModulesSection,
+    settings: ["Tienda"], words: "instalar desinstalar" },
+  { id: "mentor", label: "Mentor", hint: "Opciones para revisar y probar tus planes.", Icon: GraduationCap, View: MentorSection, module: "mentor",
+    settings: ["Modo editor de rutas", "Modo testing"] },
+  { id: "performance", label: "Rendimiento", hint: "Solo si la app va lenta o se ve mal.", Icon: Gauge, View: PerformanceSection,
+    settings: ["Quién dibuja la app", "Sistema de gráficos (ANGLE)"], words: "gpu hardware software lento parpadeo" },
+  { id: "about", label: "Acerca de", hint: "Versión, actualizaciones y el proyecto.", Icon: Info, View: AboutSection,
+    settings: ["Actualizaciones", "Código abierto", "Apoyar NoteVault"], words: "versión donar github" },
 ];
 
-const MODES: Array<{ id: RenderingMode; label: string; desc: string }> = [
-  { id: "auto", label: "Auto", desc: "Elige la mejor opción del sistema" },
-  { id: "hardware", label: "Hardware", desc: "Fuerza aceleración por GPU" },
-  { id: "software", label: "Software", desc: "Renderizado puro por CPU" },
-];
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-const DEFAULT_RENDERING: RenderingSettings = {
-  mode: "auto",
-  angle: "default",
-  liteEffects: false,
-  reduceMotion: false,
-};
+/** The settings whose title has the text; a section whose name or other words have it, too. */
+function find(sections: Section[], query: string): Array<{ section: Section; setting?: string }> {
+  const q = plain(query.trim());
+  return sections.flatMap((section) => [
+    ...(plain(`${section.label} ${section.words ?? ""}`).includes(q) ? [{ section }] : []),
+    ...section.settings.filter((s) => plain(s).includes(q)).map((setting) => ({ section, setting })),
+  ]);
+}
 
 export function SettingsDialog() {
   const open = useSettingsDialog((s) => s.open);
-  const setOpen = useSettingsDialog((s) => s.set);
-  const theme = useApp((s) => s.theme);
-  const setTheme = useApp((s) => s.setTheme);
-  const toast = useApp((s) => s.toast);
-  const reviewMode = useRouteReview((s) => s.enabled);
-  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
-  const setReviewMode = useRouteReview((s) => s.setEnabled);
-  const mentorTesting = useMentorTesting((s) => s.enabled);
-  const hydrateMentorTesting = useMentorTesting((s) => s.hydrate);
-  const setMentorTesting = useMentorTesting((s) => s.setEnabled);
+  return open ? <SettingsWindow /> : null;
+}
 
-  const [rendering, setRenderingState] = useState<RenderingSettings>(DEFAULT_RENDERING);
-  const [initialLaunchSettings, setInitialLaunchSettings] = useState<RenderingSettings | null>(null);
-  const [gpu, setGpu] = useState<GpuStatus | null>(null);
-  const [loadingGpu, setLoadingGpu] = useState(false);
-  const [relaunching, setRelaunching] = useState(false);
+function SettingsWindow() {
+  const { section: asked, show, set } = useSettingsDialog();
+  const info = useApp((s) => s.info);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<string | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const sections = SECTIONS.filter((s) => !s.module || isModuleAvailable(s.module, info));
+  const current = sections.find((s) => s.id === asked) ?? sections[0]!;
+  // What is being written in the AI form is not lost by looking at another section.
+  const [aiOpened, setAiOpened] = useState(false);
+  if (current.id === "ai" && !aiOpened) setAiOpened(true);
+  const close = () => set(false);
+  const go = (id: SettingsSection, setting: string | null = null) => { show(id); setFound(setting); setQuery(""); };
 
   useEffect(() => {
-    if (!open) return;
-    void hydrateMentorTesting();
-    api.getRendering()
-      .then((cfg) => {
-        setRenderingState(cfg);
-        setInitialLaunchSettings((prev) => prev ?? cfg);
-      })
-      .catch((e) => toast("error", (e as Error).message));
+    const box = page.current;
+    box?.scrollTo?.({ top: 0 });
+    if (!box || !found) return;
+    // The row may come after its section has read what it needs.
+    const mark = () => {
+      const row = box.querySelector<HTMLElement>(`[data-setting="${CSS.escape(found)}"]`);
+      if (!row) return false;
+      row.dataset.found = "";
+      row.scrollIntoView({ block: "center" });
+      return true;
+    };
+    const watch = new MutationObserver(() => { if (mark()) watch.disconnect(); });
+    if (!mark()) watch.observe(box, { childList: true, subtree: true });
+    const off = setTimeout(() => setFound(null), 2500);
+    return () => {
+      watch.disconnect();
+      clearTimeout(off);
+      box.querySelector<HTMLElement>("[data-found]")?.removeAttribute("data-found");
+    };
+  }, [current.id, found]);
 
-    setLoadingGpu(true);
-    api.gpuStatus()
-      .then((res) => setGpu(res))
-      .catch(() => setGpu({ features: {}, active: [], angle: "" }))
-      .finally(() => setLoadingGpu(false));
-  }, [open, toast, hydrateMentorTesting]);
-
-  if (!open) return null;
-
-  const updateSetting = async (patch: Partial<RenderingSettings>) => {
-    const updated = { ...rendering, ...patch };
-    setRenderingState(updated);
-    applyRenderingSettings(updated);
-    try {
-      await api.setRendering(patch);
-    } catch (e) {
-      toast("error", (e as Error).message);
-    }
-  };
-
-  const restartNeeded = initialLaunchSettings != null &&
-    (rendering.mode !== initialLaunchSettings.mode || rendering.angle !== initialLaunchSettings.angle);
-
-  const handleRelaunch = async () => {
-    setRelaunching(true);
-    try {
-      await api.relaunchApp();
-    } catch (e) {
-      setRelaunching(false);
-      toast("error", (e as Error).message);
-    }
-  };
-
-  const isHardwareActive =
-    gpu?.features?.gpu_compositing === "enabled" ||
-    gpu?.features?.["gpu compositing"] === "enabled";
-
-  const gpuDeviceName =
-    gpu?.active && gpu.active.length > 0
-      ? gpu.active.join(", ")
-      : "Ninguna — renderizado por software";
-
+  const results = query.trim() ? find(sections, query) : null;
   return (
-    <Modal title="Configuración" onClose={() => setOpen(false)} width={600}
-      footer={<>
-        {restartNeeded && (
-          <PrimaryButton onClick={handleRelaunch} disabled={relaunching} className="bg-accent">
-            <RefreshCw size={13} className={cn(relaunching && "animate-spin")} />
-            {relaunching ? "Reiniciando…" : "Reiniciar para aplicar"}
-          </PrimaryButton>
-        )}
-        <span className="flex-1" />
-        <GhostButton onClick={() => setOpen(false)}>Cerrar</GhostButton>
-      </>}>
-      <div className="space-y-6">
-        <section className="space-y-3" aria-label="Módulos">
-          <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Módulos</h2>
-          <GhostButton onClick={() => {
-            setOpen(false);
-            useApp.getState().setModule("tienda");
-          }}>Abrir la Tienda</GhostButton>
-        </section>
-        {mentorAvailable && <section className="space-y-3" aria-label="Modo editor de rutas">
-          <h2 className="border-b border-line pb-2 text-[13.5px] font-semibold text-text">Revisión de rutas</h2>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface p-3">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--nv-accent)]" checked={reviewMode} onChange={(e) => setReviewMode(e.target.checked)} />
-            <span><span className="block text-[13px] font-medium text-text">Modo editor de rutas</span>
-              <span className="mt-1 block text-[11.5px] text-dim">Permite abrir temas y meses bloqueados para revisar su teoría y práctica. Abrirlos no los completa ni cambia el plan. Si entregas ejercicios o editas notas, esos cambios sí se guardan. El ajuste queda activo en este equipo hasta desactivarlo.</span></span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-500/40 bg-surface p-3" data-testid="mentor-testing-mode-toggle">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-[var(--nv-accent)]"
-              checked={mentorTesting}
-              onChange={(e) => {
-                const next = e.target.checked;
-                void setMentorTesting(next);
-                toast(
-                  "info",
-                  next
-                    ? "Modo testing del Mentor activado: nada dentro del Mentor se guardará."
-                    : "Modo testing desactivado: el guardado normal del Mentor vuelve a estar activo.",
-                );
+    <div className="fixed inset-0 z-40 grid place-items-center bg-black/45 p-4" onMouseDown={close}>
+      <DialogBox aria-label="Configuración" onEscape={close} onMouseDown={(e) => e.stopPropagation()}
+        className="flex h-[min(88vh,720px)] w-full max-w-[980px] flex-col overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl sm:flex-row">
+        <div className="flex max-h-[40%] flex-none flex-col gap-3 border-b border-line bg-panel p-3 sm:max-h-none sm:w-60 sm:border-b-0 sm:border-r">
+          <div className="hidden px-2 pt-1 text-[15px] font-semibold text-text sm:block">Configuración</div>
+          <label className="relative block">
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+            <input type="search" aria-label="Buscar en la configuración" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                const first = results?.[0];
+                if (e.key === "Enter" && first) go(first.section.id, first.setting);
+                if (e.key === "Escape" && query) { e.stopPropagation(); e.preventDefault(); setQuery(""); }
               }}
-            />
-            <span>
-              <span className="block text-[13px] font-medium text-text">Modo testing del Mentor (sandbox sin guardado)</span>
-              <span className="mt-1 block text-[11.5px] text-dim">
-                Inhabilita la pantalla «Prepara tu práctica diaria» para explorar y probar el sistema de prácticas diarias sin requisitos previos. Mientras esté activado, nada dentro del Mentor se guarda en disco (ni archivos, ni prácticas, ni intentos, ni cambios de plan).
-              </span>
-            </span>
+              className={`${inputBase} w-full pl-8`} />
           </label>
-        </section>}
-        {/* Rendimiento */}
-        <section className="space-y-4">
-          <div className="flex items-center gap-2 border-b border-line pb-2">
-            <Zap size={16} className="text-accent-text" />
-            <h2 className="text-[13.5px] font-semibold text-text">Rendimiento y gráficos</h2>
-          </div>
-
-          {/* Modo de renderizado */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10.5px] uppercase tracking-wider text-faint">
-              Modo de renderizado
-            </label>
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1">
-              {MODES.map((m) => {
-                const active = rendering.mode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => void updateSetting({ mode: m.id })}
-                    className={cn(
-                      "flex flex-col items-center justify-center rounded-lg py-2 px-2 text-center transition-colors",
-                      active
-                        ? "bg-accent text-white shadow-sm"
-                        : "text-dim hover:bg-hover hover:text-text",
-                    )}
-                  >
-                    <span className="text-[12.5px] font-medium">{m.label}</span>
-                    <span className={cn("text-[10px] line-clamp-1", active ? "text-white/90" : "text-faint")}>
-                      {m.desc}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Backend ANGLE */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10.5px] uppercase tracking-wider text-faint">
-              Backend de gráficos (ANGLE)
-            </label>
-            <select
-              className={cn(input, rendering.mode === "software" && "cursor-not-allowed opacity-50")}
-              disabled={rendering.mode === "software"}
-              value={rendering.angle}
-              onChange={(e) => void updateSetting({ angle: e.target.value as AngleBackend })}
-            >
-              {ANGLE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
+          <nav aria-label="Secciones de la configuración" className="flex min-h-0 gap-0.5 overflow-auto sm:flex-1 sm:flex-col">
+            {results
+              ? results.map(({ section, setting }) => (
+                <button key={`${section.id}/${setting ?? ""}`} type="button" data-testid="settings-result" onClick={() => go(section.id, setting)}
+                  className="flex-none rounded-lg px-2.5 py-1.5 text-left hover:bg-hover">
+                  <span className="block text-[13px] text-text">{setting ?? section.label}</span>
+                  {setting && <span className="block text-[11.5px] text-dim">{section.label}</span>}
+                </button>
+              ))
+              : sections.map(({ id, label, Icon }) => (
+                <button key={id} type="button" aria-current={id === current.id ? "page" : undefined} onClick={() => go(id)}
+                  className={cn("flex min-h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors",
+                    id === "performance" && "sm:mt-3", id === current.id ? "bg-accent-soft text-accent-text" : "text-dim hover:bg-hover hover:text-text")}>
+                  <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="flex-none" />{label}
+                </button>
               ))}
-            </select>
-            <p className="text-[11.5px] text-faint">
-              {rendering.mode === "software"
-                ? "Deshabilitado cuando el modo de renderizado es Software."
-                : "Controla qué API de gráficos usa Chromium para dibujar la interfaz."}
-            </p>
-          </div>
-
-          {/* Toggles: Efectos visuales y animaciones */}
-          <div className="space-y-2.5 pt-1">
-            <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 cursor-pointer hover:border-line-strong transition-colors">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border-line accent-[var(--nv-accent)]"
-                checked={rendering.liteEffects}
-                onChange={(e) => void updateSetting({ liteEffects: e.target.checked })}
-              />
-              <div className="flex-1 text-left">
-                <span className="block text-[13px] font-medium text-text">Reducir efectos visuales</span>
-                <span className="block text-[11.5px] text-dim">
-                  Elimina transparencias, desenfoques complejos (blur) y sombras pesadas. Ideal para fluidez en CPU sin tarjeta gráfica.
-                </span>
-              </div>
-            </label>
-
-            <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 cursor-pointer hover:border-line-strong transition-colors">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border-line accent-[var(--nv-accent)]"
-                checked={rendering.reduceMotion}
-                onChange={(e) => void updateSetting({ reduceMotion: e.target.checked })}
-              />
-              <div className="flex-1 text-left">
-                <span className="block text-[13px] font-medium text-text">Reducir animaciones</span>
-                <span className="block text-[11.5px] text-dim">
-                  Desactiva transiciones y animaciones no esenciales para una respuesta inmediata.
-                </span>
-              </div>
-            </label>
-          </div>
-
-          {/* Aviso de reinicio */}
-          {restartNeeded && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-warn/40 bg-warn/10 p-3 text-[12px] text-text">
-              <AlertCircle size={16} className="flex-none text-warn" />
-              <span className="flex-1">
-                Los cambios de modo de renderizado o backend ANGLE requieren reiniciar la aplicación para aplicarse.
-              </span>
-              <PrimaryButton onClick={handleRelaunch} disabled={relaunching} className="bg-warn text-black hover:bg-warn/90">
-                {relaunching ? "Reiniciando…" : "Reiniciar ahora"}
-              </PrimaryButton>
+            {results?.length === 0 && <p className="px-2.5 py-2 text-[12.5px] text-dim">Nada coincide con «{query.trim()}».</p>}
+          </nav>
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="flex flex-none items-start gap-3 px-6 pb-3 pt-5">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[18px] font-semibold text-text">{current.label}</h2>
+              <p className="text-[12.5px] text-dim">{current.hint}</p>
             </div>
-          )}
-
-          {/* Estado de GPU */}
-          <div className="rounded-xl border border-line bg-surface p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-dim">Estado de GPU</span>
-              {loadingGpu ? (
-                <span className="text-[11px] text-faint">Consultando…</span>
-              ) : isHardwareActive ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-mint/15 px-2 py-0.5 text-[11px] font-medium text-mint">
-                  <Check size={12} /> Aceleración por hardware activa
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-md bg-warn/15 px-2 py-0.5 text-[11px] font-medium text-warn">
-                  <AlertCircle size={12} /> Renderizado por software (CPU)
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-1 font-mono text-[11.5px]">
-              <div className="flex gap-2 text-dim">
-                <span className="text-faint">Dispositivo:</span>
-                <span className="text-text truncate">{gpuDeviceName}</span>
-              </div>
-              {gpu?.angle && (
-                <div className="flex gap-2 text-dim">
-                  <span className="text-faint">Backend:</span>
-                  <span className="text-text truncate">{gpu.angle}</span>
-                </div>
-              )}
-            </div>
-
-            {!loadingGpu && !isHardwareActive && (
-              <p className="rounded-lg bg-card/60 p-2 text-[12px] leading-relaxed text-dim border border-line">
-                💡 <span className="font-medium text-text">Aviso:</span> La app está usando la CPU. Activa{" "}
-                <strong className="text-accent-text font-medium">«Reducir efectos visuales»</strong> para más fluidez.
-              </p>
-            )}
+            <IconButton title="Cerrar" onClick={close}><X size={16} /></IconButton>
+          </header>
+          <div ref={page} className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-1">
+            {aiOpened && <div hidden={current.id !== "ai"} className="space-y-5"><AiSection /></div>}
+            {current.id !== "ai" && <div key={current.id} className="space-y-5"><current.View /></div>}
           </div>
-        </section>
-
-        {/* Apariencia */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 border-b border-line pb-2">
-            <Sparkles size={16} className="text-accent-text" />
-            <h2 className="text-[13.5px] font-semibold text-text">Apariencia</h2>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="block text-[13px] font-medium text-text">Tema</span>
-              <span className="block text-[11.5px] text-dim">Selecciona la paleta de colores de NoteVault.</span>
-            </div>
-            <div className="flex rounded-lg border border-line bg-surface p-0.5">
-              <button
-                type="button"
-                onClick={() => setTheme("light")}
-                className={cn(
-                  "flex h-7 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors",
-                  theme === "light" ? "bg-accent text-white" : "text-dim hover:text-text",
-                )}
-              >
-                <Sun size={14} /> Claro
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme("dark")}
-                className={cn(
-                  "flex h-7 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors",
-                  theme === "dark" ? "bg-accent text-white" : "text-dim hover:text-text",
-                )}
-              >
-                <Moon size={14} /> Oscuro
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </Modal>
+        </div>
+      </DialogBox>
+    </div>
   );
 }

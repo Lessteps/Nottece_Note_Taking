@@ -64,7 +64,7 @@ import type { MentorPlan } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useMentorTesting } from "../../store/mentorTesting";
 import { useModuleVisible } from "../ModuleHost";
-import { useSettingsDialog } from "../settings/SettingsDialog";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { cn, DialogBox } from "../ui";
 
 interface OrthogonalStage {
@@ -173,7 +173,7 @@ export function ProjectBlueprintMap({
 }) {
   const toast = useApp((s) => s.toast);
   const testingMode = useMentorTesting((s) => s.enabled);
-  const openSettings = useSettingsDialog((s) => s.set);
+  const openSettings = useSettingsDialog((s) => s.show);
   const visible = useModuleVisible();
 
   const graph = useMemo(() => buildProjectGraph(plan, areas), [plan, areas]);
@@ -1076,7 +1076,7 @@ export function ProjectBlueprintMap({
                 <button
                   type="button"
                   data-testid="project-map-testing-pill"
-                  onClick={() => openSettings(true)}
+                  onClick={() => openSettings("mentor")}
                   className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
                   title="Modo testing activo: nada se guarda en disco"
                 >

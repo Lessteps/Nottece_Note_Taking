@@ -20,14 +20,19 @@ export const useReviewCalendar = create<{ open: boolean; set: (v: boolean) => vo
   set: (open) => set({ open }),
 }));
 
-export const useShortcutsDialog = create<{ open: boolean; set: (o: boolean) => void }>((set) => ({
-  open: false,
-  set: (open) => set({ open }),
-}));
+export type SettingsSection = "general" | "appearance" | "ai" | "reminders" | "shortcuts" | "modules" | "mentor" | "performance" | "about";
 
-export const useSettingsDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
+export const useSettingsDialog = create<{
+  open: boolean; section: SettingsSection;
+  /** Opens it on the first section, or closes it. */
+  set: (open: boolean) => void;
+  /** Opens it on a section, or moves to it. */
+  show: (section: SettingsSection) => void;
+}>((set) => ({
   open: false,
-  set: (open) => set({ open }),
+  section: "general",
+  set: (open) => set({ open, section: "general" }),
+  show: (section) => set({ open: true, section }),
 }));
 
 export const useVaultDialog = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({

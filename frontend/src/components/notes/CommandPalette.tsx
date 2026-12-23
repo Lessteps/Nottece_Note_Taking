@@ -8,7 +8,7 @@ import { api } from "../../lib/bridge";
 import * as ed from "../../lib/editorCommands";
 import type { TableOp } from "../../lib/mdTable";
 import { isModuleAvailable, useApp } from "../../store/app";
-import { useSettingsDialog, useShortcutsDialog } from "../../store/panelToggles";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { MODULES } from "../Shell";
 import { askText, cn, DialogBox, Kbd } from "../ui";
 import { newCanvasIn, newNoteIn } from "./noteActions";
@@ -18,7 +18,7 @@ import { useStudyFolders } from "../study/StudyFoldersDialog";
 import { useProperties } from "./PropertiesDialog";
 import { activeEditor, insertAtCursor } from "./editorRegistry";
 
-export { openDailyNote, useShortcutsDialog };
+export { openDailyNote };
 
 interface Item {
   id: string;
@@ -32,26 +32,6 @@ interface Page {
   placeholder: string;
   items: Item[] | (() => Promise<Item[]>);
 }
-
-/** The shortcuts, for the palette hints and the shortcuts dialog. */
-export const SHORTCUTS: Array<[string, string]> = [
-  ["Ctrl+P", "Abrir nota rápida"],
-  ["Ctrl+Shift+P", "Paleta de comandos"],
-  ["Ctrl+S", "Guardar"],
-  ["Ctrl+W", "Cerrar pestaña"],
-  ["Ctrl+E", "Lectura / edición"],
-  ["Ctrl+\\", "Mostrar / ocultar explorador"],
-  ["F2", "Renombrar el archivo abierto"],
-  ["Ctrl+Z / Ctrl+Y", "Dibujo LaTeX: deshacer / rehacer (P lápiz, S seleccionar, T texto, E borrador, H mover, Supr borrar)"],
-  ["Ctrl+Shift+D", "Nota diaria"],
-  ["Ctrl+B", "Negrita"],
-  ["Ctrl+I", "Cursiva"],
-  ["Ctrl+L", "Casilla / marcar casilla"],
-  ["Ctrl+Shift+T", "Insertar tabla"],
-  ["Ctrl+F", "Buscar en la nota"],
-  ["Ctrl+Z / Ctrl+Y", "Deshacer / rehacer"],
-  ["Tab / Shift+Tab", "Sangrar / quitar sangría"],
-];
 
 function withEditor(fn: (v: EditorView) => boolean | void) {
   return () => {
@@ -160,8 +140,8 @@ function commands(): Item[] {
     { id: "tags", group: "Vista", label: "Ver etiquetas", run: () => { s.setModule("notas"); s.setExplorerTab("tags"); } },
     { id: "graph", group: "Vista", label: "Ver grafo de conocimiento", run: () => { s.setModule("notas"); s.setExplorerTab("graph"); } },
     { id: "theme", group: "Vista", label: "Cambiar tema claro / oscuro", run: s.toggleTheme },
-    { id: "settings", group: "Vista", label: "Configuración", run: () => useSettingsDialog.getState().set(true) },
-    { id: "shortcuts", group: "Vista", label: "Atajos de teclado", run: () => useShortcutsDialog.getState().set(true) },
+    { id: "settings", group: "Vista", label: "Configuración", keys: "Ctrl+,", run: () => useSettingsDialog.getState().set(true) },
+    { id: "shortcuts", group: "Vista", label: "Atajos de teclado", run: () => useSettingsDialog.getState().show("shortcuts") },
     ...MODULES.filter((m) => isModuleAvailable(m.id, s.info))
       .map((m) => ({ id: `go-${m.id}`, group: "Ir a", label: m.label, run: () => s.setModule(m.id) })),
     ...(isModuleAvailable("player", s.info) ? [{ id: "go-player", group: "Ir a", label: "Reproductor de inglés", run: () => s.setModule("player") }] : []),
@@ -339,38 +319,6 @@ export function CommandPalette() {
           <span className="flex items-center gap-1"><Kbd>↑↓</Kbd> moverse</span>
           <span className="flex items-center gap-1"><Kbd><CornerDownLeft size={10} /></Kbd> ejecutar</span>
           <span className="flex items-center gap-1"><Kbd>Esc</Kbd> cerrar</span>
-        </div>
-      </DialogBox>
-    </div>
-  );
-}
-
-export function ShortcutsDialog() {
-  const open = useShortcutsDialog((s) => s.open);
-  const set = useShortcutsDialog((s) => s.set);
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/45 p-4" onMouseDown={() => set(false)}>
-      <DialogBox
-        onEscape={() => set(false)}
-        aria-label="Atajos de teclado"
-        className="w-full max-w-[460px] overflow-hidden rounded-2xl border border-line-strong bg-card shadow-2xl"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="border-b border-line px-5 py-3 text-[14px] font-semibold text-text">Atajos de teclado</div>
-        <ul className="max-h-[60vh] overflow-y-auto px-5 py-3">
-          {SHORTCUTS.map(([k, label]) => (
-            <li key={k} className="flex items-center justify-between py-1.5 text-[13px] text-dim">
-              <span>{label}</span>
-              <Kbd>{k}</Kbd>
-            </li>
-          ))}
-        </ul>
-        <div className="flex justify-end border-t border-line px-5 py-3">
-          <button type="button" autoFocus onClick={() => set(false)}
-            className="rounded-lg bg-accent px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-accent-strong">
-            Cerrar
-          </button>
         </div>
       </DialogBox>
     </div>
