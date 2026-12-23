@@ -277,7 +277,7 @@ export function ReviewCalendar() {
                     iso === today ? "border-accent" : "border-line",
                     selected === iso && "bg-accent-soft/40",
                     over === iso && "border-accent bg-accent-soft",
-                    iso < today && "opacity-70",
+                    iso < today && "bg-panel/60",
                   )}
                 >
                   <div className={cn("text-[11px]", iso === today ? "font-bold text-accent-text" : "text-dim")}>{i + 1}</div>

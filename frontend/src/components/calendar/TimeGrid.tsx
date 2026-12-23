@@ -313,7 +313,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                         }}
                         className={cn(
                           "absolute cursor-pointer overflow-hidden rounded-md px-1.5 py-0.5 text-[11.5px] leading-tight text-white shadow-sm transition-all",
-                          p.occ.done && "opacity-55",
+                          p.occ.done && "line-through opacity-55",
                           dragging && "z-10 ring-2 ring-white/60",
                           isSelected && "z-30 ring-4 ring-accent ring-offset-2 ring-offset-surface shadow-2xl scale-[1.03] animate-pulse",
                         )}
@@ -327,15 +327,15 @@ export function TimeGrid({ days }: { days: string[] }) {
                       >
                         {h < 26 ? (
                           <div className="flex items-center justify-between gap-1 overflow-hidden leading-tight">
-                            <span className={cn("truncate font-medium", p.occ.done && "line-through")}>{p.occ.title}</span>
-                            <span className="shrink-0 font-mono text-[9.5px] opacity-80">{fmtHm(start)}</span>
+                            <span className="truncate font-medium">{p.occ.title}</span>
+                            <span className="shrink-0 font-mono text-[9.5px]">{fmtHm(start)}</span>
                           </div>
                         ) : (
                           <>
-                            <div className={cn("truncate font-medium", p.occ.done && "line-through")}>{p.occ.title}</div>
-                            <div className="truncate font-mono text-[10px] opacity-85">{fmtHm(start)} – {fmtHm(end)}</div>
+                            <div className="truncate font-medium">{p.occ.title}</div>
+                            <div className="truncate font-mono text-[10px]">{fmtHm(start)} – {fmtHm(end)}</div>
                             {p.occ.kind === "integrated_block" && Boolean((p.occ.links?.[0] as Record<string, any> | undefined)?.topicCount) && (
-                              <div className="truncate font-mono text-[9px] opacity-90 text-white/95">
+                              <div className="truncate font-mono text-[9px]">
                                 ⚡ {(p.occ.links[0] as Record<string, any>).topicCount} sub-eventos
                               </div>
                             )}
@@ -371,7 +371,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                   )}
                   {!drag && draft && draft.date === d && (
                     <div
-                      className="pointer-events-none absolute inset-x-0.5 z-10 rounded-md px-1.5 py-0.5 text-[11.5px] text-white opacity-85"
+                      className="pointer-events-none absolute inset-x-0.5 z-10 rounded-md px-1.5 py-0.5 text-[11.5px] text-white"
                       style={{
                         top: ((Number(draft.start!.slice(0, 2)) * 60 + Number(draft.start!.slice(3))) / 60) * HOUR,
                         height: ((draft.duration ?? 30) / 60) * HOUR - 2,

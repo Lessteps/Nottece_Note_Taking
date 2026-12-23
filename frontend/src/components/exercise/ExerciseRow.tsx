@@ -533,7 +533,7 @@ export function ExerciseRow({ day, ex, entry, onChanged, onVideo, restAfterSet =
             className={cn(
               "flex-none rounded-md border px-1.5 py-0.5 font-mono text-[11px] transition-colors",
               suggestion.kind === "up"
-                ? "border-mint/40 bg-mint/10 text-mint hover:bg-mint/20"
+                ? "border-mint/40 bg-mint/10 text-mint hover:border-mint"
                 : suggestion.kind === "deload"
                   ? "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
                   : "border-line text-dim hover:bg-hover hover:text-text",

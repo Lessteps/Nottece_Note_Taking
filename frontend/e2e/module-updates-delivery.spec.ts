@@ -132,8 +132,13 @@ test("desinstalar un módulo gana a su actualización en curso", async () => {
     // Nor does the automatic retry (15 s) bring back what was just cancelled.
     await page.waitForTimeout(17_000);
     await expect(card("Alimentación").getByText("Actualización pendiente", { exact: true })).toBeVisible();
+    await expect(page.getByText(/No se pudo descargar/)).toHaveCount(0);
+    // Asking for it by hand brings the retry back: it fails without connection, and later updates on its own.
+    rmSync(join(home, "releases"));
     await card("Alimentación").getByRole("button", { name: "Actualizar", exact: true }).click();
-    await expect(card("Alimentación").getByText("Activo", { exact: true })).toBeVisible();
+    await expect(card("Alimentación").getByText(/No se pudo descargar/)).toBeVisible();
+    symlinkSync(join(resolve(delivery!), "modules"), join(home, "releases"), "junction");
+    await expect(card("Alimentación").getByText("Activo", { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("region", { name: "Avisos de módulos" })).toHaveCount(0);
     await expect(card("Finanzas").getByText("No instalado", { exact: true })).toBeVisible();
     await expect(card("Proyectos").getByText("No instalado", { exact: true })).toBeVisible();

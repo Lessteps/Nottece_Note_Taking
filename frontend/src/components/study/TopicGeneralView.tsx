@@ -162,7 +162,7 @@ export function TopicGeneralView({ topicData, snap, onOpenConfigurator, onPracti
                 className={cn(
                   "flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-semibold transition-colors",
                   progress.examPassed
-                    ? "border-mint/40 bg-mint-soft text-mint hover:bg-mint/20"
+                    ? "border-mint/40 bg-mint-soft text-mint hover:border-mint"
                     : "border-line-strong bg-panel text-text hover:border-accent",
                 )}
               >

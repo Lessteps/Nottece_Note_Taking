@@ -520,7 +520,7 @@ export function TopicDashboardView() {
                                 className={cn(
                                   "flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
                                   p.examPassed
-                                    ? "border-mint/30 bg-mint-soft text-mint hover:bg-mint/20"
+                                    ? "border-mint/30 bg-mint-soft text-mint hover:border-mint"
                                     : "border-warn/40 bg-warn-soft text-warn hover:bg-warn/20",
                                 )}
                               >

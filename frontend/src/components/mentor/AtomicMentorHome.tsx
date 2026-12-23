@@ -838,7 +838,7 @@ export function AtomicMentorHome({
                           ? "border-danger/60 bg-danger/10 text-danger"
                           : streakHoverOpen
                             ? "border-warn/60 bg-warn/10 text-warn shadow-sm"
-                            : "border-transparent bg-transparent text-dim opacity-75 hover:border-line-strong hover:bg-panel/90 hover:text-text hover:opacity-100",
+                            : "border-transparent bg-transparent text-dim hover:border-line-strong hover:bg-panel/90 hover:text-text",
                       )}
                     >
                       <Flame
@@ -901,7 +901,7 @@ export function AtomicMentorHome({
                               <p className="font-semibold">
                                 Streak at risk · {activePenaltiesCount} Red Penalty lesson{activePenaltiesCount === 1 ? "" : "s"}
                               </p>
-                              <p className="text-[11px] opacity-90">
+                              <p className="text-[11px]">
                                 Complete 2× mastery or finish Error Practice (N.1) to clear the penalty.
                               </p>
                             </div>
@@ -1259,7 +1259,7 @@ export function AtomicMentorHome({
                     )}
                   >
                     <span>{tr.title}</span>
-                    <span className="font-mono text-[10.5px] opacity-80">{tr.totalCount}</span>
+                    <span className="font-mono text-[10.5px]">{tr.totalCount}</span>
                   </button>
                 );
               })}
@@ -1283,7 +1283,7 @@ export function AtomicMentorHome({
                 )}
               >
                 <span>{f.label}</span>
-                <span className="font-mono text-[11px] opacity-80">{f.count}</span>
+                <span className="font-mono text-[11px]">{f.count}</span>
               </button>
             ))}
           </div>
@@ -1443,7 +1443,7 @@ export function AtomicMentorHome({
                           className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11.5px] font-semibold text-dim hover:border-accent hover:text-accent-text"
                         >
                           <span>{tr.title}</span>
-                          <span className="font-mono text-[10px] opacity-80">{tr.totalCount}</span>
+                          <span className="font-mono text-[10px]">{tr.totalCount}</span>
                         </button>
                       ))}
                     </div>
@@ -1675,7 +1675,7 @@ export function AtomicMentorHome({
                                         : isRedPenalty
                                           ? "bg-danger text-white shadow-[0_5px_0_0_#991b1b] active:shadow-[0_2px_0_0_#991b1b]"
                                           : isCleanBlue
-                                            ? "bg-sky-500 text-white shadow-[0_5px_0_0_#0369a1] active:shadow-[0_2px_0_0_#0369a1]"
+                                            ? "bg-sky-700 text-white shadow-[0_5px_0_0_#0c4a6e] active:shadow-[0_2px_0_0_#0c4a6e]"
                                             : isGreenWithErrors
                                               ? "bg-mint text-white shadow-[0_5px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)] active:shadow-[0_2px_0_0_color-mix(in_srgb,var(--color-mint)_68%,black)]"
                                               : status === "ungenerated"
@@ -1728,7 +1728,7 @@ export function AtomicMentorHome({
                                             ? "border-accent bg-accent text-white"
                                             : hasUncuredErrors
                                               ? "border-warn bg-card text-warn hover:bg-warn hover:text-white"
-                                              : "border-sky-500 bg-card text-sky-400 hover:bg-sky-500 hover:text-white",
+                                              : "border-sky-500 bg-card text-sky-400 hover:bg-sky-700 hover:text-white",
                                         )}
                                       >
                                         {branchOpen ? "×" : "+"}
@@ -2194,7 +2194,7 @@ export function AtomicMentorHome({
                                                 className={cn(
                                                   "flex h-[42px] min-w-[42px] items-center justify-center rounded-full px-2 font-mono text-[12px] font-extrabold transition-all",
                                                   remMastered
-                                                    ? "bg-sky-500 text-white shadow-[0_3px_0_0_#0369a1]"
+                                                    ? "bg-sky-700 text-white shadow-[0_3px_0_0_#0c4a6e]"
                                                     : remLocked
                                                       ? "border border-line bg-panel text-faint opacity-50 cursor-not-allowed"
                                                       : "bg-warn text-white shadow-[0_3px_0_0_color-mix(in_srgb,var(--color-warn)_68%,black)] hover:opacity-95",

@@ -91,7 +91,7 @@ export function FinanceModule() {
                 <button
                   type="button"
                   onClick={() => setView("cuentas")}
-                  className="text-[18px] font-semibold hover:opacity-80"
+                  className="text-[18px] font-semibold hover:underline"
                   style={{ color: sidebar.accounts_summary.net_worth_cents >= 0 ? "var(--nv-mint)" : "var(--nv-danger)" }}
                 >
                   {formatMoney(sidebar.accounts_summary.net_worth_cents, meta?.currency, true)}

@@ -291,7 +291,7 @@ export function AddToPlanDialog({
                     <div className="flex items-center gap-1.5 font-semibold text-[13.5px]">
                       <Layers size={16} /> Área nueva
                     </div>
-                    <span className="text-[12px] opacity-80">Materia completa con sus propias asignaturas y ruta.</span>
+                    <span className="text-[12px]">Materia completa con sus propias asignaturas y ruta.</span>
                   </button>
 
                   <button
@@ -306,7 +306,7 @@ export function AddToPlanDialog({
                     <div className="flex items-center gap-1.5 font-semibold text-[13.5px]">
                       <Sparkles size={16} /> Asignatura
                     </div>
-                    <span className="text-[12px] opacity-80">Bloque dentro de un área que ya está en el plan.</span>
+                    <span className="text-[12px]">Bloque dentro de un área que ya está en el plan.</span>
                   </button>
                 </div>
               </div>
@@ -388,7 +388,7 @@ export function AddToPlanDialog({
               {!impact.fits && (
                 <div className="mt-2 rounded-lg border border-warn/20 bg-warn/10 p-2.5 text-[12.5px] text-warn">
                   <p className="font-medium">No cabe en el periodo actual.</p>
-                  <p className="mt-0.5 opacity-90">
+                  <p className="mt-0.5">
                     Opciones: ampliar hasta el {impact.suggestedEnd || "la fecha sugerida"}, subir el tiempo diario o
                     dejar temas fuera de la ruta en la pantalla de revisión.
                   </p>

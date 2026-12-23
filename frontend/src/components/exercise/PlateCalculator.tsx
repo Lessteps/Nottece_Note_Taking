@@ -10,7 +10,7 @@ const PLATE_COLOUR: Record<string, string> = {
   "25": "#dc2626",
   "20": "#2563eb",
   "15": "#eab308",
-  "10": "#16a34a",
+  "10": "#15803d",
   "5": "#e5e7eb",
   "2.5": "#374151",
   "1.25": "#9ca3af",
@@ -56,7 +56,7 @@ export function PlateCalculator({ initial, onClose }: { initial: number; onClose
             key={i}
             data-plate={p}
             className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold"
-            style={{ background: PLATE_COLOUR[String(p)] ?? "#6b7280", color: p === 5 || p === 15 ? "#111" : "#fff" }}
+            style={{ background: PLATE_COLOUR[String(p)] ?? "#6b7280", color: p === 1.25 || p === 5 || p === 15 ? "#111" : "#fff" }}
           >
             {p}
           </span>

@@ -387,7 +387,7 @@ export function VaultSearchModal({
                     <div className="truncate text-[13px] font-medium text-text">
                       {item.title}
                     </div>
-                    <div className="truncate font-mono text-[11px] text-faint">
+                    <div className="truncate font-mono text-[11px] text-dim">
                       {item.subtitle}
                     </div>
                   </div>

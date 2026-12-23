@@ -165,7 +165,7 @@ export function PlanReviewScreen({
                 <div className="flex items-center gap-1.5 font-semibold">
                   <AlertTriangle size={15} /> No cabe en el periodo actual con tu ritmo actual
                 </div>
-                <p className="opacity-90">
+                <p>
                   Opciones: ampliar hasta el {impact.suggestedEnd || "la fecha sugerida"}, subir el tiempo diario o
                   dejar temas fuera de la ruta.
                 </p>

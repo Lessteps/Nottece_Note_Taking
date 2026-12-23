@@ -54,3 +54,15 @@ it("stops when the user uninstalls the module that was waiting", async () => {
   await vi.advanceTimersByTimeAsync(10_000);
   expect(m.tries).toBe(1);
 });
+
+it("leaves a cancelled update alone, and takes it up again when the user retries it and it fails", async () => {
+  const m = Object.assign(outdated(1), { paused: false, isPaused: () => m.paused });
+  await keepModulesUpdated([m], [1000, 5000]);
+  m.paused = true; // cancelled during the first try
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(m.tries).toBe(1);
+  m.paused = false; // a manual update that failed without connection
+  await vi.advanceTimersByTimeAsync(1000); // the wait did not grow meanwhile
+  expect([m.tries, m.pending]).toEqual([2, false]);
+  expect(vi.getTimerCount()).toBe(0);
+});

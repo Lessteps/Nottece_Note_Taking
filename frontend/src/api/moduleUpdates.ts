@@ -1,6 +1,8 @@
 /** A module whose installed package belongs to another version of the app. */
 export interface UpdatableModule {
   isOutdated: () => boolean;
+  /** The user cancelled its update: it is left alone until they ask for it again. */
+  isPaused?: () => boolean;
   update: () => Promise<unknown>;
 }
 
@@ -13,8 +15,10 @@ const RETRY_DELAYS = [15_000, 60_000, 300_000, 900_000];
  * the app works without them and the user's data is not touched.
  */
 export async function keepModulesUpdated(modules: readonly UpdatableModule[], delays: readonly number[] = RETRY_DELAYS, attempt = 0): Promise<void> {
+  let tried = false;
   for (const module of modules) {
-    if (!module.isOutdated()) continue;
+    if (!module.isOutdated() || module.isPaused?.()) continue;
+    tried = true;
     try {
       await module.update();
     } catch (error) {
@@ -22,6 +26,8 @@ export async function keepModulesUpdated(modules: readonly UpdatableModule[], de
     }
   }
   if (!modules.some((module) => module.isOutdated())) return;
-  const timer = setTimeout(() => void keepModulesUpdated(modules, delays, attempt + 1), delays[Math.min(attempt, delays.length - 1)]);
+  // With everything paused the wait does not grow: a manual update that fails is soon retried.
+  const step = tried ? attempt : 0;
+  const timer = setTimeout(() => void keepModulesUpdated(modules, delays, tried ? step + 1 : 0), delays[Math.min(step, delays.length - 1)]);
   timer.unref?.();
 }
