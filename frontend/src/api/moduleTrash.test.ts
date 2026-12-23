@@ -52,6 +52,7 @@ it.each([
   ["finanzas", [".notevault/finanzas/a.json"]],
   ["alimentacion", [".notevault/alimentacion/perfil.json"]],
   ["proyectos", [".notevault/proyectos/p1/p1.md"]],
+  ["metas", [".notevault/metas/g1/goal.md"]],
   ["player", [".notevault/estudio/fuentes/s.json", "Inglés/Fuentes/Grabaciones/a.webm"]],
 ] as const)("%s: restoring undoes the removal, and leaves nothing in the trash", (id, own) => {
   for (const rel of [...own, "Nota.md"]) put(rel);

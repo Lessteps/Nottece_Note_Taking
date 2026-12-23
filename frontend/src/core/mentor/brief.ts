@@ -14,7 +14,8 @@
  */
 
 import { formatIsoDate } from "../dates.js";
-import { FILTER_ACTIVE, ITEM_DONE, type GoalItem, type GoalManager } from "../goalManager.js";
+import { FILTER_ACTIVE, ITEM_DONE } from "../goalConstants.js";
+import type { GoalItem, GoalManager } from "../goalManager.js";
 import type { ProjectManager } from "../projectManager.js";
 import { PROJECT_STATUSES } from "../vaultFormat.js";
 import { parseTopicLink } from "../practice/topicLinks.js";

@@ -64,9 +64,9 @@ describe("RightPanel", () => {
     useWebPages.setState({ open: false });
     await mount("ejercicio");
     expect(labels()).toContain("Acceso panel lateral");
-    // Siete puertas en Ejercicio: la suya (el esquema muscular) y las seis de la app (con el Mentor, las Skills y la captura de pantalla).
+    // Ocho puertas en Ejercicio: la suya (el esquema muscular) y las siete de la app (con el Calendario, el Mentor, las Skills y la captura de pantalla).
     const strip = container.querySelector('aside[aria-label="Acceso panel lateral"]')!;
-    expect(strip.querySelectorAll("button")).toHaveLength(7);
+    expect(strip.querySelectorAll("button")).toHaveLength(8);
   });
 
   it("el esquema muscular abre su cara en Ejercicio, y solo ahí", async () => {

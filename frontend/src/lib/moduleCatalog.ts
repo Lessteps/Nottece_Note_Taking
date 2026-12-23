@@ -17,6 +17,7 @@ export const OFFICIAL_MODULES = [
   { id: "finanzas", name: "Finanzas", description: "Movimientos, presupuestos y metas de ahorro.", source: "official" },
   { id: "alimentacion", name: "Alimentación", description: "Diario de comidas, agua y macronutrientes.", source: "official" },
   { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, incidencias y vencimientos.", source: "official" },
+  { id: "metas", name: "Metas", description: "Objetivos con submetas, plazos y avance.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
 ] as const satisfies readonly CatalogModule[];
 

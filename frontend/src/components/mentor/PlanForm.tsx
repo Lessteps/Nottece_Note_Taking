@@ -137,6 +137,7 @@ const hoursText = (min: number): string => `${num1(min / 60)} h`;
 
 export function PlanForm({ onClose }: { onClose: () => void }) {
   const toast = useApp((s) => s.toast);
+  const goalsAvailable = useApp((s) => s.info?.goals_available !== false);
   const createPlan = useMentor((s) => s.createPlan);
   const loadBuilds = useMentor((s) => s.loadBuilds);
   const generating = useMentor((s) => s.generatingPlan);
@@ -542,7 +543,7 @@ export function PlanForm({ onClose }: { onClose: () => void }) {
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-1 text-[14px] text-faint">No tienes metas activas con temas enlazados.</p>
+                  <p className="mt-1 text-[14px] text-faint">{goalsAvailable ? "No tienes metas activas con temas enlazados." : "Instala Metas para elegir una meta."}</p>
                 )}
               </div>
               <div>

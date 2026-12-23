@@ -144,6 +144,25 @@ try {
   await page.waitForTimeout(1200);
   await shot("proyectos-1");
 
+  // ── Metas ──
+  for (const [name, icon, back, items] of [
+    ["Correr una media maratón", "🏃", -70, ["Correr 5 km sin parar", "Correr 10 km", "Comprar zapatillas", "Inscribirme"]],
+    ["Leer 12 libros", "📚", -30, ["Elegir la lista", "Leer 20 minutos al día", "Terminar el primero"]],
+    ["Aprender a cocinar", "🍳", -110, ["Diez recetas básicas", "Cocinar para amigos"]],
+  ]) {
+    const goal = await call("goals_create", { name, icon, start: day(20), end: day(back), in_overview: true });
+    for (const [i, item] of items.entries()) {
+      const { id } = await call("goals_item_create", goal.id, item, "", { due: day(-3 - i * 6), priority: 1 + (i % 4) });
+      if (i < items.length / 2) await call("goals_set_done", goal.id, id, day(), true);
+    }
+  }
+  await open("Metas");
+  await shot("metas-1");
+  await page.getByText("Correr una media maratón", { exact: true }).last().click();
+  await page.getByRole("tab", { name: "Plan y Submetas", exact: true }).click();
+  await page.waitForTimeout(1200);
+  await shot("metas-2");
+
   // ── Reproductor de inglés ──
   await page.keyboard.press("ControlOrMeta+Shift+P");
   await page.getByRole("dialog", { name: "Paleta de comandos" }).getByRole("textbox").fill("Reproductor de inglés");

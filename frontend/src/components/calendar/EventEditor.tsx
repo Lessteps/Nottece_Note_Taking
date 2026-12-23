@@ -84,7 +84,8 @@ export function EventEditor() {
     setDescription(it.description);
     setSubject(it.subject);
     setLinkedGoalKey("");
-    void api
+    if (useApp.getState().info?.goals_available === false) setDailyGoals([]);
+    else void api
       .goalsToday(it.date)
       .then((res) => setDailyGoals(res?.rows ?? []))
       .catch(() => setDailyGoals([]));

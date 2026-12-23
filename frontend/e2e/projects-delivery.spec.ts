@@ -30,7 +30,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(page.getByRole("heading", { name: "Hábitos de hoy" })).toBeVisible();
     await expect(projectButton()).toHaveCount(0);
     await expect(section()).toHaveCount(0);
-    await expect(page.locator("#metas-section")).toBeVisible();
+    await expect(page.locator("#metas-section")).toHaveCount(0); // Goals is not installed either
     await expect(call("projects_list")).rejects.toThrow(/método/i);
     await expectPaletteGoTo(page, "Proyectos", false);
     await expect(call("mentor_brief", {})).resolves.toBeDefined();
@@ -65,7 +65,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(page.getByRole("main").getByRole("button", { name: "Nuevo proyecto", exact: true })).toBeVisible();
     await viewHome();
     await expect(section().getByText("Proyecto QA", { exact: true })).toBeVisible();
-    await rail().getByRole("button", { name: "Calendario", exact: true }).click();
+    await page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
     await page.getByRole("button", { name: "Agenda", exact: true }).click();
     const reminder = () => page.getByText(/Entrega QA/).filter({ visible: true });
     await expect(reminder().first()).toBeVisible();
@@ -79,7 +79,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(card().getByText("No instalado", { exact: true })).toBeVisible();
     await close();
     await expect(section()).toHaveCount(0);
-    await expect(page.locator("#metas-section")).toBeVisible();
+    await expect(page.locator("#metas-section")).toHaveCount(0); // Goals is not installed either
     expect(existsSync(local)).toBe(false);
     await expect(call("projects_issue_delete", project.id, issue.id)).rejects.toThrow(/método/i);
     await expectPaletteGoTo(page, "Proyectos", false);
@@ -87,7 +87,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(call("mentor_plan_project_create", {})).rejects.toThrow(/Proyectos no está disponible/);
     await expect(call("mentor_brief", {})).resolves.toBeDefined();
     expect(await calendar()).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: occurrence })]));
-    await rail().getByRole("button", { name: "Calendario", exact: true }).click();
+    await page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true }).click();
     await expect(reminder()).toHaveCount(0);
     await viewHome();
     checkFiles();

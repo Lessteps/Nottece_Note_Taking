@@ -1,9 +1,10 @@
 import type { ExerciseProvider } from "../src/api/exerciseProvider";
 import type { FinanceProvider } from "../src/api/financeProvider";
+import type { GoalsProvider } from "../src/api/goalsProvider";
 import type { NutritionProvider } from "../src/api/nutritionProvider";
 import type { ProjectsProvider } from "../src/api/projectsProvider";
 import type { PlayerProvider } from "../src/api/playerProvider";
-import { setRuntimeExercise, setRuntimeFinance, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { createModuleDelivery } from "./moduleDelivery";
 
@@ -39,6 +40,13 @@ const projectsDelivery = createModuleDelivery({
   acceptsAsset: rendererAsset,
 });
 
+const goalsDelivery = createModuleDelivery({
+  id: "metas", title: officialModuleName("metas"), manifestName: "goals-catalog.json", exportName: "goalsProvider",
+  activate: setRuntimeGoals,
+  valid: (value): value is GoalsProvider => hasMethods(value, ["open", "methods", "panels"]),
+  acceptsAsset: rendererAsset,
+});
+
 const playerDelivery = createModuleDelivery({
   id: "player", title: officialModuleName("player"), manifestName: "player-catalog.json", exportName: "playerProvider",
   activate: setRuntimePlayer,
@@ -51,5 +59,6 @@ export const officialDeliveries = {
   finanzas: financeDelivery,
   alimentacion: nutritionDelivery,
   proyectos: projectsDelivery,
+  metas: goalsDelivery,
   player: playerDelivery,
 } satisfies Record<OfficialModuleId, unknown>;

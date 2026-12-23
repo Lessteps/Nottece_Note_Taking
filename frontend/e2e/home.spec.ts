@@ -159,7 +159,7 @@ test("NV-VG-007 el acceso rápido salta al módulo pedido", async () => {
   await expect(rail().getByRole("button", { name: "Tareas" })).toBeVisible();
   await gotoVistaGeneral();
   await acceso.getByRole("button", { name: "Calendario", exact: true }).click();
-  await expect(rail().getByRole("button", { name: "Calendario" })).toBeVisible();
+  await expect(win.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Calendario", exact: true })).toHaveAttribute("aria-current", "page");
   await gotoVistaGeneral();
 });
 

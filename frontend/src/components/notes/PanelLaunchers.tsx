@@ -8,7 +8,7 @@ import { usePracticeHistory } from "../../store/practiceHistory";
 // Los botones se pueden reordenar arrastrándolos con el ratón; el orden se recuerda
 // (ver lib/launcherOrder).
 
-import { History, Bug, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, ScrollText, Sparkles } from "lucide-react";
+import { History, Bug, Calendar, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, ScrollText, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toggleFace } from "../../lib/panelFaces";
 import { startScreenCapture } from "../../lib/screenCapture";
@@ -70,6 +70,16 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
   // Every button of the strip, in its default order. `show` says whether it belongs
   // to this area; the user's drag-and-drop order is applied on top of it.
   const items: Array<{ id: string; show: boolean; node: ReactNode }> = [
+    {
+      // Not a face of the panel: opens the Calendar tab. Its only button, so it shows in every module.
+      id: "calendar", show: true,
+      node: (
+        <button type="button" title="Calendario" aria-label="Calendario" aria-current={module === "calendario" ? "page" : undefined}
+          onClick={() => useApp.getState().setModule("calendario")} className={cell(module === "calendario")}>
+          <Calendar size={16} />
+        </button>
+      ),
+    },
     { id: "regen-tasks", show: module === "mentor" && planning, node: (
       <button type="button" title="Historial de tareas de regeneración" aria-label="Tareas de regeneración" aria-pressed={tasksOpen} onClick={() => toggleFace("regenTasks")} className={cell(tasksOpen)} data-testid="launcher-regen-tasks"><ClipboardList size={16} /></button>
     ) },

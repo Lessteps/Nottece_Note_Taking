@@ -719,6 +719,25 @@ export function buildPlan(seeds: readonly SubplanSeed[], opts: BuildOpts): Built
  * conservando lo que no se puede recalcular (`completedAt` por tema, estado/proyecto del entregable);
  * los demás subplanes se mantienen.
  */
+/**
+ * `incoming` with the goal links of the subplans it replaces in `existing` (see mergePlans: the same one or, when the
+ * structure changes, those that shared its topics). For when Goals is missing and `incoming` could not know them.
+ */
+export function keepGoalLinks(existing: Plan | null, incoming: Plan): Plan {
+  if (!existing) return incoming;
+  const restructure = incoming.structure === "areas" && existing.structure !== "areas";
+  return {
+    ...incoming,
+    subplans: incoming.subplans.map((s) => {
+      const folders = new Set(s.topics.map((t) => t.folder));
+      const olds = existing.subplans.filter((o) => (restructure ? o.topics.some((t) => folders.has(t.folder)) : subplanKey(o) === subplanKey(s)));
+      const goalId = s.goalId ?? olds.find((o) => o.goalId)?.goalId;
+      const links = new Map([...s.requiredGoals, ...olds.flatMap((o) => o.requiredGoals)].reverse().map((g) => [`${g.goalId}:${g.itemId ?? ""}`, g]));
+      return { ...s, ...(goalId ? { goalId } : {}), requiredGoals: [...links.values()].reverse() };
+    }),
+  };
+}
+
 export function mergePlans(existing: Plan | null, incoming: Plan, now: string = new Date().toISOString()): Plan {
   if (!existing) return incoming;
   // un plan por áreas sustituye a uno de estructura antigua del mismo periodo (los temas completados se conservan por carpeta)

@@ -33,6 +33,7 @@ const LOADING = <div className="grid flex-1 place-items-center bg-surface text-[
 const AUX_LABEL: Record<AuxView, string> = { hoy: "Hoy", cierre: "Cierre del día", metas: "Metas", proyectos: "Proyectos", notas: "Notas y estudio" };
 
 export function MentorModule() {
+  const goalsAvailable = useApp((s) => s.info?.goals_available !== false);
   const projectsAvailable = useApp((s) => s.info?.projects_available !== false);
   const [stored, setView] = usePersistedNav("mentor.view", "");
   const plans = useMentor((s) => s.plans);
@@ -99,7 +100,7 @@ export function MentorModule() {
               </button>
             </div>
             <Suspense fallback={LOADING}>
-              {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? <MentorGoals /> : route.view === "proyectos" ? (projectsAvailable ? <MentorProjects /> : <p className="p-5 text-dim">Instala Proyectos para ver el tablero en Mentor.</p>) : <MentorStudy />}
+              {route.view === "hoy" ? <MentorToday /> : route.view === "cierre" ? <MentorDayClose /> : route.view === "metas" ? (goalsAvailable ? <MentorGoals /> : <p className="p-5 text-dim">Instala Metas para ver tus metas en Mentor.</p>) : route.view === "proyectos" ? (projectsAvailable ? <MentorProjects /> : <p className="p-5 text-dim">Instala Proyectos para ver el tablero en Mentor.</p>) : <MentorStudy />}
             </Suspense>
           </>
         )}

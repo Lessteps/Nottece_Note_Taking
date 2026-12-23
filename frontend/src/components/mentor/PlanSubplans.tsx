@@ -21,11 +21,11 @@ import { useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { Chip, GhostButton, input } from "../common/forms";
 import { cn, confirmAction } from "../ui";
-import { openGoalInMetas } from "./MentorGoals";
 import { openTopic } from "./openTopic";
 import { dayText, hm, ProgressBar } from "./parts";
 import { AreaCoverageDetail, CoverageLine } from "./PlanCoverage";
 import {
+  openGoalInMetas,
   branchOf,
   DELIVERABLE_COLOUR,
   DELIVERABLE_LABEL,
@@ -209,6 +209,7 @@ export function SubplanCard({
   colour: string;
   headingLevel?: 3 | 4;
 } & AreaExtras) {
+  const goalsAvailable = useApp((st) => st.info?.goals_available !== false);
   const uid = useId();
   const detailId = `${uid}-detail`;
   const [shown, setShown] = useState<Record<string, number>>({});
@@ -437,7 +438,7 @@ export function SubplanCard({
                     <li key={`${g.goalId}:${g.itemId ?? ""}`} className="rounded-lg border border-line p-3" data-testid="plan-required-goal">
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 font-medium">
-                          {goal ? goal.name : "Meta que ya no existe"}
+                          {goal ? goal.name : goalsAvailable ? "Meta que ya no existe" : "Instala Metas para ver esta meta"}
                           {item ? <span className="font-normal text-dim"> › {item.name}</span> : null}
                         </span>
                         {goal && <span className="text-[14px] font-medium">{item ? item.pct : goal.pct} %</span>}

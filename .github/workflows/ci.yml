@@ -82,7 +82,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           npm run build:delivery -- delivery
-          env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET XDG_SESSION_TYPE=x11 ELECTRON_OZONE_PLATFORM_HINT=x11 NV_EXERCISE_DELIVERY_DIR="$PWD/delivery" xvfb-run -a -s '-screen 0 1600x1000x24' npm run test:e2e -- exercise-delivery.spec.ts finance-delivery.spec.ts nutrition-delivery.spec.ts projects-delivery.spec.ts player-delivery.spec.ts combined-module-lifecycle.spec.ts module-updates-delivery.spec.ts --workers=1
+          env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET XDG_SESSION_TYPE=x11 ELECTRON_OZONE_PLATFORM_HINT=x11 NV_EXERCISE_DELIVERY_DIR="$PWD/delivery" xvfb-run -a -s '-screen 0 1600x1000x24' npm run test:e2e -- exercise-delivery.spec.ts finance-delivery.spec.ts nutrition-delivery.spec.ts projects-delivery.spec.ts goals-delivery.spec.ts player-delivery.spec.ts combined-module-lifecycle.spec.ts module-updates-delivery.spec.ts --workers=1
       - name: Compilar y probar instalación silenciosa de Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -103,7 +103,7 @@ jobs:
           $env:NV_EXERCISE_APP_PATH = Join-Path $target 'resources/app.asar'
           node tools/verify-exercise-installer.mjs $env:NV_EXERCISE_APP_PATH delivery/modules
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run test:e2e -- exercise-delivery.spec.ts finance-delivery.spec.ts nutrition-delivery.spec.ts projects-delivery.spec.ts player-delivery.spec.ts combined-module-lifecycle.spec.ts module-updates-delivery.spec.ts --workers=1
+          npm run test:e2e -- exercise-delivery.spec.ts finance-delivery.spec.ts nutrition-delivery.spec.ts projects-delivery.spec.ts goals-delivery.spec.ts player-delivery.spec.ts combined-module-lifecycle.spec.ts module-updates-delivery.spec.ts --workers=1
           exit $LASTEXITCODE
       # Last: it replaces the copy installed above with a newer one, downloaded from a local server.
       - name: Probar que la app instalada se actualiza sola (Windows)

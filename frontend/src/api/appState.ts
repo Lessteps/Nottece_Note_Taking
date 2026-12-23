@@ -18,6 +18,7 @@ import { Managers } from "./context.js";
 import { exerciseProvider, type ExerciseProvider } from "./exerciseProvider.js";
 import { financeProvider, type FinanceProvider } from "./financeProvider.js";
 import { nutritionProvider, type NutritionProvider } from "./nutritionProvider.js";
+import { goalsProvider, type GoalsProvider } from "./goalsProvider.js";
 import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
 import { playerProvider, type PlayerProvider } from "./playerProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
@@ -129,6 +130,7 @@ export class AppState {
   private exercise: ExerciseProvider | null;
   private finance: FinanceProvider | null = financeProvider;
   private nutrition: NutritionProvider | null = nutritionProvider;
+  private goals: GoalsProvider | null = goalsProvider;
   private projects: ProjectsProvider | null = projectsProvider;
   playerProvider: PlayerProvider | null = playerProvider;
 
@@ -167,6 +169,16 @@ export class AppState {
     this.managers = null;
   }
 
+  get goalsProvider(): GoalsProvider | null {
+    return this.goals;
+  }
+
+  setGoalsProvider(provider: GoalsProvider | null): void {
+    if (this.goals === provider) return;
+    this.goals = provider;
+    this.managers = null;
+  }
+
   get projectsProvider(): ProjectsProvider | null {
     return this.projects;
   }
@@ -191,13 +203,16 @@ export class AppState {
       m = this.managers = new Managers(this.root, {
         exercise: this.exercise?.open(this.root),
         finance: this.finance?.open(this.root),
+        goals: this.goals,
         nutrition: this.nutrition?.open(this.root),
         projects: this.projects?.open(this.root),
       });
       // El cumplimiento de las submetas con `topic_links` sale del progreso de estudio:
       // se inyecta aquí para que calendario/home lo deriven sin pasar antes por Metas.
-      m.goals.topicLookup = topicLookupFor(this);
-      m.goals.practiceLookup = practiceLookupFor(this);
+      if (m.goalsIntegration) {
+        m.goalsIntegration.topicLookup = topicLookupFor(this);
+        m.goalsIntegration.practiceLookup = practiceLookupFor(this);
+      }
       return m;
     }
     return m.fresh();

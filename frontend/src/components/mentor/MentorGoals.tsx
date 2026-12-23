@@ -8,8 +8,6 @@ import { Check, CheckCircle2, ChevronRight, ChevronsUpDown, Circle, CircleAlert,
 import { useEffect, useMemo, useState } from "react";
 import { shortDate } from "../../lib/tasks";
 import type { GoalCard, MentorGoalDraft, MentorGoalItemSlim } from "../../lib/types";
-import { useApp } from "../../store/app";
-import { useGoals } from "../../store/goals";
 import { useMentor } from "../../store/mentor";
 import { BlockProgress, Sparkline } from "../common/charts";
 import { Chip, GhostButton, PrimaryButton, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
@@ -17,13 +15,9 @@ import { dateLine } from "../goals/GoalsBoard";
 import { catColour } from "../goals/Submetas";
 import { cn } from "../ui";
 import { openTopic } from "./openTopic";
+import { openGoalInMetas } from "./planShared";
 import { AreaRow, CARD_CLASS, dayText, Disclosure, hm, LoadState, PanelPage, useMentorPanels } from "./parts";
 import { ink } from "../../lib/ink";
-
-export async function openGoalInMetas(id: string): Promise<void> {
-  await useGoals.getState().open(id);
-  useApp.getState().setModule("metas");
-}
 
 /** El botón de crear una meta: abre el asistente (columna derecha) en el contexto del Mentor. */
 function NewGoalButton({ className }: { className?: string }) {
