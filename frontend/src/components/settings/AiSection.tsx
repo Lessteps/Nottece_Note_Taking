@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
-import { toggleFace } from "../../lib/panelFaces";
 import type { AiConfig, AiProvider, AiSaved, DetectedAi } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
-import { useSkillsPanel } from "../../store/skillsPanel";
 import { Field, GhostButton, input, PrimaryButton } from "../common/forms";
 import { AiOnThisComputer } from "./AiOnThisComputer";
-import { openFromSettings } from "./openFromSettings";
-import { Group, Row } from "./parts";
+import { Group } from "./parts";
 
 const KINDS: { label: string; has: (p: AiProvider) => boolean }[] = [
   { label: "Instaladas en tu equipo (sin API key)", has: (p) => Boolean(p.cli) },
@@ -240,14 +237,6 @@ export function AiSection() {
         <GhostButton onClick={() => void save(true)}>Guardar y probar</GhostButton>
         <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
       </div>
-    </Group>
-    <Group title="Instrucciones">
-      <Row label="Instrucciones de generación" hint="Lo que la IA sigue al crear tus notas, mapas y prácticas. Puedes leerlas, cambiarlas y volver a una versión anterior.">
-        <GhostButton onClick={() => {
-          openFromSettings("notas");
-          if (!useSkillsPanel.getState().open) toggleFace("skills");
-        }}>Abrir</GhostButton>
-      </Row>
     </Group>
     </>
   );

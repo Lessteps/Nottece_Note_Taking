@@ -8,7 +8,7 @@ import { usePracticeHistory } from "../../store/practiceHistory";
 // Los botones se pueden reordenar arrastrándolos con el ratón; el orden se recuerda
 // (ver lib/launcherOrder).
 
-import { History, Bug, Calendar, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, ScrollText, Sparkles } from "lucide-react";
+import { History, Bug, Calendar, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toggleFace } from "../../lib/panelFaces";
 import { startScreenCapture } from "../../lib/screenCapture";
@@ -16,7 +16,6 @@ import { applyLauncherOrder, loadLauncherOrder, moveLauncher, saveLauncherOrder 
 import { subjectUsesLatex, useActiveSubject } from "../../lib/useActiveSubject";
 import { useRecordingsPanel, useReviewPanel, useSourcesPanel } from "../../store/panelToggles";
 import { useCodePanel } from "../../store/codePanel";
-import { useSkillsPanel } from "../../store/skillsPanel";
 import { useRegenTasksPanel } from "../../store/regenTasksPanel";
 import { isModuleAvailable, useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
@@ -39,7 +38,6 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
   const recordingsOpen = useRecordingsPanel((s) => s.open);
   const playerAvailable = useApp((s) => s.info?.player_available !== false);
   const codeOpen = useCodePanel((s) => s.open);
-  const skillsOpen = useSkillsPanel((s) => s.open);
   const tasksOpen = useRegenTasksPanel((s) => s.open);
   const [saved, setSaved] = useState<string[]>(loadLauncherOrder);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -110,16 +108,6 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
         <button type="button" title="Mentor: plan de hoy, metas y conversación" aria-label="Mentor"
           onClick={() => useApp.getState().setModule("mentor")} className={cell(false)}>
           <GraduationCap size={16} />
-        </button>
-      ),
-    },
-    {
-      // Las instrucciones con las que se generan las notas, los mapas y la práctica: se ven, se editan, tienen historial y se pueden pedir cambios.
-      id: "skills", show: true,
-      node: (
-        <button type="button" title={skillsOpen ? "Cerrar las skills" : "Skills: instrucciones de generación (notas, mapa, práctica)"} aria-label="Skills"
-          aria-pressed={skillsOpen} onClick={() => toggleFace("skills")} className={cell(skillsOpen)} data-testid="launcher-skills">
-          <ScrollText size={16} />
         </button>
       ),
     },

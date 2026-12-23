@@ -25,18 +25,46 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 describe("gestor de skills", () => {
   it("crea una skill personalizada en .notevault y la incluye en las plantillas de su materia", () => {
     const api = mk();
-    const created = api.skills_custom_create({ subject: "Programación", name: "revisar_ejercicios", text: "Comprobar pistas" });
-    expect(created.file).toBe(".notevault/skills/Programación/revisar_ejercicios.md");
-    expect(api.skills_custom_list({ subject: "Programación" })).toHaveLength(1);
+    const created = api.skills_custom_save({ subject: "Programación", name: "revisar_ejercicios", text: "Comprobar pistas", isNew: true });
+    expect(created).toEqual([{ name: "revisar_ejercicios", text: "Comprobar pistas" }]);
+    expect(fs.existsSync(path.join(dir, ".notevault/skills/Programación/revisar_ejercicios.md"))).toBe(true);
     expect(readSkillTemplates(dir, "Programación/tema").some((s) => s.title === "revisar_ejercicios" && s.content.includes("Comprobar pistas"))).toBe(true);
     expect(readSkillTemplates(dir, "Matemáticas/tema").some((s) => s.title === "revisar_ejercicios")).toBe(false);
-    expect(() => api.skills_custom_create({ subject: "Programación", name: "revisar_ejercicios", text: "otro" })).toThrow();
-    expect(() => api.skills_custom_create({ subject: "Programación", name: "../escape", text: "otro" })).toThrow();
+    expect(() => api.skills_custom_save({ subject: "Programación", name: "revisar_ejercicios", text: "otro", isNew: true })).toThrow("Ya existe");
+    for (const name of ["../escape", "a/b", ".oculta", "", "CON:1"]) expect(() => api.skills_custom_save({ subject: "Programación", name, text: "otro", isNew: true }), name).toThrow("nombre");
+  });
+
+  it("una instrucción propia se puede cambiar y eliminar (va a la papelera), y admite un nombre normal", () => {
+    const api = mk();
+    const at = { subject: "Programación", name: "Ejemplos de la vida diaria" };
+    api.skills_custom_save({ ...at, text: "uno", isNew: true });
+    expect(api.skills_custom_save({ ...at, text: "dos" })).toEqual([{ name: at.name, text: "dos" }]);
+    expect(() => api.skills_custom_save({ ...at, text: "x".repeat(4001) })).toThrow("4000");
+    expect(() => api.skills_custom_save({ subject: "Programación", name: "No está", text: "x" })).toThrow("ya no existe");
+    expect(api.skills_custom_delete(at)).toEqual([]);
+    expect(fs.existsSync(path.join(dir, ".notevault/skills/Programación", `${at.name}.md`))).toBe(false);
+    const all = fs.readdirSync(dir, { recursive: true }).map(String);
+    expect(all.some((f) => f.endsWith(`${at.name}.md`))).toBe(true);
+  });
+
+  it("da el texto original de cada instrucción, el de su materia, y crea la que falta", () => {
+    fs.writeFileSync(path.join(dir, "Programación", "Programación.resumen.md"), "---\nsubject: programming\n---\n");
+    const api = mk();
+    expect(api.skills_default({ subject: "Programación", kind: "theory" }).text).toContain("domain: programming");
+    expect(api.skills_default({ subject: "Programación", kind: "ejercicios" }).text).toBe("");
+    expect(api.skills_get({ subject: "Programación", kind: "temario" })).toMatchObject({ text: "", info: { version: null, reads: 9000 } });
+    expect(api.skills_save({ subject: "Programación", kind: "temario", text: "# t\n" }).version).not.toBeNull();
+  });
+
+  it("pide el cambio sobre lo que hay en el editor, también si la instrucción aún no existe", async () => {
+    const r = await mk().skills_ai_edit({ subject: "Programación", kind: "ejercicios", instruction: "Que sean cortos", mode: "prompt", text: "BORRADOR" });
+    expect(r.prompt).toContain("BORRADOR");
+    expect((await mk().skills_ai_edit({ subject: "Programación", kind: "ejercicios", instruction: "Que sean cortos", mode: "prompt" })).prompt).toContain("Que sean cortos");
   });
   it("lista las skills de cada materia, incluida ejercicios, con su versión", () => {
     const r = mk().skills_list();
     expect(r.subjects.map((s) => s.subject)).toEqual(["Programación"]);
-    expect(r.subjects[0]!.skills.map((s) => s.kind)).toEqual(["theory", "canvas", "ejercicios", "practica"]);
+    expect(r.subjects[0]!.skills.map((s) => s.kind)).toEqual(["theory", "canvas", "practica", "ejercicios", "temario", "subtemas"]);
     expect(r.subjects[0]!.skills[0]).toMatchObject({ file: "Programación/_skills/resumen_teorico_skill.md", past: [] });
     expect(r.subjects[0]!.skills[0]!.version).toMatch(/^[0-9a-f]{8}$/);
     expect(r.maxPast).toBe(3);
@@ -60,7 +88,7 @@ describe("gestor de skills", () => {
     api.skills_save({ subject: "Programación", kind: "canvas", text: "# m\nuna\n" });
     api.skills_save({ subject: "Programación", kind: "canvas", text: "# m\ndos\n" });
     const first = api.skills_list().subjects[0]!.skills[1]!.past.find((p) => api.skills_get({ subject: "Programación", kind: "canvas", versionId: p.id }).text.includes("una"))!;
-    api.skills_restore({ subject: "Programación", kind: "canvas", versionId: first.id });
+    api.skills_save({ subject: "Programación", kind: "canvas", text: api.skills_get({ subject: "Programación", kind: "canvas", versionId: first.id }).text });
     expect(fs.readFileSync(skillPath("mapa_skill.md"), "utf8")).toContain("una");
     expect(api.skills_list().subjects[0]!.skills[1]!.past.some((p) => api.skills_get({ subject: "Programación", kind: "canvas", versionId: p.id }).text.includes("dos"))).toBe(true);
   });

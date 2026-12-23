@@ -29,6 +29,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - Mentor: create a plan with another AI (Antigravity or a chat) with no API key or local model. NoteVault writes the request into the vault and validates the answer before creating the plan.
 - **Settings** is now one window for the whole app, with sections and a search box: vault, theme and interface size, AI, reminders, keyboard shortcuts, modules, performance, and version with a button to look for updates. You can choose the folder of the daily notes, its template and the templates folder for each vault. `Ctrl+,` opens it.
 - **AI on your computer**: Settings → AI finds what you already have and connects it with one click, without an API key: Claude Code, Codex, Antigravity (its `agy` CLI) and OpenCode 2 with the session they already have, and Ollama, LM Studio, Jan and other local servers that are running. The installed tools are used as a chat: they cannot run commands or change your files. Each provider now keeps its own key, address and model.
+- **Instructions for the AI** moved from the right strip to Settings, under AI. Besides notes, maps, practice and exercises, you can now edit how the syllabus and new topics are made, go back to the original text, and add, change or delete your own instructions. What you have not saved is kept when you close the window.
 - **Store**, in the sidebar: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps.
 - **Community modules** in the Store: anyone can propose one, and it appears only after it is reviewed. They run isolated, without internet, and only with the permissions you accept. See [`community-modules/`](community-modules/README.md).
 - Welcome: the first time, a bar at the top asks which modules you want to use. It does not block the app and you can skip it.
@@ -52,6 +53,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - The AI key is also encrypted on Linux desktops other than GNOME and KDE.
 
 ### Fixed
+- AI: your own instructions for a subject never reached the AI when it wrote notes, practice plans or exercises, and long practice instructions were cut after the first lines. Now they are always followed.
 - AI: the newer Claude and OpenAI models rejected every message because of settings they no longer accept. The models offered by default are current again (OpenAI retires `gpt-4o` on January 14, 2027), Claude lists the models of your account, and a wrong key, a retired model or an answer cut short now say what to do.
 - Exercise: setting the calendar time of one exercise no longer deletes the times of the others.
 - Data safety: files are now written in one step, so a power cut or a crash no longer leaves them half written.

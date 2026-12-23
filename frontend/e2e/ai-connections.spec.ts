@@ -50,10 +50,6 @@ test("una herramienta instalada se conecta con un clic, y cada proveedor conserv
     await settings.getByRole("button", { name: "Buscar modelos" }).click();
     await expect.poll(() => keys.length).toBeGreaterThan(1);
     expect(new Set(keys)).toEqual(new Set(["Bearer sk-propia"]));
-
-    await settings.getByRole("button", { name: "Abrir", exact: true }).click();
-    await expect(settings).toHaveCount(0);
-    await expect(page.getByTestId("launcher-skills")).toHaveAttribute("aria-pressed", "true");
   } finally {
     await app.close();
     server.close();

@@ -14,8 +14,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { useApp } from "../../store/app";
-import { useSettingsDialog } from "../../store/panelToggles";
-import { useSkillsPanel } from "../../store/skillsPanel";
 import { AiSection } from "./AiSection";
 
 let root: Root;
@@ -53,7 +51,6 @@ beforeEach(async () => {
     ai_test: { ok: true, reply: "OK" }, ai_detect: found, ai_models: ["a", "b"],
   });
   useApp.setState({ info: { vault_name: "v" } as never, toasts: [] });
-  useSkillsPanel.setState({ open: false });
   box = document.body.appendChild(document.createElement("div"));
   root = createRoot(box);
   await act(async () => { root.render(<AiSection />); });
@@ -128,9 +125,3 @@ it("«Buscar modelos» uses the key just written", async () => {
   expect(box.textContent).toContain("2 modelos disponibles");
 });
 
-it("opens the instructions the AI follows", async () => {
-  useSettingsDialog.setState({ open: true });
-  await click("Abrir");
-  expect(useSettingsDialog.getState().open).toBe(false);
-  expect(useSkillsPanel.getState().open).toBe(true);
-});

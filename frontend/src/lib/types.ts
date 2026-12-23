@@ -2488,13 +2488,20 @@ export interface FixResolution {
   reviewId: string;
 }
 
+/** Una instrucción que la persona añadió a una materia. */
+export interface OwnInstruction {
+  name: string;
+  text: string;
+}
+
 /** Una skill (instrucciones de generación de una pieza) con su versión actual y hasta 3 pasadas. */
 export interface SkillInfo {
   subject: string;
-  kind: "theory" | "canvas" | "practica" | "ejercicios";
-  label: string;
+  kind: "theory" | "canvas" | "practica" | "ejercicios" | "temario" | "subtemas";
   file: string;
   version: string | null;
+  /** cuántos caracteres del texto recibe la IA */
+  reads: number;
   words: number;
   updatedAt: string | null;
   past: Array<{ id: string; savedAt: string; version: string; words: number }>;
