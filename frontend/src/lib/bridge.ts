@@ -173,8 +173,8 @@ export const relaunchApp = () => call<{ ok: boolean }>("relaunch_app");
 
 export type OfficialPackageStatus = { status: "missing" | "active" | "outdated" | "damaged"; fileName: string; /** Percent of the download in progress. */ progress: number | null; byteLength: number };
 
-/** Modules waiting for their update, and modules to offer because the vault has data of theirs. */
-export type ModuleNotices = { outdated: OfficialModuleId[]; suggested: OfficialModuleId[] };
+/** Modules waiting for their update, modules to offer because the vault has data of theirs, and whether to ask what to use the first time. */
+export type ModuleNotices = { outdated: OfficialModuleId[]; suggested: OfficialModuleId[]; welcome: boolean };
 
 export type OptionalModuleStatus = {
   id: string;
@@ -206,6 +206,7 @@ export const api = {
   officialPackageCancel: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_cancel", id),
   officialPackageUninstall: (id: OfficialModuleId) => call<OfficialPackageStatus>("official_package_uninstall", id),
   officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),
+  officialModulesSkipWelcome: () => call<{ ok: boolean }>("official_modules_skip_welcome"),
   officialModulesDecline: (ids: OfficialModuleId[]) => call<{ ok: boolean }>("official_modules_decline", ids),
   optionalModuleDownload: () => call<OptionalModuleStatus>("optional_module_download"),
   optionalModuleInstall: (base64: string) => call<OptionalModuleStatus>("optional_module_install", base64),

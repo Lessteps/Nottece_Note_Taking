@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { _electron as electron, type ElectronApplication } from "playwright";
+import { _electron as electron, type ElectronApplication, type Page } from "playwright";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -129,6 +129,9 @@ test("desinstalar un módulo gana a su actualización en curso", async () => {
     await card("Alimentación").getByRole("button", { name: "Cancelar", exact: true }).click();
     await expect(card("Alimentación").getByRole("progressbar")).toHaveCount(0);
     rmSync(slow);
+    // Nor does the automatic retry (15 s) bring back what was just cancelled.
+    await page.waitForTimeout(17_000);
+    await expect(card("Alimentación").getByText("Actualización pendiente", { exact: true })).toBeVisible();
     await card("Alimentación").getByRole("button", { name: "Actualizar", exact: true }).click();
     await expect(card("Alimentación").getByText("Activo", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Avisos de módulos" })).toHaveCount(0);
@@ -139,6 +142,52 @@ test("desinstalar un módulo gana a su actualización en curso", async () => {
     await app.close();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("la primera vez pregunta qué usar, instala lo elegido y se puede omitir", async () => {
+  const run = async (scenario: (page: Page, relaunch: () => Promise<Page>) => Promise<void>) => {
+    const env = sandboxEnv();
+    symlinkSync(join(resolve(delivery!), "modules"), join(env.NV_E2E_HOME, "releases"), "junction");
+    let app: ElectronApplication | undefined;
+    const launch = async () => {
+      await app?.close();
+      app = await electron.launch({
+        args: ["-r", resolve("e2e/fake-releases.cjs"), process.env.NV_EXERCISE_APP_PATH || delivery!, "--no-sandbox", "--disable-gpu"],
+        env: { ...env, NV_E2E_RELEASES: join(env.NV_E2E_HOME, "releases") },
+      });
+      const page = await app.firstWindow();
+      await expect(page.getByRole("navigation", { name: "Módulos", exact: true })).toBeVisible();
+      return page;
+    };
+    try {
+      await scenario(await launch(), launch);
+    } finally {
+      await app?.close();
+      rmSync(env.NV_E2E_HOME, { recursive: true, force: true });
+    }
+  };
+  const welcome = (page: Page) => page.getByRole("group", { name: "¿Qué quieres usar?" });
+  const module = (page: Page, name: string) => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name, exact: true });
+
+  await run(async (page) => {
+    await welcome(page).getByRole("checkbox", { name: "Alimentación" }).check();
+    await welcome(page).getByRole("checkbox", { name: "Proyectos" }).check();
+    await page.getByRole("region", { name: "Avisos de módulos" }).getByRole("button", { name: "Instalar", exact: true }).click();
+    await expect(module(page, "Alimentación")).toBeVisible();
+    await expect(module(page, "Proyectos")).toBeVisible();
+    await expect(module(page, "Finanzas")).toHaveCount(0);
+    await expect(welcome(page)).toHaveCount(0);
+  });
+  await run(async (page, relaunch) => {
+    // The app can be used without answering.
+    await module(page, "Notas").click();
+    await expect(welcome(page)).toBeVisible();
+    await page.getByRole("region", { name: "Avisos de módulos" }).getByRole("button", { name: "Ahora no", exact: true }).click();
+    await expect(welcome(page)).toHaveCount(0);
+    const again = await relaunch();
+    await again.waitForTimeout(1500);
+    await expect(welcome(again)).toHaveCount(0);
+  });
 });
 
 test("«Ahora no» no vuelve a preguntar", async () => {

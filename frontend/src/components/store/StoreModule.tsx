@@ -1,7 +1,9 @@
-import { Apple, Dumbbell, FileText, Headphones, Kanban, Package, Search, Wallet, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Search, Wallet, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { api, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
 import { DOWNLOAD_CANCELLED, isOfficialModuleId, STORE_MODULES, type CatalogModule } from "../../lib/moduleCatalog";
+import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { moduleMessage } from "../../lib/moduleMessage";
 import { useApp } from "../../store/app";
 import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
@@ -39,20 +41,40 @@ function formatSize(bytes: number): string {
 const readStatus = async (id: string): Promise<Model> =>
   isOfficialModuleId(id) ? (await api.officialPackageStatus(id)) ?? { status: "included" } : api.optionalModuleStatus();
 
-function StoreCard({ module, model, percent, onModel }: {
+interface ModuleProps {
   module: CatalogModule;
   model: Model;
   /** How far its download is; null when there is none. */
   percent: number | null;
   onModel: (model: Model) => void;
-}) {
+}
+
+function ModuleHeading({ module, model, level: Title }: { module: CatalogModule; model: Model; level: "h1" | "h2" }) {
+  const Icon = ICONS[module.id] ?? Package;
+  return (
+    <div className="flex items-start gap-3">
+      <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-accent-soft text-accent-text" aria-hidden="true"><Icon size={20} /></span>
+      <div className="min-w-0 flex-1">
+        <Title className={cn("font-semibold text-text", Title === "h1" ? "text-[20px]" : "text-[14px]")}>{module.name}</Title>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-dim">
+          <Chip>{module.source === "official" ? "Oficial" : "Comunidad"}</Chip>
+          {"byteLength" in model && <span>{formatSize(model.byteLength)}</span>}
+        </p>
+      </div>
+      <span role="status" className={cn("flex-none text-xs", model.status === "active" ? "text-mint" : model.status === "outdated" || model.status === "damaged" ? "text-warn" : "text-dim")}>
+        {STATUS_LABEL[model.status]}
+      </span>
+    </div>
+  );
+}
+
+/** Everything that can be done with a module, with the progress and the result of each operation. */
+function ModuleActions({ module: { id, name }, model, percent, onModel, children }: ModuleProps & { children?: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const { id, name } = module;
   const official = isOfficialModuleId(id) ? id : null;
   const downloading = percent !== null;
-  const Icon = ICONS[id] ?? Package;
   const installLabel = INSTALL_LABEL[model.status];
   const meeting = !official && "fileName" in model ? model as OptionalModuleStatus : null;
 
@@ -72,22 +94,7 @@ function StoreCard({ module, model, percent, onModel }: {
   };
 
   return (
-    <article aria-label={name} aria-busy={busy || downloading} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-accent-soft text-accent-text" aria-hidden="true"><Icon size={20} /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[14px] font-semibold text-text">{name}</h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-dim">
-            <Chip>{module.source === "official" ? "Oficial" : "Comunidad"}</Chip>
-            {"byteLength" in model && <span>{formatSize(model.byteLength)}</span>}
-          </p>
-        </div>
-        <span role="status" className={cn("flex-none text-xs", model.status === "active" ? "text-mint" : model.status === "outdated" || model.status === "damaged" ? "text-warn" : "text-dim")}>
-          {STATUS_LABEL[model.status]}
-        </span>
-      </div>
-      <p className="flex-1 text-[13px] leading-relaxed text-dim">{module.description}</p>
-
+    <div aria-busy={busy || downloading} className="space-y-3">
       {downloading && (
         <div className="flex items-center gap-2">
           <div role="progressbar" aria-label={`Descargando ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
@@ -112,18 +119,69 @@ function StoreCard({ module, model, percent, onModel }: {
           </PrimaryButton>
         )}
         {installLabel && !downloading && official && (
-          <GhostButton disabled={busy} title={"fileName" in model ? `Archivo oficial: ${model.fileName}` : undefined}
-            onClick={() => void run(() => api.officialPackageImport(official))}>Importar archivo oficial</GhostButton>
+          <GhostButton disabled={busy} onClick={() => void run(() => api.officialPackageImport(official))}>Importar archivo oficial</GhostButton>
         )}
         {installLabel && meeting && <MeetingImport model={meeting} busy={busy} run={(action) => void run(action)} />}
         {model.status !== "missing" && model.status !== "included" && (
           <GhostButton disabled={busy && !downloading}
             onClick={() => void run(() => (official ? api.officialPackageUninstall(official) : api.optionalModuleUninstall()))}>Desinstalar</GhostButton>
         )}
+        {children}
       </div>
       {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
       {message && <p role="status" className="text-[13px] text-dim">{message}</p>}
+    </div>
+  );
+}
+
+function StoreCard({ onOpen, ...props }: ModuleProps & { onOpen: () => void }) {
+  const { module, model } = props;
+  return (
+    <article aria-label={module.name} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+      <ModuleHeading module={module} model={model} level="h2" />
+      <p className="flex-1 text-[13px] leading-relaxed text-dim">{module.description}</p>
+      <ModuleActions {...props}>
+        <GhostButton aria-label={`Ver ficha de ${module.name}`} data-module-page={module.id} onClick={onOpen}>Ver ficha</GhostButton>
+      </ModuleActions>
     </article>
+  );
+}
+
+function ModulePage({ onBack, ...props }: ModuleProps & { onBack: () => void }) {
+  const { module, model } = props;
+  const details = MODULE_DETAILS[module.id];
+  const back = useRef<HTMLDivElement>(null);
+  useEffect(() => back.current?.querySelector("button")?.focus(), []);
+  return (
+    <article aria-label={module.name} className="space-y-6">
+      <div ref={back} className="flex"><GhostButton onClick={onBack}><ArrowLeft size={14} aria-hidden="true" /> Volver a la Tienda</GhostButton></div>
+      <ModuleHeading module={module} model={model} level="h1" />
+      <p className="text-[14px] leading-relaxed text-dim">{module.description}</p>
+      <ModuleActions {...props} />
+      {INSTALL_LABEL[model.status] && "fileName" in model && <p className="text-xs break-all text-dim">Archivo oficial: {model.fileName}</p>}
+      {details && <>
+        {details.screenshots.length > 0 && (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-3">
+            {details.screenshots.map(({ file, alt }) => (
+              <img key={file} src={`store/${file}.webp`} alt={alt} width={1280} height={800} className="h-auto w-full max-w-3xl rounded-xl border border-line" />
+            ))}
+          </div>
+        )}
+        <DetailList title="Qué hace" items={details.features} />
+        <DetailList title="Qué datos guarda" items={details.data} />
+      </>}
+    </article>
+  );
+}
+
+function DetailList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <section aria-label={title}>
+      <h2 className="text-[14px] font-semibold text-text">{title}</h2>
+      <ul className="mt-2 max-w-3xl list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed text-dim">
+        {items.map((item) => <li key={item}>{item}</li>)}
+      </ul>
+    </section>
   );
 }
 
@@ -133,6 +191,8 @@ export function StoreModule() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState("");
+  const root = useRef<HTMLElement>(null);
 
   const load = useCallback((id: string) => {
     readStatus(id)
@@ -157,8 +217,30 @@ export function StoreModule() {
   const shown = found.filter((m) => matches(m, filter));
   const loading = !error && STORE_MODULES.some((m) => !models[m.id]);
 
+  const props = (m: CatalogModule): ModuleProps => ({
+    module: m, model: models[m.id]!, percent: progress[m.id] ?? null, onModel: (model) => setModels((all) => ({ ...all, [m.id]: model })),
+  });
+  const show = (id: string) => {
+    setOpen(id);
+    root.current?.scrollTo?.({ top: 0 });
+  };
+  const back = () => {
+    const from = open;
+    flushSync(() => show(""));
+    // Back to where the page was opened from, or to the search box if the filter no longer shows that module.
+    (root.current?.querySelector<HTMLElement>(`[data-module-page="${from}"]`) ?? root.current?.querySelector("input"))?.focus();
+  };
+  const page = STORE_MODULES.find((m) => m.id === open && models[m.id]);
+
+  if (page) {
+    return (
+      <section ref={root} aria-label="Tienda" className="min-w-0 flex-1 overflow-y-auto bg-bg">
+        <div className="mx-auto max-w-6xl p-6"><ModulePage key={page.id} {...props(page)} onBack={back} /></div>
+      </section>
+    );
+  }
   return (
-    <section aria-label="Tienda" className="min-w-0 flex-1 overflow-y-auto bg-bg">
+    <section ref={root} aria-label="Tienda" className="min-w-0 flex-1 overflow-y-auto bg-bg">
       <div className="mx-auto max-w-6xl space-y-5 p-6">
         <header>
           <h1 className="text-[20px] font-bold text-text">Tienda</h1>
@@ -184,8 +266,7 @@ export function StoreModule() {
         {!loading && !shown.length && <p role="status" className="py-10 text-center text-[13px] text-dim">Ningún módulo coincide con lo que buscas.</p>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
           {shown.map((m) => (
-            <StoreCard key={m.id} module={m} model={models[m.id]!} percent={progress[m.id] ?? null}
-              onModel={(model) => setModels((all) => ({ ...all, [m.id]: model }))} />
+            <StoreCard key={m.id} {...props(m)} onOpen={() => show(m.id)} />
           ))}
         </div>
       </div>

@@ -1,0 +1,82 @@
+// What the store's module pages say. Only the interface reads it.
+// The screenshots are in public/store and come from tools/store-screenshots.mjs.
+
+export interface ModuleDetails {
+  features: string[];
+  /** What it keeps and where, in the user's words; the paths are the real ones (core/vaultFormat.ts). */
+  data: string[];
+  screenshots: { file: string; alt: string }[];
+}
+
+const COACH = "El asistente de IA es opcional. Solo si lo usas, envía tu consulta y los datos del módulo que necesita al proveedor que hayas configurado. Sus conversaciones se guardan en este equipo, fuera de la bóveda.";
+
+export const MODULE_DETAILS: Record<string, ModuleDetails> = {
+  ejercicio: {
+    features: [
+      "Arma tu rutina por día, con una biblioteca de 302 ejercicios ilustrados.",
+      "Registra series, peso y repeticiones, y ve lo que hiciste la vez anterior.",
+      "Sigue tu racha, tu peso, tus medidas y los músculos que trabajas.",
+      "Muestra los entrenamientos en el Calendario y en la Vista General.",
+    ],
+    data: ["Rutinas, sesiones, perfil corporal, fotos y videos: en tu bóveda, en .notevault/ejercicio.", COACH],
+    screenshots: [
+      { file: "ejercicio-1", alt: "Vista general de Ejercicio, con la sesión del día y la racha" },
+      { file: "ejercicio-2", alt: "Biblioteca de ejercicios" },
+    ],
+  },
+  finanzas: {
+    features: [
+      "Registra gastos e ingresos en segundos, por categoría y cuenta.",
+      "Reparte tu presupuesto en sobres y controla los pagos recurrentes.",
+      "Crea metas de ahorro y recibe recordatorios en el Calendario.",
+      "Revisa el mes con un resumen, informes y proyecciones.",
+    ],
+    data: ["Movimientos, cuentas, presupuestos, metas y facturas adjuntas: en tu bóveda, en .notevault/finanzas. No se conecta con tu banco.", COACH],
+    screenshots: [
+      { file: "finanzas-1", alt: "Diario de Finanzas, con los gastos del día" },
+      { file: "finanzas-2", alt: "Resumen del mes, con ingresos, gastos y ahorro" },
+    ],
+  },
+  alimentacion: {
+    features: [
+      "Anota lo que comes en cada comida, con calorías y macronutrientes.",
+      "Lleva la cuenta del agua del día.",
+      "Guarda tus alimentos y recetas para volver a usarlos.",
+      "Define tus metas y mira las tendencias.",
+    ],
+    data: ["Diario, alimentos, recetas y perfil: en tu bóveda, en .notevault/alimentacion.", COACH, "Si también usas Ejercicio, el asistente tiene en cuenta tu perfil corporal: peso, sexo, edad y objetivo."],
+    screenshots: [{ file: "alimentacion-1", alt: "Diario de Alimentación, con las comidas y los macronutrientes del día" }],
+  },
+  proyectos: {
+    features: [
+      "Organiza el trabajo en un tablero Kanban, una lista o un calendario.",
+      "Divide cada proyecto en submetas e incidencias con prioridad y vencimiento.",
+      "Escribe notas dentro de cada proyecto.",
+      "Muestra los vencimientos en el Calendario y en la Vista General.",
+    ],
+    data: ["Proyectos, incidencias y notas: archivos Markdown en tu bóveda, en .notevault/proyectos."],
+    screenshots: [
+      { file: "proyectos-1", alt: "Tablero Kanban de un proyecto" },
+      { file: "proyectos-2", alt: "Resumen de un proyecto, con su progreso" },
+    ],
+  },
+  player: {
+    features: [
+      "Reproduce tus podcasts, películas y charlas con la transcripción al lado.",
+      "Repite una frase, cambia la velocidad o practica con dictado y shadowing.",
+      "Graba tu voz para compararla.",
+      "Sigue escuchando en el micro reproductor mientras usas otra pantalla.",
+    ],
+    data: [
+      "La lista de fuentes: en tu bóveda, en .notevault/estudio/fuentes. Las transcripciones, las grabaciones y las copias de tus audios y videos: en la carpeta Fuentes de tu espacio de inglés.",
+      "Los ejercicios que creas al practicar: en la carpeta 4 Escucha de ese mismo espacio.",
+      "Usa archivos que ya tienes: no busca ni descarga contenido.",
+    ],
+    screenshots: [{ file: "player-1", alt: "Reproductor con las frases de la transcripción" }],
+  },
+  "acta-reunion": {
+    features: ["Crea una nota con las secciones de un acta: participantes, temas, acuerdos y pendientes.", "Permite elegir el título predeterminado."],
+    data: ["Cada acta es una nota normal de tu bóveda. El título predeterminado se guarda en este equipo."],
+    screenshots: [],
+  },
+};

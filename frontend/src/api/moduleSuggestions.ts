@@ -63,14 +63,27 @@ export function modulesWithData(app: AppState): OfficialModuleId[] {
   return OFFICIAL_MODULES.map((m) => m.id).filter((id) => used[id]());
 }
 
-const declinedFile = (dataDir: string): string => path.join(dataDir, "module-suggestions.json");
+/** What the user answered on this computer. */
+interface Answers {
+  declined?: unknown;
+  welcomeSkipped?: unknown;
+}
 
-/** Modules the user chose not to have on this computer: they are not offered again. */
+const answersFile = (dataDir: string): string => path.join(dataDir, "module-suggestions.json");
+const readAnswers = (dataDir: string): Answers => loadJson<Answers>(answersFile(dataDir)) ?? {};
+const saveAnswers = (dataDir: string, change: Answers): void => writeText(answersFile(dataDir), dumpJson({ ...readAnswers(dataDir), ...change }));
+
+/** Modules the user chose not to have: they are not offered again. */
 export function declinedModules(dataDir = APP_DATA_DIR): OfficialModuleId[] {
-  const saved = loadJson<{ declined?: unknown }>(declinedFile(dataDir))?.declined;
-  return Array.isArray(saved) ? saved.filter(isOfficialModuleId) : [];
+  const { declined } = readAnswers(dataDir);
+  return Array.isArray(declined) ? declined.filter(isOfficialModuleId) : [];
 }
 
 export function declineModules(ids: readonly OfficialModuleId[], dataDir = APP_DATA_DIR): void {
-  writeText(declinedFile(dataDir), dumpJson({ declined: [...new Set([...declinedModules(dataDir), ...ids])] }));
+  saveAnswers(dataDir, { declined: [...new Set([...declinedModules(dataDir), ...ids])] });
 }
+
+/** The first-time question was answered with "not now". */
+export const welcomeSkipped = (dataDir = APP_DATA_DIR): boolean => readAnswers(dataDir).welcomeSkipped === true;
+
+export const skipWelcome = (dataDir = APP_DATA_DIR): void => saveAnswers(dataDir, { welcomeSkipped: true });

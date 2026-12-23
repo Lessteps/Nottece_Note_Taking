@@ -3,8 +3,10 @@
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import * as fs from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DOWNLOAD_CANCELLED } from "../../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, STORE_MODULES } from "../../lib/moduleCatalog";
+import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { useApp } from "../../store/app";
 import { StoreModule } from "./StoreModule";
 
@@ -15,9 +17,16 @@ let failure: string;
 let started: string;
 let availability: (id: string, active: boolean) => void;
 let progress: (id: string, percent: number | null) => void;
+let meetingTitle: string;
+const meeting = () => ({ id: "acta-reunion", name: "Acta de reunión", description: "", fileName: "a.nvmodule", byteLength: 400, status: "active", title: meetingTitle });
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   const id = args[0] as string;
   const model = () => (modular ? { status: statuses[id], fileName: `${id}.nvmodule`, byteLength: 30_621_408, progress: id === started ? 12 : null } : null);
+  if (method === "optional_module_status" && meetingTitle) return meeting();
+  if (method === "optional_module_configure") {
+    meetingTitle = id.trim();
+    return meeting();
+  }
   if (method === "optional_module_status") return { id: "acta-reunion", name: "Acta de reunión", description: "", fileName: "a.nvmodule", byteLength: 400, status: "missing" };
   if (method === "official_package_download") {
     if (failure) throw new Error(`Error invoking remote method 'nv': ApiError: ${failure}`);
@@ -39,6 +48,7 @@ beforeEach(async () => {
   modular = true;
   failure = "";
   started = "";
+  meetingTitle = "";
   invoke.mockClear();
   (window as unknown as { nv: unknown }).nv = {
     invoke,
@@ -53,11 +63,12 @@ const cards = () => [...container.querySelectorAll("article")].map((a) => a.getA
 const card = (name: string) => container.querySelector<HTMLElement>(`article[aria-label="${name}"]`)!;
 const button = (el: HTMLElement, name: string) => [...el.querySelectorAll("button")].find((b) => b.textContent!.trim() === name);
 const click = (el?: HTMLElement) => act(async () => { el!.click(); });
-const search = (text: string) => act(async () => {
-  const box = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+const type = (selector: string, text: string) => act(async () => {
+  const box = container.querySelector<HTMLInputElement>(selector)!;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, text);
   box.dispatchEvent(new Event("input", { bubbles: true }));
 });
+const search = (text: string) => type('input[type="search"]', text);
 
 it("shows every module with its state, size and publisher", () => {
   expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Reproductor de inglés", "Acta de reunión"]);
@@ -130,4 +141,50 @@ it("in a build with every module inside, there is nothing to install or remove",
   expect(card("Finanzas").textContent).toContain("Incluido en la app");
   expect(button(card("Finanzas"), "Desinstalar")).toBeUndefined();
   expect(button(card("Finanzas"), "Abrir")).toBeDefined();
+});
+
+it("opens the page of a module, installs from it and goes back to the same card", async () => {
+  await search("ejercicio");
+  await click(container.querySelector<HTMLElement>('[aria-label="Ver ficha de Ejercicio"]')!);
+  expect(cards()).toEqual(["Ejercicio"]);
+  expect(container.querySelector("h1")!.textContent).toBe("Ejercicio");
+  expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Qué hace", "Qué datos guarda"]);
+  expect(container.textContent).toContain(".notevault/ejercicio");
+  expect(container.querySelectorAll("img[alt]")).toHaveLength(2);
+  expect(document.activeElement!.textContent).toContain("Volver a la Tienda");
+  await click(button(container, "Instalar"));
+  expect(card("Ejercicio").textContent).toContain("Activo");
+  await click(button(container, "Volver a la Tienda"));
+  expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe("ejercicio");
+  expect(document.activeElement!.getAttribute("aria-label")).toBe("Ver ficha de Ejercicio");
+});
+
+it("every module has a page, and its screenshots exist", () => {
+  expect(Object.keys(MODULE_DETAILS)).toEqual(STORE_MODULES.map((m) => m.id));
+  for (const { file, alt } of Object.values(MODULE_DETAILS).flatMap((d) => d.screenshots)) {
+    expect(alt).not.toBe("");
+    expect(fs.existsSync(`public/store/${file}.webp`)).toBe(true);
+  }
+});
+
+it("the title of the meeting template shows what was saved, and a note can be created right after", async () => {
+  act(() => root.unmount());
+  container.remove();
+  meetingTitle = "Acta";
+  await mount();
+  await type('article[aria-label="Acta de reunión"] input', "Semanal ");
+  await click(button(card("Acta de reunión"), "Guardar título"));
+  expect(card("Acta de reunión").querySelector("input")!.value).toBe("Semanal");
+  expect(button(card("Acta de reunión"), "Crear acta")!.disabled).toBe(false);
+  expect(card("Acta de reunión").textContent).toContain("Título guardado");
+});
+
+it("going back to a list that no longer has the module leaves the focus in the search box", async () => {
+  await click(button(container, "Disponibles 3"));
+  await click(container.querySelector<HTMLElement>('[aria-label="Ver ficha de Ejercicio"]')!);
+  expect(container.textContent).toContain("Archivo oficial: ejercicio.nvmodule");
+  await click(button(container, "Instalar"));
+  await click(button(container, "Volver a la Tienda"));
+  expect(cards()).not.toContain("Ejercicio");
+  expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
 });

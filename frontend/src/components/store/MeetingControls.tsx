@@ -9,8 +9,7 @@ type Run = (action: () => Promise<OptionalModuleStatus>, done?: string) => void;
 /** Its package is read in the page: the file input is hidden because the system writes its text in its own language. */
 export function MeetingImport({ model, busy, run }: { model: OptionalModuleStatus; busy: boolean; run: Run }) {
   return (
-    <label title={`Archivo oficial: ${model.fileName}`}
-      className={cn("flex min-h-8 cursor-pointer items-center rounded-lg border border-line px-2.5 py-1.5 text-[13px] text-dim focus-within:outline-2 focus-within:outline-accent hover:bg-hover hover:text-text", busy && "opacity-50")}>
+    <label className={cn("flex min-h-8 cursor-pointer items-center rounded-lg border border-line px-2.5 py-1.5 text-[13px] text-dim focus-within:outline-2 focus-within:outline-accent hover:bg-hover hover:text-text", busy && "opacity-50")}>
       Importar archivo oficial
       <input type="file" accept=".nvmodule" disabled={busy} className="sr-only" onChange={(event) => {
         const file = event.currentTarget.files?.[0];
@@ -39,7 +38,11 @@ export function MeetingControls({ model, busy, run }: { model: OptionalModuleSta
             <input className={input} value={title} maxLength={60} disabled={busy} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <GhostButton disabled={busy || !title.trim() || title === model.title}
-            onClick={() => run(() => api.optionalModuleConfigure(title), "Título guardado")}>Guardar título</GhostButton>
+            onClick={() => run(async () => {
+              const saved = await api.optionalModuleConfigure(title);
+              if ("title" in saved) setTitle(saved.title); // it is saved without the extra spaces
+              return saved;
+            }, "Título guardado")}>Guardar título</GhostButton>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
