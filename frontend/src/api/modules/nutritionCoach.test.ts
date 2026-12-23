@@ -52,7 +52,7 @@ describe("nutritionCoachApi", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const conv = api.nutri_coach_conversation_save(null, [{ id: "m1", role: "user", content: "¿Proteína?" }], "m", "");
-      expect(await api.nutri_coach_ai_title(conv.id, "¿Proteína?", "160 g")).toEqual({ title: "Proteína diaria" });
+      expect(await api.nutri_coach_ai_title(conv.id, "¿Proteína?", "160 g")).toMatchObject({ title: "Proteína diaria" });
       expect(fetchMock).toHaveBeenCalledTimes(1);
       hoisted.aiCfg = { provider: "deepseek", base_url: "https://api.deepseek.com/v1", model: "m", api_key: "" };
       await api.nutri_coach_ai_title(conv.id, "¿Proteína?", "160 g");
@@ -82,7 +82,6 @@ describe("nutritionCoachApi", () => {
 
     // Renombrar
     const renamed = api.nutri_coach_conversation_rename(conv.id, "Plan de proteínas");
-    expect(renamed.ok).toBe(true);
     expect(renamed.title).toBe("Plan de proteínas");
 
     // Eliminar

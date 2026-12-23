@@ -131,6 +131,7 @@ export function setRuntimeExercise(provider: ExerciseProvider | null): void {
   if (!appState) throw new Error("AppState no inicializado.");
   const methods = provider?.methods(appState) ?? {};
   exerciseMethods._shutdown_media?.();
+  exerciseMethods._shutdown_exercise_coach?.();
   appState.setExerciseProvider(provider);
   exerciseMethods = methods;
   updateLiveRegistry();
@@ -147,6 +148,8 @@ export function setRuntimeFinance(provider: FinanceProvider | null): void {
 }
 
 export function shutdownModuleBackgroundTasks(): void {
+  exerciseMethods._shutdown_exercise_coach?.();
+  nutritionMethods._shutdown_nutrition_coach?.();
   financeMethods._shutdown_finance_coach?.();
   financeMethods._shutdown_finance_receipt_capture?.();
 }

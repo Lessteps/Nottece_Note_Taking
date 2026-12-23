@@ -89,7 +89,7 @@ describe("Asistente: contexto Mentor", () => {
   it("en la pestaña Mentor muestra la etiqueta, la bienvenida y el placeholder del Mentor", async () => {
     await mount();
     expect(host.querySelector("[data-context=mentor]")).toBeTruthy();
-    expect(host.querySelector("[data-testid=mentor-badge]")!.textContent).toBe("Mentor");
+    expect(host.querySelector("[data-testid=assistant-name]")!.textContent).toBe("Mentor");
     expect(host.textContent).toContain("Cuéntale al Mentor qué quieres lograr");
     expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label='Mensaje para el Mentor']")!.placeholder).toContain("Cuéntale al Mentor qué quieres lograr");
     // no es el chat normal
@@ -130,7 +130,7 @@ describe("Asistente: contexto Mentor", () => {
     expect(stream).not.toHaveBeenCalled();
     expect(host.textContent).toContain("¿Cuántas horas por semana tienes?");
     expect(useAssistant.getState().messages).toHaveLength(0);
-    expect(host.querySelector("[data-testid=mentor-badge]")!.nextElementSibling!.textContent).toContain("backend en Python en 3 meses");
+    expect(host.querySelector("[data-testid=conversation-title]")!.textContent).toContain("backend en Python en 3 meses");
   });
 
   it("sin IA lo dice con claridad y no hay borrador", async () => {

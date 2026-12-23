@@ -72,9 +72,9 @@ describe("useFinanceCoach store", () => {
     await useFinanceCoach.getState().loadContext();
 
     const s = useFinanceCoach.getState();
-    expect(s.contextData?.monthLabel).toBe("Octubre");
-    expect(s.contextData?.currency).toBe("$");
-    expect(s.contextData?.budget_cents).toBe(500000);
+    expect(s.contextInfo?.monthLabel).toBe("Octubre");
+    expect(s.contextInfo?.currency).toBe("$");
+    expect(s.contextInfo?.budget_cents).toBe(500000);
   });
 
   it("refresca el historial de conversaciones del coach de finanzas de forma aislada", async () => {

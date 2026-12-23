@@ -17,6 +17,7 @@ import { useAssistant } from "../../store/assistant";
 import { planViewId, useMentor } from "../../store/mentor";
 import { useApp } from "../../store/app";
 import { useNavState } from "../../store/navState";
+import { AssistantHeader } from "../assistant/AssistantHeader";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { ThinkingStatus, useAiStatus } from "./parts";
@@ -342,14 +343,7 @@ export function MentorAssistant() {
         className="absolute -left-[3px] top-0 z-10 h-full w-[5px] cursor-col-resize hover:bg-accent/40"
         onMouseDown={onResizeStart}
       />
-      <div className="flex h-9 flex-none items-center gap-0.5 border-b border-line px-2">
-        <Target size={14} className="flex-none text-accent-text" />
-        <span className="ml-1 flex-none rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-accent-text" data-testid="mentor-badge">
-          Mentor
-        </span>
-        <span className="min-w-0 flex-1 truncate pl-1 text-[12.5px] font-medium text-text" title={chatTitle}>
-          {turns.length ? chatTitle : "Nueva conversación"}
-        </span>
+      <AssistantHeader current="mentor" title={turns.length ? chatTitle : "Nueva conversación"}>
         <IconButton title="Nueva conversación" onClick={() => void newConversation()}>
           <Plus size={15} />
         </IconButton>
@@ -371,7 +365,7 @@ export function MentorAssistant() {
         <IconButton title="Cerrar" onClick={() => setOpen(false)}>
           <X size={15} />
         </IconButton>
-      </div>
+      </AssistantHeader>
 
       {historyOpen ? (
         <ConversationHistory

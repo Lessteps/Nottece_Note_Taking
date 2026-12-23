@@ -88,15 +88,14 @@ afterEach(() => {
 });
 
 describe("NutritionCoachAssistant component", () => {
-  it("renderiza la cabecera idéntica al Coach de Ejercicio con badges y sugerencias iniciales", async () => {
+  it("muestra quién responde, sus datos y sugerencias iniciales", async () => {
     await act(async () => {
       root!.render(<NutritionCoachAssistant />);
     });
 
     expect(host!.textContent).toContain("Asesor Nutricional");
     expect(host!.textContent).toContain("1500 kcal rest.");
-    expect(host!.textContent).toContain("hipertrofia");
-    expect(host!.textContent).toContain("Sugerencias rápidas");
+    expect(host!.textContent).toContain("Hipertrofia");
     expect(host!.textContent).toContain("¿Cómo cubro los gramos de proteína que me faltan hoy?");
   });
 
@@ -117,7 +116,7 @@ describe("NutritionCoachAssistant component", () => {
       sugBtn!.click();
     });
 
-    expect(askSpy).toHaveBeenCalledWith("🥩 ¿Cómo cubro los gramos de proteína que me faltan hoy?");
+    expect(askSpy).toHaveBeenCalledWith("¿Cómo cubro los gramos de proteína que me faltan hoy?");
   });
 
   it("renderiza mensajes de usuario y asistente con tarjetas de acción interactivas", async () => {

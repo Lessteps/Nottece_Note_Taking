@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+(window as unknown as { nv: unknown }).nv = { invoke: async () => ({}) };
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 
 const mockCoach = vi.hoisted(() => ({
-  open: true,
   messages: [] as any[],
   busy: false,
   streamingId: null,
@@ -15,17 +15,14 @@ const mockCoach = vi.hoisted(() => ({
   historyQuery: "",
   contextInfo: { goal: "hipertrofia", currentWeight: 75.5, exercisesCount: 6 },
   model: "deepseek-flash",
-  models: ["deepseek-flash"],
   providerLabel: "DeepSeek",
   awaitingPaste: false,
-  setOpen: vi.fn(),
   ask: vi.fn(),
   stop: vi.fn(),
   pasteReply: vi.fn(),
   vote: vi.fn(),
   loadContext: vi.fn(),
-  loadModels: vi.fn(),
-  setModel: vi.fn(),
+  loadModel: vi.fn(),
   setHistory: vi.fn(),
   setHistoryQuery: vi.fn(),
   refreshHistory: vi.fn(),
@@ -37,13 +34,6 @@ const mockCoach = vi.hoisted(() => ({
 
 vi.mock("../../store/exerciseCoach", () => ({
   useExerciseCoach: (selector: (s: any) => any) => selector(mockCoach),
-}));
-
-vi.mock("../../store/app", () => ({
-  useApp: (selector: (s: any) => any) => selector({
-    toast: vi.fn(),
-    module: "ejercicio",
-  }),
 }));
 
 import { ExerciseCoachAssistant } from "./ExerciseCoachAssistant";

@@ -1245,10 +1245,11 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
       targetWater: number;
       goal: string;
       weight: number | null;
+      dietaryRestrictions?: string;
       foodsCount: number;
     }>("nutri_coach_context"),
   nutriCoachChatStream: (answerId: string, history: Array<{ role: string; content: string }>, question: string) =>
-    call<{ streaming?: boolean; id?: string; bridge?: boolean; url?: string; prompt?: string; label?: string }>(
+    call<{ reply?: string; stopped?: boolean; bridge?: boolean; url?: string; prompt?: string; label?: string }>(
       "nutri_coach_chat_stream", answerId, history, question,
     ),
   nutriCoachChatCancel: (id: string) =>
@@ -1260,7 +1261,7 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   nutriCoachConversationSave: (id: string | null, messages: unknown, model?: string, title?: string) =>
     call<import("./types").Conversation>("nutri_coach_conversation_save", id, messages, model, title),
   nutriCoachConversationRename: (id: string, title: string) =>
-    call<{ ok: boolean; title: string }>("nutri_coach_conversation_rename", id, title),
+    call<import("./types").Conversation>("nutri_coach_conversation_rename", id, title),
   nutriCoachConversationDelete: (id: string) =>
     call<{ ok: boolean }>("nutri_coach_conversation_delete", id),
   nutriCoachAiTitle: (id: string, question: string, answer: string) =>
