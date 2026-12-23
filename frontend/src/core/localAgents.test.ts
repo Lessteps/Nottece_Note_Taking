@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AIConfig, ANTIGRAVITY_CLI, CLAUDE_CODE, CODEX_CLI, OPENCODE_CLI, PROVIDER_BY_KEY, sendChat, supportsImageInput } from "./aiClient.js";
-import type { SpawnFn } from "./cliRunner.js";
+import { stopAllCli, type SpawnFn } from "./cliRunner.js";
 import { agentModels, findAgent, runLocalAgent } from "./localAgents.js";
 
 const msgs = [{ role: "system", content: "SYS" }, { role: "user", content: "hola" }];
@@ -135,6 +135,17 @@ describe("Antigravity", () => {
     expect(sent[0].message.content).toContain("hola");
   });
 
+  it("half an answer of a tool that crashed is not an answer", async () => {
+    const f = fake([{ lines: [step("half an ans")], stderr: "panic", code: 2 }]);
+    await expect(runLocalAgent(cfg(ANTIGRAVITY_CLI), msgs, {}, f.deps)).rejects.toThrow(/Antigravity falló: panic/);
+  });
+
+  it("does not take an option for a model", async () => {
+    const f = fake([]);
+    await expect(runLocalAgent(cfg(ANTIGRAVITY_CLI, "--dangerously-skip-permissions"), msgs, {}, f.deps)).rejects.toThrow(/modelo/);
+    expect(f.calls).toHaveLength(0);
+  });
+
   it("explains its errors", async () => {
     const f = fake([{ lines: [line({ event: "result", result: { status: "ERROR", error: "authentication required" } })], code: 1 }]);
     await expect(runLocalAgent(cfg(ANTIGRAVITY_CLI), msgs, {}, f.deps)).rejects.toThrow(/abre una terminal, ejecuta `agy`/);
@@ -226,6 +237,41 @@ describe.skipIf(process.platform === "win32")("with a real process", () => {
     ctl.abort();
     expect(await run).toBe("");
     await vi.waitFor(() => expect(alive(pid)).toBe(false), 5000);
+  });
+
+  it("a cancel does not leave behind what ignores a polite stop", async () => {
+    script(`(trap '' TERM; echo $$ > /dev/null; sh -c 'trap "" TERM; echo $$ > ${dir}/pid; while :; do sleep 0.2; done') >/dev/null 2>&1 </dev/null & wait`);
+    const ctl = new AbortController();
+    const run = runLocalAgent(cfg(ANTIGRAVITY_CLI), msgs, { signal: ctl.signal }, { env: { PATH: `${dir}:/usr/bin:/bin` } });
+    await vi.waitFor(() => expect(fs.readFileSync(path.join(dir, "pid"), "utf-8").trim()).not.toBe(""), 5000);
+    const pid = Number(fs.readFileSync(path.join(dir, "pid"), "utf-8"));
+    ctl.abort();
+    await run;
+    await vi.waitFor(() => expect(alive(pid)).toBe(false), 3000);
+  });
+
+  it("an answer is not held, nor called late, by a helper that stays open", async () => {
+    script(`read -r l; echo '{"event":"result","result":{"status":"SUCCESS","response":"ya"}}'; sleep 20 &`);
+    const c = new AIConfig({ provider: ANTIGRAVITY_CLI, model: "default", claude_timeout_s: 2 });
+    expect(await runLocalAgent(c, msgs, {}, { env: { PATH: `${dir}:/usr/bin:/bin` } })).toBe("ya");
+  });
+
+  it.skipIf(!fs.existsSync("/usr/bin/setsid"))("the limit holds even when something escaped with the output open", async () => {
+    script("setsid sleep 6 & sleep 60");
+    const c = new AIConfig({ provider: ANTIGRAVITY_CLI, model: "default", claude_timeout_s: 1 });
+    const at = Date.now();
+    await expect(runLocalAgent(c, msgs, {}, { env: { PATH: `${dir}:/usr/bin:/bin` } })).rejects.toThrow(/tardó más de 1 s/);
+    expect(Date.now() - at).toBeLessThan(5000);
+  });
+
+  it("closing the app stops what is running", async () => {
+    script(`echo $$ > ${dir}/pid; sleep 60`);
+    const run = runLocalAgent(cfg(ANTIGRAVITY_CLI), msgs, {}, { env: { PATH: `${dir}:/usr/bin:/bin` } }).catch((e) => e);
+    await vi.waitFor(() => expect(fs.readFileSync(path.join(dir, "pid"), "utf-8").trim()).not.toBe(""), 5000);
+    const pid = Number(fs.readFileSync(path.join(dir, "pid"), "utf-8"));
+    stopAllCli();
+    await run;
+    expect(alive(pid)).toBe(false);
   });
 
   it("a tool that never answers is stopped in time", async () => {

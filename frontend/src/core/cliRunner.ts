@@ -72,6 +72,17 @@ export interface CliOutcome {
   stderr: string;
 }
 
+/** How to stop each tool that is running. */
+const running = new Set<() => void>();
+
+/** Closing the app: they run in their own group, so nothing else would stop them. */
+export function stopAllCli(): void {
+  for (const stop of [...running]) stop();
+}
+
+/** What a tool leaves running can keep its output open after it ends. This is how long (ms) it is waited for. */
+const LEFTOVER_MS = 500;
+
 export function runCli(run: CliRun): Promise<CliOutcome> {
   const spawnFn: SpawnFn = run.spawn ?? (nodeSpawn as unknown as SpawnFn);
   const win = process.platform === "win32";
@@ -92,11 +103,16 @@ export function runCli(run: CliRun): Promise<CliOutcome> {
     let timedOut = false;
     let aborted = false;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
+    let endTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = (fn: () => void): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (killTimer !== undefined) clearTimeout(killTimer);
+      clearTimeout(killTimer);
+      clearTimeout(endTimer);
+      running.delete(stopNow);
+      // The rest of its group goes with it, also what ignores a polite stop.
+      if (run.tree && !win) send("SIGKILL");
       run.signal?.removeEventListener("abort", onAbort);
       fn();
     };
@@ -113,10 +129,15 @@ export function runCli(run: CliRun): Promise<CliOutcome> {
     const kill = (): void => {
       send("SIGTERM");
       if (killTimer === undefined) {
-        killTimer = setTimeout(() => send("SIGKILL"), 500);
+        killTimer = setTimeout(() => {
+          send("SIGKILL");
+          endTimer ??= setTimeout(() => end(null), LEFTOVER_MS);
+        }, 500);
         killTimer.unref?.();
       }
     };
+    const stopNow = (): void => { aborted = true; send("SIGKILL"); };
+    running.add(stopNow);
     const timer = setTimeout(() => { timedOut = true; kill(); }, run.timeoutS * 1000);
     const onAbort = (): void => { aborted = true; kill(); };
     run.signal?.addEventListener("abort", onAbort, { once: true });
@@ -137,13 +158,20 @@ export function runCli(run: CliRun): Promise<CliOutcome> {
     child.on("error", (err: NodeJS.ErrnoException) => finish(() => {
       reject(new AIError(err.code === "ENOENT" ? run.notFound : `No se pudo ejecutar ${run.label}: ${err.message}`));
     }));
-    child.on("close", (code: number | null) => finish(() => {
+    const end = (code: number | null): void => finish(() => {
+      child.stdout?.destroy?.();
+      child.stderr?.destroy?.();
       handle(buffer);
       if (timedOut && !aborted) {
         return reject(new AIError(`${run.label} tardó más de ${Math.round(run.timeoutS)} s y se canceló.`, { transient: true }));
       }
       resolve({ aborted, code, stderr });
-    }));
+    });
+    child.on("close", end);
+    child.on("exit", (code: number | null) => {
+      if (!aborted && !timedOut) clearTimeout(timer); // it finished in time, whatever it left open
+      endTimer ??= setTimeout(() => end(code), LEFTOVER_MS);
+    });
 
     try {
       child.stdin?.end(run.stdin, "utf8");

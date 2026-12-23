@@ -166,8 +166,9 @@ export const PROVIDERS: ProviderInfo[] = [
   provider(
     CODEX_CLI,
     "Codex (tu cuenta de ChatGPT, sin API key)",
-    "Usa el Codex instalado en este equipo con la sesión que ya tiene. Se usa como chat puro: sin terminal ni acceso a " +
-      "tus archivos. «default» es el modelo que Codex elige por su cuenta.",
+    "Usa el Codex instalado en este equipo con la sesión que ya tiene. Se usa como chat: sin terminal y sin poder " +
+      "cambiar nada. Codex conserva dos cosas que no se le pueden quitar: abrir una imagen de tu equipo para verla y seguir " +
+      "tus reglas globales (AGENTS.md). «default» es el modelo que Codex elige por su cuenta.",
     { cli: true, default_model: "default", default_models: ["default"] },
   ),
   provider(

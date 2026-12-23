@@ -91,6 +91,7 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 
 import { FileWatcherService, type WatchEvent } from "../src/core/fileWatcher";
 import { killAllChecks } from "../src/core/ppractice/checks";
+import { stopAllCli } from "../src/core/cliRunner";
 import { createVaultChangeNotifier } from "../src/core/vaultChange";
 import { isMentorPlanPath } from "../src/core/vaultFormat";
 import { invalidateVaultCaches } from "../src/api/vaultInvalidate";
@@ -290,6 +291,7 @@ app.on("will-quit", () => {
   killAllChecks();
   shutdownModuleBackgroundTasks();
   shutdownAllMediaServers();
+  stopAllCli();
   browserManager.destroy();
   fileWatcher?.stop();
 });

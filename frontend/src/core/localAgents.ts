@@ -4,7 +4,8 @@
 // They are coding agents, so each one is closed down to a plain chat: no terminal, no files, no web, no plugins, and an
 // empty private folder to work in. Checked against a fake model that asks for a tool:
 //   Codex 0.180     --disable takes the terminal away; --sandbox read-only stays as a second barrier. An unknown name
-//                   makes it exit, so the list is cut to what `codex features list` answers.
+//                   makes it exit, so the list is cut to what `codex features list` answers. What cannot be taken away:
+//                   opening an image to look at it, and the person's global AGENTS.md. The provider's hint says so.
 //   OpenCode 2.6    `permissions` denies everything. Version 1 used another format, but it does not know --standalone
 //                   and stops before asking anything.
 //   Antigravity 1.6 `--settings` denies every action; what would need an approval is refused in this mode anyway.
@@ -242,6 +243,8 @@ export async function runLocalAgent(
   const content = `${system ? `${system}\n\n` : ""}Responde solo con texto: aquí no tienes herramientas, archivos ni internet.\n\n---\n\n${prompt}`;
   const model = cfg.model.trim() === DEFAULT_MODEL ? "" : cfg.model.trim();
 
+  if (model.startsWith("-")) throw new AIError(`Ese no es un modelo de ${agent.label}. Pulsa «Buscar modelos» en Ajustes > IA y elige otro.`);
+
   return withWorkDir(agent.label, "notevault-ai-", async (cwd) => {
     const features = cfg.provider === CODEX_CLI ? await codexFeatures(cwd, deps, handlers.signal) : [];
     if (!features) return "";
@@ -263,7 +266,8 @@ export async function runLocalAgent(
     });
     const whole = answer.final || answer.streamed;
     if (out.aborted) return whole;
-    if (!whole || (answer.error && !answer.final)) throw new AIError(explain(agent, answer.error || (out.code === 0 ? "" : out.stderr || `código de salida ${out.code}`)));
+    // Half an answer of a tool that crashed is not an answer.
+    if (!whole || out.code !== 0 || (answer.error && !answer.final)) throw new AIError(explain(agent, answer.error || (out.code === 0 ? "" : out.stderr || `código de salida ${out.code}`)));
     if (!answer.streamed) handlers.onDelta?.(whole);
     return whole;
   });

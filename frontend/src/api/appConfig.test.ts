@@ -136,23 +136,48 @@ describe("AppConfig AI key at rest", () => {
     expect(AppConfig.get_ai_config()).toMatchObject({ api_key: "sk-old" });
   });
 
-  it("keeps one encrypted key per provider", () => {
+  const A = "https://api.openai.com";
+  const onDisk = () => fs.readFileSync(tmpFile, "utf-8");
+
+  it("keeps one encrypted key per provider and address", () => {
     _setSafeStorageForTest(fakeStorage);
-    AppConfig.set_ai_profile("openai", { base_url: "https://api.openai.com/v1", model: "m", api_key: "sk-1" });
-    AppConfig.set_ai_profile("deepseek", { base_url: "https://api.deepseek.com/v1", model: "d", api_key: "sk-2" });
-    expect(fs.readFileSync(tmpFile, "utf-8")).not.toMatch(/sk-[12]/);
-    expect(AppConfig.get_ai_profiles()).toEqual({
-      openai: { base_url: "https://api.openai.com/v1", model: "m", api_key: "sk-1" },
-      deepseek: { base_url: "https://api.deepseek.com/v1", model: "d", api_key: "sk-2" },
-    });
-    AppConfig.set_ai_profile("openai", { base_url: "https://api.openai.com/v1", model: "m", api_key: "" });
-    expect(AppConfig.get_ai_profiles().openai).toEqual({ base_url: "https://api.openai.com/v1", model: "m", api_key: "" });
-    expect(JSON.parse(fs.readFileSync(tmpFile, "utf-8")).ai_profiles.openai.api_key_enc).toBeUndefined();
+    AppConfig.set_ai_key("openai", A, "sk-1");
+    AppConfig.set_ai_key("openai", "https://proxy.example", "sk-2");
+    AppConfig.set_ai_key("deepseek", A, "sk-3");
+    expect(onDisk()).not.toMatch(/sk-[123]/);
+    expect(AppConfig.get_ai_key("openai", A)).toBe("sk-1");
+    expect(AppConfig.get_ai_key("openai", "https://proxy.example")).toBe("sk-2");
+    expect(AppConfig.get_ai_key("openai", "https://other.example")).toBe("");
+    AppConfig.delete_ai_key("openai", A);
+    expect(AppConfig.get_ai_key("openai", A)).toBe("");
+    expect(AppConfig.get_ai_key("deepseek", A)).toBe("sk-3");
+  });
+
+  it("a key that cannot be read now is still there when it can", () => {
+    _setSafeStorageForTest(fakeStorage);
+    AppConfig.set_ai_key("openai", A, "sk-1");
+    _setSafeStorageForTest({ ...fakeStorage, decryptString: () => { throw new Error("locked"); } });
+    expect(AppConfig.get_ai_key("openai", A)).toBe("");
+    _setSafeStorageForTest(null);
+    expect(AppConfig.get_ai_key("openai", A)).toBe("");
+    _setSafeStorageForTest(fakeStorage);
+    expect(AppConfig.get_ai_key("openai", A)).toBe("sk-1");
+  });
+
+  it("encrypts a key that had to be saved in plain text, once it can", () => {
+    _setSafeStorageForTest(null);
+    AppConfig.set_ai_key("openai", A, "sk-plain");
+    expect(onDisk()).toContain("sk-plain");
+    _setSafeStorageForTest(fakeStorage);
+    expect(AppConfig.get_ai_key("openai", A)).toBe("sk-plain");
+    expect(onDisk()).not.toContain("sk-plain");
+    expect(AppConfig.get_ai_key("openai", A)).toBe("sk-plain");
   });
 
   it("ignores saved providers it cannot read", () => {
-    fs.writeFileSync(tmpFile, JSON.stringify({ ai_profiles: { openai: "x", gemini: { model: 3, api_key_enc: "zz" } } }));
-    expect(AppConfig.get_ai_profiles()).toEqual({ gemini: { base_url: "", model: "", api_key: "" } });
+    fs.writeFileSync(tmpFile, JSON.stringify({ ai_profiles: { openai: "x", gemini: { model: 3 } }, ai_keys: [] }));
+    expect(AppConfig.get_ai_profiles()).toEqual({ gemini: { base_url: "", model: "" } });
+    expect(AppConfig.get_ai_key("openai", A)).toBe("");
     fs.writeFileSync(tmpFile, JSON.stringify({ ai_profiles: [] }));
     expect(AppConfig.get_ai_profiles()).toEqual({});
   });

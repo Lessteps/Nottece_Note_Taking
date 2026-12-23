@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const hoisted = vi.hoisted(() => ({ store: {} as Record<string, unknown>, profiles: {} as Record<string, any>, models: vi.fn(), detect: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ store: {} as Record<string, unknown>, profiles: {} as Record<string, any>, keys: {} as Record<string, string>, models: vi.fn(), detect: vi.fn() }));
 
 vi.mock("../../core/localAgents.js", async (real) => ({ ...(await real<object>()), agentModels: hoisted.models }));
 vi.mock("../../core/aiDetect.js", () => ({ detectAi: hoisted.detect }));
@@ -15,6 +15,9 @@ vi.mock("../appConfig.js", () => ({
     set_ai_config: (d: Record<string, unknown>) => Object.assign(hoisted.store, d),
     get_ai_profiles: () => structuredClone(hoisted.profiles),
     set_ai_profile: (k: string, p: unknown) => { hoisted.profiles[k] = p; },
+    get_ai_key: (k: string, origin: string) => hoisted.keys[`${k} ${origin}`] ?? "",
+    set_ai_key: (k: string, origin: string, key: string) => { hoisted.keys[`${k} ${origin}`] = key; },
+    delete_ai_key: (k: string, origin: string) => { delete hoisted.keys[`${k} ${origin}`]; },
   },
 }));
 
@@ -31,7 +34,7 @@ let port: number;
 let hold = false;
 
 beforeEach(async () => {
-  for (const o of [hoisted.store, hoisted.profiles]) for (const k of Object.keys(o)) delete o[k];
+  for (const o of [hoisted.store, hoisted.profiles, hoisted.keys]) for (const k of Object.keys(o)) delete o[k];
   hold = false;
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_ai_"));
   fs.mkdirSync(path.join(dir, "Matemáticas"));
@@ -293,14 +296,25 @@ describe("assistant api", () => {
       save({ clear_key: true });
       save({ provider: "deepseek" });
       expect(save({ provider: "openai" }).has_key).toBe(false);
-      expect(JSON.stringify(hoisted.profiles)).not.toContain("sk-openai");
+      expect(JSON.stringify([hoisted.profiles, hoisted.keys])).not.toContain("sk-openai");
     });
 
     it("a key that cannot be read now does not erase the saved one", () => {
-      hoisted.profiles.openai = { base_url: OPENAI, model: "m", api_key: "sk-kept" };
+      hoisted.keys["openai https://api.openai.com"] = "sk-kept";
       Object.assign(hoisted.store, { provider: "openai", base_url: OPENAI, model: "m", api_key: "" });
+      save({ include_note: false });
       save({ provider: "deepseek" });
-      expect(hoisted.profiles.openai.api_key).toBe("sk-kept");
+      expect(save({ provider: "openai" }).has_key).toBe(true);
+      expect(hoisted.store.api_key).toBe("sk-kept");
+    });
+
+    it("connecting a local server keeps the key of the remote one of the same provider", () => {
+      const REMOTE = "https://openrouter.example/v1";
+      save({ provider: "openai_compatible", base_url: REMOTE, api_key: "sk-remote" });
+      expect(save({ provider: "openai_compatible", base_url: "http://localhost:1337/v1" }).has_key).toBe(false);
+      expect(hoisted.store.api_key).toBe("");
+      expect(save({ provider: "openai_compatible", base_url: REMOTE }).has_key).toBe(true);
+      expect(hoisted.store.api_key).toBe("sk-remote");
     });
 
     it("tells the window which providers have a key, never the key", () => {
