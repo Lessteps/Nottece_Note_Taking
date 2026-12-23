@@ -9,7 +9,7 @@ import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { Chip, inputBase, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
 import { cn } from "../ui";
-import { catColour } from "./Submetas";
+import { catColour } from "./goalLook";
 import { ink } from "../../lib/ink";
 
 const COLUMN_TONE: Record<string, string> = { Hecha: "var(--nv-mint)", "En curso": "var(--nv-info)" };

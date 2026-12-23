@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { ProjectManager } from "../src/core/projectManager";
-import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -33,6 +33,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     await expect(page.locator("#metas-section")).toHaveCount(0); // Goals is not installed either
     await expect(call("projects_list")).rejects.toThrow(/método/i);
     await expectPaletteGoTo(page, "Proyectos", false);
+    await installOfficial(app, page, "Mentor", "mentor");
     await expect(call("mentor_brief", {})).resolves.toBeDefined();
     await expect.poll(async () => (await call("mentor_panels") as { loading: boolean }).loading).toBe(false);
 

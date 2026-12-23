@@ -6,10 +6,10 @@ import { CheckCircle2, ClipboardCopy, FolderOpen, ListPlus, Loader2, XCircle } f
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { copyText } from "../../lib/clipboard";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useCurriculum, type CurriculumHandoffState, type EntryProgressKey } from "../../store/curriculum";
 import type { MentorAddTopicsResult, MentorPlanRow } from "../../lib/types";
-import { useMentor } from "../../store/mentor";
+import { mentorPlans, useMentor } from "../../store/mentor";
 import { openPlanAreaTopics } from "../mentor/planShared";
 import { GhostButton, PrimaryButton } from "../common/forms";
 import { useStudyVersion } from "./StudyPanel";
@@ -44,6 +44,7 @@ export const selectablePlans = (rows: readonly MentorPlanRow[]): MentorPlanRow[]
 export function AddToPlan({ folders }: { folders: string[] }) {
   const toast = useApp((s) => s.toast);
   const addToPlan = useCurriculum((s) => s.addToPlan);
+  const available = useApp((s) => isModuleAvailable("mentor", s.info));
   const [plans, setPlans] = useState<MentorPlanRow[]>([]);
   const [planId, setPlanId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,7 +52,7 @@ export function AddToPlan({ folders }: { folders: string[] }) {
   useEffect(() => {
     let live = true;
     Promise.resolve()
-      .then(() => api.mentorPlanList())
+      .then(mentorPlans)
       .then((rows) => {
         if (!live) return;
         const ok = selectablePlans(Array.isArray(rows) ? rows : []);
@@ -78,6 +79,7 @@ export function AddToPlan({ folders }: { folders: string[] }) {
       setBusy(false);
     }
   };
+  if (!available) return null;
   if (!plans.length) return <p className="text-dim" data-testid="curriculum-add-noplan">No hay un plan activo del Mentor donde añadir estos temas: crea o reactiva un plan y vuelve aquí.</p>;
   const areaId = result?.res.addedTo?.[0];
   return (

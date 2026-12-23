@@ -7,7 +7,6 @@ import { AppConfig } from "./appConfig.js";
 import { AppState, type AppStateOptions } from "./appState.js";
 import { wrapRegistryForMentorTesting } from "./mentorTestingGuard.js";
 import { appApi } from "./modules/app.js";
-import { atomicApi } from "./modules/atomic.js";
 import { assistantApi } from "./modules/assistant.js";
 import { calendarApi } from "./modules/calendar.js";
 import { canvasApi } from "./modules/canvas.js";
@@ -19,13 +18,12 @@ import { filesApi } from "./modules/files.js";
 import type { FinanceProvider } from "./financeProvider.js";
 import type { GoalsProvider } from "./goalsProvider.js";
 import type { HabitsProvider } from "./habitsProvider.js";
+import type { MentorProvider } from "./mentorProvider.js";
 import { homeApi } from "./modules/home.js";
 import { ladderApi } from "./modules/ladder.js";
 import { mediaApi } from "./modules/media.js";
-import { mentorApi } from "./modules/mentor.js";
 import { skillsManagerApi } from "./modules/skillsManager.js";
 import { skillGymApi } from "./modules/skillGym.js";
-import { mentorAreasOverviewApi } from "./modules/mentorAreasOverview.js";
 import { notesApi } from "./modules/notes.js";
 import { notesExtrasApi } from "./modules/notes_extras.js";
 import { optionalModulesApi } from "./modules/optionalModules.js";
@@ -70,10 +68,9 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     ...(includeOptional ? app.financeProvider?.methods(app) : {}),
     ...(includeOptional ? app.nutritionProvider?.methods(app) : {}),
     ...(includeOptional ? app.goalsProvider?.methods(app) : {}),
-    ...mentorApi(app),
+    ...(includeOptional ? app.mentorProvider?.methods(app) : {}),
     ...skillsManagerApi(app),
     ...skillGymApi(app),
-    ...mentorAreasOverviewApi(app),
     ...(includeOptional ? app.projectsProvider?.methods(app) : {}),
     ...calendarApi(app),
     ...studyApi(app),
@@ -84,7 +81,6 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     ...curriculumHandoffApi(app),
     ...curriculumAutoApi(app),
     ...practiceApi(app),
-    ...atomicApi(app),
     ...ladderApi(app),
     ...canvasApi(app),
     ...mediaApi(app),
@@ -101,6 +97,7 @@ let financeMethods: Registry = {};
 let nutritionMethods: Registry = {};
 let goalsMethods: Registry = {};
 let habitsMethods: Registry = {};
+let mentorMethods: Registry = {};
 let projectsMethods: Registry = {};
 let playerMethods: Registry = {};
 
@@ -114,6 +111,7 @@ export function initRegistry(vaultPath?: string, options?: AppStateOptions): App
   setRuntimeNutrition(appState.nutritionProvider);
   setRuntimeGoals(appState.goalsProvider);
   setRuntimeHabits(appState.habitsProvider);
+  void setRuntimeMentor(appState.mentorProvider);
   setRuntimeProjects(appState.projectsProvider);
   setRuntimePlayer(appState.playerProvider);
   // The study module warms its cache off-thread at startup (see warmStudyIndex).
@@ -176,6 +174,16 @@ export function setRuntimeHabits(provider: HabitsProvider | null): void {
   updateLiveRegistry();
 }
 
+/** Without it, resolves when what was running has stopped: nothing writes the plans after that. */
+export async function setRuntimeMentor(provider: MentorProvider | null): Promise<void> {
+  if (!appState) throw new Error("AppState no inicializado.");
+  const previous = mentorMethods;
+  mentorMethods = provider?.methods(appState) ?? {};
+  appState.setMentorProvider(provider);
+  updateLiveRegistry();
+  await Promise.all([previous._shutdown_mentor?.(), previous._shutdown_mentor_execution?.(), previous._shutdown_atomic?.()]);
+}
+
 export function setRuntimeProjects(provider: ProjectsProvider | null): void {
   if (!appState) throw new Error("AppState no inicializado.");
   projectsMethods = provider?.methods(appState) ?? {};
@@ -193,7 +201,7 @@ export function setRuntimePlayer(provider: PlayerProvider | null): void {
 }
 
 function updateLiveRegistry(): void {
-  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...projectsMethods, ...playerMethods });
+  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods });
 }
 
 /** Own methods only: `constructor`, `toString`, `__proto__`… must never resolve to inherited functions. */

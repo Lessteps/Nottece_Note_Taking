@@ -51,6 +51,9 @@ const INTERNAL_ONLY = new Set([
   "_shutdown_finance_coach", // financeCoach.ts: lifecycle hook
   "_shutdown_finance_receipt_capture", // financeReceipt.ts: lifecycle hook
   "_shutdown_nutrition_coach", // nutritionCoach.ts: lifecycle hook
+  "_shutdown_mentor", // mentor.ts: lifecycle hook
+  "_shutdown_mentor_execution", // mentorExecute.ts: lifecycle hook
+  "_shutdown_atomic", // atomic.ts: lifecycle hook
   "_shutdown_player_media", // englishPlayer.ts: lifecycle hook
 ]);
 

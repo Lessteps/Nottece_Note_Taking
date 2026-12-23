@@ -18,13 +18,14 @@ import { useRecordingsPanel, useReviewPanel, useSourcesPanel } from "../../store
 import { useCodePanel } from "../../store/codePanel";
 import { useSkillsPanel } from "../../store/skillsPanel";
 import { useRegenTasksPanel } from "../../store/regenTasksPanel";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { useWebPages } from "../../store/webPages";
 import { cn } from "../ui";
 
 export function PanelLaunchers({ module, planning = false }: { module: string; planning?: boolean }) {
   const active = useApp((s) => s.active);
+  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
   const historyOpen = usePracticeHistory((s) => s.open);
   const historyContext = usePracticeHistory((s) => s.context);
   const inspectorOpen = useApp((s) => s.inspectorOpen);
@@ -104,7 +105,7 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
     },
     {
       // Not a face of the panel: opens the Mentor tab (today's plan, goals, projects, notes and chat).
-      id: "mentor", show: true,
+      id: "mentor", show: mentorAvailable,
       node: (
         <button type="button" title="Mentor: plan de hoy, metas y conversación" aria-label="Mentor"
           onClick={() => useApp.getState().setModule("mentor")} className={cell(false)}>

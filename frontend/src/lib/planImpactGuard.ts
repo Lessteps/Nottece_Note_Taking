@@ -5,7 +5,7 @@
 import { api } from "./bridge";
 import { changeNote, confirmMessage, isLivePlan, planImpact, type ImpactTarget, type PlanImpact, type PlanLike, type StructuralKind } from "./planImpact";
 import { useApp } from "../store/app";
-import { useMentor } from "../store/mentor";
+import { mentorPlans, useMentor } from "../store/mentor";
 import { confirmAction } from "../components/ui";
 
 export interface GuardDeps {
@@ -21,7 +21,7 @@ const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, 
 
 /** Los planes no archivados ni terminados, con sus subplanes (el índice del vault puede estar frío: se reintenta un poco). */
 export async function loadLivePlans(): Promise<PlanLike[]> {
-  const rows = (await api.mentorPlanList()).filter((r) => !r.archived && r.status !== "terminado" && r.status !== "propuesto");
+  const rows = (await mentorPlans()).filter((r) => !r.archived && r.status !== "terminado" && r.status !== "propuesto");
   const out: PlanLike[] = [];
   for (const r of rows) {
     for (let attempt = 0; attempt < 6; attempt++) {

@@ -22,7 +22,6 @@ import { GhostButton } from "../common/forms";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
-import { MentorAssistant } from "../mentor/MentorAssistant";
 import { ExerciseCoachAssistant } from "../exercise/ExerciseCoachAssistant";
 
 
@@ -610,6 +609,7 @@ function Composer() {
   );
 }
 
+const MentorAssistant = lazy(() => import("../mentor/MentorAssistant").then((mod) => ({ default: mod.MentorAssistant })));
 const FinanceCoachAssistant = lazy(() => import("../finance/FinanceCoachAssistant").then((mod) => ({ default: mod.FinanceCoachAssistant })));
 const NutritionCoachAssistant = lazy(() => import("../nutrition/NutritionCoachAssistant").then((mod) => ({ default: mod.NutritionCoachAssistant })));
 
@@ -617,7 +617,7 @@ const NutritionCoachAssistant = lazy(() => import("../nutrition/NutritionCoachAs
  * en Ejercicio conversa con el Coach de Entrenamiento y en Finanzas con el Asesor Financiero. */
 export function AssistantPanel() {
   const module = useApp((s) => s.module);
-  if (module === "mentor") return <MentorAssistant />;
+  if (module === "mentor") return <Suspense fallback={null}><MentorAssistant /></Suspense>;
   if (module === "ejercicio") return <ExerciseCoachAssistant />;
   if (module === "finanzas") return <Suspense fallback={null}><FinanceCoachAssistant /></Suspense>;
   if (module === "alimentacion") return <Suspense fallback={null}><NutritionCoachAssistant /></Suspense>;

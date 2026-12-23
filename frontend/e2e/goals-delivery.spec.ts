@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addDays, todayIso } from "../src/core/dates";
 import { GoalManager } from "../src/core/goalManager";
-import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -27,15 +27,7 @@ test("Metas se reinstala sin perder nada ni interrumpir Vista General, Calendari
       const { nv } = window as unknown as { nv: { invoke(method: string, args: unknown[]): Promise<unknown> } };
       return nv.invoke(method, args);
     }, { method, args });
-    const { assetName } = JSON.parse(readFileSync(join(delivery!, "dist-electron", "goals-catalog.json"), "utf8")) as { assetName: string };
-    const install = async () => {
-      await open("Tienda");
-      await app.evaluate(({ dialog }, file) => {
-        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
-      }, join(delivery!, "modules", assetName));
-      await card.getByRole("button", { name: "Importar archivo oficial", exact: true }).click();
-      await expect(card.getByText("Activo", { exact: true })).toBeVisible();
-    };
+    const install = () => installOfficial(app, page, "Metas", "goals");
     /** Everything that used goals still opens, and says nothing about an error. */
     const checkWithout = async () => {
       await open("Vista General");
@@ -55,6 +47,7 @@ test("Metas se reinstala sin perder nada ni interrumpir Vista General, Calendari
       await expect(page.getByText(/método/i)).toHaveCount(0);
       await expect(page.getByText("Entregar el borrador").filter({ visible: true })).toHaveCount(0);
     };
+    await installOfficial(app, page, "Mentor", "mentor");
     await checkWithout();
 
     await install();

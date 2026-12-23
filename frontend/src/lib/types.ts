@@ -31,6 +31,7 @@ export interface AppInfo {
   finance_available?: boolean;
   nutrition_available?: boolean;
   habits_available?: boolean;
+  mentor_available?: boolean;
   goals_available?: boolean;
   projects_available?: boolean;
   player_available?: boolean;

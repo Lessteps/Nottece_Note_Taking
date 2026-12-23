@@ -8,10 +8,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [0.2.0] - 2026-12-22
 
-Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
+Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Mentor and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
 
 ### Added
-- **Optional modules**: Exercise, Finance, Nutrition, Projects, Goals, Habits, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one asks what to do with its data: keep it, so it is back if you reinstall, or move it to the vault trash. **Store → Trash** restores it, deletes it for good, or empties the whole trash to free up space.
+- **Optional modules**: Exercise, Finance, Nutrition, Projects, Goals, Habits, Mentor, the English player and a meeting-notes template are now installed separately, so each person keeps only what they use. Uninstalling one asks what to do with its data: keep it, so it is back if you reinstall, or move it to the vault trash. **Store → Trash** restores it, deletes it for good, or empties the whole trash to free up space.
 - Exercise: log every set, with RPE/RIR; start and finish a session with a summary; supersets and circuits; named routines for any day; cardio by time, distance and pace.
 - Exercise: suggested loads, record alerts, deload detection, weekly sets per muscle, a plate calculator, body measurements and progress photos.
 - Exercise: a morning check-in that adapts today's session and explains why, desktop reminders, and import of your history from a Strong or Hevy CSV.
@@ -37,6 +37,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits and 
 ### Changed
 - The Calendar opens from the strip on the right edge, in every screen, instead of the sidebar.
 - Finance: new design for every screen.
+- Studying works without Mentor: notes, topics, exercises and reviews stay in the app. Plans, the agenda, the study clock and the Mentor chat go with the module, and a plan that was running stays paused until you install it again.
 - Exercise: the time of each exercise in the calendar now belongs to Exercise, so it works without Habits. The ones you had set are kept.
 - Goals: a simpler design, in the style of Projects.
 - Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.

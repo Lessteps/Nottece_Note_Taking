@@ -7,7 +7,8 @@ import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { filterRows, SubmetaFilters, SubmetaTable, type SubmetaRow } from "../common/SubmetaTable";
 import { PracticeChips } from "./PracticeLinks";
-import { catColour, useToggle } from "./Submetas";
+import { catColour } from "./goalLook";
+import { useToggle } from "./Submetas";
 
 const STATUS_COLOURS: Record<string, string> = { Hecha: "var(--nv-mint)", "En curso": "var(--nv-info)" };
 

@@ -47,7 +47,7 @@ const STABLE_APP_STATE = {
   vault: "C:/v",
 };
 vi.mock("../store/app", () => ({
-  useApp: (sel: (s: typeof STABLE_APP_STATE) => unknown) => sel(STABLE_APP_STATE),
+  useApp: Object.assign((sel: (s: typeof STABLE_APP_STATE) => unknown) => sel(STABLE_APP_STATE), { subscribe: () => () => undefined }),
 }));
 
 vi.mock("../store/navState", () => ({

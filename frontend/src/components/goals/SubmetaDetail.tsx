@@ -14,7 +14,7 @@ import { StatTile } from "../common/StatTile";
 import { cn, confirmAction, IconButton } from "../ui";
 import { promoteItem, TransferDialog } from "./ItemTransfer";
 import { PracticeLinks } from "./PracticeLinks";
-import { catColour } from "./Submetas";
+import { catColour } from "./goalLook";
 import { TopicLinks } from "./TopicLinks";
 
 export function SubmetaDetail() {

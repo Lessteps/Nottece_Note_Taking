@@ -381,6 +381,14 @@ export function mentorExecuteApi(app: AppState, hooks: MentorExecuteHooks = {}) 
       return { execution: view(r.state) };
     },
 
+    /** The module is going away: what is running stays paused in its plan. A task that ignores the abort is not waited for. */
+    async _shutdown_mentor_execution(): Promise<void> {
+      const runners = [...runnersOf(app).values()];
+      RUNNERS.delete(app);
+      AUTO_RESUMED.delete(app);
+      await Promise.race([Promise.allSettled(runners.map((r) => r.stop())), new Promise<void>((ok) => setTimeout(ok, 3000).unref())]);
+    },
+
     mentor_execution_cancel(opts: unknown) {
       const plan = planOf(opts);
       const s = current(plan.id);

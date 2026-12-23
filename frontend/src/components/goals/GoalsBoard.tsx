@@ -5,9 +5,8 @@
 import { ArrowRight, GraduationCap, LayoutGrid, List, Plus, Search, Target } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
-import { shortDate, todayIso } from "../../lib/tasks";
 import type { GoalCard, GoalTreeNode } from "../../lib/types";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { pct, useGoals } from "../../store/goals";
 import { GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn, openMenu } from "../ui";
@@ -21,18 +20,8 @@ const SORTS: Array<[string, string]> = [
   ["manual", "Manual"],
 ];
 
-export function dateLine(g: GoalCard): [string, string] {
-  const today = todayIso();
-  if (!g.start && !g.end) return ["Sin fechas", "var(--nv-faint)"];
-  const span = `${g.start ? shortDate(g.start) : "…"} → ${g.end ? shortDate(g.end) : "…"}`;
-  if (!g.end) return [span, "var(--nv-faint)"];
-  if (g.overdue) return [`${span} · vencida`, "var(--nv-danger)"];
-  if (g.end === today) return [`${span} · termina hoy`, "var(--nv-warn)"];
-  const left = g.days_left ?? 0;
-  return [`${span} · faltan ${left}d`, left <= 7 ? "var(--nv-warn)" : "var(--nv-faint)"];
-}
-
 export function GoalsBoard() {
+  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
   const cards = useGoals((s) => s.cards);
   const areas = useGoals((s) => s.areas);
   const meta = useGoals((s) => s.meta);
@@ -107,9 +96,11 @@ export function GoalsBoard() {
           <span className="font-medium text-text">{layout === "board" ? "Tablero" : "Lista"}</span>
         </div>
         <div className="flex items-center gap-2">
-          <GhostButton onClick={() => setLinkOpen(true)} data-testid="goals-link-mentor-btn">
-            <GraduationCap size={14} /> Vincular plan Mentor
-          </GhostButton>
+          {mentorAvailable && (
+            <GhostButton onClick={() => setLinkOpen(true)} data-testid="goals-link-mentor-btn">
+              <GraduationCap size={14} /> Vincular plan Mentor
+            </GhostButton>
+          )}
           <PrimaryButton onClick={() => setEditing("")}>
             <Plus size={14} /> Nueva meta
           </PrimaryButton>
@@ -183,12 +174,16 @@ export function GoalsBoard() {
           <div className="rounded-2xl border border-dashed border-line bg-panel/40 px-6 py-12 text-center">
             <p className="text-[13.5px] font-medium text-text">No hay metas todavía</p>
             <p className="mx-auto mt-1 max-w-md text-[12px] text-dim">
-              Crea una meta manual o vincula directamente tu plan de Mentor para dividir sus fases en submetas que se autocompletan solas.
+              {mentorAvailable
+                ? "Crea una meta manual o vincula directamente tu plan de Mentor para dividir sus fases en submetas que se autocompletan solas."
+                : "Crea una meta y divídela en submetas para ver tu avance."}
             </p>
             <div className="mt-4 flex items-center justify-center gap-2">
-              <GhostButton onClick={() => setLinkOpen(true)}>
-                <GraduationCap size={14} /> Vincular plan Mentor
-              </GhostButton>
+              {mentorAvailable && (
+                <GhostButton onClick={() => setLinkOpen(true)}>
+                  <GraduationCap size={14} /> Vincular plan Mentor
+                </GhostButton>
+              )}
               <PrimaryButton onClick={() => setEditing("")}>
                 <Plus size={14} /> Nueva meta
               </PrimaryButton>

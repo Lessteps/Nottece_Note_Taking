@@ -20,6 +20,7 @@ import { financeProvider, type FinanceProvider } from "./financeProvider.js";
 import { nutritionProvider, type NutritionProvider } from "./nutritionProvider.js";
 import { goalsProvider, type GoalsProvider } from "./goalsProvider.js";
 import { habitsProvider, type HabitsProvider } from "./habitsProvider.js";
+import { mentorProvider, type MentorProvider } from "./mentorProvider.js";
 import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
 import { playerProvider, type PlayerProvider } from "./playerProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
@@ -133,6 +134,7 @@ export class AppState {
   private nutrition: NutritionProvider | null = nutritionProvider;
   private goals: GoalsProvider | null = goalsProvider;
   private habits: HabitsProvider | null = habitsProvider;
+  private mentor: MentorProvider | null = mentorProvider;
   private projects: ProjectsProvider | null = projectsProvider;
   playerProvider: PlayerProvider | null = playerProvider;
 
@@ -191,6 +193,16 @@ export class AppState {
     this.managers = null;
   }
 
+  get mentorProvider(): MentorProvider | null {
+    return this.mentor;
+  }
+
+  setMentorProvider(provider: MentorProvider | null): void {
+    if (this.mentor === provider) return;
+    this.mentor = provider;
+    this.managers = null;
+  }
+
   get projectsProvider(): ProjectsProvider | null {
     return this.projects;
   }
@@ -217,6 +229,7 @@ export class AppState {
         finance: this.finance?.open(this.root),
         goals: this.goals,
         habits: this.habits?.open(this.root),
+        mentor: this.mentor?.calendar(this.root),
         nutrition: this.nutrition?.open(this.root),
         projects: this.projects?.open(this.root),
       });

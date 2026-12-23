@@ -11,8 +11,7 @@ import type { GoalCard, MentorGoalDraft, MentorGoalItemSlim } from "../../lib/ty
 import { useMentor } from "../../store/mentor";
 import { BlockProgress, Sparkline } from "../common/charts";
 import { Chip, GhostButton, PrimaryButton, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
-import { dateLine } from "../goals/GoalsBoard";
-import { catColour } from "../goals/Submetas";
+import { catColour, dateLine } from "../goals/goalLook";
 import { cn } from "../ui";
 import { openTopic } from "./openTopic";
 import { openGoalInMetas } from "./planShared";

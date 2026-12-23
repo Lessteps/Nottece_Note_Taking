@@ -7,7 +7,7 @@ import {
   Search, Store,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { habitsTodayBadge } from "../lib/habitBadge";
 import { todayIso } from "../lib/tasks";
 import { useVaultEmojis } from "../lib/vaultEmoji";
@@ -23,7 +23,6 @@ import { useSettingsDialog, useVaultDialog } from "../store/panelToggles";
 import { useTabDrag } from "../store/tabDrag";
 import { useRouteReview } from "../store/routeReview";
 import { newNoteIn } from "./notes/noteActions";
-import { TopBarPomodoro } from "./TopBarPomodoro";
 import { BUILD_STAMP } from "../buildInfo";
 
 // ── Module registry ─────────────────────────────────────────────────────────
@@ -252,7 +251,10 @@ function TabStrip() {
 /** El tipo de dato que viaja al arrastrar una pestaña. */
 export const TAB_MIME = "application/x-notevault-tab";
 
+const TopBarPomodoro = lazy(() => import("./TopBarPomodoro").then((m) => ({ default: m.TopBarPomodoro })));
+
 export function TopBar() {
+  const mentorAvailable = useApp((s) => s.info !== null && isModuleAvailable("mentor", s.info)); // its file may not exist: wait to know
   return (
     <header
       className="nv-titlebar flex h-10 flex-none items-stretch border-b border-line bg-bg"
@@ -270,7 +272,7 @@ export function TopBar() {
 
       {/* Sync state + Pomodoro global + panel derecho + window controls on the right */}
       <div className="nv-no-drag flex flex-none items-center gap-2 border-l border-line px-2.5">
-        <TopBarPomodoro />
+        {mentorAvailable && <Suspense fallback={null}><TopBarPomodoro /></Suspense>}
         <SyncState />
         <RightPanelToggle />
       </div>
@@ -701,7 +703,7 @@ export const StatusBar = memo(function StatusBar() {
       >
         <span className="text-xs">{currentVaultEmoji}</span> {info?.vault_name ?? "vault"}
       </button>
-      {reviewMode && <button type="button" onClick={() => useSettingsDialog.getState().set(true)} className="rounded border border-warn/40 bg-warn/10 px-1.5 text-warn" title="Los temas pueden abrirse fuera de orden. Las entregas sí se registran.">Modo editor activo</button>}
+      {reviewMode && isModuleAvailable("mentor", info) && <button type="button" onClick={() => useSettingsDialog.getState().set(true)} className="rounded border border-warn/40 bg-warn/10 px-1.5 text-warn" title="Los temas pueden abrirse fuera de orden. Las entregas sí se registran.">Modo editor activo</button>}
       {note && (
         <>
           <Sep />

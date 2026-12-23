@@ -87,6 +87,24 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       { file: "habits-2", alt: "Vista general de Hábitos, con rachas y porcentajes" },
     ],
   },
+  mentor: {
+    features: [
+      "Arma un plan de estudio por áreas con tus temas, tus fechas y tu tiempo.",
+      "Te dice qué estudiar cada día y lo coloca en el Calendario.",
+      "Marca en tus notas y temas cuáles están en tu ruta.",
+      "Cuenta tus horas con un pomodoro en la barra superior.",
+      "Reúne la práctica diaria, los temas atómicos y el gimnasio de habilidades.",
+    ],
+    data: [
+      "Planes, conversaciones y registros de estudio: en tu bóveda, en .notevault/mentor.",
+      "Tus notas, temas, ejercicios y repasos son de la app: siguen ahí sin Mentor.",
+      "La IA es opcional. Solo si la usas, envía tu consulta y los datos del plan que necesita al proveedor que hayas configurado.",
+    ],
+    screenshots: [
+      { file: "mentor-1", alt: "Lo que toca estudiar hoy, según el plan de Mentor" },
+      { file: "mentor-2", alt: "Ruta del plan, con sus áreas y temas" },
+    ],
+  },
   player: {
     features: [
       "Reproduce tus podcasts, películas y charlas con la transcripción al lado.",

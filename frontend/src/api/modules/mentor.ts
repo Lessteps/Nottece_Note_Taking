@@ -189,7 +189,7 @@ import { StudySRSManager } from "../../core/studySrsManager.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { clampInt } from "../common.js";
-import { registerScanInvalidation, vaultScan } from "../vaultScan.js";
+import { vaultScan } from "../vaultScan.js";
 import { parseTopicLink } from "../../core/practice/topicLinks.js";
 import { mentorAskApi } from "./mentorAsk.js";
 import { mentorCoverageApi } from "./mentorCoverage.js";
@@ -255,10 +255,6 @@ function needDate(value: unknown): string {
   return d;
 }
 
-export function clearTopicSnapsCache(): void {
-  clearTopicSnapCache();
-}
-registerScanInvalidation(clearTopicSnapsCache);
 
 /** Lo MEDIDO de cada tema (progreso e intentos reales de la vault): calibra los proyectos de tema y «Reducir a lo esencial». */
 function masteryLookup(app: AppState): MasteryLookup {
@@ -3467,6 +3463,15 @@ export function mentorApi(app: AppState, send?: SendFn) {
       const o = (opts && typeof opts === "object" ? opts : {}) as Record<string, any>;
       const j = jobs.get(String(o.key ?? ""));
       return j ? { busy: true as const, label: j.label, elapsed: Math.round((Date.now() - j.since) / 1000) } : { busy: false as const, label: "", elapsed: 0 };
+    },
+
+    /** The module is going away: no AI call goes on for nobody. */
+    _shutdown_mentor(): void {
+      for (const job of jobs.values()) {
+        job.cancelled = "abort";
+        job.controller.abort();
+        for (const w of [...job.waiters]) w(new CancelError("abort"));
+      }
     },
 
     /** Cancela una llamada larga: `mode: "abort"` (por defecto) la aborta sin efectos; `mode: "auto"` sigue con el plan automático (sin IA). */

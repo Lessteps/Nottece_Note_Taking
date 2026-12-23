@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "vite";
+import { useHost } from "./module-host.mjs";
 
 if (!process.argv[2]) throw new Error("Uso: npm run build:delivery -- <directorio-nuevo>");
 const root = resolve(process.argv[2]);
@@ -28,11 +29,12 @@ const features = [
   { id: "ejercicio", entries: ["exercise/ExerciseModule", "exercise/HomeWorkout"], provider: "exercise", marker: "ex_library_list" },
   { id: "finanzas", entries: ["finance/FinanceModule", "finance/HomeFinance", "finance/FinanceCoachAssistant"], provider: "finance", marker: "fin_recurring_run" },
   { id: "alimentacion", entries: ["nutrition/NutritionModule", "nutrition/HomeNutrition", "nutrition/NutritionCoachAssistant"], provider: "nutrition", marker: "nutri_water_set" },
-  { id: "proyectos", entries: ["projects/ProjectsModule", "projects/HomeProjects", "mentor/MentorProjects"], extraRoots: ["src/store/projects.ts"], provider: "projects", marker: "projects_issue_create" },
-  { id: "metas", entries: ["goals/GoalsModule", "mentor/MentorGoals"], provider: "goals", marker: "goals_item_promote" },
+  { id: "proyectos", entries: ["projects/ProjectsModule", "projects/HomeProjects"], provider: "projects", marker: "projects_issue_create" },
+  { id: "metas", entries: ["goals/GoalsModule"], provider: "goals", marker: "goals_item_promote" },
   { id: "habits", entries: ["habits/HabitsModule"], provider: "habits", marker: "habits_add_subtask" },
+  { id: "mentor", entries: ["mentor/MentorModule", "mentor/MentorAssistant", "mentor/PomodoroAssessmentModal", "TopBarPomodoro"], provider: "mentor", marker: "mentor_plan_route_set", plugins: [useHost()] },
   { id: "player", entries: ["english/EnglishPlayer", "english/MiniPlayer", "english/SourcesPanel", "english/RecordingsPanel"], provider: "player", marker: "en_source_list" },
-].map((feature) => ({ ...feature, roots: new Set([...feature.entries.map((entry) => `src/components/${entry}.tsx`), ...feature.extraRoots ?? []]) }));
+].map((feature) => ({ ...feature, roots: new Set(feature.entries.map((entry) => `src/components/${entry}.tsx`)) }));
 function closure(roots, omit = new Set(), shared = new Set()) {
   const seen = new Set();
   const files = new Set();
@@ -50,14 +52,14 @@ function closure(roots, omit = new Set(), shared = new Set()) {
 }
 const roots = new Set(features.flatMap(({ roots }) => [...roots]));
 // Neutral utilities may be shared between independently installed modules.
-const sharedChunks = new Set(["exportCsv", "Attachments", "RepeatPicker", "SubmetaTable", "ModuleHeader", "exerciseSchedules", "exerciseScheduler"]);
+const sharedChunks = new Set(["exportCsv", "Attachments", "RepeatPicker", "SubmetaTable", "ModuleHeader", "exerciseSchedules", "exerciseScheduler", "StatTile", "projects", "IssueBits", "goalLook"]);
 const core = closure(Object.keys(manifest).filter((key) => manifest[key].isEntry || sharedChunks.has(manifest[key].name)), roots);
 const removed = new Set();
 const catalogImages = join(dist, "workout-guide-assets");
 const baseMain = readFileSync(join(electron, "main.js"), "utf8");
 const packages = [];
 mkdirSync(pack);
-for (const { id, provider, marker, roots } of features) {
+for (const { id, provider, marker, roots, plugins } of features) {
   const separate = [...closure(roots, new Set(), core)].filter((file) => !core.has(file)).sort();
   for (const key of roots) {
     if (!separate.includes(manifest[key].file)) throw new Error(`${key} todavía es alcanzable desde el núcleo.`);
@@ -81,6 +83,7 @@ for (const { id, provider, marker, roots } of features) {
   }
   const output = await build({
     configFile: false,
+    plugins,
     build: {
       write: false,
       lib: { entry: resolve(`src/api/${provider}Provider.ts`), formats: ["es"], fileName: () => `${provider}-main.mjs` },

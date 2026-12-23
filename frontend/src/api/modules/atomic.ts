@@ -976,6 +976,12 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
       };
     },
 
+    /** The module is going away. */
+    async _shutdown_atomic(): Promise<void> {
+      for (const { job, ctl } of autoJobs.values()) if (!job.done) ctl.abort();
+      for (let i = 0; autoRunning && i < 30; i++) await new Promise((ok) => setTimeout(ok, 100));
+    },
+
     atomic_auto_cancel(jobId: string): { ok: boolean } {
       const entry = autoJobs.get(String(jobId));
       if (!entry) return { ok: false };

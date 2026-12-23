@@ -2,10 +2,11 @@ import type { ExerciseProvider } from "../src/api/exerciseProvider";
 import type { FinanceProvider } from "../src/api/financeProvider";
 import type { GoalsProvider } from "../src/api/goalsProvider";
 import type { HabitsProvider } from "../src/api/habitsProvider";
+import type { MentorProvider } from "../src/api/mentorProvider";
 import type { NutritionProvider } from "../src/api/nutritionProvider";
 import type { ProjectsProvider } from "../src/api/projectsProvider";
 import type { PlayerProvider } from "../src/api/playerProvider";
-import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { createModuleDelivery } from "./moduleDelivery";
 
@@ -55,6 +56,14 @@ const habitsDelivery = createModuleDelivery({
   acceptsAsset: rendererAsset,
 });
 
+const mentorDelivery = createModuleDelivery({
+  id: "mentor", title: officialModuleName("mentor"), manifestName: "mentor-catalog.json", exportName: "mentorProvider",
+  activate: setRuntimeMentor,
+  valid: (value): value is MentorProvider => hasMethods(value, ["calendar", "methods"]),
+  // The database of the SQL exercises.
+  acceptsAsset: (key) => rendererAsset(key) || /^assets\/[A-Za-z0-9_-]+\.(?:wasm|data)$/.test(key),
+});
+
 const playerDelivery = createModuleDelivery({
   id: "player", title: officialModuleName("player"), manifestName: "player-catalog.json", exportName: "playerProvider",
   activate: setRuntimePlayer,
@@ -69,5 +78,6 @@ export const officialDeliveries = {
   proyectos: projectsDelivery,
   metas: goalsDelivery,
   habits: habitsDelivery,
+  mentor: mentorDelivery,
   player: playerDelivery,
 } satisfies Record<OfficialModuleId, unknown>;

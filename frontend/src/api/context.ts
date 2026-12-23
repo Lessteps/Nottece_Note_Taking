@@ -14,7 +14,7 @@ import type { HabitManager } from "../core/habitManager.js";
 import type { LibraryStore } from "../core/libraryStore.js";
 import type { NutritionManager } from "../core/nutritionManager.js";
 import type { ProjectCalendarSource, ProjectManager } from "../core/projectManager.js";
-import { MentorCalendarSource } from "../core/mentor/mentorCalendarSource.js";
+import type { MentorCalendarSource } from "../core/mentor/mentorCalendarSource.js";
 import { ScheduleManager } from "../core/scheduleManager.js";
 import { TaskManager } from "../core/taskManager.js";
 
@@ -33,12 +33,13 @@ export class Managers {
   private readonly nutritionIntegration: NutritionManager | null;
   schedule: ScheduleManager;
 
-  constructor(root: string, { exercise, finance, goals, habits, nutrition, projects }: {
+  constructor(root: string, { exercise, finance, goals, habits, mentor, nutrition, projects }: {
     exercise?: { exercise: ExerciseManager; library: LibraryStore };
     finance?: { manager: FinanceManager; calendar: FinanceCalendarSource };
     /** It needs the habits, when they are installed, and the areas of this set. */
     goals?: GoalsProvider | null;
     habits?: HabitManager;
+    mentor?: MentorCalendarSource;
     nutrition?: NutritionManager;
     projects?: { manager: ProjectManager; calendar: ProjectCalendarSource };
   } = {}) {
@@ -63,7 +64,7 @@ export class Managers {
     if (goal) this.schedule.registerSource("metas", goal.calendar);
     if (projects) this.schedule.registerSource("proyectos", projects.calendar);
     if (finance) this.schedule.registerSource("finanzas", finance.calendar);
-    this.schedule.registerSource("mentor", new MentorCalendarSource(root));
+    if (mentor) this.schedule.registerSource("mentor", mentor);
   }
 
   get exercise(): ExerciseManager {

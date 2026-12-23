@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import electron from "vite-plugin-electron/simple";
 import { join, resolve } from "node:path";
+import { publishHost } from "./tools/module-host.mjs";
 
 // Chromium/Electron supports woff2 natively; strip legacy woff/ttf fallbacks from KaTeX CSS (~800 kB saved).
 function stripLegacyKatexFonts(): Plugin {
@@ -38,12 +39,14 @@ export default defineConfig({
       main: {
         entry: "electron/main.ts",
         vite: delivery ? {
+          plugins: [publishHost()],
           resolve: { alias: [
             { find: "./exerciseProvider.js", replacement: sidecar },
             { find: "./financeProvider.js", replacement: resolve("src/api/noBundledFinance.ts") },
             { find: "./nutritionProvider.js", replacement: resolve("src/api/noBundledNutrition.ts") },
             { find: "./goalsProvider.js", replacement: resolve("src/api/noBundledGoals.ts") },
             { find: "./habitsProvider.js", replacement: resolve("src/api/noBundledHabits.ts") },
+            { find: "./mentorProvider.js", replacement: resolve("src/api/noBundledMentor.ts") },
             { find: "./projectsProvider.js", replacement: resolve("src/api/noBundledProjects.ts") },
             { find: "./playerProvider.js", replacement: resolve("src/api/noBundledPlayer.ts") },
           ] },

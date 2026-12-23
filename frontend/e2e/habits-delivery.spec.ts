@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso, weekday } from "../src/core/dates";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
-import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -27,15 +27,7 @@ test("Hábitos se reinstala sin perder nada, y Vista General, Calendario, Metas 
       const { nv } = window as unknown as { nv: { invoke(method: string, args: unknown[]): Promise<unknown> } };
       return nv.invoke(method, args);
     }, { method, args });
-    const install = async (name: string, catalog: string) => {
-      const { assetName } = JSON.parse(readFileSync(join(delivery!, "dist-electron", `${catalog}-catalog.json`), "utf8")) as { assetName: string };
-      await open("Tienda");
-      await app.evaluate(({ dialog }, file) => {
-        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
-      }, join(delivery!, "modules", assetName));
-      await card(name).getByRole("button", { name: "Importar archivo oficial", exact: true }).click();
-      await expect(card(name).getByText("Activo", { exact: true })).toBeVisible();
-    };
+    const install = (name: string, catalog: string) => installOfficial(app, page, name, catalog);
     const agenda = async () => {
       await openCalendar();
       await page.getByRole("button", { name: "Agenda", exact: true }).click();
