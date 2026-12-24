@@ -449,7 +449,7 @@ export function HomeModule() {
             </div>
             <div className="my-1.5 flex items-baseline">
               <span className="text-2xl font-bold tracking-tight text-text font-mono">{sprintIssues}</span>
-              <span className="ml-1.5 text-xs font-medium text-dim">Issues en sprint</span>
+              <span className="ml-1.5 text-xs font-medium text-dim">Tareas en curso</span>
             </div>
           </div>}
 

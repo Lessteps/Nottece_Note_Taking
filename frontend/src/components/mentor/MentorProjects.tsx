@@ -107,7 +107,7 @@ export function ProjectAccordion({
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <BlockProgress value={s.progress} colour={p.colour} />
           <span className="text-[11.5px] font-medium text-text">{Math.round(s.progress * 100)} %</span>
-          <span className="text-[11px] text-dim">{s.done}/{s.total} issues</span>
+          <span className="text-[11px] text-dim">{s.done}/{s.total} tareas</span>
           <span className="text-[11px] text-dim">· {s.open} {s.open === 1 ? "abierta" : "abiertas"}</span>
           {s.overdue > 0 && <span className="text-[11px] text-danger">· {s.overdue} vencidas</span>}
           <span className="ml-auto flex-none">
@@ -145,7 +145,7 @@ export function ProjectAccordion({
 
 /** Los issues abiertos como en la lista del proyecto (hijos bajo su padre), sin controles. */
 function IssueOutline({ issues, total }: { issues: MentorIssueSlim[]; total: number }) {
-  if (!issues.length) return <p className="text-[12.5px] text-faint">Sin issues abiertos.</p>;
+  if (!issues.length) return <p className="text-[12.5px] text-faint">Sin tareas abiertas.</p>;
   const ids = new Set(issues.map((i) => i.id));
   const byParent = new Map<string, MentorIssueSlim[]>();
   for (const i of issues) {
@@ -162,7 +162,7 @@ function IssueOutline({ issues, total }: { issues: MentorIssueSlim[]; total: num
   walk("", 0);
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <ul className="divide-y divide-line" aria-label="Issues abiertos">
+      <ul className="divide-y divide-line" aria-label="Tareas abiertas">
         {rows.map(([i, depth]) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1.5" data-testid="project-issue" style={{ paddingLeft: 12 + depth * 12 }}>
             <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={i.type}>{i.icon}</span>

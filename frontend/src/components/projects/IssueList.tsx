@@ -77,7 +77,7 @@ export function IssueList() {
               )}
             </div>
           ))}
-          {!rows.length && <div className="p-6 text-center text-[13px] text-faint">Sin issues todavía. Crea uno con «Crear issue» (atajo: C).</div>}
+          {!rows.length && <div className="p-6 text-center text-[13px] text-faint">Sin tareas todavía. Crea una con «Crear tarea» (atajo: C).</div>}
         </div>
       </div>
     </div>

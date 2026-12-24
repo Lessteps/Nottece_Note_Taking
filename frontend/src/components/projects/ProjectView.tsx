@@ -88,7 +88,7 @@ export function ProjectView() {
             <span className="flex-1" />
             <BlockProgress value={detail.progress} colour={p.colour} blocks={20} className="max-xl:hidden" />
             <GhostButton onClick={() => setCreating({ type: "Submeta" })} className="text-[#a78bfa]"><Plus size={13} /> Submeta</GhostButton>
-            <PrimaryButton onClick={() => setCreating({})}><Plus size={14} /> Crear issue</PrimaryButton>
+            <PrimaryButton onClick={() => setCreating({})}><Plus size={14} /> Crear tarea</PrimaryButton>
           </div>
           <nav className="mt-3 flex gap-1 border-b border-line" role="tablist">
             {TABS.map(([k, l]) => (

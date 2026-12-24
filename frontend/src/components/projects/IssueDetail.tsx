@@ -46,7 +46,7 @@ export function IssueDetail() {
 
   const save = async () => {
     if (f.repeat && !f.due) {
-      setHint("Un issue que se repite necesita una fecha de vencimiento.");
+      setHint("Una tarea que se repite necesita una fecha de vencimiento.");
       return;
     }
     try {
@@ -65,7 +65,7 @@ export function IssueDetail() {
 
   const remove = async () => {
     const n = issue.children.length;
-    if (!(await confirmAction("Eliminar issue", `¿Eliminar ${issue.key} «${issue.title}»${n ? ` y sus hijas` : ""}? Se mueve a la papelera de la vault.`, "Eliminar", true))) return;
+    if (!(await confirmAction("Eliminar tarea", `¿Eliminar ${issue.key} «${issue.title}»${n ? ` y sus hijas` : ""}? Se mueve a la papelera de la vault.`, "Eliminar", true))) return;
     try {
       await api.issueDelete(p.id, issue.id);
       openIssue(null);
@@ -78,7 +78,7 @@ export function IssueDetail() {
   const kids = issue.children.map((id) => issueById(detail, id)).filter((x): x is Issue => Boolean(x));
 
   return (
-    <aside className="flex w-[420px] flex-none flex-col border-l border-line bg-panel" aria-label="Detalle del issue">
+    <aside className="flex w-[420px] flex-none flex-col border-l border-line bg-panel" aria-label="Detalle de la tarea">
       <div className="flex h-11 flex-none items-center gap-2 border-b border-line px-4">
         <span className="font-mono text-[12px] font-semibold text-faint">{issue.icon} {issue.key}</span>
         <span className="truncate text-[10.5px] text-faint">
@@ -87,7 +87,7 @@ export function IssueDetail() {
         <IconButton title="Cerrar" onClick={() => openIssue(null)} className="ml-auto"><X size={15} /></IconButton>
       </div>
       <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
-        <input aria-label="Título del issue" className={cn(input, "text-[15px] font-medium")} value={f.title ?? ""}
+        <input aria-label="Título de la tarea" className={cn(input, "text-[15px] font-medium")} value={f.title ?? ""}
           onChange={(e) => set({ title: e.target.value })} onKeyDown={(e) => e.key === "Enter" && void save()} />
         <div className="grid grid-cols-2 gap-2.5">
           <Field label="Tipo">
@@ -199,7 +199,7 @@ export function IssueDetail() {
       </div>
       <div className="flex flex-none items-center gap-2 border-t border-line p-3">
         <GhostButton danger onClick={() => void remove()}><Trash2 size={13} /> Eliminar</GhostButton>
-        <GhostButton onClick={() => setRubricOpen(true)} title="Evaluar este issue con rúbrica">📊 Rúbrica</GhostButton>
+        <GhostButton onClick={() => setRubricOpen(true)} title="Evaluar esta tarea con rúbrica">📊 Rúbrica</GhostButton>
         <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">{rubric ? `Rúbrica: ${rubric.total}/${rubric.max} (${rubric.pct}%)` : hint}</span>
         <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
       </div>

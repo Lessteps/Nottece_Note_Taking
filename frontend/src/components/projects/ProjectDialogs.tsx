@@ -139,7 +139,7 @@ export function ProjectDialog() {
       <Field label="Color"><ColourRow colours={meta?.palette ?? []} value={String(f.colour ?? "#2383e2")} onChange={(c) => set({ colour: c })} /></Field>
       <label className="flex items-center gap-2 text-[12.5px] text-dim">
         <input type="checkbox" className="accent-[var(--nv-accent)]" checked={Boolean(f.in_calendar)} onChange={(e) => set({ in_calendar: e.target.checked })} />
-        Mostrar sus issues con fecha en el calendario general
+        Mostrar sus tareas con fecha en el calendario general
       </label>
       <div>
         <Field label="Flujo (columnas del tablero)"><span /></Field>
@@ -164,7 +164,7 @@ export function ProjectDialog() {
             onKeyDown={(e) => { if (e.key === "Enter" && newCol.trim()) { setCols([...cols, { name: newCol.trim(), was: null }]); setNewCol(""); } }} />
           <GhostButton onClick={() => { if (newCol.trim()) { setCols([...cols, { name: newCol.trim(), was: null }]); setNewCol(""); } }}><Plus size={13} /></GhostButton>
         </div>
-        <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Los issues de una columna quitada pasan a la primera.</p>
+        <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Las tareas de una columna quitada pasan a la primera.</p>
       </div>
       <Field label="Descripción">
         <textarea rows={3} className={cn(input, "resize-y")} value={String(f.description ?? "")} onChange={(e) => set({ description: e.target.value })} />
@@ -207,7 +207,7 @@ export function CreateIssueDialog() {
   const planned = Boolean(p.cycle_weeks) && (detail.issues.find((i) => i.id === parent)?.type ?? "Submeta") === "Submeta";
   const save = async () => {
     try {
-      const x = await api.issueCreate(p.id, { title: title.trim() || "Nuevo issue", type, status, parent, priority, ...(planned && { cycle }) });
+      const x = await api.issueCreate(p.id, { title: title.trim() || "Nueva tarea", type, status, parent, priority, ...(planned && { cycle }) });
       setCreating(null);
       await reload();
       openIssue(parent ? parent : x.id);
@@ -216,7 +216,7 @@ export function CreateIssueDialog() {
     }
   };
   return (
-    <Modal title={`Crear issue en ${p.key}`} onClose={() => setCreating(null)}
+    <Modal title={`Crear tarea en ${p.key}`} onClose={() => setCreating(null)}
       footer={<><span className="flex-1" /><GhostButton onClick={() => setCreating(null)}>Cancelar</GhostButton>
         <PrimaryButton onClick={() => void save()}>Crear</PrimaryButton></>}>
       <Field label="Título">

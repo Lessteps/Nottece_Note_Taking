@@ -184,14 +184,14 @@ export function ProjectDetail({ month, data, link, onLink, onClose }: { month: C
             <h4 className="flex items-center gap-2 text-[15px] font-semibold"><FolderKanban size={16} aria-hidden /> El proyecto en el módulo Proyectos</h4>
             {!projectsAvailable ? <p className="text-[14px] text-dim">Instala Proyectos para vincular este entregable al tablero.</p> : link ? (
               <>
-                <p className="text-[14px] text-dim">«{link.name}» ya existe como proyecto real: sus hitos semanales son issues y las piezas diarias cuelgan de ellos. Cuando completas una pieza, su issue pasa a «hecho» solo.</p>
-                <ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label="Issues hechos del proyecto real" />
-                <p className="text-[13px] text-dim">{link.issues.done} de {link.issues.total} issues hechos</p>
+                <p className="text-[14px] text-dim">«{link.name}» ya existe como proyecto real: sus hitos semanales son tareas y las piezas diarias cuelgan de ellos. Cuando completas una pieza, su tarea pasa a «hecho» sola.</p>
+                <ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label="Tareas hechas del proyecto real" />
+                <p className="text-[13px] text-dim">{link.issues.done} de {link.issues.total} tareas hechas</p>
                 <GhostButton large="md" onClick={() => void openReal()} data-testid="detail-open-real"><ExternalLink size={15} aria-hidden /> Abrir en Proyectos</GhostButton>
               </>
             ) : (
               <>
-                <p className="text-[14px] text-dim">Este entregable todavía no es un proyecto de verdad. Créalo y tendrás un proyecto en el módulo Proyectos con su descripción, un issue por hito semanal y uno por pieza diaria, con sus fechas.</p>
+                <p className="text-[14px] text-dim">Este entregable todavía no es un proyecto de verdad. Créalo y tendrás un proyecto en el módulo Proyectos con su descripción, una tarea por hito semanal y una por pieza diaria, con sus fechas.</p>
                 <PrimaryButton large onClick={() => void createReal()} disabled={busy} data-testid="detail-create-real"><FolderKanban size={15} aria-hidden /> Crear el proyecto real</PrimaryButton>
               </>
             )}
@@ -230,7 +230,7 @@ function OwnProject({ d, plan, link, onEdit, onLink }: { d: PlanDeliverable; pla
     try {
       const r = await api.mentorPlanProjectCreate({ planId: plan.id, monthId: d.id });
       onLink(r.link);
-      toast("info", r.created ? `Proyecto «${r.link.name}» creado en el módulo Proyectos, con ${r.link.issues.total} issues (uno por criterio).` : "Ese proyecto ya existe en el módulo Proyectos.");
+      toast("info", r.created ? `Proyecto «${r.link.name}» creado en el módulo Proyectos, con ${r.link.issues.total} tareas (una por criterio).` : "Ese proyecto ya existe en el módulo Proyectos.");
     } catch (e) {
       toast("error", (e as Error).message);
     } finally {
@@ -247,7 +247,7 @@ function OwnProject({ d, plan, link, onEdit, onLink }: { d: PlanDeliverable; pla
       <p className="text-[13px] text-faint">Se entrega el {dateLabel(d.dueDate)}{d.areaId ? ` · ${plan.subplans.find((s) => (s.areaId ?? s.id) === d.areaId)?.area ?? d.areaId}` : ""}</p>
       {d.description && <p className="text-[14px] text-dim">{d.description}</p>}
       {d.criteria.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-[13.5px] text-dim">{d.criteria.map((c) => <li key={c}>{c}</li>)}</ul>}
-      {!projectsAvailable ? null : link ? <><ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label={`Avance de ${d.title}`} /><p className="text-[12.5px] text-dim">{link.issues.done} de {link.issues.total} issues hechos (se marcan en el módulo Proyectos)</p></> : <p className="text-[12.5px] text-faint">Créalo como proyecto real para seguir su avance: el estado se calcula, no se marca a mano.</p>}
+      {!projectsAvailable ? null : link ? <><ProgressBar pct={link.issues.total ? (link.issues.done / link.issues.total) * 100 : 0} label={`Avance de ${d.title}`} /><p className="text-[12.5px] text-dim">{link.issues.done} de {link.issues.total} tareas hechas (se marcan en el módulo Proyectos)</p></> : <p className="text-[12.5px] text-faint">Créalo como proyecto real para seguir su avance: el estado se calcula, no se marca a mano.</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {!projectsAvailable ? null : link ? <GhostButton onClick={() => void openReal()} data-testid="own-open-real"><ExternalLink size={14} aria-hidden /> Abrir en Proyectos</GhostButton> : <PrimaryButton onClick={() => void makeReal()} disabled={busy} data-testid="own-create-real"><FolderKanban size={14} aria-hidden /> Crear como proyecto real</PrimaryButton>}
         <GhostButton onClick={onEdit} disabled={busy} data-testid="own-edit"><Pencil size={14} aria-hidden /> Editar</GhostButton>

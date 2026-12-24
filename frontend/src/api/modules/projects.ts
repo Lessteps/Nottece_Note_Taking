@@ -315,20 +315,20 @@ export function projectsApi(app: AppState) {
   function needIssue(pid: string, xid: unknown): Issue {
     const i = pm().getIssue(pid, String(xid));
     if (!i) {
-      throw new ApiError("Ese issue ya no existe.");
+      throw new ApiError("Esa tarea ya no existe.");
     }
     return i;
   }
 
   function issueFields(p: Project, fields: unknown): Record<string, any> {
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
-      throw new ApiError("Datos de issue inválidos.");
+      throw new ApiError("Datos de la tarea inválidos.");
     }
     const f = fields as Record<string, any>;
     const out: Record<string, any> = {};
 
     if ("title" in f) {
-      out.title = oneLine(f.title, 200) || "Nuevo issue";
+      out.title = oneLine(f.title, 200) || "Nueva tarea";
     }
     if ("type" in f) {
       if (!ISSUE_TYPES.includes(f.type)) {
@@ -574,12 +574,12 @@ export function projectsApi(app: AppState) {
     projects_issue_create(pid: string, fields: Record<string, unknown>) {
       const p = needProject(pid);
       const f = issueFields(p, fields);
-      const title = String(f.title || "Nuevo issue");
+      const title = String(f.title || "Nueva tarea");
       delete f.title;
       const mgr = pm();
       const i = mgr.createIssue(p.id, title, f);
       if (!i) {
-        throw new ApiError("No se pudo crear el issue.");
+        throw new ApiError("No se pudo crear la tarea.");
       }
       return issueDict(mgr.getIssue(p.id, i.id) || i, new Date());
     },
@@ -589,7 +589,7 @@ export function projectsApi(app: AppState) {
       const issue = needIssue(p.id, xid);
       const f = issueFields(p, fields);
       if (f.repeat && !(f.due ?? issue.due)) {
-        throw new ApiError("Un issue que se repite necesita una fecha de vencimiento.");
+        throw new ApiError("Una tarea que se repite necesita una fecha de vencimiento.");
       }
       if (f.cycle && issue.card !== issue) {
         throw new ApiError("Una subtarea va en el ciclo de su tarea.");

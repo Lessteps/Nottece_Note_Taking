@@ -54,7 +54,7 @@ export function Kanban() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-none flex-wrap items-center gap-2 px-5 py-2.5">
-        <input className={cn(sel, "w-48")} placeholder="Buscar issues…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={cn(sel, "w-48")} placeholder="Buscar tareas…" value={q} onChange={(e) => setQ(e.target.value)} />
         {p.cycle_weeks && (
           <select aria-label="Ciclo" className={sel} value={cycleView} onChange={(e) => setCycleView(e.target.value as CycleView)}>
             <option value="actual">Ciclo actual</option>

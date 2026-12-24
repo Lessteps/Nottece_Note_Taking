@@ -111,7 +111,7 @@ export function IssuePeek() {
   const ticked = (f.description ?? "").match(/- \[[xX]\]/g)?.length ?? 0;
   const checkValid = (): boolean => {
     if (f.repeat && !f.due) {
-      setHint("Un issue que se repite necesita una fecha de vencimiento.");
+      setHint("Una tarea que se repite necesita una fecha de vencimiento.");
       return false;
     }
     return true;
@@ -147,7 +147,7 @@ export function IssuePeek() {
 
   const remove = async () => {
     const n = issue.children.length;
-    if (!(await confirmAction("Eliminar issue", `¿Eliminar ${issue.key} «${issue.title}»${n ? ` y sus hijas` : ""}? Se mueve a la papelera de la vault.`, "Eliminar", true))) return;
+    if (!(await confirmAction("Eliminar tarea", `¿Eliminar ${issue.key} «${issue.title}»${n ? ` y sus hijas` : ""}? Se mueve a la papelera de la vault.`, "Eliminar", true))) return;
     try {
       await api.issueDelete(p.id, issue.id);
       openIssue(null);
@@ -232,7 +232,7 @@ export function IssuePeek() {
     >
       <DialogBox
         ref={panel}
-        aria-label="Detalle del issue"
+        aria-label="Detalle de la tarea"
         onMouseDown={(e) => e.stopPropagation()}
         className="nv-peek flex flex-col overflow-hidden rounded-xl border border-line-strong shadow-2xl"
         style={{
@@ -266,7 +266,7 @@ export function IssuePeek() {
               <textarea
                 ref={title}
                 rows={1}
-                aria-label="Título del issue"
+                aria-label="Título de la tarea"
                 placeholder="Sin título"
                 value={f.title ?? ""}
                 onChange={(e) => set({ title: e.target.value })}
@@ -432,7 +432,7 @@ export function IssuePeek() {
 
         <div className="flex flex-none items-center gap-2 border-t border-line px-3 py-2.5">
           <GhostButton danger onClick={() => void remove()}><Trash2 size={13} /> Eliminar</GhostButton>
-          <GhostButton onClick={() => setRubricOpen(true)} title="Evaluar este issue con rúbrica">📊 Rúbrica</GhostButton>
+          <GhostButton onClick={() => setRubricOpen(true)} title="Evaluar esta tarea con rúbrica">📊 Rúbrica</GhostButton>
           <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">{rubric ? `Rúbrica: ${rubric.total}/${rubric.max} (${rubric.pct}%)` : hint}</span>
           <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
         </div>

@@ -251,7 +251,7 @@ export class Issue {
     this.number = Math.trunc(Number(values.number || 0)) || 0;
     this.type = String(values.type || T_TASK);
     this.parent = String(values.parent || "");
-    this.title = String(values.title || "Nuevo issue");
+    this.title = String(values.title || "Nueva tarea");
     this.status = String(values.status || "");
     this.priority = Math.max(1, Math.min(4, Math.trunc(Number(values.priority || 2)) || 2));
     this.order = values.order !== null && values.order !== undefined ? Number(values.order) : 0;
@@ -753,7 +753,7 @@ export class ProjectManager {
       project: pid,
       number: maxNum + 1,
       type: issueType,
-      title: title.trim() || "Nuevo issue",
+      title: title.trim() || "Nueva tarea",
       status,
       priority: 2,
       order: maxOrd + 1,

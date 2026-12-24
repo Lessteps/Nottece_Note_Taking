@@ -50,11 +50,11 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
   proyectos: {
     features: [
       "Organiza el trabajo en un tablero Kanban, una lista o un calendario.",
-      "Divide cada proyecto en submetas e incidencias con prioridad y vencimiento.",
+      "Divide cada proyecto en submetas y tareas con prioridad y vencimiento.",
       "Escribe notas dentro de cada proyecto.",
       "Muestra los vencimientos en el Calendario y en la Vista General.",
     ],
-    data: ["Proyectos, incidencias y notas: archivos Markdown en tu bóveda, en .notevault/proyectos."],
+    data: ["Proyectos, tareas y notas: archivos Markdown en tu bóveda, en .notevault/proyectos."],
     screenshots: [
       { file: "proyectos-1", alt: "Tablero Kanban de un proyecto" },
       { file: "proyectos-2", alt: "Resumen de un proyecto, con su progreso" },
