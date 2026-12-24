@@ -18,6 +18,8 @@ const isApiError = (e: unknown): e is Error => e instanceof Error && e.name === 
 /** Does what the chat reads stay on this computer? */
 function staysHere(cfg: AIConfig): boolean {
   if (cfg.is_bridge || cfg.is_cli) return false;
+  // Ollama asks for these through this computer, but runs them on its servers.
+  if (/[:-]cloud$/i.test(cfg.model)) return false;
   try {
     const host = new URL(cfg.base_url).hostname.replace(/^\[|\]$/g, "");
     return host === "localhost" || host === "::1" || /^127\./.test(host);

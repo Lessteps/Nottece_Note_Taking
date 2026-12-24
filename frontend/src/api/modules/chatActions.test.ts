@@ -137,6 +137,7 @@ describe("permission", () => {
   });
   it.each([
     [{ provider: "lmstudio", base_url: "http://localhost:1234/v1" }, true], [{ provider: "ollama", base_url: "http://127.0.0.1:11434" }, true],
+    [{ provider: "ollama", base_url: "http://localhost:11434/v1", model: "gpt-oss:120b-cloud" }, false], [{ provider: "ollama", base_url: "http://localhost:11434/v1", model: "glm-4.6:cloud" }, false],
     [{ provider: "ollama", base_url: "https://ollama.example.com" }, false], [{ provider: "openai", base_url: "https://api.openai.com/v1" }, false],
   ])("says whether what it reads leaves the computer: %j", (cfg, local) => {
     vi.spyOn(AppConfig, "get_ai_config").mockReturnValue(cfg as never);
