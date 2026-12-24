@@ -126,9 +126,11 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
   },
   web: {
     features: [
-      "Abre páginas en una pestaña de la app, al lado de tus notas.",
-      "Guarda marcadores y busca en tu historial.",
-      "Mide cuánto tiempo pasas en cada sitio y bloquea los que te distraen.",
+      "Abre páginas sin salir de la app y ten varias a mano en la lista de la derecha.",
+      "Guarda la página abierta en marcadores con un clic, y mira en el historial qué visitaste cada día.",
+      "Pon un límite de minutos por día a un sitio. Solo cuenta el tiempo que la página está a la vista y, cuando se acaba, se cierra hasta mañana.",
+      "Bloquea un sitio entero o solo una parte, como los videos cortos. Con el modo enfoque se abren únicamente los sitios que elijas.",
+      "Mira cuánto tiempo pasas en cada sitio, hoy y en la semana.",
       "Permite que el chat lea la página abierta y te proponga abrir otras, si le das permiso.",
       "Sin él, los enlaces se abren en el navegador de tu equipo.",
     ],
@@ -136,20 +138,28 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       "Marcadores, historial, tiempo de uso y restricciones: en tu bóveda, en .notevault/web.",
       "Las sesiones que inicias en los sitios y la lista de páginas abiertas se guardan en este equipo, y siguen ahí si lo desinstalas.",
     ],
-    screenshots: [],
+    screenshots: [
+      { file: "web-1", alt: "Una receta abierta en el navegador, con la lista de páginas a la derecha" },
+      { file: "web-2", alt: "Tiempo por sitio, con los límites diarios y el total de cada día de la semana" },
+      { file: "web-3", alt: "Sitios bloqueados y límites diarios" },
+    ],
   },
   dictado: {
     features: [
-      "Agrega un micrófono a todos los chats de la app: habla, pulsa otra vez y tus palabras se escriben en el cuadro.",
-      "Entiende español e inglés sin que elijas el idioma, y pone los signos de puntuación.",
+      "Agrega un micrófono a todos los chats de la app: pulsa, habla, pulsa otra vez y tus palabras se escriben en el cuadro.",
+      "Elige el modelo de voz que le vaya a tu equipo: uno preciso, que entiende español e inglés sin que elijas el idioma, y dos ligeros, uno para cada idioma.",
+      "Descarga los que quieras y cambia de uno a otro desde esta página.",
+      "Pone los signos de puntuación y graba hasta dos minutos cada vez.",
       "No envía nada por su cuenta: puedes corregir el texto antes de enviarlo.",
-      "Graba hasta dos minutos cada vez.",
-      "Usa entre 1 y 1,5 GB de memoria mientras escribe, y la libera a los tres minutos.",
+      "Solo usa memoria mientras escribe, y la libera a los tres minutos.",
     ],
     data: [
       "Tu voz se convierte en texto en este equipo: no se sube a internet ni se guarda.",
-      "Descarga una sola vez el motor sherpa-onnx (Apache 2.0) y el modelo de voz Parakeet v3 de NVIDIA (CC BY 4.0). Se borran al desinstalarlo.",
+      "Descarga una sola vez el motor sherpa-onnx (Apache 2.0) y los modelos que elijas: Parakeet y FastConformer de NVIDIA (CC BY 4.0) y Moonshine de Useful Sensors (MIT). Se borran al desinstalarlo.",
     ],
-    screenshots: [],
+    screenshots: [
+      { file: "dictado-1", alt: "El micrófono grabando en el chat, con lo que ya se dijo escrito en el cuadro" },
+      { file: "dictado-2", alt: "Los tres modelos de voz, con su tamaño y el que está en uso" },
+    ],
   },
 };

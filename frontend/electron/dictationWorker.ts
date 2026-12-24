@@ -1,5 +1,5 @@
 // The process that turns speech into text. It runs apart from the app: the engine is native code that takes seconds of
-// full CPU and over 1 GB of memory, and when this process ends all of that is given back.
+// full CPU and up to 1.5 GB of memory, and when this process ends all of that is given back.
 
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -13,15 +13,12 @@ interface Engine {
   getOfflineStreamResultAsJson(stream: object): string;
 }
 
-const dir = process.argv.at(-1)!;
+/** The folder of the engine, and the part of its configuration that is about the voice. */
+const [dir, model] = process.argv.slice(-2) as [string, string];
 const engine = createRequire(import.meta.url)(path.join(dir, "sherpa-onnx.node")) as Engine;
-const file = (name: string) => path.join(dir, name);
 const recognizer = engine.createOfflineRecognizer({
   featConfig: { sampleRate: DICTATION_RATE, featureDim: 80 },
-  modelConfig: {
-    transducer: { encoder: file("encoder.int8.onnx"), decoder: file("decoder.int8.onnx"), joiner: file("joiner.int8.onnx") },
-    modelType: "nemo_transducer", tokens: file("tokens.txt"), numThreads: 2, provider: "cpu", debug: 0,
-  },
+  modelConfig: { ...(JSON.parse(model) as object), numThreads: 2, provider: "cpu", debug: 0 },
 });
 
 function transcribe(samples: Float32Array): string {

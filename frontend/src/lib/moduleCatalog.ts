@@ -25,8 +25,8 @@ export const OFFICIAL_MODULES = [
   { id: "habits", name: "Hábitos", description: "Rutinas diarias con rachas y estadísticas.", source: "official" },
   { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
-  { id: "web", name: "Navegador Web", description: "Páginas de internet dentro de la app, con marcadores, historial y límites de uso.", source: "official", addon: true },
-  { id: "dictado", name: "Dictado por voz", description: "Habla en español o en inglés y tus palabras se escriben en el chat. Funciona sin internet.", source: "official", addon: true, noScreen: true },
+  { id: "web", name: "Navegador Web", description: "Un navegador dentro de la app, con marcadores, historial y límites diarios para los sitios que te distraen.", source: "official", addon: true },
+  { id: "dictado", name: "Dictado por voz", description: "Habla en español o en inglés y tus palabras se escriben en cualquier chat de la app. Funciona sin internet y tu voz no sale de tu equipo.", source: "official", addon: true, noScreen: true },
 ] as const satisfies readonly CatalogModule[];
 
 /** The meeting template: official too, but published on its own and driven by its own API. */

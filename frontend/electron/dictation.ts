@@ -1,15 +1,16 @@
 // The voice dictation add-on. In the store it behaves like the other modules, but it brings no screens: it is an engine
-// and a voice model that are downloaded apart (see src/api/dictationStore.ts), so every build of the app can install it.
+// and one or more voice models that are downloaded apart (see src/api/dictationStore.ts), so every build of the app can install it.
 
 import { BrowserWindow, utilityProcess, type UtilityProcess } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { APP_DATA_DIR } from "../src/api/appConfig";
-import { DICTATION_VERSION, dictationParts, DictationStore } from "../src/api/dictationStore";
+import { APP_DATA_DIR, AppConfig } from "../src/api/appConfig";
+import { dictationEngine, DictationFiles, voiceModel } from "../src/api/dictationStore";
 import { setRuntimeDictation } from "../src/api/registry";
 import { DICTATION_RATE } from "../src/core/dictationAudio";
 import { ApiError } from "../src/core/errors";
+import { isDictationVoiceId, type DictationVoiceId, type DictationVoices } from "../src/lib/dictationVoices";
 
 /** Loading the model takes a few seconds: it is kept for a while in case the person dictates again. Longer than a recording can last. */
 const IDLE_MS = 3 * 60_000;
@@ -18,8 +19,10 @@ const ANSWER_MS = 5 * 60_000;
 /** The chat stops recording at two minutes. */
 const MAX_SAMPLES = 125 * DICTATION_RATE;
 
-const parts = dictationParts();
-const store = new DictationStore(path.join(APP_DATA_DIR, "dictation"), DICTATION_VERSION, parts ?? []);
+const engine = dictationEngine();
+const files = new DictationFiles(path.join(APP_DATA_DIR, "dictation"), engine ?? [], undefined, {
+  get: () => AppConfig.get_dictation_voice(), set: (id) => AppConfig.set_dictation_voice(id),
+});
 
 type Waiting = { resolve: (text: string) => void; reject: (error: Error) => void };
 interface Running { child: UtilityProcess; waiting: Map<number, Waiting>; ended: Promise<void>; idle?: ReturnType<typeof setTimeout> }
@@ -28,8 +31,9 @@ let current: Running | null = null;
 let lastId = 0;
 
 async function launch(): Promise<Running> {
-  await store.checkEngine();
-  const child = utilityProcess.fork(path.join(path.dirname(fileURLToPath(import.meta.url)), "dictationWorker.js"), [store.dir], {
+  await files.engine.checkEngine();
+  const voice = files.current();
+  const child = utilityProcess.fork(path.join(path.dirname(fileURLToPath(import.meta.url)), "dictationWorker.js"), [files.engine.dir, JSON.stringify(voiceModel(voice, files.voiceDir(voice)))], {
     serviceName: "NoteVault Dictado", stdio: "ignore",
   });
   const waiting: Running["waiting"] = new Map();
@@ -67,7 +71,7 @@ function end(run: Running) {
 }
 
 function start(): Promise<Running> {
-  if (store.state() !== "active" || changing === "uninstall") throw new ApiError("El dictado por voz no está instalado. Puedes agregarlo desde la Tienda.");
+  if (files.state() !== "active" || changing === "uninstall") throw new ApiError("El dictado por voz no está instalado. Puedes agregarlo desde la Tienda.");
   running ??= launch().catch((error: unknown) => {
     running = null;
     throw error;
@@ -112,6 +116,7 @@ export async function stopDictation(): Promise<void> {
 let changing: "download" | "uninstall" | null = null;
 let progress: number | null = null;
 let paused = false;
+let downloadingVoice: DictationVoiceId | null = null;
 let downloading: Promise<Status> | null = null;
 let cancelDownload = new AbortController();
 
@@ -121,7 +126,7 @@ function broadcast(channel: string, value: boolean | number | null) {
   }
 }
 
-const status = () => ({ status: store.state(), byteLength: store.byteLength, progress });
+const status = () => ({ status: files.state(), byteLength: files.byteLength(), progress });
 type Status = ReturnType<typeof status>;
 
 function setAvailable(available: boolean) {
@@ -129,38 +134,41 @@ function setAvailable(available: boolean) {
   broadcast("nv-module-availability", available);
 }
 
-async function install(): Promise<Status> {
-  if (!parts) throw new ApiError("El dictado por voz aún no está disponible para este sistema.");
+async function install(voice: DictationVoiceId): Promise<Status> {
+  if (!engine) throw new ApiError("El dictado por voz aún no está disponible para este sistema.");
   if (changing) throw new ApiError("Ya hay una operación en curso.");
-  if (store.state() === "active") return status();
+  const bytes = files.pendingBytes(voice);
   changing = "download";
+  downloadingVoice = voice;
   const report = (percent: number | null) => broadcast("nv-module-progress", progress = percent);
   report(0);
   try {
-    await stopDictation();
+    if (files.state() !== "active") await stopDictation(); // what is running may be what is replaced
     const { bavail, bsize } = await fs.promises.statfs(APP_DATA_DIR);
-    if (bavail * bsize < store.byteLength * 1.1) {
-      throw new ApiError(`No hay espacio suficiente: el dictado necesita ${Math.ceil((store.byteLength * 1.1) / 1e6)} MB libres en el disco.`);
+    if (bavail * bsize < bytes * 1.1) {
+      throw new ApiError(`No hay espacio suficiente: el dictado necesita ${Math.ceil((bytes * 1.1) / 1e6)} MB libres en el disco.`);
     }
-    await store.install({
+    await files.install(voice, {
       cancel: cancelDownload.signal,
-      onProgress: (bytes) => {
-        const percent = Math.floor((bytes / store.byteLength) * 100);
+      onProgress: (done) => {
+        const percent = Math.floor((done / bytes) * 100);
         if (percent !== progress) report(percent);
       },
     });
+    await stopDictation(); // the next recording is heard by this one
     setAvailable(true);
     return { ...status(), progress: null };
   } finally {
     changing = null;
+    downloadingVoice = null;
     report(null);
   }
 }
 
-function update(): Promise<Status> {
+function update(voice = files.current()): Promise<Status> {
   if (!downloading) {
     cancelDownload = new AbortController();
-    downloading = install().finally(() => { downloading = null; });
+    downloading = install(voice).finally(() => { downloading = null; });
   }
   return downloading;
 }
@@ -170,11 +178,53 @@ async function stopDownload() {
   await downloading?.catch(() => undefined);
 }
 
+const known = (id: unknown): DictationVoiceId => {
+  if (!isDictationVoiceId(id)) throw new ApiError("Modelo de voz desconocido.");
+  return id;
+};
+const notWhileChanging = () => {
+  if (changing) throw new ApiError("Ya hay una operación en curso.");
+};
+
+export const dictationVoices = (): DictationVoices => ({ voices: files.voices(), downloading: downloadingVoice });
+
+/** Downloads a voice and starts using it. If the add-on is not installed, this installs it. */
+export async function downloadDictationVoice(id: unknown): Promise<DictationVoices> {
+  const voice = known(id);
+  notWhileChanging();
+  paused = false;
+  await update(voice);
+  return dictationVoices();
+}
+
+export async function useDictationVoice(id: unknown): Promise<DictationVoices> {
+  const voice = known(id);
+  notWhileChanging();
+  files.use(voice);
+  await stopDictation();
+  setAvailable(files.state() === "active");
+  return dictationVoices();
+}
+
+export async function removeDictationVoice(id: unknown): Promise<DictationVoices> {
+  const voice = known(id);
+  notWhileChanging();
+  changing = "uninstall";
+  try {
+    await stopDictation();
+    await files.remove(voice);
+  } finally {
+    changing = null;
+  }
+  setAvailable(files.state() === "active");
+  return dictationVoices();
+}
+
 /** The same shape as the other modules (see moduleDelivery.ts). */
 export const dictationDelivery = {
   async init() {
-    store.clean();
-    setRuntimeDictation(parts !== null && store.state() === "active");
+    await files.clean();
+    setRuntimeDictation(engine !== null && files.state() === "active");
   },
   status,
   async change(action: "download" | "import" | "uninstall", _win: BrowserWindow | null): Promise<Status> {
@@ -186,7 +236,7 @@ export const dictationDelivery = {
     try {
       setAvailable(false);
       await stopDictation();
-      await store.remove();
+      await files.removeAll();
       return status();
     } finally {
       changing = null;
@@ -203,7 +253,7 @@ export const dictationDelivery = {
     await stopDownload();
     return status();
   },
-  isOutdated: () => store.state() === "outdated",
+  isOutdated: () => files.state() === "outdated",
   isPaused: () => paused,
-  update,
+  update: () => update(),
 };

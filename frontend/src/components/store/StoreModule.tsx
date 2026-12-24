@@ -11,6 +11,7 @@ import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { CommunitySection } from "./CommunitySection";
 import { CommunityView } from "./CommunityView";
+import { DictationVoiceList } from "./DictationVoiceList";
 import { formatSize } from "./formatSize";
 import { MeetingControls, MeetingImport } from "./MeetingControls";
 import { TrashDialog } from "./TrashDialog";
@@ -185,6 +186,7 @@ function ModulePage({ onBack, ...props }: ModuleProps & { onBack: () => void }) 
       <ModuleHeading module={module} model={model} level="h1" />
       <p className="text-[14px] leading-relaxed text-dim">{module.description}</p>
       <ModuleActions {...props} />
+      {module.id === "dictado" && <DictationVoiceList percent={props.percent} model={model} onChange={() => void readStatus(module.id).then(props.onModel, () => undefined)} />}
       {INSTALL_LABEL[model.status] && "fileName" in model && <p className="text-xs break-all text-dim">Archivo oficial: {model.fileName}</p>}
       {details && <>
         {details.screenshots.length > 0 && (

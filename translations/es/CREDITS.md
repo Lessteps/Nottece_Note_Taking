@@ -28,8 +28,11 @@ comprueba la técnica con alguien cualificado antes de subir carga.
 
 No viene con la app: se descarga de sus autores al instalar el complemento.
 
-- Modelo de voz: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) de NVIDIA, bajo
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), convertido a ONNX y cuantizado a int8 por el proyecto sherpa-onnx.
+- Modelos de voz, convertidos a ONNX y cuantizados a int8 por el proyecto sherpa-onnx:
+  - [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) y
+    [FastConformer Hybrid Large P&C, español](https://huggingface.co/nvidia/stt_es_fastconformer_hybrid_large_pc) de NVIDIA, bajo
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  - [Moonshine Base](https://huggingface.co/UsefulSensors/moonshine) de Useful Sensors (MIT).
 - Motor: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) con
   [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 

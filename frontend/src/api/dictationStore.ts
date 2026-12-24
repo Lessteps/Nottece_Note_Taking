@@ -6,14 +6,16 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { ApiError } from "../core/errors.js";
+import { DICTATION_VOICES, type DictationVoiceId, type DictationVoiceStatus } from "../lib/dictationVoices.js";
 import { DOWNLOAD_CANCELLED } from "../lib/moduleCatalog.js";
 
 interface PinnedFile { name: string; size: number; sha256: string }
 /** A file to download. With `files`, it is an npm package and only those files inside it are kept. */
 export interface DictationPart extends PinnedFile { url: string; files?: readonly PinnedFile[] }
 
-/** Changes whenever any file below does. */
-export const DICTATION_VERSION = "parakeet-v3-sherpa-2.0.4";
+/** Each changes whenever any of its files below does. */
+const ENGINE_VERSION = "sherpa-2.0.4";
+const VOICE_VERSION = "1";
 
 const npm = (name: string) => `https://registry.npmjs.org/${name}/-/${name}-2.0.4.tgz`;
 const ENGINES: Record<string, DictationPart> = {
@@ -36,20 +38,65 @@ const ENGINES: Record<string, DictationPart> = {
   },
 };
 
-const MODEL = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0";
-/** NVIDIA Parakeet TDT 0.6b v3 (CC BY 4.0): Spanish, English and 23 more, and it tells them apart by itself. */
-const VOICE: readonly DictationPart[] = [
-  { name: "encoder.int8.onnx", size: 653_312_901, sha256: "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f" },
-  { name: "decoder.int8.onnx", size: 11_845_274, sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5" },
-  { name: "joiner.int8.onnx", size: 6_355_277, sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98" },
-  { name: "tokens.txt", size: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
-].map((file) => ({ ...file, url: `${MODEL}/${file.name}` }));
+const huggingFace = (repo: string, commit: string, files: readonly PinnedFile[]): readonly DictationPart[] =>
+  files.map((file) => ({ ...file, url: `https://huggingface.co/csukuangfj/${repo}/resolve/${commit}/${file.name}` }));
 
-/** What this computer needs, or null when there is no engine for it. */
-export function dictationParts(platform: string = process.platform, arch: string = process.arch): readonly DictationPart[] | null {
-  const engine = ENGINES[`${platform}-${arch}`];
-  return engine ? [engine, ...VOICE] : null;
+interface VoiceSource {
+  parts: readonly DictationPart[];
+  /** How the engine is told about the files. */
+  model: (file: (name: string) => string) => object;
 }
+
+const VOICES: Record<DictationVoiceId, VoiceSource> = {
+  // NVIDIA Parakeet TDT 0.6b v3 (CC BY 4.0): Spanish, English and 23 more, and it tells them apart by itself.
+  "parakeet-v3": {
+    parts: huggingFace("sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8", "1b9656b62082e659d631466eedad15e7fa75b2e0", [
+      { name: "encoder.int8.onnx", size: 653_312_901, sha256: "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f" },
+      { name: "decoder.int8.onnx", size: 11_845_274, sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5" },
+      { name: "joiner.int8.onnx", size: 6_355_277, sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98" },
+      { name: "tokens.txt", size: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
+    ]),
+    model: (file) => ({
+      transducer: { encoder: file("encoder.int8.onnx"), decoder: file("decoder.int8.onnx"), joiner: file("joiner.int8.onnx") },
+      modelType: "nemo_transducer", tokens: file("tokens.txt"),
+    }),
+  },
+  // NVIDIA STT Es FastConformer Hybrid Large P&C (CC BY 4.0).
+  "fastconformer-es": {
+    parts: huggingFace("sherpa-onnx-nemo-fast-conformer-ctc-es-1424-int8", "05a9908f7571fd39c774445806dfb8189bcdb43d", [
+      { name: "model.int8.onnx", size: 131_652_445, sha256: "9539b206ba7cb46231e24eb1f1d7269370bfd45209c549d70e2bfd0e9f3b021a" },
+      { name: "tokens.txt", size: 10_871, sha256: "6191b4853e3654f053c42f6fd184ca53b402987aefdd6ff6baa68034d803ee85" },
+    ]),
+    model: (file) => ({ nemoCtc: { model: file("model.int8.onnx") }, tokens: file("tokens.txt") }),
+  },
+  // Useful Sensors Moonshine Base (MIT).
+  "moonshine-en": {
+    parts: huggingFace("sherpa-onnx-moonshine-base-en-int8", "052b0798ad1bf046a140fdd4efcd9426530fa3f5", [
+      { name: "preprocess.onnx", size: 14_077_290, sha256: "ffa630d395c5ccf76f5d4954be5b882df76aaf6491519ec01fd82ea7a3819fb2" },
+      { name: "encode.int8.onnx", size: 50_311_494, sha256: "7e38770f776f2e5583a53b052936005df2ba5c833d7e09c2a5fd796b94bf73e2" },
+      { name: "uncached_decode.int8.onnx", size: 122_120_451, sha256: "c01f4b35093bcac20d352d23a75a539e772964579f9d024a90e5e6f09cae9987" },
+      { name: "cached_decode.int8.onnx", size: 99_983_837, sha256: "2db74e51cedf64a8b1be3c8192e0bb5e4923af0e90bd9e87f8e8771873f8ea03" },
+      { name: "tokens.txt", size: 436_688, sha256: "1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea" },
+    ]),
+    model: (file) => ({
+      moonshine: {
+        preprocessor: file("preprocess.onnx"), encoder: file("encode.int8.onnx"),
+        uncachedDecoder: file("uncached_decode.int8.onnx"), cachedDecoder: file("cached_decode.int8.onnx"),
+      },
+      tokens: file("tokens.txt"),
+    }),
+  },
+};
+
+/** The engine for this computer, or null when there is none. */
+export function dictationEngine(platform: string = process.platform, arch: string = process.arch): readonly DictationPart[] | null {
+  const engine = ENGINES[`${platform}-${arch}`];
+  return engine ? [engine] : null;
+}
+
+export const dictationVoiceParts = (id: DictationVoiceId): readonly DictationPart[] => VOICES[id].parts;
+
+export const voiceModel = (id: DictationVoiceId, dir: string): object => VOICES[id].model((name) => path.join(dir, name));
 
 /** A download that says nothing for this long is over. */
 const STALL_MS = 60_000;
@@ -81,6 +128,9 @@ function unpack(archive: Buffer, names: readonly PinnedFile[]): Map<string, Buff
   return found;
 }
 
+interface InstallOptions { cancel?: AbortSignal; onProgress?: (bytes: number) => void }
+
+/** One thing that is downloaded whole, the engine or a voice, in a folder of its own. */
 export class DictationStore {
   readonly dir: string;
   /** Of the whole download. */
@@ -119,7 +169,7 @@ export class DictationStore {
   }
 
   /** What was already downloaded is kept if the connection drops, so trying again goes on from there. */
-  async install({ cancel, onProgress }: { cancel?: AbortSignal; onProgress?: (bytes: number) => void } = {}): Promise<void> {
+  async install({ cancel, onProgress }: InstallOptions = {}): Promise<void> {
     try {
       fs.mkdirSync(this.staging, { recursive: true, mode: 0o700 });
       let done = 0;
@@ -201,6 +251,104 @@ export class DictationStore {
   }
 
   async remove(): Promise<void> {
+    // On Windows a file of a process that just ended may still be busy for a moment.
+    await fs.promises.rm(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
+
+type VoiceParts = Record<DictationVoiceId, readonly DictationPart[]>;
+const ALL_VOICES = Object.fromEntries(DICTATION_VOICES.map(({ id }) => [id, VOICES[id].parts])) as VoiceParts;
+
+/** The engine and the voices of this computer. One voice listens at a time; `saved` remembers which. */
+export class DictationFiles {
+  readonly engine: DictationStore;
+  private readonly stores: Record<DictationVoiceId, DictationStore>;
+
+  constructor(
+    private readonly root: string, engine: readonly DictationPart[], voices: VoiceParts = ALL_VOICES,
+    private readonly saved: { get(): string; set(id: DictationVoiceId): void },
+  ) {
+    this.engine = new DictationStore(path.join(root, "engine"), ENGINE_VERSION, engine);
+    this.stores = Object.fromEntries(DICTATION_VOICES.map(({ id }) =>
+      [id, new DictationStore(path.join(root, id), VOICE_VERSION, voices[id])])) as Record<DictationVoiceId, DictationStore>;
+  }
+
+  private present(): DictationVoiceId[] {
+    return DICTATION_VOICES.map((v) => v.id).filter((id) => this.stores[id].state() !== "missing");
+  }
+
+  /** The voice that listens, or the one to begin with. */
+  current(): DictationVoiceId {
+    const present = this.present();
+    const saved = this.saved.get();
+    return present.find((id) => id === saved) ?? present[0] ?? DICTATION_VOICES[0].id;
+  }
+
+  voiceDir(id: DictationVoiceId): string {
+    return this.stores[id].dir;
+  }
+
+  voices(): DictationVoiceStatus[] {
+    const inUse = this.present().length ? this.current() : null;
+    return DICTATION_VOICES.map(({ id }) => ({ id, status: this.stores[id].state(), byteLength: this.stores[id].byteLength, inUse: id === inUse }));
+  }
+
+  /** Whether the person can dictate. */
+  state(): ReturnType<DictationStore["state"]> {
+    if (!this.present().length) return "missing";
+    const states = [this.engine.state(), this.stores[this.current()].state()];
+    if (states.every((s) => s === "active")) return "active";
+    return states.every((s) => s === "active" || s === "outdated") ? "outdated" : "damaged";
+  }
+
+  /** What there is, or what installing it would download. */
+  byteLength(): number {
+    const present = this.present();
+    const stores = present.length ? [this.engine, ...present.map((id) => this.stores[id])] : [this.engine, this.stores[this.current()]];
+    return stores.reduce((n, store) => n + store.byteLength, 0);
+  }
+
+  /** What is still to be downloaded to use a voice. */
+  private pending(id: DictationVoiceId): DictationStore[] {
+    return [this.engine, this.stores[id]].filter((store) => store.state() !== "active");
+  }
+
+  pendingBytes(id: DictationVoiceId): number {
+    return this.pending(id).reduce((n, store) => n + store.byteLength, 0);
+  }
+
+  /** Downloads a voice, and the engine if it is not there, and starts using it. */
+  async install(id: DictationVoiceId, { cancel, onProgress }: InstallOptions = {}): Promise<void> {
+    let done = 0;
+    try {
+      for (const store of this.pending(id)) {
+        await store.install({ cancel, onProgress: (bytes) => onProgress?.(done + bytes) });
+        done += store.byteLength;
+      }
+    } catch (error) {
+      if (cancel?.aborted) await this.clean();
+      throw error;
+    }
+    this.saved.set(id);
+  }
+
+  use(id: DictationVoiceId): void {
+    if (this.stores[id].state() !== "active") throw new ApiError("Ese modelo de voz no está descargado.");
+    this.saved.set(id);
+  }
+
+  async remove(id: DictationVoiceId): Promise<void> {
+    await this.stores[id].remove();
+    await this.clean();
+  }
+
+  /** Removes the downloads that were left halfway, and the engine if no voice needs it. */
+  async clean(): Promise<void> {
+    for (const store of [this.engine, ...Object.values(this.stores)]) store.clean();
+    if (!this.present().length) await this.removeAll();
+  }
+
+  async removeAll(): Promise<void> {
     // On Windows a file of a process that just ended may still be busy for a moment.
     await fs.promises.rm(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }

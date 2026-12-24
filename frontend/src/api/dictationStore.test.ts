@@ -6,7 +6,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DictationStore, dictationParts, type DictationPart } from "./dictationStore";
+import { DICTATION_VOICES } from "../lib/dictationVoices";
+import { DictationFiles, DictationStore, dictationEngine, dictationVoiceParts, voiceModel, type DictationPart } from "./dictationStore";
 
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
@@ -160,9 +161,93 @@ describe("the files of the voice dictation", () => {
   });
 });
 
-it("has files for the systems the app is published for, all pinned, and none for the rest", () => {
+describe("the voice models", () => {
+  const FULL = "parakeet-v3", ES = "fastconformer-es", EN = "moonshine-en";
+  let saved: string;
+  const files = () => {
+    const [engine, voice, tokens] = parts() as [DictationPart, DictationPart, DictationPart];
+    return new DictationFiles(root, [engine], { [FULL]: [voice, tokens], [ES]: [tokens], [EN]: [voice] }, { get: () => saved, set: (id) => { saved = id; } });
+  };
+  const seen = (f: DictationFiles) => [f.state(), f.current(), f.voices().map((v) => v.status)];
+  beforeEach(() => { saved = ""; });
+
+  it("the first one brings the engine, the next ones only their own files, and the last downloaded is the one in use", async () => {
+    const f = files();
+    expect(seen(f)).toEqual(["missing", FULL, ["missing", "missing", "missing"]]);
+    expect(f.byteLength()).toBe(ARCHIVE.length + VOICE.length + TOKENS.length);
+    const steps: number[] = [];
+    await f.install(ES, { onProgress: (bytes) => steps.push(bytes) });
+    expect(seen(f)).toEqual(["active", ES, ["missing", "active", "missing"]]);
+    expect([steps.at(-1), f.byteLength()]).toEqual([ARCHIVE.length + TOKENS.length, ARCHIVE.length + TOKENS.length]);
+    asked = [];
+    await f.install(EN);
+    expect(asked.map(([url]) => url)).toEqual(["/voice.onnx"]);
+    expect(seen(f)).toEqual(["active", EN, ["missing", "active", "active"]]);
+    expect(f.voices().map((v) => v.inUse)).toEqual([false, false, true]);
+  });
+
+  it("changes between the downloaded ones, and remembers it", async () => {
+    const f = files();
+    await f.install(ES);
+    await f.install(EN);
+    f.use(ES);
+    expect(files().current()).toBe(ES);
+    expect(() => f.use(FULL)).toThrow("no está descargado");
+    expect(f.current()).toBe(ES);
+  });
+
+  it("removing the one in use goes on with another, and removing the last one removes everything", async () => {
+    const f = files();
+    await f.install(ES);
+    await f.install(EN);
+    await f.remove(EN);
+    expect(seen(f)).toEqual(["active", ES, ["missing", "active", "missing"]]);
+    await f.remove(ES);
+    expect([...seen(f), fs.existsSync(root)]).toEqual(["missing", FULL, ["missing", "missing", "missing"], false]);
+  });
+
+  it("a voice that is cancelled leaves the others as they were, and the first one leaves nothing", async () => {
+    const stopAt = (bytes: number) => {
+      const cancel = new AbortController();
+      return { cancel: cancel.signal, onProgress: (done: number) => { if (done > bytes) cancel.abort(); } };
+    };
+    const f = files();
+    await expect(f.install(FULL, stopAt(ARCHIVE.length))).rejects.toThrow("Descarga cancelada.");
+    expect([f.state(), fs.existsSync(root)]).toEqual(["missing", false]);
+    await f.install(ES);
+    await expect(f.install(EN, stopAt(0))).rejects.toThrow("Descarga cancelada.");
+    expect(seen(f)).toEqual(["active", ES, ["missing", "active", "missing"]]);
+  });
+
+  it("repairs what is damaged without downloading the rest again", async () => {
+    const f = files();
+    await f.install(FULL);
+    fs.writeFileSync(path.join(f.engine.dir, "engine.node"), "x");
+    expect(f.state()).toBe("damaged");
+    asked = [];
+    await f.install(f.current());
+    expect([f.state(), asked.map(([url]) => url)]).toEqual(["active", ["/engine.tgz"]]);
+    fs.writeFileSync(path.join(f.voiceDir(FULL), "tokens.txt"), "x");
+    expect([f.state(), f.voices()[0]!.status]).toEqual(["damaged", "damaged"]);
+  });
+});
+
+it("every voice has its files, all pinned to an exact version, and tells the engine only about them", () => {
+  expect(DICTATION_VOICES.filter((v) => v.recommended).map((v) => v.id)).toEqual([DICTATION_VOICES[0].id]);
+  for (const { id } of DICTATION_VOICES) {
+    const list = dictationVoiceParts(id);
+    for (const part of list) {
+      expect(part.url).toMatch(/^https:\/\/huggingface\.co\/csukuangfj\/[\w.-]+\/resolve\/[a-f0-9]{40}\/[\w.-]+$/);
+      expect(part.sha256).toMatch(/^[a-f0-9]{64}$/);
+    }
+    const used = [...JSON.stringify(voiceModel(id, "/v")).matchAll(/"\/v\/([^"]+)"/g)].map((m) => m[1]).sort();
+    expect(used).toEqual(list.map((p) => p.name).sort());
+  }
+});
+
+it("has an engine for the systems the app is published for, pinned, and none for the rest", () => {
   for (const [platform, arch] of [["linux", "x64"], ["win32", "x64"]] as const) {
-    const list = dictationParts(platform, arch)!;
+    const list = dictationEngine(platform, arch)!;
     for (const part of list) {
       expect(part.url).toMatch(/^https:\/\//);
       for (const file of [part, ...part.files ?? []]) {
@@ -172,5 +257,5 @@ it("has files for the systems the app is published for, all pinned, and none for
     }
     expect(list.flatMap((p) => p.files ?? []).some((f) => f.name === "sherpa-onnx.node")).toBe(true);
   }
-  expect(dictationParts("darwin", "arm64")).toBeNull();
+  expect(dictationEngine("darwin", "arm64")).toBeNull();
 });

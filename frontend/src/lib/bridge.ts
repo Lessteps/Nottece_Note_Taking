@@ -5,6 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
+import type { DictationVoiceId, DictationVoices } from "./dictationVoices";
 import type { ChatCard, ChatCardRef, ChatPermission, ChatSkill } from "./chatActions";
 import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
@@ -239,6 +240,11 @@ export const api = {
   dictationPrepare: () => call<{ ok: boolean }>("dictation_prepare"),
   /** `samples`: 16,000 per second, one channel. */
   dictationTranscribe: (samples: Float32Array) => call<string>("dictation_transcribe", samples),
+  dictationVoices: () => call<DictationVoices>("dictation_voices"),
+  /** It is the one in use when it ends. */
+  dictationVoiceDownload: (id: DictationVoiceId) => call<DictationVoices>("dictation_voice_download", id),
+  dictationVoiceUse: (id: DictationVoiceId) => call<DictationVoices>("dictation_voice_use", id),
+  dictationVoiceRemove: (id: DictationVoiceId) => call<DictationVoices>("dictation_voice_remove", id),
   officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),
   officialModulesSkipWelcome: () => call<{ ok: boolean }>("official_modules_skip_welcome"),
   officialModulesDecline: (ids: OfficialModuleId[]) => call<{ ok: boolean }>("official_modules_decline", ids),

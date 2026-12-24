@@ -29,8 +29,11 @@ exercise, check the technique with someone qualified before adding load.
 
 Not included in the app: it is downloaded from its publishers when the add-on is installed.
 
-- Speech model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to ONNX and quantized to int8 by the sherpa-onnx project.
+- Speech models, converted to ONNX and quantized to int8 by the sherpa-onnx project:
+  - [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and
+    [FastConformer Hybrid Large P&C, Spanish](https://huggingface.co/nvidia/stt_es_fastconformer_hybrid_large_pc) by NVIDIA, under
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  - [Moonshine Base](https://huggingface.co/UsefulSensors/moonshine) by Useful Sensors (MIT).
 - Engine: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) with
   [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 

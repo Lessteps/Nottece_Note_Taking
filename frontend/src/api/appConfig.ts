@@ -407,6 +407,16 @@ export const AppConfig = {
     s.search_engine = engine;
     write(s);
   },
+  /** The voice model of the dictation. */
+  get_dictation_voice(): string {
+    const { dictation_voice: id } = read();
+    return typeof id === "string" ? id : "";
+  },
+  set_dictation_voice(id: string): void {
+    const s = read();
+    s.dictation_voice = id;
+    write(s);
+  },
   /** What the chat's cards did on this computer, so they can be undone. */
   get_chat_actions_file(): string {
     return path.join(APP_DATA_DIR, "chat_actions.json");

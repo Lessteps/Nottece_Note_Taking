@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CommunityList, CommunityModule } from "../../lib/community";
 import { DOWNLOAD_CANCELLED, STORE_MODULES, type ModuleDataSummary } from "../../lib/moduleCatalog";
+import { DICTATION_VOICES, type DictationVoices } from "../../lib/dictationVoices";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { useApp } from "../../store/app";
 import { StoreModule } from "./StoreModule";
@@ -23,8 +24,19 @@ let stored: ModuleDataSummary | null;
 let community: CommunityList;
 let moved: "trashed" | "failed";
 const meeting = () => ({ id: "acta-reunion", name: "Acta de reunión", description: "", fileName: "a.nvmodule", byteLength: 400, status: "active", title: meetingTitle });
+let voices: DictationVoices;
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   const id = args[0] as string;
+  if (method.startsWith("dictation_voice")) {
+    if (failure) throw new Error(`Error invoking remote method 'nv': ApiError: ${failure}`);
+    if (method !== "dictation_voices") voices = { ...voices, voices: voices.voices.map((v) => {
+      const mine = v.id === id;
+      if (method === "dictation_voice_remove") return mine ? { ...v, status: "missing" as const, inUse: false } : { ...v, inUse: true };
+      return { ...v, inUse: mine, ...(mine && { status: "active" as const }) };
+    }) };
+    statuses.dictado = voices.voices.some((v) => v.status === "active") ? "active" : "missing";
+    return voices;
+  }
   const model = () => (modular || id === "dictado" ? { status: statuses[id], ...(id !== "dictado" && { fileName: `${id}.nvmodule` }), byteLength: 30_621_408, progress: id === started ? 12 : null } : null);
   if (method === "optional_module_status" && meetingTitle) return meeting();
   if (method === "optional_module_configure") {
@@ -55,6 +67,7 @@ const mount = async () => {
 };
 beforeEach(async () => {
   statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", mentor: "missing", player: "missing", web: "missing", dictado: "missing" };
+  voices = { downloading: null, voices: DICTATION_VOICES.map((v) => ({ id: v.id, status: "missing", byteLength: 132_000_000, inUse: false })) };
   modular = true;
   community = { modules: [], offline: false };
   failure = "";
@@ -122,6 +135,33 @@ it("the voice dictation is downloaded and removed like the rest, but there is no
   expect(names()).toEqual(["Desinstalar", "Ver ficha"]);
   await click(button(card("Dictado por voz"), "Desinstalar"));
   expect(names()).toEqual(["Instalar", "Ver ficha"]);
+});
+
+it("the page of the voice dictation offers its voices: one is downloaded, used, changed and deleted", async () => {
+  await click(button(card("Dictado por voz"), "Ver ficha"));
+  const rows = () => [...container.querySelectorAll('section[aria-label="Modelos de voz"] li')].map((li) =>
+    [li.getAttribute("aria-label"), li.querySelector('[role="status"]')?.textContent ?? "", ...[...li.querySelectorAll("button")].map((b) => b.textContent)]);
+  const press = (label: string) => click(container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!);
+  expect(rows()).toEqual([["Preciso", "", "Descargar"], ["Ligero en español", "", "Descargar"], ["Ligero en inglés", "", "Descargar"]]);
+  await press("Descargar Ligero en español");
+  // The only one there is cannot be deleted by itself: that is uninstalling the add-on.
+  expect(rows()).toEqual([["Preciso", "", "Descargar"], ["Ligero en español", "En uso"], ["Ligero en inglés", "", "Descargar"]]);
+  expect(button(card("Dictado por voz"), "Desinstalar")).toBeTruthy();
+  await press("Descargar Preciso");
+  expect(rows()[0]).toEqual(["Preciso", "En uso", "Eliminar"]);
+  await press("Usar Ligero en español");
+  expect(rows().slice(0, 2)).toEqual([["Preciso", "", "Usar", "Eliminar"], ["Ligero en español", "En uso", "Eliminar"]]);
+  await press("Eliminar Preciso");
+  expect(rows().slice(0, 2)).toEqual([["Preciso", "", "Descargar"], ["Ligero en español", "En uso"]]);
+  failure = "No queda espacio en el disco para el dictado.";
+  await press("Descargar Ligero en inglés");
+  expect(container.querySelector('section[aria-label="Modelos de voz"] [role="alert"]')!.textContent).toBe(failure);
+  // While something is downloading, everything waits.
+  voices = { ...voices, downloading: "moonshine-en" };
+  failure = "";
+  await act(async () => progress("dictado", 40));
+  expect(container.querySelector('li[aria-label="Ligero en inglés"]')!.textContent).toContain("Descargando… 40%");
+  expect(container.querySelector<HTMLButtonElement>('button[aria-label="Descargar Preciso"]')!.disabled).toBe(true);
 });
 
 it("installs, opens and uninstalls", async () => {

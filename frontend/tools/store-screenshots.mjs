@@ -1,8 +1,9 @@
 // Takes the screenshots of the store's module pages, with the real app and made-up data.
 // Usage: npm run build && node tools/store-screenshots.mjs [output folder]   (default: public/store)
 // It runs in its own temporary profile: your vault is not touched.
+// The ones of the dictation need its real files: NV_DICTATION_FILES, as in e2e/dictation.spec.ts. Without it they are skipped.
 import { _electron as electron } from "playwright";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,8 +64,39 @@ for (const [area, titles] of Object.entries(topics)) for (const title of titles)
   writeFileSync(join(folder, `${title}.practica.md`), `---\ntype: practica\nsubject: programming\ntitle: ${title.slice(4)}\nskills: [implement, explain]\n---\n# ${title}\n`);
 }
 
+// The browser: a week of use, with a limit about to run out.
+const web = join(vault, ".notevault", "web");
+const dated = (folder, back, data) => {
+  const [year, month] = day(back).split("-");
+  mkdirSync(join(web, folder, year, month), { recursive: true });
+  writeFileSync(join(web, folder, year, month, `${day(back)}.json`), JSON.stringify(data));
+};
+[[1500, 1320, 540, 300], [2400, 900, 700, 0], [1100, 1900, 0, 420], [3000, 600, 900, 0], [1700, 1500, 360, 240], [900, 2100, 480, 0], [2200, 700, 0, 600]].forEach(([videos, wiki, code, mail], back) =>
+  dated("uso", back, { "youtube.com": videos, "es.wikipedia.org": wiki, "developer.mozilla.org": code, "correo.example": mail }));
+writeFileSync(join(web, "restricciones.json"), JSON.stringify({
+  enabled: true, mode: "blocklist", blocked_domains: ["tiktok.com", "instagram.com"], blocked_patterns: ["youtube.com/shorts"],
+  allowed_domains: [], daily_limits: { "youtube.com": 30, "correo.example": 20 }, confirm_to_relax: true,
+}));
+const RECIPE = `<!doctype html><title>Pan casero en cuatro pasos</title><style>
+  body{margin:0;font:17px/1.65 Georgia,serif;color:#2b2622;background:#fbf7f0}
+  header{padding:46px 8% 34px;background:linear-gradient(120deg,#e7b46a,#c9793a);color:#fff}
+  h1{margin:0;font-size:40px;line-height:1.15}header p{margin:10px 0 0;font:15px system-ui}
+  main{display:grid;grid-template-columns:2fr 1fr;gap:40px;padding:30px 8%}h2{font-size:23px;margin:0 0 8px}
+  aside{background:#fff;border-radius:14px;padding:18px 22px;font:15px/1.8 system-ui;align-self:start}ol,ul{margin:0;padding-left:20px}li{margin-bottom:8px}
+</style><header><h1>Pan casero en cuatro pasos</h1><p>3 horas · 1 hogaza · Fácil</p></header>
+<main><section><h2>Preparación</h2><ol><li>Mezcla la harina con la sal y la levadura, y agrega el agua tibia poco a poco.</li>
+<li>Amasa diez minutos, hasta que la masa quede lisa y se despegue de las manos.</li><li>Déjala reposar tapada dos horas, o hasta que doble su tamaño.</li>
+<li>Hornea 35 minutos a 220 °C. Está lista cuando suena hueca por debajo.</li></ol></section>
+<aside><h2>Ingredientes</h2><ul><li>500 g de harina</li><li>330 ml de agua</li><li>10 g de sal</li><li>5 g de levadura</li></ul></aside></main>`;
+
+const dictation = process.env.NV_DICTATION_FILES;
+if (dictation) {
+  mkdirSync(join(home, ".notevault"), { recursive: true });
+  symlinkSync(resolve(dictation), join(home, ".notevault", "dictation"), "junction");
+}
+
 const app = await electron.launch({
-  args: [".", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
+  args: [".", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--use-fake-device-for-media-stream"],
   cwd: ROOT,
   env: { ...process.env, NV_E2E_HOME: home },
 });
@@ -89,7 +121,8 @@ try {
     await page.mouse.move(0, 0);
     await rails();
     await page.waitForTimeout(600);
-    const png = (await page.screenshot()).toString("base64");
+    // Electron's own picture: the one of Playwright lays out the page of the browser at the width of the window.
+    const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
     const webp = await page.evaluate(async (data) => {
       const img = new Image();
       img.src = `data:image/png;base64,${data}`;
@@ -218,6 +251,53 @@ try {
   await app.evaluate(({ dialog }, file) => { dialog.showOpenDialogSync = () => [file]; }, audio);
   await go(/Abrir video o audio/);
   await shot("player-1");
+
+  // ── Navegador Web ──
+  await app.evaluate(({ session }, html) => {
+    session.fromPartition("persist:nvweb").protocol.handle("https", () => new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }));
+  }, RECIPE);
+  await page.evaluate(() => {
+    localStorage.setItem("nv.webPages.open", "1");
+    localStorage.setItem("nv.webPages", JSON.stringify({ activeId: "a", pages: [
+      { id: "a", url: "https://recetas.example/pan-casero", title: "Pan casero en cuatro pasos" },
+      { id: "b", url: "https://es.wikipedia.org/wiki/Levadura", title: "Levadura - Wikipedia" },
+      { id: "c", url: "https://developer.mozilla.org/es/", title: "MDN Web Docs" },
+    ] }));
+  });
+  await page.reload();
+  await rail.waitFor();
+  const strip = page.getByRole("complementary", { name: "Acceso panel lateral" });
+  await strip.getByRole("button", { name: "Navegador Web" }).click();
+  await page.getByRole("button", { name: "Guardar en marcadores" }).click();
+  await page.waitForTimeout(6000); // the notices go away
+  await shot("web-1");
+  await page.getByRole("tab", { name: "Tiempo", exact: true }).click();
+  await page.waitForTimeout(800);
+  await shot("web-2");
+  await page.getByRole("tab", { name: "Restricciones", exact: true }).click();
+  await page.waitForTimeout(800);
+  await shot("web-3");
+
+  // ── Dictado por voz ──
+  if (dictation) {
+    writeFileSync(join(vault, "Semana.md"), "# Semana\n\n- [x] Pedir turno con el dentista\n- [ ] Comprar el regalo de Ana\n- [ ] Revisar el presupuesto del viaje\n\n## Ideas para la cena del sábado\n\nPan casero, ensalada tibia y la tarta de manzana de siempre.\n");
+    await open("Notas");
+    await page.getByText("Semana", { exact: true }).first().click();
+    await page.getByRole("button", { name: "Asistente IA", exact: true }).first().click();
+    await page.getByRole("button", { name: "Ahora no", exact: true }).click();
+    await page.getByRole("textbox", { name: "Pregunta al asistente" }).fill("Gasté quince mil en el súper, mañana entreno a las siete y el viernes pago la luz.");
+    await page.getByRole("button", { name: "Dictar por voz" }).click();
+    await page.waitForTimeout(3000);
+    await shot("dictado-1");
+    await page.getByRole("button", { name: "Terminar de dictar" }).click();
+    await page.getByRole("button", { name: "Dictar por voz" }).waitFor({ timeout: 90_000 });
+    await page.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+    await strip.getByRole("button", { name: "Tienda", exact: true }).click();
+    await page.getByRole("button", { name: "Ver ficha de Dictado por voz" }).click();
+    await page.getByRole("region", { name: "Modelos de voz" }).waitFor();
+    await page.waitForTimeout(6000); // the notice that nothing was heard goes away
+    await shot("dictado-2");
+  }
 } finally {
   await app.close();
   rmSync(home, { recursive: true, force: true });
