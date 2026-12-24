@@ -99,9 +99,8 @@ describe("ExerciseCoachAssistant", () => {
       root?.render(<ExerciseCoachAssistant />);
     });
 
-    expect(container?.textContent).toContain("Modificación de rutina sugerida · Viernes");
-    expect(container?.textContent).toContain("Hip Thrust");
-    expect(container?.textContent).toContain("Añadir a mi rutina del Viernes");
+    expect(container?.querySelector("[data-testid=action-cards]")).not.toBeNull();
+    expect(container?.textContent).not.toContain("add_exercise");
 
     mockCoach.messages = [];
   });

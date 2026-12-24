@@ -1,5 +1,6 @@
 // Metas state: sidebar selection, the board, the open goal and its sub-goal views.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { Area, GoalCard, GoalDetail, GoalsMeta, GoalsSidebar } from "../lib/types";
@@ -140,3 +141,9 @@ export const useGoals = create<GoalsState>((set, get) => ({
 export function pct(v: number | null | undefined): string {
   return v === null || v === undefined ? "—" : `${Math.round(v * 100)} %`;
 }
+
+onDataChange(() => {
+  const { loaded, loadAll, reload } = useGoals.getState();
+  if (loaded) void loadAll();
+  void reload();
+});

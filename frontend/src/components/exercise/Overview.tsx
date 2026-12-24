@@ -17,6 +17,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Map as MapIcon, Dumbbell, Timer } from "lucide-react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import { addDays } from "../../lib/habits";
 import { shortDate, todayIso } from "../../lib/tasks";
 import { weekdayKeyOf } from "../../lib/exercise";
@@ -62,10 +63,11 @@ export function Overview({
   const isToday = date === todayIso();
 
   const load = () => api.exDays(date, date).then((d) => setDay(d[0] ?? null)).catch(fail);
+  const changes = useDataVersion();
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, [date, changes]);
 
   const byId = useMemo(() => new Map(list.map((e) => [e.id, e])), [list]);
   const hasExercises = Boolean(day?.exercises.length);

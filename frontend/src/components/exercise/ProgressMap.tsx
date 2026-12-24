@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import {
   GRANULAR_MUSCLES,
   bestView,
@@ -39,6 +40,7 @@ export function ProgressMap({ period }: { period: ProgressPeriod }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
 
+  const changes = useDataVersion();
   // El periodo se pide al backend por rango, como hace la rejilla.
   useEffect(() => {
     let alive = true;
@@ -56,7 +58,7 @@ export function ProgressMap({ period }: { period: ProgressPeriod }) {
     };
   // `useFail` returns a new closure on every render: as a dependency it reloads the period in an endless loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, list.length]);
+  }, [period, list.length, changes]);
 
   /** Los ejercicios del periodo, expandidos a los ids que pinta el cuerpo. */
   const grain = useMemo<MuscleExercise[]>(() => {

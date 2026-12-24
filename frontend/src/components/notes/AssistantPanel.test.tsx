@@ -66,13 +66,13 @@ describe("AssistantPanel", () => {
     expect(host.textContent).not.toContain("Pregunta sobre la nota abierta");
   });
 
-  it("sin asistente propio dice que es el general, sin aparentar que conoce el módulo", async () => {
+  it("sin asistente propio dice que es el general, y qué puede hacer", async () => {
     useApp.setState({ module: "tareas" });
     await act(async () => {
       root.render(<AssistantPanel />);
     });
     expect(host.querySelector("[data-testid=assistant-name]")!.textContent).toBe("Asistente general");
-    expect(host.textContent).toContain("no los datos de esta sección");
+    expect(host.textContent).toContain("Te propongo cada cambio y tú lo confirmas.");
     expect(host.querySelector("textarea")!.placeholder).toBe("Pregunta lo que quieras…");
   });
 

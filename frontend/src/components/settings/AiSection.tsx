@@ -4,6 +4,7 @@ import type { AiConfig, AiProvider, AiSaved, DetectedAi } from "../../lib/types"
 import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { Field, GhostButton, input, PrimaryButton } from "../common/forms";
+import { ChatAccessGroup } from "../assistant/ChatAccess";
 import { AiOnThisComputer } from "./AiOnThisComputer";
 import { Group } from "./parts";
 
@@ -238,6 +239,7 @@ export function AiSection() {
         <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
       </div>
     </Group>
+    <ChatAccessGroup reloadOn={active} />
     </>
   );
 }

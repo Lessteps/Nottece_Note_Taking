@@ -10,6 +10,8 @@ vi.mock("../../lib/bridge", () => ({
   api: {
     aiSettings: async () => ({ config: { provider: "bridge_claude", model: "" }, providers: [{ key: "bridge_claude", label: "Claude web" }] }),
     onAiStream: () => () => undefined,
+    chatActionsPreview: async (cards: { key: string; fence: string; body: string }[]) =>
+      cards.map((c) => ({ key: c.key, module: "X", moduleId: "x", state: "ready", title: `${c.fence} ${c.body}`, lines: [] })),
   },
 }));
 vi.mock("../../lib/clipboard", () => ({ copyText: vi.fn(async () => true), readClipboard: async () => h.clip }));
@@ -23,14 +25,9 @@ const wire = {
   save: async (id: string | null) => ({ id: id ?? "c1", title: "t" }), title: async () => ({ title: "t" }),
 } satisfies ModuleChatWire<unknown>;
 const useChat = createModuleChat<unknown>(wire);
-const profile: AssistantProfile<unknown, { n: number }> = {
+const profile: AssistantProfile<unknown> = {
   id: "finanzas", useChat, intro: "Conozco tus números.", suggestions: ["¿Cómo voy?"], placeholder: "Pregunta…", thinking: "Revisando…",
   useBadges: () => [{ text: "maní", title: "No te propondrá: maní", alert: true }],
-  parse: (content) => {
-    const m = /```x-action([\s\S]*?)```/.exec(content);
-    return { text: content.replace(/```x-action[\s\S]*?```/, ""), action: m ? (JSON.parse(m[1]!) as { n: number }) : null };
-  },
-  Card: ({ action }) => <button type="button">Aplicar {action.n}</button>,
 };
 
 let host: HTMLDivElement;
@@ -59,16 +56,17 @@ describe("ModuleAssistant", () => {
     expect(host.textContent).toContain("Claude web");
   });
 
-  it("copy and paste: the pasted answer comes with its card", async () => {
+  it("copy and paste: the pasted answer comes with its cards", async () => {
     wire.stream.mockResolvedValue({ bridge: true, prompt: "P", url: "", label: "Claude web" });
     await act(async () => button("¿Cómo voy?")!.click());
     expect(host.textContent).toContain("Consulta copiada");
     await act(async () => button("Pegar respuesta")!.click());
     expect(h.toast).toHaveBeenCalledWith("error", expect.stringContaining("vacío"));
-    h.clip = 'Va bien.\n```x-action{"n":7}```';
+    h.clip = 'Va bien.\n```x-action{"n":7}```\n```y-action\n{"n":8}\n```';
     await act(async () => button("Pegar respuesta")!.click());
     expect(host.textContent).toContain("Va bien.");
-    expect(button("Aplicar 7")).toBeTruthy();
+    expect([...host.querySelectorAll("[data-testid=action-card]")].map((c) => c.getAttribute("aria-label"))).toEqual(['x-action {"n":7}', 'y-action {"n":8}']);
+    expect(button("Aplicar todo (2)")).toBeTruthy();
     expect(button("Pegar respuesta")).toBeUndefined();
   });
 

@@ -41,6 +41,7 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = () => undefined;
   for (const k of Object.keys(answers)) delete answers[k];
   Object.assign(answers, {
+    chat_skills: { skills: [{ id: "tareas", name: "Tareas", allowed: true }], local: true, provider: "Ollama" },
     note_settings: notes, note_settings_set: (patch: object) => ({ ...notes, ...patch }), stats: { notes: 3 },
     ai_settings: { config: ai, providers: [{ key: "openai", label: "OpenAI", hint: "", bridge: false, default_url: "", default_model: "", default_models: [] }], models: [] },
     ai_settings_save: (patch: object) => ({ ...ai, ...patch }), ai_detect: [],

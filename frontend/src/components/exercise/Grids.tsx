@@ -8,6 +8,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import { addDays, daysBetween, monthBounds, weekStart } from "../../lib/habits";
 import { appliesOn } from "../../lib/exercise";
 import { MONTHS, shortDate, todayIso, WEEKDAYS } from "../../lib/tasks";
@@ -63,10 +64,11 @@ function Grid({ days, focus = false }: { days: string[]; focus?: boolean }) {
       .then((rows) => setData(Object.fromEntries(rows.map((d) => [d.date, d]))))
       .catch(fail);
 
+  const version = useDataVersion();
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first, last, list.length]);
+  }, [first, last, list.length, version]);
 
   const toggle = async (date: string, exerciseId: string, next: boolean) => {
     const entry = data[date]?.log[exerciseId];

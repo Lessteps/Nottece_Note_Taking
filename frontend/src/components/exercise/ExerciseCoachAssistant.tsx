@@ -1,10 +1,8 @@
 // The Ejercicio assistant: what it knows and what it can propose. The chat is ModuleAssistant.
 
-import { splitCoachAction, type CoachAction } from "../../lib/exerciseCoachActions";
 import { useExercise } from "../../store/exercise";
 import { useExerciseCoach } from "../../store/exerciseCoach";
 import { ModuleAssistant, type AssistantBadge, type AssistantProfile } from "../assistant/ModuleAssistant";
-import { CoachActionCard } from "./CoachActionCard";
 
 const GOALS: Record<string, string> = {
   hipertrofia: "Hipertrofia",
@@ -27,7 +25,7 @@ function useBadges(): AssistantBadge[] {
   ];
 }
 
-const profile: AssistantProfile<NonNullable<ReturnType<typeof useExerciseCoach.getState>["contextInfo"]>, CoachAction> = {
+const profile: AssistantProfile<NonNullable<ReturnType<typeof useExerciseCoach.getState>["contextInfo"]>> = {
   id: "ejercicio",
   useChat: useExerciseCoach,
   intro: "Conozco tus rutinas, tus cargas, tu objetivo y tus pesajes. Puedo cambiar tu rutina y anotar tu peso, y tú confirmas cada cambio.",
@@ -41,8 +39,6 @@ const profile: AssistantProfile<NonNullable<ReturnType<typeof useExerciseCoach.g
   placeholder: "Pregunta algo o pide un cambio en tu rutina…",
   thinking: "Revisando tu entrenamiento…",
   useBadges,
-  parse: splitCoachAction,
-  Card: CoachActionCard,
 };
 
 export function ExerciseCoachAssistant() {

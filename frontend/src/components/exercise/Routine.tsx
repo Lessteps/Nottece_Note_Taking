@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, Library, Link2, Plus, RefreshCw, Sparkles, Sun, X } from "lucide-react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import { useApp } from "../../store/app";
 import { useExercise } from "../../store/exercise";
 import { usePersistedNav } from "../../store/navState";
@@ -63,6 +64,7 @@ export function Routine({ onGoToday, onGoBiblioteca }: { onGoToday: () => void; 
   // Las entradas propias se cargan **aquí**, una sola vez, y se pasan al
   // formulario: el aviso de copias desfasadas y el buscador necesitan las
   // mismas, y dos cargas distintas se desincronizan.
+  const version = useDataVersion();
   useEffect(() => {
     let alive = true;
     void api.exLibraryList().then((e) => {
@@ -77,7 +79,7 @@ export function Routine({ onGoToday, onGoBiblioteca }: { onGoToday: () => void; 
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.length]);
+  }, [list.length, version]);
 
   /**
    * Ya hay algo con ese nombre? Entonces el botón avisa antes de pisarlo.

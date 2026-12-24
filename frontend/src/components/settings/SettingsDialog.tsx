@@ -39,7 +39,7 @@ export const SECTIONS: Section[] = [
   { id: "appearance", label: "Apariencia", hint: "Cómo se ve la app.", Icon: Palette, View: AppearanceSection,
     settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
   { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,
-    settings: ["En tu equipo", "Conexión"], words: "ia proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens" },
+    settings: ["En tu equipo", "Conexión", "Qué puede ver el chat"], words: "ia permisos privacidad módulos proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens" },
   { id: "instructions", label: "Instrucciones", hint: "Lo que sigue la IA al crear tu material de estudio. Cada materia tiene las suyas.", Icon: ScrollText, View: InstructionsSection, nested: true,
     settings: ["Tus instrucciones", "Textos de la materia", "Pedir un cambio", "Versiones anteriores"], words: "ia skills prompt notas mapas práctica ejercicios temario" },
   { id: "reminders", label: "Avisos", hint: "Qué te recuerda la app y cuándo.", Icon: Bell, View: RemindersSection,

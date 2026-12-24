@@ -1,6 +1,7 @@
 // Tareas state: the task list, filters, the open task, and writes that
 // show up at once (optimistic) and roll back if Python refuses them.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { Task, TaskFields, TasksMeta } from "../lib/types";
@@ -128,3 +129,7 @@ export function applyFilters(tasks: Task[], f: TaskFilters): Task[] {
     return true;
   });
 }
+
+onDataChange(() => {
+  if (useTasks.getState().loaded) void useTasks.getState().load();
+});

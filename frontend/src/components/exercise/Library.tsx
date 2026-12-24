@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import { weekdayKeyOf } from "../../lib/exercise";
 import { todayIso } from "../../lib/tasks";
 import { useExercise } from "../../store/exercise";
@@ -51,12 +52,13 @@ export function Library({ embedded = false }: { embedded?: boolean }) {
   const [userEntries, setUserEntries] = useState<LibraryUserEntry[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [onlyFavs, setOnlyFavs] = useState(false);
+  const version = useDataVersion();
   useEffect(() => {
     let alive = true;
     void api.exLibraryList().then((e) => {
       // El puente devuelve lo que venga; si no es una lista, biblioteca vacía.
       const next = Array.isArray(e) ? e : [];
-      if (alive && next.length) setUserEntries(next);
+      if (alive && (next.length || version)) setUserEntries(next);
     }).catch(() => undefined);
     void api.exFavorites().then((f) => {
       if (alive && Array.isArray(f)) setFavorites(f);
@@ -64,7 +66,7 @@ export function Library({ embedded = false }: { embedded?: boolean }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [version]);
   // El ejercicio recién añadido: su formulario aparece en el detalle.
   const [added, setAdded] = useState<{ id: string; fields: Partial<Exercise> } | null>(null);
   const [editStatus, setEditStatus] = useState("");

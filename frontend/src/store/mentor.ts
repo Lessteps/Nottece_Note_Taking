@@ -4,6 +4,7 @@
 // `mentor_goal_create` (código determinista). El índice de la vault puede estar frío: la API responde
 // `loading` y aquí se reintenta, igual que el resto de pestañas.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { PlanPreconditions } from "../lib/planTime";
@@ -421,3 +422,5 @@ useApp.subscribe((s, prev) => {
   if (isModuleAvailable("mentor", s.info) === isModuleAvailable("mentor", prev.info)) return;
   useMentor.setState((m) => ({ ...useMentor.getInitialState(), planVersion: m.planVersion + 1 }));
 });
+
+onDataChange(() => useMentor.setState((s) => ({ planVersion: s.planVersion + 1 })));

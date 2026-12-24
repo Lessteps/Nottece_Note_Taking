@@ -7,6 +7,7 @@
 import { ClipboardPaste, FileText, Headphones, Mic, Play, Plus, Repeat, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
+import { onDataChange } from "../../lib/dataChanged";
 import type { EnglishSource } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useMini } from "../../store/miniPlayer";
@@ -49,6 +50,7 @@ export function SourcesPanel() {
   }, [toast]);
   useEffect(() => {
     void refresh();
+    return onDataChange(() => void refresh());
   }, [refresh]);
 
   const kindButtons = (

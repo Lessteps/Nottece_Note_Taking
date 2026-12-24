@@ -23,7 +23,10 @@ import { GhostButton } from "../common/forms";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
+import { splitChatActions, textWhileWriting } from "../../lib/chatActions";
+import { ActionCards } from "../assistant/ActionCards";
 import { AssistantHeader } from "../assistant/AssistantHeader";
+import { ChatAccessStrip } from "../assistant/ChatAccess";
 import { currentAssistant } from "../assistant/assistants";
 import { useAssistantChoice } from "../../store/assistantChoice";
 import { useCodeCopy } from "../assistant/useCodeCopy";
@@ -100,13 +103,17 @@ function ContextChip({ ctx, onRemove }: { ctx: ChatContext; onRemove?: () => voi
 function AssistantBody({ m }: { m: ChatMessage }) {
   const ref = useRef<HTMLDivElement>(null);
   // The `nv-action` block is not shown as text: it becomes a card once complete.
-  const { text, action, ask, skills } = useMemo(() => splitAction(m.content), [m.content]);
+  const { text, action, ask, skills, cards } = useMemo(() => {
+    const reply = splitAction(m.content);
+    return m.streaming ? { ...reply, text: textWhileWriting(reply.text), cards: [] } : { ...reply, ...splitChatActions(reply.text, m.at) };
+  }, [m.content, m.streaming, m.at]);
   const html = useMemo(() => renderMarkdown(text, { noCache: m.streaming }), [text, m.streaming]);
   useCodeCopy(ref);
   return (
     <>
       <div ref={ref} className="nv-chat-prose" dangerouslySetInnerHTML={{ __html: html }} />
       {action && !m.streaming && <ActionCard action={action} />}
+      <ActionCards cards={cards} />
       {ask && !m.streaming && <AskCard ask={ask} />}
       {skills && !m.streaming && <SkillsCard data={skills} />}
     </>
@@ -733,7 +740,7 @@ function NotesAssistantPanel() {
               <div className="rounded-xl border border-dashed border-line-strong p-3 text-[12.5px] leading-relaxed text-dim">
                 {inNotes
                   ? "Pregunta sobre la nota abierta: explicar, resumir, generar ejercicios… Si seleccionas un fragmento en el editor, se envía como contexto. Las acciones de estudio de la nota también llegan aquí."
-                  : "Pregunta lo que quieras. Este asistente conoce la nota que tengas abierta, pero no los datos de esta sección."}
+                  : "Cuéntame qué hiciste o qué necesitas, todo junto si quieres: «Gasté 15.000 en el súper, mañana entreno a las 7 y el viernes pago la luz». Te propongo cada cambio y tú lo confirmas."}
               </div>
             )}
             {messages.map((m, i) => (
@@ -753,6 +760,7 @@ function NotesAssistantPanel() {
             </div>
           )}
 
+          <ChatAccessStrip />
           <Composer />
         </>
       )}

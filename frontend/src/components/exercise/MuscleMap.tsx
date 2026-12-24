@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, X } from "lucide-react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import type { Exercise, ExerciseDay, ExerciseOverview } from "../../lib/types";
 import { addDays, weekStart } from "../../lib/habits";
 import {
@@ -110,20 +111,21 @@ export function MuscleMap({ date, day, onChanged, onClose, onVideo }: {
 
   useEffect(() => { setFlipped(openSide === "back"); }, [openSide]);
 
+  const version = useDataVersion();
   useEffect(() => {
     if (mode !== "week") return;
     const from = weekStart(date);
     const to = addDays(from, 6);
     api.exDays(from, to).then(setWeek).catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, date]);
+  }, [mode, date, version]);
 
   useEffect(() => {
     if (mode !== "year") return;
     const y = Number(date.slice(0, 4));
     api.exOverview(Number.isFinite(y) ? y : 0, "").then(setYear).catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, date]);
+  }, [mode, date, version]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
