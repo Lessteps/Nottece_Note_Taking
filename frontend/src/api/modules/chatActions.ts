@@ -63,11 +63,11 @@ export function chatActionsApi(app: AppState) {
     const module = { module: skill?.name ?? "", moduleId: skill?.id ?? "" };
     if (done) {
       const undoable = done.state === "applied" && Boolean(skill) && Boolean(done.changes || done.data !== undefined);
-      return { key: ref.key, ...module, state: done.state, title: done.title, lines: done.lines, undoable: undoable && !done.open && !done.page, ...(done.open ? { open: done.open } : {}), ...(done.page ? { page: true as const } : {}) };
+      return { key: ref.key, ...module, state: done.state, title: done.title, lines: done.lines, undoable: undoable && !done.open && !done.page, ...(done.open ? { open: done.open } : {}), ...(done.page ? { page: true as const } : {}), ...(done.accept ? { accept: done.accept } : {}) };
     }
     try {
-      const { title, lines, danger, open, page } = prepare(skillFor(ref.fence), ref.body);
-      return { key: ref.key, ...module, state: "ready", title, lines, ...(danger ? { danger } : {}), ...(open ? { open } : {}), ...(page ? { page } : {}) };
+      const { title, lines, danger, open, page, accept } = prepare(skillFor(ref.fence), ref.body);
+      return { key: ref.key, ...module, state: "ready", title, lines, ...(danger ? { danger } : {}), ...(open ? { open } : {}), ...(page ? { page } : {}), ...(accept ? { accept } : {}) };
     } catch (e) {
       return { key: ref.key, ...module, state: "blocked", title: "No se puede aplicar", lines: [], error: isApiError(e) ? e.message : "No se entendió la propuesta." };
     }
@@ -128,6 +128,7 @@ export function chatActionsApi(app: AppState) {
       return then(result, (data) => {
         const entry: JournalEntry = {
           key: ref.key, vault, skill: skill.id, state: "applied", at: Date.now(), title: action.title, lines: action.lines,
+          ...(action.accept ? { accept: action.accept } : {}),
           ...(action.open ? { open: action.open } : action.page ? { page: true } : data === undefined ? { changes } : { data }),
         };
         try {

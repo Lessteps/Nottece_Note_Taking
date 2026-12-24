@@ -10,6 +10,8 @@ import { useApp } from "../../store/app";
 function detail(body: string): string {
   try {
     const query = JSON.parse(body) as Record<string, unknown>;
+    // Entering links: the numbers and the reading they come from mean nothing to a person.
+    if (Array.isArray(query.enter)) return query.enter.length > 1 ? `lee ${query.enter.length} resultados` : "entra en un enlace";
     return Object.entries(query).filter(([k, v]) => k !== "ask" && k !== "action" && (typeof v === "string" || typeof v === "number") && v !== "").map(([, v]) => String(v)).join(" · ").slice(0, 120);
   } catch {
     return "";

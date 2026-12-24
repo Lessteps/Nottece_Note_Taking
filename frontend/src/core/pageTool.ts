@@ -38,7 +38,8 @@ export interface PageField {
 }
 
 export type PageCommand =
-  | { do: "read"; chars: number; items: number; screen?: boolean }
+  /** `main`: only what the page is about, when it says which part that is. */
+  | { do: "read"; chars: number; items: number; screen?: boolean; main?: boolean }
   | { do: "scroll"; to: "down" | "up" | "top" | "end" }
   | { do: "click"; view: string; item: PageItem }
   | { do: "fill"; view: string; fields: PageField[] }
@@ -287,7 +288,10 @@ export function pageTool(command: PageCommand): PageAnswer {
     }
 
     let text = "";
-    if (!command.screen) text = document.body?.innerText ?? "";
+    if (!command.screen) {
+      const about = command.main ? Array.from(document.querySelectorAll<HTMLElement>("main,[role=main],article"), (el) => el.innerText ?? "").reduce((a, b) => (b.length > a.length ? b : a), "") : "";
+      text = about.trim().length > 400 ? about : document.body?.innerText ?? "";
+    }
     else if (document.body) {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const range = document.createRange();

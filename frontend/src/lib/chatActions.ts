@@ -30,6 +30,8 @@ export interface ChatCard {
   open?: ChatPlace;
   /** It uses the open web page: it cannot be undone, and it is read whole before accepting it. */
   page?: true;
+  /** What its button says, when it is not the usual. */
+  accept?: string;
   error?: string;
 }
 

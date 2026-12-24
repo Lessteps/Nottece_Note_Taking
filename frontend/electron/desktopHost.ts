@@ -31,6 +31,8 @@ export const desktopHost: DesktopHost = {
   page: () => browserManager.readPage(),
   seen: () => browserManager.seenPage(),
   move: (to) => browserManager.movePage(to),
+  open: (url) => browserManager.openPage(url),
+  apart: (urls) => browserManager.readApart(urls),
   press: (view, item) => browserManager.pressInPage(view, item),
   fill: (view, fields, send) => browserManager.fillPage(view, fields, send),
 };

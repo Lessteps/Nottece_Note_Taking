@@ -49,7 +49,7 @@ beforeEach(async () => {
     get_rendering: { mode: "auto", angle: "default", liteEffects: false, reduceMotion: false }, set_rendering: {},
     gpu_status: { features: {}, active: [], angle: "" }, zoom_percent: 100, zoom_set: 110,
     skills_list: { maxPast: 3, subjects: [{ subject: "Mate", skills: [{ subject: "Mate", kind: "theory", file: "f", version: "a", reads: 9, words: 1, updatedAt: null, past: [] }] }] },
-    skills_get: { text: "x" }, skills_custom_list: [],
+    web_search_engine: (next = "google") => next, skills_get: { text: "x" }, skills_custom_list: [],
     app_about: { version: "0.2.0", updates: true }, app_update_check: "latest",
   });
   useApp.setState({ info: { vault_name: "Mi vault", vault_path: "/v", mentor_available: true } as never, toasts: [] });
@@ -144,6 +144,15 @@ describe("what the controls do", () => {
     await type(field<HTMLSelectElement>("Plantilla de la nota diaria") as never, "Día.md");
     await settle();
     expect(sent("note_settings_set")).toEqual([[{ daily_template: "Día.md" }]]);
+  });
+
+  it("chooses where to search", async () => {
+    const engine = () => field<HTMLSelectElement>("Buscador");
+    expect(engine().value).toBe("google");
+    await type(engine() as never, "duckduckgo");
+    await settle();
+    expect(sent("web_search_engine")).toEqual([["duckduckgo"]]);
+    expect(engine().value).toBe("duckduckgo");
   });
 
   it("gives way to the window of the vaults", async () => {

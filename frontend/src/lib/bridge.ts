@@ -189,6 +189,8 @@ export type OptionalModuleStatus = {
 } & ({ status: "active" | "disabled"; title: string } | { status: "missing" | "damaged" });
 
 /** Where the daily notes and the templates of the open vault are. `daily_template`: "" is the plain note. */
+export type SearchEngine = "google" | "duckduckgo";
+
 export interface NoteSettings { daily_folder: string; templates_folder: string; daily_template: string; templates: Array<{ name: string; title: string }> }
 
 /** An area the AI proposed for a study space, with its topics. */
@@ -1061,6 +1063,7 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
       "map_generate", order, context, extra, template, folder, name),
   webOverview: (day = "") => call<import("./types").WebOverview>("web_overview", day),
   webNormalize: (text: string) => call<{ url: string; host: string }>("web_normalize", text),
+  webSearchEngine: (engine?: SearchEngine) => call<SearchEngine>("web_search_engine", ...(engine ? [engine] : [])),
   webBookmarkAdd: (title: string, url: string) => call<{ id: string; title: string; url: string }>("web_bookmark_add", title, url),
   webBookmarkRemove: (url: string) => call<{ ok: boolean }>("web_bookmark_remove", url),
   webHistoryClear: () => call<{ ok: boolean }>("web_history_clear"),

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AssistantSkill, Proposal } from "../../core/assistantSkill.js";
 import type { DesktopHost, HostModule, HostPage } from "../../core/desktopHost.js";
 import type { PageItem } from "../../core/pageTool.js";
 import { levelFor, ZOOM_MAX, zoomPercent } from "../../core/zoomLevel.js";
@@ -71,6 +72,8 @@ beforeEach(() => {
     move: vi.fn(async () => null),
     press: vi.fn(async () => undefined),
     fill: vi.fn(async () => undefined),
+    open: vi.fn(async () => null),
+    apart: vi.fn(async () => []),
   } satisfies DesktopHost;
   r = buildRegistry(app) as typeof r;
 });
@@ -199,7 +202,7 @@ describe("the browser", () => {
     const ref = card("web", { action: "open_page", url });
     expect(look(ref)).toMatchObject({ state: "ready", open: { url }, lines: [["Sitio", "ejemplo.com"], ["Dirección", url]] });
     expect(r.chat_action_apply!(ref)).toMatchObject({ state: "applied", undoable: false, open: { url } });
-    expect(look(card("web", { action: "search", text: "pan casero & más" })).open.url).toBe("https://duckduckgo.com/?q=pan%20casero%20%26%20m%C3%A1s");
+    expect(look(card("web", { action: "search", text: "pan casero & más" })).open.url).toBe("https://www.google.com/search?q=pan+casero+%26+m%C3%A1s");
   });
   it.each(["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "about:blank", "https://banco.com@malo.com/", "https://u:p@x.com", `https://x.com/${"a".repeat(700)}`, "", "http://"])("does not open %s", (url) => {
     const seen = look(card("web", { action: "open_page", url }));
@@ -296,6 +299,89 @@ describe("the browser", () => {
     const ref = card("web", { action: "click", view: "v1", item: 1 });
     await expect(r.chat_action_apply!(ref)).rejects.toThrow();
     expect(look(ref)).toMatchObject({ state: "ready" });
+  });
+  describe("alone, with one card for the whole task", () => {
+    const RESULTS: HostPage = { ...PAGE, url: "https://www.google.com/search?q=pan", items: [
+      { n: 1, kind: "link", label: "Pan de campo", url: "https://a.com/pan" }, { n: 2, kind: "link", label: "Cómo borrar manchas", url: "https://b.com/manchas" },
+      { n: 3, kind: "link", label: "Salir", url: "https://www.google.com/x" }, { n: 4, kind: "link", label: "Baja", url: "https://c.com/unsubscribe?u=1" },
+      { n: 5, kind: "link", label: "Router", url: "http://192.168.1.1/reboot" }, { n: 6, kind: "button", label: "Buscar" },
+    ] };
+    const alone = (q: object) => (r._assistant_skill_web!() as AssistantSkill).ask!(q as Proposal, { alone: true });
+    beforeEach(() => { vi.mocked(app.host!.seen).mockReturnValue(RESULTS); });
+
+    it("says in its card what it may do, and starts by searching", () => {
+      const ref = card("web", { action: "browse", search: "pan de campo" });
+      const seen = look(ref);
+      expect(seen).toMatchObject({ state: "ready", title: "Navegar solo", accept: "Permitir", open: { url: "https://www.google.com/search?q=pan+de+campo" } });
+      expect(seen.lines).toContainEqual(["Buscar", "pan de campo"]);
+      expect(JSON.stringify(seen.lines)).toMatch(/formularios/);
+      expect(app.web.task).toBeUndefined();
+      r.chat_action_apply!(ref);
+      expect(app.web.task).toBeDefined();
+      expect(look(ref)).toMatchObject({ state: "applied", accept: "Permitir" });
+      expect(look(card("web", { action: "browse", url: "https://a.com/x" }))).toMatchObject({ open: { url: "https://a.com/x" } });
+      expect(look(card("web", { action: "browse", url: "javascript:alert(1)" })).open?.url ?? "https://www.google.com").not.toMatch(/^javascript/);
+      expect(look(card("web", { action: "browse" }))).toMatchObject({ page: true, lines: expect.arrayContaining([["Empieza en", "https://www.google.com/search?q=pan"]]) });
+    });
+    it("neither searches nor enters without that card", async () => {
+      expect(await ask("web", { search: "pan" })).toMatch(/permiso/);
+      expect(await ask("web", { view: "v1", enter: [1] })).toMatch(/permiso/);
+      expect(app.host!.open).not.toHaveBeenCalled();
+    });
+    it("searches and enters a link in front of the person", async () => {
+      vi.mocked(app.host!.open).mockResolvedValue(RESULTS);
+      expect(await alone({ search: "pan" })).toContain("[1] enlace «Pan de campo» → https://a.com/pan");
+      expect(app.host!.open).toHaveBeenLastCalledWith("https://www.google.com/search?q=pan");
+      await alone({ view: "v1", enter: [1] });
+      expect(app.host!.open).toHaveBeenLastCalledWith("https://a.com/pan");
+      expect(app.host!.press).not.toHaveBeenCalled();
+    });
+    it("reads several links at once", async () => {
+      vi.mocked(app.host!.apart).mockResolvedValue([{ url: "https://a.com/pan", title: "Pan", text: `${"a".repeat(9000)}` }, { url: "https://b.com/manchas", error: "No cargó." }]);
+      const said = await alone({ view: "v1", enter: [1, 2] });
+      expect(app.host!.apart).toHaveBeenCalledExactlyOnceWith(["https://a.com/pan", "https://b.com/manchas"]);
+      expect(said).toMatch(/Pan · https:\/\/a\.com\/pan/);
+      expect(said).toContain("https://b.com/manchas: No cargó.");
+      expect(said.length).toBeLessThan(16_000);
+    });
+    it.each([
+      [[3], /tarjeta/], [[4], /tarjeta/], [[5], /tarjeta/], [[6], /no es un enlace/], [[99], /no está en la página/], [[], /Falta/], [[1, 2, 1, 2, 1, 2], /Pan/],
+    ])("does not enter %j by itself when it could do something else", async (enter, why) => {
+      vi.mocked(app.host!.apart).mockResolvedValue([{ url: "https://a.com/pan", title: "Pan", text: "x" }]);
+      const said = await Promise.resolve(alone({ view: "v1", enter })).catch((e: Error) => e.message);
+      expect(said).toMatch(why);
+      expect(app.host!.open).not.toHaveBeenCalled();
+    });
+    it("respects what the person blocked, and does not trust another page", async () => {
+      const store = new WebStore(dir);
+      const rules = store.restrictions();
+      rules.blocked_domains = ["a.com"];
+      store.saveRestrictions(rules);
+      await expect(alone({ view: "v1", enter: [1] })).rejects.toThrow();
+      await expect(alone({ view: "otra", enter: [1] })).rejects.toThrow(/cambió/);
+      expect(app.host!.open).not.toHaveBeenCalled();
+    });
+    it("goes on in DuckDuckGo when Google asks whether it is a robot", async () => {
+      const wall: HostPage = { ...PAGE, items: [], url: `https://www.google.com/sorry/index?continue=${encodeURIComponent("https://www.google.com/search?q=pan+casero")}&q=xx` };
+      const duck: HostPage = { ...RESULTS, url: "https://duckduckgo.com/?q=pan+casero" };
+      vi.mocked(app.host!.page).mockResolvedValue(wall);
+      vi.mocked(app.host!.open).mockResolvedValue(duck);
+      // Not a search of the chat: the person sees to it.
+      expect(await ask("web", { page: "abierta" })).toMatch(/robot/);
+      expect(app.host!.open).not.toHaveBeenCalled();
+      r.chat_action_apply!(card("web", { action: "search", text: "pan casero" }));
+      expect(await ask("web", { page: "abierta" })).toMatch(/duckduckgo\.com/);
+      expect(app.host!.open).toHaveBeenCalledExactlyOnceWith("https://duckduckgo.com/?q=pan+casero");
+      // And does not try Google again for a while.
+      expect(look(card("web", { action: "search", text: "otra" })).open.url).toBe("https://duckduckgo.com/?q=otra");
+    });
+    it("searches where the person chose", () => {
+      r.web_search_engine!("duckduckgo");
+      expect(look(card("web", { action: "search", text: "pan" })).open.url).toBe("https://duckduckgo.com/?q=pan");
+      expect(() => r.web_search_engine!("malo")).toThrow();
+      expect(r.web_search_engine!()).toBe("duckduckgo");
+      r.web_search_engine!("google");
+    });
   });
   it("saves and removes bookmarks, and takes it back", async () => {
     const add = card("web", { action: "add_bookmark", title: "Pan", url: "https://x.com/pan" });

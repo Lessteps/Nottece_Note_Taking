@@ -5,13 +5,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ states: {} as Record<string, string>, needs: {} as Record<string, string>, applied: [] as string[], skills: { skills: [] as unknown[], local: false, provider: "OpenAI" }, saved: vi.fn(), open: {} as Record<string, unknown>, page: new Set<string>(), went: [] as unknown[] }));
+const h = vi.hoisted(() => ({ states: {} as Record<string, string>, needs: {} as Record<string, string>, applied: [] as string[], skills: { skills: [] as unknown[], local: false, provider: "OpenAI" }, saved: vi.fn(), open: {} as Record<string, unknown>, page: new Set<string>(), accept: {} as Record<string, string>, went: [] as unknown[] }));
 vi.mock("../../lib/chatPlaces", () => ({ openPlace: async (p: unknown) => void h.went.push(p), showBrowser: () => void h.went.push("browser"), saveOpenNotes: async () => void h.went.push("guardado"), keepAssistant: (id: string) => void h.went.push(id), showSavedSettings: async () => undefined }));
 vi.mock("../../lib/bridge", () => {
   const view = ({ key }: { key: string }) => {
     const waits = h.needs[key] && h.states[h.needs[key]!] !== "applied";
     const state = h.states[key] ?? (waits ? "blocked" : "ready");
-    return { key, module: "Tareas", moduleId: "tareas", state, title: `Tarjeta ${key}`, lines: [["Tarea", key]], ...(h.open[key] ? { open: h.open[key] } : {}), ...(h.page.has(key) ? { page: true } : {}), ...(waits ? { error: `Falta ${h.needs[key]}` } : {}), undoable: state === "applied" && !h.open[key] };
+    return { key, module: "Tareas", moduleId: "tareas", state, title: `Tarjeta ${key}`, lines: [["Tarea", key]], ...(h.open[key] ? { open: h.open[key] } : {}), ...(h.page.has(key) ? { page: true } : {}), ...(h.accept[key] ? { accept: h.accept[key] } : {}), ...(waits ? { error: `Falta ${h.needs[key]}` } : {}), undoable: state === "applied" && !h.open[key] };
   };
   return {
     api: {
@@ -56,6 +56,7 @@ beforeEach(() => {
   h.applied = [];
   h.open = {};
   h.page.clear();
+  h.accept = {};
   h.went = [];
   h.saved.mockReset();
   h.saved.mockImplementation(async (next: Record<string, boolean>) => {
@@ -99,6 +100,17 @@ describe("ActionCards", () => {
     await act(async () => root.render(<ActionCards cards={refs("c")} chat={{ id: "general" }} />));
     await click("Aplicar");
     expect(h.states.c).toBe("applied");
+  });
+  it("says on the button what is being allowed", async () => {
+    h.open.solo = { url: "https://x.com" };
+    h.accept.solo = "Permitir";
+    const after = vi.fn();
+    await act(async () => root.render(<ActionCards cards={refs("solo")} chat={{ id: "general", goOn: () => after }} />));
+    await click("Permitir");
+    expect(h.went).toContainEqual({ url: "https://x.com" });
+    expect(after).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain("Permitido");
+    expect(host.textContent).not.toContain("Abrir otra vez");
   });
   it("lets a long value be read whole before accepting it", async () => {
     const long = `Uno ${"dos ".repeat(80)}tres`;

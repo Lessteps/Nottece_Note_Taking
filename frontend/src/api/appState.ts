@@ -10,6 +10,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { AssistantSkill } from "../core/assistantSkill.js";
+import type { WebUse } from "./webTask.js";
 import type { DesktopHost } from "../core/desktopHost.js";
 import { ApiError } from "../core/errors.js";
 import { kindFor } from "../core/fileKinds.js";
@@ -134,6 +135,8 @@ export class AppState {
   skills: () => AssistantSkill[] = () => [];
   /** What only the desktop process can do; missing outside it. */
   host?: DesktopHost;
+  /** What the chat is doing in the browser. */
+  web: WebUse = {};
   private managers: Managers | null = null;
   private exercise: ExerciseProvider | null;
   private finance: FinanceProvider | null = financeProvider;

@@ -9,7 +9,7 @@ import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
 import { MAX_PACKAGE_CONTENT, ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
 import { ApiError } from "../src/core/errors";
 import { captureDir } from "./screenCapture";
-import { isFileInside } from "./urlPolicy";
+import { isFileInside } from "../src/core/urlPolicy.js";
 import { appIndexFileUrl } from "./windowFactory";
 
 /** The biggest package is about 30 MB: a slow connection needs several minutes. */

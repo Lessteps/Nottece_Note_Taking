@@ -35,7 +35,7 @@ interface Section {
 /** The everyday ones first, the technical ones last. */
 export const SECTIONS: Section[] = [
   { id: "general", label: "General", hint: "Tu vault y dónde se guardan las notas.", Icon: SlidersHorizontal, View: GeneralSection,
-    settings: ["Tu vault", "Carpeta de las notas diarias", "Carpeta de las plantillas", "Plantilla de la nota diaria"], words: "bóveda" },
+    settings: ["Tu vault", "Carpeta de las notas diarias", "Carpeta de las plantillas", "Plantilla de la nota diaria", "Buscador"], words: "bóveda navegador google duckduckgo internet" },
   { id: "appearance", label: "Apariencia", hint: "Cómo se ve la app.", Icon: Palette, View: AppearanceSection,
     settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
   { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,

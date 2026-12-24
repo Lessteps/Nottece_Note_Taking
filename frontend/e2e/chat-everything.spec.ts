@@ -31,6 +31,25 @@ function browse(found: string): string {
     default: return "No veo la página.";
   }
 }
+/** The links of the results, which the model remembers from one reading to the next. */
+let links: number[] = [];
+/** With permission for the whole task: it reads two results at once, enters the best one and answers. */
+function compare(found: string): string {
+  const view = /view: (\w+)/.exec(found)?.[1];
+  const look = (enter: number[]): string => block("web-consulta", { view, enter });
+  if (/ · https:\/\/duckduckgo\.com/.test(found)) return look((links = [numberOf(found, /enlace «Pan uno»/), numberOf(found, /enlace «Pan dos»/)]));
+  if (found.includes("Tarda 24 horas") && found.includes("Tarda 3 horas")) return look([links[1]!]);
+  if (found.includes("Tarda 3 horas")) return "Gana el segundo: 3 horas.";
+  return "No veo los resultados.";
+}
+/** The internet of the test: Google asks whether it is a robot, and a picture of each page never arrives. */
+const WEB = {
+  "www.google.com/search": `<title>Un momento</title><script>location.href = "https://www.google.com/sorry/index?continue=" + encodeURIComponent(location.href)</script>`,
+  "www.google.com/sorry/index": "<title>Robot</title><p>Demuestra que no eres un robot</p>",
+  "duckduckgo.com/": `<title>Pato</title><p>${"Recetas de pan en casa. ".repeat(12)}</p><a href="https://pan-uno.com/receta">Pan uno</a><a href="https://pan-dos.com/receta">Pan dos</a><img src="https://pan-uno.com/nunca">`,
+  "pan-uno.com/receta": '<title>Pan uno</title><nav>Menú</nav><main>Tarda 24 horas</main><script>alert("hola"); window.open("https://pan-dos.com/receta")</script>',
+  "pan-dos.com/receta": '<title>Pan dos</title><p>Tarda 3 horas</p><img src="https://pan-uno.com/nunca">',
+};
 const SITE: Record<string, (q: URLSearchParams) => string> = {
   "/buscar": () => '<title>Buscador</title><form action="/resultados"><input name="q" placeholder="Qué buscas"></form>',
   "/resultados": (q) => `<title>Resultados</title><h1>${q.get("q") === "pan de campo" ? "Resultados de pan de campo" : "Nada"}</h1><a target="_blank" href="/receta">Pan de campo</a><a href="/otra">Otra cosa</a>`,
@@ -54,7 +73,9 @@ const says: Record<string, (found: string) => string> = {
   "Instala Finanzas": () => block("app-action", { action: "install_module", module: "finanzas" }),
   "Quita Finanzas": () => block("app-action", { action: "uninstall_module", module: "finanzas" }),
   "Busca una receta": () => block("web-action", { action: "open_page", url: `${origin}/buscar` }),
-  "Listo, ya está en el navegador": browse,
+  "Listo, ya está en el navegador": (found) => (/duckduckgo|pan-uno|pan-dos/.test(found) ? compare(found) : browse(found)),
+  "Compara dos recetas": () => `Lo miro.\n\n${block("web-action", { action: "browse", search: "receta de pan" })}`,
+  "Busca otra sin permiso": (found) => (found ? (/No tienes permiso para navegar solo/.test(found) ? "Necesito permiso." : "Busqué igual.") : block("web-consulta", { search: "otra" })),
   // Scrolling shows only what is on screen.
   "Baja hasta el final": (found) => (found ? (found.includes("Paso final") && !found.includes("Masa madre") ? "Dice cómo terminar." : "No llegué.") : block("web-consulta", { move: "final" })),
   "Vuelve a la receta": (found) => (found ? (found.includes("Masa madre de 3 días") ? "Volví a la receta." : "No volví.") : block("web-consulta", { move: "atrás" })),
@@ -81,7 +102,7 @@ test.beforeAll(async () => {
       const users = messages.filter((m) => m.role === "user").map((m) => m.content);
       const last = users.at(-1)!;
       const found = last.includes("RESULTADO DE TUS CONSULTAS") ? last : "";
-      const asked = found ? users.at(-2)! : last;
+      const asked = users.filter((m) => !m.includes("RESULTADO DE TUS CONSULTAS")).at(-1)!;
       const key = Object.keys(says).find((k) => asked.includes(k));
       const content = stream ? (key ? says[key]!(found) : "?") : "Título";
       if (!stream) {
@@ -235,6 +256,63 @@ test("usa el navegador paso a paso: busca, entra, rellena, envía, vuelve atrás
     await card().getByRole("button", { name: "Abrir", exact: true }).click();
     await expect(chat.getByText("Escribe tú la contraseña.")).toHaveCount(2, wait);
     expect(await title()).toBe("Entrar");
+  } finally {
+    await app.close();
+  }
+});
+
+test("navega solo con un permiso: busca, lee dos resultados a la vez, entra y contesta", async () => {
+  test.setTimeout(90_000);
+  const env = sandboxEnv();
+  mkdirSync(join(env.NV_E2E_HOME, ".notevault"), { recursive: true });
+  writeFileSync(join(env.NV_E2E_HOME, ".notevault", "settings.json"), JSON.stringify({ ai: { provider: "ollama", base_url: `${origin}/v1`, model: "falso" }, chat_access: { web: true } }));
+  const app = await electron.launch({
+    args: [...(delivery ? ["-r", resolve("e2e/fake-releases.cjs"), delivery] : ["."]), "--no-sandbox", "--disable-gpu"],
+    env: { ...env, ...(delivery ? { NV_E2E_RELEASES: resolve(delivery, "modules") } : {}) },
+  });
+  try {
+    const page = await app.firstWindow();
+    // Nothing reaches the network.
+    await app.evaluate(({ session }, web: Record<string, string>) => {
+      const asked: string[] = ((globalThis as unknown as { asked: string[] }).asked = []);
+      session.fromPartition("persist:nvweb").protocol.handle("https", (request) => {
+        const { host, pathname } = new URL(request.url);
+        asked.push(request.url);
+        if (pathname === "/nunca") return new Promise<Response>(() => undefined);
+        const html = web[host + pathname];
+        return new Response(html ?? "", { status: html ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8" } });
+      });
+    }, WEB);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tareas", exact: true }).click();
+    await page.getByRole("button", { name: "Asistente IA", exact: true }).click();
+    const chat = page.getByRole("complementary", { name: "Asistente", exact: true });
+    const say = async (text: string) => {
+      await chat.getByRole("textbox").fill(text);
+      await chat.getByRole("textbox").press("Enter");
+    };
+
+    await say("Compara dos recetas");
+    const card = chat.getByTestId("action-card");
+    await expect(card).toContainText("Navegar solo");
+    await expect(card).toContainText("receta de pan");
+    await page.screenshot({ path: test.info().outputPath("alone-card.png") });
+    await card.getByRole("button", { name: "Permitir", exact: true }).click();
+    // Waiting for the pictures would take 15 s a page.
+    await expect(chat.getByText("Gana el segundo: 3 horas.")).toBeVisible({ timeout: 25_000 });
+    await expect(card).toHaveCount(1);
+    await expect(chat.getByText("lee 2 resultados")).toBeVisible();
+    expect(((await invoke(page, "browser_state")) as { title: string }).title).toBe("Pan dos");
+    await page.screenshot({ path: test.info().outputPath("alone-done.png") });
+    const asked = await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked);
+    expect(asked).toContain("https://www.google.com/search?q=receta+de+pan");
+    expect(asked).toContain("https://duckduckgo.com/?q=receta+de+pan");
+    // The pages read apart are gone, and their pop-ups opened nothing.
+    expect(await app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => /pan-uno/.test(w.getURL())).length)).toBe(0);
+
+    // The permission was for that task.
+    await say("Busca otra sin permiso");
+    await expect(chat.getByText("Necesito permiso.")).toBeVisible({ timeout: 20_000 });
   } finally {
     await app.close();
   }

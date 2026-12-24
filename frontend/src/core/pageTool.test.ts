@@ -99,6 +99,18 @@ describe("reading a page", () => {
   });
 });
 
+describe("reading what a page is about", () => {
+  it("leaves out the menus when the page says where its text is", () => {
+    const long = "Mezcla la harina. ".repeat(40);
+    const main = () => (run({ do: "read", chars: 5000, items: 10, main: true }) as { reading: PageReading }).reading.text;
+    show(`<nav>Inicio Contacto</nav><article>Otra</article><main>${long}</main>`);
+    expect(main()).toBe(long);
+    expect(read().text).toContain("Contacto");
+    show("<nav>Inicio</nav><main>Corto</main>");
+    expect(main()).toContain("Inicio");
+  });
+});
+
 describe("using a page", () => {
   it("presses the one it was asked for, without leaving the app", () => {
     const page = show('<a href="https://a.com/x" target="_blank">Ver</a>');

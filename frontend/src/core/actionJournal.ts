@@ -18,6 +18,8 @@ export interface JournalEntry {
   data?: unknown;
   open?: ChatPlace;
   page?: true;
+  /** What its button said, when it was not the usual. */
+  accept?: string;
 }
 
 /** Older ones keep their state but can no longer be undone. */

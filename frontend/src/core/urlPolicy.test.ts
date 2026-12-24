@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { escapeHtml, isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isFileInside, isPublicAddress, isIpcAllowed, isPublicHttpUrl, isSafeHttpUrl } from "../../electron/urlPolicy";
+import { escapeHtml, isAllowedWebviewSrc, isAppUrl, isExternalWebUrl, isFileInside, isPublicAddress, isIpcAllowed, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
 
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, "..", "..", rel), "utf-8");
 

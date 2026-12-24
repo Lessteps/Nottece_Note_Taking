@@ -9,6 +9,7 @@ import { ApiError } from "../core/errors.js";
 import { GO_ON, splitChatActions } from "../lib/chatActions.js";
 import type { AppState } from "./appState.js";
 import { answerLookups, chatWithLookups, MAX_ROUNDS } from "./chatLookups.js";
+import { startTask } from "./webTask.js";
 
 const block = (fence: string, body: unknown): string => `\`\`\`${fence}-consulta\n${JSON.stringify(body)}\n\`\`\``;
 const skill = (id: string, name: string, ask?: AssistantSkill["ask"]): AssistantSkill => ({
@@ -82,6 +83,63 @@ describe("chatWithLookups", () => {
     expect(turns[0]!.at(-1)!.content).toContain("texto de la página abierta");
     expect(said).toBe(shown);
     expect(splitChatActions(said, 0)).toMatchObject({ text: "Encontré esto.", lookups: [{ fence: "web-consulta" }] });
+  });
+  describe("a task it does alone", () => {
+    const START = { action: "browse", search: "pan" };
+    const card = `Lo busco.\n\n\`\`\`web-action\n${JSON.stringify(START)}\n\`\`\``;
+    let free: Array<boolean | undefined> = [];
+    const go = (replies: string[], history = [{ role: "user", content: "busca pan" }, { role: "assistant", content: card }, { role: "user", content: GO_ON }]) =>
+      chatWithLookups(app, undefined, history as never, model(...replies) as never, { signal: new AbortController().signal, onDelta: (t) => { shown += t; } });
+    beforeEach(() => {
+      free = [];
+      hoisted.access = { web: true };
+      app = { web: {}, skills: () => [skill("web", "Navegador", (_q, how) => { free.push(how?.alone); return "página"; })] } as unknown as AppState;
+    });
+
+    it("has permission until it answers", async () => {
+      startTask(app, START);
+      await go([block("web", { search: "pan" }), "Lleva 3 días."]);
+      expect(free).toEqual([true, true]);
+      expect(app.web.task).toBeUndefined();
+      await go([block("web", { search: "otra" }), "Fin."]);
+      expect(free.slice(2)).toEqual([false, false]);
+    });
+    it("keeps it while a card of the same task waits for the person", async () => {
+      startTask(app, START);
+      await go(["Relleno.\n\n```web-action\n{\"action\":\"fill\"}\n```"]);
+      expect(app.web.task).toBeDefined();
+      await go(["Hecho."]);
+      expect(free).toEqual([true, true]);
+      expect(app.web.task).toBeUndefined();
+    });
+    it("is not for another conversation, nor for what the person asks next, nor for ever", async () => {
+      startTask(app, START);
+      await go(["Hola."], [{ role: "user", content: "hola" }, { role: "assistant", content: "¿Abro esto?" }, { role: "user", content: GO_ON }]);
+      expect(free).toEqual([false]);
+      await go([block("web", { search: "x" }), "Ya."], [{ role: "user", content: "busca pan" }, { role: "assistant", content: card }, { role: "user", content: "mejor otra cosa" }]);
+      expect(free).toEqual([false, false]);
+      expect(app.web.task).toBeUndefined();
+      startTask(app, START);
+      app.web.task!.until = Date.now() - 1;
+      await go(["Ya."]);
+      expect(free.at(-1)).toBe(false);
+    });
+    it("ends when it is stopped or breaks", async () => {
+      startTask(app, START);
+      const history = [{ role: "user", content: "busca pan" }, { role: "assistant", content: card }, { role: "user", content: GO_ON }] as never;
+      await expect(chatWithLookups(app, undefined, history, async () => { throw new Error("sin conexión"); }, { signal: new AbortController().signal, onDelta: () => undefined })).rejects.toThrow("sin conexión");
+      expect(app.web.task).toBeUndefined();
+      startTask(app, START);
+      const stop = new AbortController();
+      await chatWithLookups(app, undefined, history, async () => { stop.abort(); return "```web-action\n{}\n```"; }, { signal: stop.signal, onDelta: () => undefined });
+      expect(app.web.task).toBeUndefined();
+    });
+    it("has more turns, but not endless", async () => {
+      startTask(app, START);
+      expect(await go([block("web", { move: "abajo" })])).toMatch(/No pude terminar/);
+      expect(turns.length).toBeGreaterThan(MAX_ROUNDS + 1);
+      expect(turns.length).toBeLessThan(20);
+    });
   });
   it("answers several at once", async () => {
     await talk(model(`${block("finanzas", { from: "2026-03-01" })}\n${block("finanzas", { from: "2026-04-01" })}`, "Listo."));

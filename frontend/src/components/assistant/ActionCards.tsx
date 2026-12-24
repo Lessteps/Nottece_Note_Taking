@@ -155,12 +155,12 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
               </p>
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> {v.open ? "Abierto" : v.page ? "Hecho" : "Aplicado"}</span>}
+              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> {v.accept ? "Permitido" : v.open ? "Abierto" : v.page ? "Hecho" : "Aplicado"}</span>}
               {quiet && <span className="flex-1 text-[11.5px] text-faint">{v.state === "undone" ? "Deshecho" : "Descartado"}</span>}
               {(v.state === "ready" || v.state === "undone") && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run([refOf(v.key)], api.chatActionApply)} className={v.state === "ready" ? primary : button}>
-                  {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : v.open ? <ArrowUpRight size={12} /> : v.state === "ready" ? <Check size={12} /> : <RotateCcw size={12} />}
-                  {v.open ? "Abrir" : v.state === "ready" ? "Aplicar" : "Volver a aplicar"}
+                  {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : v.open && !v.accept ? <ArrowUpRight size={12} /> : v.state === "ready" ? <Check size={12} /> : <RotateCcw size={12} />}
+                  {v.accept ?? (v.open ? "Abrir" : v.state === "ready" ? "Aplicar" : "Volver a aplicar")}
                 </button>
               )}
               {v.state === "ready" && (
@@ -173,7 +173,8 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
                   <RotateCcw size={12} /> Recuperar
                 </button>
               )}
-              {v.state === "applied" && v.open && (
+              {/* What was allowed ended with its task: it is not given again from here. */}
+              {v.state === "applied" && v.open && !v.accept && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void openPlace(v.open!).catch((e: Error) => setFailed({ [v.key]: e.message }))} className={button}>
                   <ArrowUpRight size={12} /> Abrir otra vez
                 </button>

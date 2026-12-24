@@ -90,6 +90,14 @@ describe("ModuleAssistant", () => {
     expect(button("Pegar respuesta")).toBeUndefined();
   });
 
+  it("says how many results it reads, not their numbers", async () => {
+    const say = (body: object) => act(async () => useChat.setState({ busy: true, streamingId: "a", messages: [{ id: "a", role: "assistant", at: 1, content: `\`\`\`web-consulta\n${JSON.stringify(body)}\n\`\`\`` }] }));
+    const shown = () => host.querySelector("[data-testid=lookups]")!.textContent;
+    await say({ view: "k3f9a1", enter: [3, 5, 8] });
+    expect(shown()).toMatch(/lee 3 resultados$/);
+    await say({ view: "k3f9a1", enter: [3] });
+    expect(shown()).toMatch(/entra en un enlace$/);
+  });
   it("says what it is looking at while it answers", async () => {
     const say = (content: string) => act(async () => useChat.setState({ busy: true, streamingId: "a", messages: [{ id: "a", role: "assistant", at: 1, content }] }));
     const ask = '```finance-consulta\n{"text":"café"}\n```';

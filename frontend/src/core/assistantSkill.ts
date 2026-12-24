@@ -24,6 +24,14 @@ export interface PreparedAction {
   open?: ChatPlace;
   /** It uses the open web page, which cannot be undone. */
   page?: true;
+  /** What its button says, when it is not the usual. */
+  accept?: string;
+}
+
+/** How a question is asked. */
+export interface Asking {
+  /** The person let the chat use the browser alone in this task. */
+  alone?: boolean;
 }
 
 export interface AssistantSkill {
@@ -46,7 +54,7 @@ export interface AssistantSkill {
   /** How to ask it for what does not fit in `context`: any date, any search. */
   asks?: string;
   /** Answers one of those questions in plain text. It only reads. Throws an ApiError that says what to ask instead. */
-  ask?: (query: Proposal) => string | Promise<string>;
+  ask?: (query: Proposal, how?: Asking) => string | Promise<string>;
 }
 
 /** Language of the blocks that ask a skill: `finance-consulta`. */

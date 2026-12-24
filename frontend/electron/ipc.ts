@@ -9,7 +9,7 @@ import { isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type OfficialM
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { switchVault } from "./closeGuard";
-import { isIpcAllowed } from "./urlPolicy";
+import { isIpcAllowed } from "../src/core/urlPolicy.js";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 import { isCommunityId } from "../src/api/communityCatalog";
 import { closeCommunityGuests, community } from "./communityHost";

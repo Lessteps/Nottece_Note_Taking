@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { writeText } from "../core/store.js";
+import type { SearchEngine } from "../core/webStore.js";
 
 // NV_E2E_HOME redirige el home solo en tests E2E Playwright (aisla
 // ~/.notevault y ~/NoteVault sin tocar USERPROFILE/APPDATA, que
@@ -386,6 +387,14 @@ export const AppConfig = {
   set_chat_access(access: Record<string, boolean>): void {
     const s = read();
     s.chat_access = access;
+    write(s);
+  },
+  get_search_engine(): SearchEngine {
+    return read().search_engine === "duckduckgo" ? "duckduckgo" : "google";
+  },
+  set_search_engine(engine: SearchEngine): void {
+    const s = read();
+    s.search_engine = engine;
     write(s);
   },
   /** What the chat's cards did on this computer, so they can be undone. */

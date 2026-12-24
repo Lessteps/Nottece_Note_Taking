@@ -1,14 +1,15 @@
 import { WebContentsView, BrowserWindow, net, shell, type WebContents } from "electron";
 import { lookup } from "node:dns/promises";
 import { blockedPageHtml, hostOf, normalizeUrl, UsageMeter, WebStore } from "../src/core/webStore.js";
+import { AppConfig } from "../src/api/appConfig.js";
 import { getAppState } from "../src/api/registry.js";
 import { googleSignInDataUrl, isGoogleSignIn } from "../src/core/webAuth.js";
-import type { HostPage, PageMove } from "../src/core/desktopHost.js";
+import type { ApartPage, HostPage, PageMove } from "../src/core/desktopHost.js";
 import { ApiError } from "../src/core/errors.js";
 import { pageTool, type PageCommand, type PageField, type PageItem, type PageReading } from "../src/core/pageTool.js";
 import { cleanRequestHeaders, cleanUserAgent } from "../src/core/webUserAgent.js";
 import { zoomActionFor } from "../src/core/zoomLevel.js";
-import { escapeHtml, isPublicAddress, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
+import { escapeHtml, isPublicAddress, isPublicHttpUrl, isSafeHttpUrl } from "../src/core/urlPolicy.js";
 import { applyZoomAction } from "./zoom.js";
 
 /** Reading a page for the chat: how long it is waited for, how much of it, and a JavaScript world apart from its own. */
@@ -18,8 +19,22 @@ const READ_PAGE_ITEMS = 600;
 const READ_PAGE_WORLD = 1717;
 /** How long a page may take to open before the chat reads what there is. */
 const PAGE_LOAD_MS = 15_000;
+/** The same for the ones it reads several at once, and how much of each. */
+const APART_LOAD_MS = 9000;
+const APART_CHARS = 20_000;
+/** With less text than this, a page that is still loading is waited for, this long at most. */
+const LITTLE_TEXT = 200;
+const MORE_TEXT_MS = 3000;
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+
+/** Reads a page whose document is complete, again if it is still writing its text. */
+async function readWhenWritten<T extends { text: string }>(wc: WebContents, read: () => Promise<T | null>): Promise<T | null> {
+  for (const end = Date.now() + MORE_TEXT_MS; ; await pause(400)) {
+    const page = await read();
+    if (!page || page.text.trim().length >= LITTLE_TEXT || wc.isDestroyed() || !wc.isLoadingMainFrame() || Date.now() > end) return page;
+  }
+}
 
 export interface BrowserBounds {
   x: number;
@@ -92,6 +107,10 @@ export class BrowserManager {
   private currentUrl = "https://www.google.com";
   private currentTitle = "";
   /** The last address the interface asked for. */
+  /** Pages whose document is complete, though their pictures may still be coming. */
+  private readable = new WeakSet<WebContents>();
+  /** Pages being read apart. Their views are kept here: one that nobody holds is destroyed while it loads. */
+  private apart = new Map<WebContents, WebContentsView>();
   private asked = { url: "", at: 0 };
   /** What the chat last read of the page that is open. */
   private seen: HostPage | null = null;
@@ -197,6 +216,29 @@ export class BrowserManager {
     }
   }
 
+  /** What every page of the web shares, whoever opens it. */
+  private configureSession(wc: WebContents): void {
+    if (this.headersConfigured) return;
+    this.headersConfigured = true;
+    wc.session.on("will-download", (event, _item, from) => {
+      if (this.apart.has(from)) event.preventDefault();
+    });
+    // Páginas web de terceros: sin cámara, micrófono, ubicación, notificaciones ni nada más salvo lo imprescindible
+    const ALLOWED = new Set(["fullscreen", "clipboard-sanitized-write"]);
+    wc.session.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED.has(permission)));
+    wc.session.setPermissionCheckHandler((_wc, permission) => ALLOWED.has(permission));
+    wc.session.webRequest.onBeforeSendHeaders((details, callback) => {
+      callback({ requestHeaders: cleanRequestHeaders(details.requestHeaders) as Record<string, string> });
+    });
+  }
+
+  private watchDocument(wc: WebContents): void {
+    wc.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) this.readable.delete(wc);
+    });
+    wc.on("dom-ready", () => this.readable.add(wc));
+  }
+
   private configureWebContents(wc: WebContents): void {
     if (this.configuredWcs.has(wc)) return;
     this.configuredWcs.add(wc);
@@ -219,16 +261,9 @@ export class BrowserManager {
     const ua = cleanUserAgent(wc.getUserAgent());
     wc.setUserAgent(ua);
     wc.session.setUserAgent(ua);
-    if (!this.headersConfigured) {
-      this.headersConfigured = true;
-      // Páginas web de terceros: sin cámara, micrófono, ubicación, notificaciones ni nada más salvo lo imprescindible
-      const ALLOWED = new Set(["fullscreen", "clipboard-sanitized-write"]);
-      wc.session.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED.has(permission)));
-      wc.session.setPermissionCheckHandler((_wc, permission) => ALLOWED.has(permission));
-      wc.session.webRequest.onBeforeSendHeaders((details, callback) => {
-        callback({ requestHeaders: cleanRequestHeaders(details.requestHeaders) as Record<string, string> });
-      });
-    }
+    this.configureSession(wc);
+
+    this.watchDocument(wc);
 
     wc.on("did-start-loading", () => {
       this.isLoading = true;
@@ -403,14 +438,94 @@ export class BrowserManager {
     return wc && /^https?:\/\//i.test(wc.getURL()) ? wc : null;
   }
 
-  /** Waits until nothing is loading, and a little more: pages go on by themselves after a click. */
+  /** Waits until the page can be read, and a little more: pages go on by themselves after a click. Not for its pictures. */
   private async settle(): Promise<void> {
     const end = Date.now() + PAGE_LOAD_MS;
     for (let quiet = 0; quiet < 3 && Date.now() < end; ) {
       await pause(150);
       const wc = this.activeWebContents();
       const url = wc?.getURL() ?? "";
-      quiet = wc && !wc.isLoadingMainFrame() && url && url !== "about:blank" ? quiet + 1 : 0;
+      const ready = wc && (!wc.isLoadingMainFrame() || this.readable.has(wc)) && url && url !== "about:blank";
+      quiet = ready ? quiet + 1 : 0;
+    }
+  }
+
+  /** Reads the open page once it has something to read. */
+  private async readReady(): Promise<HostPage | null> {
+    const wc = this.webPage();
+    return wc && readWhenWritten(wc, () => this.read(false));
+  }
+
+  /** Goes to an address in the open browser, for the chat, and reads it. */
+  async openPage(url: string): Promise<HostPage | null> {
+    if (!this.activeWebContents()) return null;
+    void this.navigate(url);
+    await this.settle();
+    return this.readReady();
+  }
+
+  /** Reads several addresses at once, behind the open page. */
+  readApart(urls: string[]): Promise<ApartPage[]> {
+    return Promise.all(urls.map((url) => this.readOneApart(url)));
+  }
+
+  private async readOneApart(url: string): Promise<ApartPage> {
+    const view = new WebContentsView({
+      webPreferences: { partition: "persist:nvweb", contextIsolation: true, nodeIntegration: false, sandbox: true, disableDialogs: true, backgroundThrottling: false },
+    });
+    const wc = view.webContents;
+    this.apart.set(wc, view);
+    try {
+      this.configureSession(wc);
+      wc.setUserAgent(cleanUserAgent(wc.getUserAgent()));
+      wc.setAudioMuted(true);
+      wc.setWindowOpenHandler(() => ({ action: "deny" }));
+      view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
+      let failed = "";
+      const host = new URL(url).hostname;
+      const check = (to: string): string => {
+        // An address of the web cannot lead to the devices of the person's own network.
+        if (!isSafeHttpUrl(to) || (new URL(to).hostname !== host && !isPublicHttpUrl(to))) return "Lleva a una dirección que no se abre sola.";
+        if (isGoogleSignIn(to)) return "Pide iniciar sesión.";
+        const root = getAppState()?.root;
+        if (!root) return "";
+        const store = new WebStore(root);
+        const [allowed, reason] = store.restrictions().check(to, new UsageMeter(store).today());
+        return allowed ? "" : reason;
+      };
+      const guard = (e: { preventDefault(): void }, to: string, mainFrame: boolean): void => {
+        const why = check(to);
+        if (!why) return;
+        e.preventDefault();
+        if (mainFrame) failed = why;
+      };
+      wc.on("will-frame-navigate", (e) => guard(e, e.url, e.isMainFrame));
+      wc.on("will-redirect", (e) => guard(e, e.url, e.isMainFrame));
+      this.watchDocument(wc);
+      wc.on("did-fail-load", (_e, code, _text, _url, mainFrame) => {
+        if (mainFrame && code !== -3) failed ||= "No se pudo cargar.";
+      });
+      failed = check(url);
+      if (failed) return { url, error: failed };
+
+      const end = Date.now() + APART_LOAD_MS;
+      void wc.loadURL(url).catch(() => undefined);
+      // Three quiet moments in a row: what it does by itself right after opening.
+      for (let quiet = 0; quiet < 3 && !failed; ) {
+        if (Date.now() > end) return { url, error: "Tardó demasiado en cargar." };
+        await pause(150);
+        quiet = this.readable.has(wc) ? quiet + 1 : 0;
+      }
+      const reading = failed ? null : await readWhenWritten(wc, () => this.inPage(wc, { do: "read", chars: APART_CHARS, items: 0, main: true }));
+      if (failed || !reading) return { url, error: failed || "No se pudo leer." };
+      const at = wc.getURL();
+      this.recordHistory(at, wc.getTitle());
+      return { url: at, title: wc.getTitle(), text: reading.text };
+    } catch (e) {
+      return { url, error: e instanceof ApiError ? e.message : "No se pudo leer." };
+    } finally {
+      this.apart.delete(wc);
+      if (!wc.isDestroyed()) wc.close();
     }
   }
 
@@ -424,6 +539,17 @@ export class BrowserManager {
     return this.getState();
   }
 
+  /** Electron keeps the code waiting until the last picture has arrived. With the document complete there is no need. */
+  private runApart(wc: WebContents, code: string): Promise<unknown> {
+    if (this.readable.has(wc)) Object.defineProperty(wc, "isLoadingMainFrame", { configurable: true, value: () => false });
+    try {
+      return wc.executeJavaScriptInIsolatedWorld(READ_PAGE_WORLD, [{ code }], true);
+    } finally {
+      // It only asks when it is called.
+      delete (wc as { isLoadingMainFrame?: unknown }).isLoadingMainFrame;
+    }
+  }
+
   /** The page's own code can neither see this nor change it: it runs in a world apart. */
   private async inPage(wc: WebContents, command: PageCommand): Promise<PageReading | null> {
     let timer: NodeJS.Timeout | undefined;
@@ -432,7 +558,7 @@ export class BrowserManager {
     });
     try {
       const code = `(${pageTool.toString()})(${JSON.stringify(command)})`;
-      const answer = (await Promise.race([wc.executeJavaScriptInIsolatedWorld(READ_PAGE_WORLD, [{ code }], true), late])) as ReturnType<typeof pageTool>;
+      const answer = (await Promise.race([this.runApart(wc, code), late])) as ReturnType<typeof pageTool>;
       if ("error" in answer) throw new ApiError(answer.error);
       return "reading" in answer ? answer.reading : null;
     } catch (e) {
@@ -460,7 +586,7 @@ export class BrowserManager {
   /** What the open page shows, for the chat. */
   async readPage(): Promise<HostPage | null> {
     if (this.activeWebContents()?.isLoadingMainFrame()) await this.settle();
-    return this.read(false);
+    return this.readReady();
   }
 
   seenPage(): HostPage | null {
@@ -617,7 +743,7 @@ export class BrowserManager {
   }
 
   async navigate(rawUrl: string): Promise<BrowserState> {
-    const url = normalizeUrl(rawUrl);
+    const url = normalizeUrl(rawUrl, AppConfig.get_search_engine());
     this.currentUrl = url;
     this.asked = { url, at: Date.now() };
     const wc = this.activeWebContents();
