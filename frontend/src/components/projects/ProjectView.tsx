@@ -1,4 +1,4 @@
-// An opened project: header, the five tabs and the issue panel.
+// An opened project: header, its tabs and the issue panel.
 
 import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
@@ -15,6 +15,7 @@ import { cn, confirmAction } from "../ui";
 import { IssuePeek } from "./IssuePeek";
 import { IssueList } from "./IssueList";
 import { Kanban } from "./Kanban";
+import { Planning } from "./Planning";
 import { ProjectCalendar } from "./ProjectCalendar";
 import { ProjectNotes } from "./ProjectNotes";
 import { ProjectToday } from "./ProjectToday";
@@ -22,7 +23,7 @@ import { Resumen } from "./Resumen";
 import { SubmetasPanel } from "./SubmetasPanel";
 
 const TABS: Array<[ProjectTab, string]> = [
-  ["resumen", "Resumen"], ["hoy", "Hoy"], ["submetas", "Submetas"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
+  ["resumen", "Resumen"], ["hoy", "Hoy"], ["planificar", "Planificar"], ["submetas", "Submetas"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
 ];
 
 export function ProjectView() {
@@ -98,7 +99,7 @@ export function ProjectView() {
             ))}
           </nav>
         </div>
-        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "submetas" ? <SubmetasPanel /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
+        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "planificar" ? <Planning key={p.id} /> : tab === "submetas" ? <SubmetasPanel /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
           : tab === "calendario" ? <ProjectCalendar /> : <ProjectNotes />}
       </div>
       {/* <IssueDetail /> — the old right panel, replaced by the centred peek. */}

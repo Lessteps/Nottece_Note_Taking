@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { addDays, weekStart } from "../../lib/habits";
+import { columnIndex, inCycle, type CycleView } from "../../lib/projectPlan";
 import { todayIso } from "../../lib/tasks";
 import type { Issue } from "../../lib/types";
 import { descendants, useProjects } from "../../store/projects";
@@ -18,6 +19,8 @@ export function Kanban() {
   const setCreating = useProjects((s) => s.setCreating);
   const goal = useProjects((s) => s.goalFilter);
   const setGoal = useProjects((s) => s.setGoalFilter);
+  const cycleView = useProjects((s) => s.cycleView);
+  const setCycleView = useProjects((s) => s.setCycleView);
   const [q, setQ] = useState("");
   const [prio, setPrio] = useState(0);
   const [label, setLabel] = useState("");
@@ -26,6 +29,8 @@ export function Kanban() {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ col: string; index: number } | null>(null);
   const p = detail.project;
+  const inView = useMemo(() => inCycle(p.cycle_weeks ? cycleView : "todas", detail.cycles), [detail, cycleView, p.cycle_weeks]);
+  const viewed = p.cycle_weeks ? detail.cycles.find((c) => c.state === cycleView)?.id : undefined;
 
   const labels = useMemo(() => [...new Set(detail.issues.flatMap((i) => i.labels))].sort(), [detail]);
   const goals = detail.issues.filter((i) => i.type === "Submeta");
@@ -39,6 +44,7 @@ export function Kanban() {
     if (prio && i.priority !== prio) return false;
     if (label && !i.labels.includes(label)) return false;
     if (inGoal && !inGoal.has(i.id)) return false;
+    if (!inView(i)) return false;
     if (overdue && !i.overdue) return false;
     if (week && !(i.due && !i.done && i.due <= weekEnd)) return false;
     return true;
@@ -49,6 +55,14 @@ export function Kanban() {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-none flex-wrap items-center gap-2 px-5 py-2.5">
         <input className={cn(sel, "w-48")} placeholder="Buscar issues…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {p.cycle_weeks && (
+          <select aria-label="Ciclo" className={sel} value={cycleView} onChange={(e) => setCycleView(e.target.value as CycleView)}>
+            <option value="actual">Ciclo actual</option>
+            <option value="próximo">Próximo ciclo</option>
+            <option value="backlog">Backlog</option>
+            <option value="todas">Todas las tareas</option>
+          </select>
+        )}
         <select className={sel} value={prio} onChange={(e) => setPrio(Number(e.target.value))}>
           <option value={0}>Prioridad: todas</option>
           {[4, 3, 2, 1].map((n) => <option key={n} value={n}>{PRIORITY_NAMES[n]}</option>)}
@@ -66,7 +80,8 @@ export function Kanban() {
       </div>
       <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-5 pb-4">
         {p.columns.map((col) => {
-          const cards = detail.issues.filter((i) => i.status === col && shown(i)).sort((a, b) => a.order - b.order || a.number - b.number);
+          const column = detail.issues.filter((i) => i.status === col).sort((a, b) => a.order - b.order || a.number - b.number);
+          const cards = column.filter(shown);
           return (
             <section
               key={col}
@@ -84,7 +99,8 @@ export function Kanban() {
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                if (drag && over) void moveIssue(drag, col, over.index);
+                const rest = (list: Issue[]) => list.filter((i) => i.id !== drag).map((i) => i.id);
+                if (drag && over) void moveIssue(drag, col, columnIndex(rest(column), rest(cards), over.index));
                 setDrag(null);
                 setOver(null);
               }}
@@ -93,7 +109,7 @@ export function Kanban() {
                 <span className="text-[12px] font-semibold uppercase tracking-wide text-dim">{col}</span>
                 {col === p.done_column && <span className="text-mint">✓</span>}
                 <span className="font-mono text-[11px] text-faint">{cards.length}</span>
-                <IconButton title={`Crear en ${col}`} className="ml-auto" onClick={() => setCreating({ status: col })}><Plus size={14} /></IconButton>
+                <IconButton title={`Crear en ${col}`} className="ml-auto" onClick={() => setCreating({ status: col, ...(viewed && { cycle: viewed }) })}><Plus size={14} /></IconButton>
               </header>
               <div className="min-h-[40px] flex-1 space-y-2 overflow-y-auto px-2 pb-2">
                 {cards.map((i, n) => (
@@ -121,6 +137,7 @@ export function Kanban() {
                         <span className="font-mono text-[11px] text-faint">{i.key}</span>
                         <PriorityMark p={i.priority} />
                         <DueChip issue={i} />
+                        {i.card && i.carried > 1 && !i.done && <span title={`Pasó ${i.carried} veces al ciclo siguiente sin terminar`}><Chip colour="var(--nv-warn)">↻ {i.carried}</Chip></span>}
                         {i.labels.slice(0, 3).map((l) => <Chip key={l}>{l}</Chip>)}
                         {i.children.length > 0 && <span className="ml-auto font-mono text-[10.5px] text-faint">↳ {i.children.length}</span>}
                       </div>

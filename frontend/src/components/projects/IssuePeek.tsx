@@ -54,6 +54,8 @@ export function IssuePeek() {
   const toast = useApp((s) => s.toast);
   const issue = issueId ? issueById(detail, issueId) : undefined;
   const [f, setF] = useState<Partial<Issue>>({});
+  /** The issue as it was read, to save only what is changed here. */
+  const read = useRef<Partial<Issue>>({});
   const [child, setChild] = useState("");
   const [sub, setSub] = useState("");
   /** Which subtask the inline "add a subtask" field sits under (null: only the one at the end). */
@@ -68,6 +70,7 @@ export function IssuePeek() {
   useEffect(() => {
     if (!issue) return;
     setF({ ...issue });
+    read.current = { ...issue };
     setHint("");
     setChild("");
     setSub("");
@@ -114,16 +117,19 @@ export function IssuePeek() {
     return true;
   };
 
-  /** The panel's save(), unchanged: same fields, same call, same reload. */
+  /** Only the fields changed here: the rest may have changed somewhere else while this was open. */
   const save = async (): Promise<boolean> => {
     if (!checkValid()) return false;
     try {
-      await api.issueUpdate(p.id, issue.id, {
+      const now = {
         title: f.title, type: f.type, status: f.status, priority: f.priority, parent: f.parent,
         start: f.start || null, due: f.due || null, due_time: f.due_time || "", estimate_min: f.estimate_min ?? null,
         reminder: f.reminder || null, in_calendar: f.in_calendar, repeat: f.repeat ?? "", labels: f.labels,
-        description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes,
-      });
+        description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes, cycle: f.cycle,
+      };
+      const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
+      if (Object.keys(changed).length) await api.issueUpdate(p.id, issue.id, changed);
+      read.current = { ...f };
       setHint("Guardado ✓");
       await reload();
       return true;
@@ -202,6 +208,8 @@ export function IssuePeek() {
     label: `${c === p.done_column ? "✓ " : ""}${c}`,
     colour: meta?.status_colours[c],
   }));
+  const cycleOptions: PeekOption[] = !p.cycle_weeks || !issue.card ? [] : [{ value: "", label: "Backlog" },
+    ...detail.cycles.filter((c) => c.state !== "cerrado" || c.id === issue.cycle).map((c) => ({ value: c.id, label: `Ciclo ${c.number} · ${c.state}` }))];
   const priorityOptions: PeekOption[] = [1, 2, 3, 4].map((n) => ({
     value: String(n),
     label: `${PRIORITY_GLYPHS[n]} ${PRIORITY_NAMES[n]}`,
@@ -288,6 +296,11 @@ export function IssuePeek() {
                 <PeekMenu ariaLabel="Padre" value={f.parent ?? ""} options={parentMenuOptions} placeholder="Sin padre"
                   onChange={(parent) => set({ parent })} menuWidth={300} />
               </PeekRow>
+              {cycleOptions.length > 0 && (
+                <PeekRow icon={<Repeat />} label="Ciclo">
+                  <PeekMenu ariaLabel="Ciclo" value={f.cycle ?? ""} options={cycleOptions} onChange={(cycle) => set({ cycle })} />
+                </PeekRow>
+              )}
               <PeekRow icon={<CalendarDays />} label="Inicio">
                 <PeekDate ariaLabel="Inicio" value={f.start ?? ""} onChange={(start) => set({ start: start || null })} />
               </PeekRow>
