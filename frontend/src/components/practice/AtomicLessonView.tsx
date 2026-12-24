@@ -594,6 +594,7 @@ export function AtomicLessonView({
       {/* Main step body */}
       <div
         ref={lessonScrollRef}
+        style={{ overflowAnchor: "none" }}
         onScroll={(e) => {
           const top = Math.round(e.currentTarget.scrollTop);
           const key = lessonScrollStorageKey(atom.folder);

@@ -36,6 +36,8 @@ import { parseAtomMarkdown, parseOrderPrefix, stripOrderPrefix } from "../../cor
 import {
   buildAtomMarkdown,
   buildAtomicExerciseMarkdown,
+  compactMasteryNoteId,
+  compactRemediationNoteId,
   formatAtomFolder,
   formatPhaseFolder,
   formatRemediationFolder,
@@ -1067,7 +1069,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
         const mode = sanitizeFolderSegment(ex.mode || "implement") || "implement";
         const idx = (modeCounters.get(mode) ?? 0) + 1;
         modeCounters.set(mode, idx);
-        const noteId = `ej_${mode}_${slugId(remAtomId)}_${idx}`;
+        const noteId = compactRemediationNoteId(mode, nextOrder, idx, atomFolder);
         const exAbs = path.join(remAbs, "Ejercicios", mode, `${noteId}.md`);
         const exMd = buildAtomicExerciseMarkdown({
           noteId,
@@ -1164,7 +1166,7 @@ export function atomicApi(app: AppState, hooks: AtomicAutoHooks = {}) {
         const mode = sanitizeFolderSegment(ex.mode || "implement") || "implement";
         const idx = (modeCounters.get(mode) ?? 0) + 1;
         modeCounters.set(mode, idx);
-        const noteId = `ej_${mode}_${slugId(mAtomId)}_${idx}`;
+        const noteId = compactMasteryNoteId(mode, idx, atomFolder);
         const exAbs = path.join(masteryAbs, "Ejercicios", mode, `${noteId}.md`);
         const exMd = buildAtomicExerciseMarkdown({
           noteId,

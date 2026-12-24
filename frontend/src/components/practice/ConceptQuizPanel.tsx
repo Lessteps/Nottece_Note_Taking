@@ -107,8 +107,17 @@ function AutoGrowTextarea({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Preserve nearest scrollable ancestor scrollTop so height="auto" measurement never jumps the viewport
+    let scroller: HTMLElement | null = el.parentElement;
+    while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1) {
+      scroller = scroller.parentElement;
+    }
+    const prevTop = scroller ? scroller.scrollTop : 0;
     el.style.height = "auto";
     el.style.height = `${Math.max(52, el.scrollHeight)}px`;
+    if (scroller && scroller.scrollTop !== prevTop) {
+      scroller.scrollTop = prevTop;
+    }
   }, [value]);
 
   return (

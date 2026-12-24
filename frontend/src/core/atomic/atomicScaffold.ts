@@ -3,22 +3,12 @@
  * Everything is written in English by default with zero AI dependency.
  */
 
-const RESERVED_WIN_NAMES = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
-
 export function sanitizeFolderSegment(name: string): string {
-  const cleaned = name
-    .replace(/[\x00-\x1f\x7f]/g, "")
+  return name
     .replace(/[<>:"/\\|?*]/g, "")
-    .replace(/\.{2,}/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^[. ]+|[. ]+$/g, "")
-    .slice(0, 72)
-    .replace(/[. ]+$/g, "");
-  if (!cleaned || cleaned === "." || cleaned === ".." || RESERVED_WIN_NAMES.test(cleaned)) {
-    return "";
-  }
-  return cleaned;
+    .slice(0, 72);
 }
 
 export function slugId(value: string): string {
@@ -41,9 +31,69 @@ export function formatAtomFolder(order: number, title: string): string {
   return `A${num} - ${sanitizeFolderSegment(title)}`;
 }
 
-export function formatRemediationFolder(order: number, title: string): string {
+export const MAX_WIN_PATH = 235;
+export const RESERVED_REMEDIATION_TAIL = "/Ejercicios/implement/ej_imp_r99_9/intento-999/entrega.json".length;
+
+function shortModeTag(mode: string): string {
+  const m = sanitizeFolderSegment(mode || "implement").toLowerCase();
+  if (m === "implement") return "imp";
+  if (m === "trace") return "trc";
+  if (m === "debug") return "dbg";
+  if (m === "cloze") return "clz";
+  if (m === "refactor") return "ref";
+  if (m === "pg_true_false") return "tf";
+  if (m === "pg_classify") return "cls";
+  return m.slice(0, 4) || "ex";
+}
+
+/** Compact 4-char base36 hash so remediation/mastery IDs are unique per Atom while keeping Windows paths short. */
+function shortScopeHash(scopeKey?: string): string {
+  const s = String(scopeKey || "").trim();
+  if (!s) return "";
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36).slice(0, 4).padStart(4, "0");
+}
+
+export function compactRemediationNoteId(
+  mode: string,
+  order: number,
+  index: number,
+  scopeKey?: string,
+): string {
   const num = String(Math.max(1, Math.trunc(order))).padStart(2, "0");
-  return `R${num} - ${sanitizeFolderSegment(title)}`;
+  const tag = shortScopeHash(scopeKey);
+  return tag
+    ? `ej_${shortModeTag(mode)}_${tag}_r${num}_${Math.max(1, Math.trunc(index))}`
+    : `ej_${shortModeTag(mode)}_r${num}_${Math.max(1, Math.trunc(index))}`;
+}
+
+export function compactMasteryNoteId(mode: string, index: number, scopeKey?: string): string {
+  const tag = shortScopeHash(scopeKey);
+  return tag
+    ? `ej_${shortModeTag(mode)}_${tag}_m_${Math.max(1, Math.trunc(index))}`
+    : `ej_${shortModeTag(mode)}_m_${Math.max(1, Math.trunc(index))}`;
+}
+
+export function formatRemediationFolder(
+  order: number,
+  title: string,
+  opts?: { parentAbs?: string; maxSlugLen?: number },
+): string {
+  const num = String(Math.max(1, Math.trunc(order))).padStart(2, "0");
+  const prefix = `R${num}`;
+  let maxSlug = opts?.maxSlugLen ?? 18;
+  if (opts?.parentAbs) {
+    // Budget: MAX_WIN_PATH - parentAbs - "/" - "R01 - " - reservedTail
+    const remaining = MAX_WIN_PATH - opts.parentAbs.length - 1 - prefix.length - 3 - RESERVED_REMEDIATION_TAIL;
+    maxSlug = Math.min(maxSlug, remaining);
+  }
+  if (maxSlug < 4) return prefix;
+  const slug = sanitizeFolderSegment(title).slice(0, maxSlug).trim().replace(/[-–—.,;:]+$/, "").trim();
+  return slug ? `${prefix} - ${slug}` : prefix;
 }
 
 export interface AtomScaffoldInput {
