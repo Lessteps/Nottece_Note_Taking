@@ -201,7 +201,7 @@ test("un mensaje con varios cambios: permiso, aplicar todo, deshacer y seguir as
     ({ app, page } = await relaunch(env));
     await goTo(page, "Tareas");
     const again = page.getByRole("complementary", { name: "Asistente", exact: true });
-    if (!(await again.isVisible())) await page.getByRole("button", { name: "Asistente IA", exact: true }).click();
+    await expect(again).toBeVisible(); // the chat was open
     await again.getByRole("button", { name: "Historial" }).click();
     await again.getByText(/Gasté 15.000|Qué tengo pendiente/).first().click();
     const kept = again.getByTestId("action-card");

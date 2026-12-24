@@ -110,11 +110,25 @@ function revertOp(rootValue: unknown, op: JsonOp): unknown {
   return rootValue;
 }
 
-/** What a new JSON file was before its first records. */
-function withoutRecords(value: unknown): unknown {
-  if (Array.isArray(value)) return [];
-  if (!isRecord(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutRecords(v)]));
+/** What says which file it is, and is not a change by itself. */
+const IDENTITY = /^(id|slug|date|version)$/;
+
+/** What a new JSON file was before its first records: its empty lists and sections. Every value is a change. */
+function withoutRecords(file: unknown): unknown {
+  const empty = (value: unknown): unknown => {
+    if (Array.isArray(value)) return [];
+    const inside = Object.values(value as Record<string, unknown>);
+    // With values of its own it is a record, such as the mark of an exercise: it did not exist.
+    if (inside.some((v) => v === null || typeof v !== "object")) return undefined;
+    return sections(value as Record<string, unknown>);
+  };
+  const sections = (record: Record<string, unknown>): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(record).map(([k, v]) => [k, v !== null && typeof v === "object" ? empty(v) : undefined]).filter(([, v]) => v !== undefined),
+    );
+  if (Array.isArray(file)) return [];
+  if (!isRecord(file)) return file;
+  return { ...Object.fromEntries(Object.entries(file).filter(([k]) => IDENTITY.test(k))), ...sections(file) };
 }
 
 const parse = (text: string | null): unknown => {

@@ -122,7 +122,7 @@ export function financeSkill(app: AppState): AssistantSkill {
         case "add_movement": {
           const m = objectOf(p.movement, p);
           const type = textOf(m.type) || "gasto";
-          if (!TYPES[type]) throw new ApiError(`El tipo «${type.slice(0, 40)}» no existe.`);
+          if (!Object.hasOwn(TYPES, type)) throw new ApiError(`El tipo «${type.slice(0, 40)}» no existe.`);
           const amount = cents(m.amount);
           const day = dayOrToday(m.date);
           const what = textOf(m.what) || TYPES[type]!;

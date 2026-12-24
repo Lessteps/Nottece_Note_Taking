@@ -11,6 +11,7 @@ vi.mock("../../core/aiDetect.js", () => ({ detectAi: hoisted.detect }));
 
 vi.mock("../appConfig.js", () => ({
   AppConfig: {
+    get_chat_access: () => ({}),
     get_ai_config: () => ({ ...hoisted.store }),
     set_ai_config: (d: Record<string, unknown>) => Object.assign(hoisted.store, d),
     get_ai_profiles: () => structuredClone(hoisted.profiles),

@@ -28,10 +28,34 @@ export interface ChatSkill {
 }
 
 // `nv-action` belongs to the notes assistant and has its own card.
-const BLOCK = /```((?!nv-)[a-z]+-action)[ \t]*\r?\n?([\s\S]*?)```/g;
-const OPEN = /```(?!nv-)[a-z]+-action(?![\s\S]*```)[\s\S]*$/;
+const START = /```((?!nv-)[a-z]+-action)[ \t]*\r?\n?/g;
+/** More marks than these inside one proposal are not tried one by one. */
+const MAX_MARKS = 200;
+
+const isJson = (text: string): boolean => {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Where a proposal ends: its text may have code blocks inside, so the first mark is not always the last. */
+function endOf(content: string, from: number, writing: boolean): number {
+  const marks: number[] = [];
+  for (let i = content.indexOf("```", from); i >= 0 && marks.length < MAX_MARKS; i = content.indexOf("```", i + 3)) {
+    // Another proposal starts here: this one was over before.
+    if (/^```(?!nv-)[a-z]+-action/.test(content.slice(i, i + 40)) && content[i - 1] === "\n") break;
+    marks.push(i);
+  }
+  const whole = marks.find((i) => /[}\]]\s*$/.test(content.slice(Math.max(from, i - 20), i)) && isJson(content.slice(from, i)));
+  // Broken: up to a mark in a line of its own, because inside a JSON text there are no real line breaks.
+  return whole ?? marks.find((i) => content[i - 1] === "\n") ?? (writing ? undefined : marks.at(-1)) ?? -1;
+}
+
 /** The fence itself may still be arriving. */
-const HALF = /```[a-z-]*$/;
+const HALF = /(```[a-z-]*|\n`{1,2})$/;
 
 function hash(text: string): string {
   let h = 5381;
@@ -40,29 +64,34 @@ function hash(text: string): string {
 }
 
 /** Separates an answer into what is read and what it proposes. `at` tells apart two messages that say the same. */
-export function splitChatActions(content: string, at: number): { text: string; cards: ChatCardRef[] } {
+export function splitChatActions(content: string, at: number, writing = false): { text: string; cards: ChatCardRef[] } {
   const cards: ChatCardRef[] = [];
   const add = (fence: string, body: string): void => {
     cards.push({ key: `${at}-${cards.length}-${hash(fence + body)}`, fence, body });
   };
-  const text = (content ?? "").replace(BLOCK, (_all, fence: string, raw: string) => {
-    const body = raw.trim();
-    if (!body) return "";
-    let many: unknown = null;
-    try {
-      many = JSON.parse(body);
-    } catch {
-      /* the backend says what is wrong */
-    }
+  const read = (fence: string, body: string): void => {
+    if (!body) return;
     // Some models put every change in one block, as a list.
+    const many: unknown = isJson(body) ? JSON.parse(body) : null; // the backend says what is wrong
     if (Array.isArray(many)) for (const one of many) add(fence, JSON.stringify(one));
     else add(fence, body);
-    return "";
-  });
+  };
+  const source = content ?? "";
+  let text = "";
+  let done = 0;
+  START.lastIndex = 0;
+  for (let m = START.exec(source); m; m = START.exec(source)) {
+    const end = endOf(source, START.lastIndex, writing);
+    if (end < 0) continue;
+    read(m[1]!, source.slice(START.lastIndex, end).trim());
+    text += source.slice(done, m.index);
+    done = START.lastIndex = end + 3;
+  }
+  text += source.slice(done);
   return { text: text.replace(/\n{3,}/g, "\n\n").trim(), cards };
 }
 
 /** The text of an answer still being written, without the proposal that is on its way. */
 export function textWhileWriting(content: string): string {
-  return splitChatActions(content, 0).text.replace(OPEN, "").replace(HALF, "").trimEnd();
+  return splitChatActions(content, 0, true).text.replace(/```(?!nv-)[a-z]+-action[\s\S]*$/, "").replace(HALF, "").trimEnd();
 }

@@ -20,6 +20,26 @@ describe("splitChatActions", () => {
     expect(splitChatActions(b("tareas-action", '[{"a":1},{"a":2}]'), 1).cards.map((c) => c.body)).toEqual(['{"a":1}', '{"a":2}']);
     expect(splitChatActions(b("tareas-action", "{oops"), 1).cards).toMatchObject([{ body: "{oops" }]);
   });
+  it("reads a proposal whole when the text it carries has code inside", () => {
+    const body = JSON.stringify({ action: "create_note", title: "Code", content: "# A\n\n```js\nx()\n```\n" });
+    const other = '{"action":"create_task","name":"b"}';
+    const answer = `Listo:\n\`\`\`notas-action\n${body}\n\`\`\`\nY:\n\`\`\`tareas-action\n${other}\`\`\``;
+    const { text, cards } = splitChatActions(answer, 1);
+    expect(cards.map((c) => c.body)).toEqual([body, other]);
+    expect(text).toBe("Listo:\n\nY:");
+    // While it is written, nothing of it is seen at any moment.
+    const whole = answer.slice(0, answer.indexOf("\nY:"));
+    for (let i = 7; i <= whole.length; i++) expect(textWhileWriting(whole.slice(0, i))).toBe("Listo:");
+  });
+  it("shows a broken proposal as a card even when its end is not in a line of its own", () => {
+    const { text, cards } = splitChatActions('Va:\n```tareas-action\n{"action":"x",}```', 1);
+    expect([text, cards.map((c) => c.body)]).toEqual(["Va:", ['{"action":"x",}']]);
+  });
+  it("does not let a broken proposal take the next one with it", () => {
+    const { cards } = splitChatActions('```notas-action\n{"action": "create_note", \n```\n```tareas-action\n{"action":"x"}\n```', 1);
+    expect(cards.map((c) => c.fence)).toEqual(["notas-action", "tareas-action"]);
+    expect(cards[1]!.body).toBe('{"action":"x"}');
+  });
   it("leaves code and the actions of the notes assistant alone", () => {
     const text = `${b("json", '{"a":1}')}\n${b("nv-action", '{"a":1}')}`;
     expect(splitChatActions(text, 1)).toEqual({ text, cards: [] });

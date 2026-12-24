@@ -113,7 +113,7 @@ export function objectOf(value: unknown, fallback: Proposal = {}): Proposal {
 export function dayOf(value: unknown): string {
   const text = plain(textOf(value));
   if (!text) return "";
-  const shift = { ayer: -1, hoy: 0, manana: 1 }[text];
+  const shift = new Map([["ayer", -1], ["hoy", 0], ["manana", 1]]).get(text);
   if (shift !== undefined) {
     const d = new Date();
     d.setDate(d.getDate() + shift);
@@ -165,7 +165,11 @@ export function pick<T extends Named>(list: T[], wanted: unknown, what: string):
   if (byId) return byId;
   const key = plain(text);
   const exact = list.filter((x) => plain(x.name) === key);
-  const near = exact.length ? exact : list.filter((x) => plain(x.name).includes(key) || (plain(x.name).length > 3 && key.includes(plain(x.name))));
+  // A longer way of saying it counts only when the name is most of it: "Pagar" is not "pagar los gastos de la casa".
+  const near = exact.length ? exact : list.filter((x) => {
+    const name = plain(x.name);
+    return name.includes(key) || (name.length * 2 > key.length && ` ${key} `.includes(` ${name} `));
+  });
   if (near.length === 1) return near[0]!;
   throw new ApiError(near.length
     ? `Hay ${near.length} coincidencias con «${text}» (${what}): ${near.slice(0, 4).map((x) => x.name).join(", ")}.`
