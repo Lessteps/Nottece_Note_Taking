@@ -25,6 +25,7 @@ import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
 import { splitChatActions, textWhileWriting } from "../../lib/chatActions";
 import { ActionCards } from "../assistant/ActionCards";
+import { Lookups } from "../assistant/Lookups";
 import { AssistantHeader } from "../assistant/AssistantHeader";
 import { ChatAccessStrip } from "../assistant/ChatAccess";
 import { currentAssistant } from "../assistant/assistants";
@@ -103,14 +104,15 @@ function ContextChip({ ctx, onRemove }: { ctx: ChatContext; onRemove?: () => voi
 function AssistantBody({ m }: { m: ChatMessage }) {
   const ref = useRef<HTMLDivElement>(null);
   // The `nv-action` block is not shown as text: it becomes a card once complete.
-  const { text, action, ask, skills, cards } = useMemo(() => {
+  const { text, action, ask, skills, cards, lookups } = useMemo(() => {
     const reply = splitAction(m.content);
-    return m.streaming ? { ...reply, text: textWhileWriting(reply.text), cards: [] } : { ...reply, ...splitChatActions(reply.text, m.at) };
+    return m.streaming ? { ...reply, text: textWhileWriting(reply.text), cards: [], lookups: splitChatActions(reply.text, m.at, true).lookups } : { ...reply, ...splitChatActions(reply.text, m.at) };
   }, [m.content, m.streaming, m.at]);
   const html = useMemo(() => renderMarkdown(text, { noCache: m.streaming }), [text, m.streaming]);
   useCodeCopy(ref);
   return (
     <>
+      <Lookups lookups={lookups} live={m.streaming && !/[^`\s]\s*$/.test(m.content)} />
       <div ref={ref} className="nv-chat-prose" dangerouslySetInnerHTML={{ __html: html }} />
       {action && !m.streaming && <ActionCard action={action} />}
       <ActionCards cards={cards} />
@@ -144,21 +146,24 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
     if (el && m.streaming) el.scrollTop = el.scrollHeight;
   }, [m.thinking, m.streaming]);
 
+  /** What the person reads: without the blocks that became cards or lookups. */
+  const answer = (): string => splitChatActions(m.content, m.at).text;
   const insert = () => {
     const app = useApp.getState();
     const note = app.active ? app.notes[app.active] : undefined;
-    if (insertAtCursor(`\n${m.content}\n`)) return;
+    if (insertAtCursor(`\n${answer()}\n`)) return;
     if (!note || note.kind !== "note") {
       toast("error", "Abre una nota para insertar la respuesta.");
       return;
     }
-    app.editRaw(note.path, `${note.raw.replace(/\s*$/, "")}\n\n${m.content}\n`);
+    app.editRaw(note.path, `${note.raw.replace(/\s*$/, "")}\n\n${answer()}\n`);
     toast("info", "Añadido al final de la nota");
   };
 
   const asNote = async () => {
-    const raw = m.content.split("\n")[0] ?? "";
-    const suggested = (/^#+\s*(.+)$/m.exec(m.content)?.[1] ?? raw).replace(/[\\/:*?"<>|#]/g, "").trim().slice(0, 60) || "Respuesta";
+    const content = answer();
+    const raw = content.split("\n")[0] ?? "";
+    const suggested = (/^#+\s*(.+)$/m.exec(content)?.[1] ?? raw).replace(/[\\/:*?"<>|#]/g, "").trim().slice(0, 60) || "Respuesta";
     const app = useApp.getState();
     const title = await askText("Nombre de la nota", suggested, "Crear");
     if (!title) return;
@@ -167,7 +172,7 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
       const r = await api.createNote(title, folder);
       app.refreshTree();
       await app.openNote(r.path);
-      if (useApp.getState().notes[r.path]) useApp.getState().editRaw(r.path, `${m.content}\n`);
+      if (useApp.getState().notes[r.path]) useApp.getState().editRaw(r.path, `${content}\n`);
     } catch (e) {
       toast("error", (e as Error).message);
     }
@@ -235,7 +240,7 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
 
       {!m.streaming && m.content && (
         <div className={cn("mt-1 flex items-center gap-0.5", live ? "" : "opacity-0 transition-opacity group-hover:opacity-100")}>
-          <IconButton title="Copiar respuesta" onClick={() => void copyText(m.content)}>
+          <IconButton title="Copiar respuesta" onClick={() => void copyText(answer())}>
             <Copy size={12} />
           </IconButton>
           <IconButton title="Insertar en la nota" onClick={insert}>

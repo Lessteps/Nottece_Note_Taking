@@ -961,6 +961,8 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   /** The modules the chat can work with, what the person allows and where it is sent. */
   chatSkills: () => call<{ skills: ChatSkill[]; local: boolean; provider: string }>("chat_skills"),
   chatSkillsSave: (access: Record<string, boolean>) => call<{ ok: boolean }>("chat_skills_save", access),
+  /** What an answer brought by hand asks for. `own`: the module of the assistant that asks. */
+  chatLookup: (reply: string, own?: string) => call<{ text: string }>("chat_lookup", reply, own),
   chatActionsPreview: (cards: ChatCardRef[]) => call<ChatCard[]>("chat_actions_preview", cards),
   chatActionApply: (card: ChatCardRef) => call<ChatCard>("chat_action_apply", card),
   chatActionUndo: (card: ChatCardRef) => call<ChatCard>("chat_action_undo", card),

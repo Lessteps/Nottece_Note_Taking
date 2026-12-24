@@ -18,6 +18,7 @@ import { GhostButton } from "../common/forms";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { ActionCards } from "./ActionCards";
+import { Lookups } from "./Lookups";
 import { AssistantHeader } from "./AssistantHeader";
 import type { AssistantId } from "../../store/assistantChoice";
 import { ASSISTANTS } from "./assistants";
@@ -283,8 +284,8 @@ function Message({ m, live, thinking, onVote }: {
   const [openThinking, setOpenThinking] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   // A proposal is not shown as raw text while it is being written: it becomes a card at the end.
-  const { text, cards } = useMemo(
-    () => (live ? { text: textWhileWriting(m.content), cards: [] } : splitChatActions(m.content, m.at)),
+  const { text, cards, lookups } = useMemo(
+    () => (live ? { text: textWhileWriting(m.content), cards: [], lookups: splitChatActions(m.content, m.at, true).lookups } : splitChatActions(m.content, m.at)),
     [live, m.content, m.at],
   );
   const html = useMemo(() => renderMarkdown(text, { noCache: live }), [text, live]);
@@ -319,12 +320,13 @@ function Message({ m, live, thinking, onVote }: {
           )}
         </div>
       )}
+      <Lookups lookups={lookups} live={live && !/[^`\s]\s*$/.test(m.content)} />
       <div ref={body} className={cn("nv-chat-prose", m.error && "text-danger")} dangerouslySetInnerHTML={{ __html: html }} />
       {!m.error && <ActionCards cards={cards} />}
       {live && (
         <span className="mt-1 inline-flex items-center gap-2 text-[11.5px] text-faint">
           <span className="nv-caret" />
-          {!m.content && thinking}
+          {!text && thinking}
         </span>
       )}
       {!live && !m.content && <p className="text-[12px] text-faint">Sin respuesta.</p>}

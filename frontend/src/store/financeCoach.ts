@@ -4,6 +4,7 @@ import { api } from "../lib/bridge";
 import { createModuleChat } from "./moduleChat";
 
 export const useFinanceCoach = createModuleChat({
+  module: "finanzas",
   context: () => api.finCoachContext(),
   stream: (id, history, question) => api.finCoachChatStream(id, history, question),
   cancel: (id) => api.finCoachChatCancel(id),

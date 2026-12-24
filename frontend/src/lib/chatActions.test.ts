@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitChatActions, textWhileWriting } from "./chatActions";
+import { lookupsEnd, splitChatActions, textWhileWriting } from "./chatActions";
 
 const b = (fence: string, body: string) => `\`\`\`${fence}\n${body}\n\`\`\``;
 
@@ -43,7 +43,7 @@ describe("splitChatActions", () => {
   });
   it("leaves code and the actions of the notes assistant alone", () => {
     const text = `${b("json", '{"a":1}')}\n${b("nv-action", '{"a":1}')}`;
-    expect(splitChatActions(text, 1)).toEqual({ text, cards: [] });
+    expect(splitChatActions(text, 1)).toEqual({ text, cards: [], lookups: [] });
   });
 });
 
@@ -54,5 +54,30 @@ describe("textWhileWriting", () => {
   });
   it("shows other code as it comes", () => {
     expect(textWhileWriting("```js\nlet a")).toBe("```js\nlet a");
+  });
+});
+
+describe("lookups", () => {
+  const ask = "```finance-consulta\n{\"from\":\"2026-03-01\"}\n```";
+  it("are taken out of the text and told apart from the proposals", () => {
+    const { text, cards, lookups } = splitChatActions(`Miro.\n${ask}\n\nGastaste 120.\n\`\`\`tareas-action\n{"a":1}\n\`\`\``, 1);
+    expect(text).toBe("Miro.\n\nGastaste 120.");
+    expect(lookups).toEqual([{ fence: "finance-consulta", body: '{"from":"2026-03-01"}' }]);
+    expect(cards.map((c) => c.fence)).toEqual(["tareas-action"]);
+  });
+  it("do not change the key of the proposals that follow", () => {
+    const card = '```tareas-action\n{"a":1}\n```';
+    expect(splitChatActions(`${ask}\n${card}`, 1).cards).toEqual(splitChatActions(card, 1).cards);
+  });
+  it("are not seen while they arrive", () => {
+    expect(textWhileWriting('Miro.\n```finance-consulta\n{"fr')).toBe("Miro.");
+  });
+  it("cut the answer where the model stops asking", () => {
+    expect(lookupsEnd("Hola")).toBe(-1);
+    expect(lookupsEnd(ask)).toBe(-1);
+    expect(lookupsEnd(`${ask}\n\n\`\`\`fin`)).toBe(-1);
+    expect(lookupsEnd(`${ask}\n${ask}`)).toBe(-1);
+    expect(lookupsEnd(`${ask}\n${ask}\nSon`)).toBe(ask.length * 2 + 1);
+    expect(lookupsEnd(`${ask}\n\`\`\`tareas-action\n{`)).toBe(ask.length);
   });
 });

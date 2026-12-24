@@ -4,6 +4,7 @@ import { api } from "../lib/bridge";
 import { createModuleChat } from "./moduleChat";
 
 export const useExerciseCoach = createModuleChat({
+  module: "ejercicio",
   context: () => api.exCoachContext(),
   stream: (id, history, question) => api.exCoachChatStream(id, history, question),
   cancel: (id) => api.exCoachChatCancel(id),

@@ -6,6 +6,7 @@ import { ConversationStore, sanitizeTitle, type Conversation, type ConversationM
 import { ApiError } from "../core/errors.js";
 import { AppConfig } from "./appConfig.js";
 import type { AppState } from "./appState.js";
+import { chatWithLookups } from "./chatLookups.js";
 import { chatSkillsPrompt } from "./chatSkillsPrompt.js";
 
 const MAX_HISTORY = 40;
@@ -133,10 +134,9 @@ export function moduleChat<P extends string>(app: AppState, spec: ModuleChatSpec
       streams.set(id, controller);
       emit({ id, type: "start" });
       try {
-        const reply = await streamChat(cfg, messages, {
-          signal: controller.signal,
-          onDelta: (text) => emit({ id, type: "delta", text }),
-          onThinking: (text) => emit({ id, type: "thinking", text }),
+        const onThinking = (text: string): void => emit({ id, type: "thinking", text });
+        const reply = await chatWithLookups(app, spec.module, messages, (turns, h) => streamChat(cfg, turns, { ...h, onThinking }), {
+          signal: controller.signal, onDelta: (text) => emit({ id, type: "delta", text }),
         });
         const stopped = controller.signal.aborted;
         emit({ id, type: "done", stopped });

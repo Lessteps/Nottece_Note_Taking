@@ -9,6 +9,7 @@
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
+import { lookupByHand } from "../lib/lookupsByHand";
 import type { ConversationMeta } from "../lib/types";
 import { vaultMode } from "../lib/assistantModes";
 import { bodyOf, useApp } from "./app";
@@ -265,6 +266,13 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     if (!t) return;
     set((s) => ({ awaitingPaste: false, messages: [...s.messages, { id: uid(), role: "assistant", content: t, at: Date.now() }] }));
     void persist(set, get);
+    const asked = get().messages.at(-1);
+    void lookupByHand(t).then((notice) => {
+      // The person may have opened another conversation meanwhile.
+      if (!notice || !asked || !get().messages.includes(asked)) return;
+      set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+      void persist(set, get);
+    });
   },
 
   loadModels: async (probe = false) => {

@@ -32,6 +32,7 @@ import { ApiError } from "../../core/errors.js";
 import { CUT_MSG } from "../../core/aiRequest.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
+import { chatWithLookups } from "../chatLookups.js";
 import { chatSkillsPrompt } from "../chatSkillsPrompt.js";
 import { oneLine } from "../common.js";
 import { ChangeStore } from "../../core/mentor/planChange.js";
@@ -150,7 +151,7 @@ export function assistantApi(app: AppState) {
       note_body: body,
       selection: String(selection || "").slice(0, MAX_TEXT),
       // The modes that write files have their own protocol.
-      workspace_prompt: [wsPrompt, workspace, acts && !vaultMode && !picked.length ? chatSkillsPrompt(app) : ""].filter(Boolean).join("\n\n"),
+      workspace_prompt: [wsPrompt, workspace, acts && !vaultMode ? chatSkillsPrompt(app) : ""].filter(Boolean).join("\n\n"),
       ...(vaultMode ? { mode: vaultMode } : picked.length ? { mode: FILES_MODE } : {}),
     });
   };
@@ -465,10 +466,9 @@ export function assistantApi(app: AppState) {
       streams.set(id, controller);
       emit({ id, type: "start" });
       try {
-        const reply = await streamChat(cfg, messages, {
-          signal: controller.signal,
-          onDelta: (text) => emit({ id, type: "delta", text }),
-          onThinking: (text) => emit({ id, type: "thinking", text }),
+        const onThinking = (text: string): void => emit({ id, type: "thinking", text });
+        const reply = await chatWithLookups(app, undefined, messages, (turns, h) => streamChat(cfg, turns, { ...h, onThinking }), {
+          signal: controller.signal, onDelta: (text) => emit({ id, type: "delta", text }),
         });
         const stopped = controller.signal.aborted;
         emit({ id, type: "done", stopped });

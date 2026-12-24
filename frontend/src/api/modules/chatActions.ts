@@ -3,11 +3,12 @@
 
 import { ActionJournal, type JournalEntry } from "../../core/actionJournal.js";
 import { AIConfig, LM_STUDIO, OLLAMA } from "../../core/aiClient.js";
-import type { AssistantSkill, Proposal } from "../../core/assistantSkill.js";
+import { askFence, type AssistantSkill, type Proposal } from "../../core/assistantSkill.js";
 import { recordChanges, revertChanges } from "../../core/changeSet.js";
 import { ApiError } from "../../core/errors.js";
 import type { ChatCard, ChatCardRef, ChatSkill } from "../../lib/chatActions.js";
 import { AppConfig } from "../appConfig.js";
+import { answerLookups } from "../chatLookups.js";
 import type { AppState } from "../appState.js";
 
 const MAX_CARDS = 60;
@@ -76,7 +77,7 @@ export function chatActionsApi(app: AppState) {
       const access = AppConfig.get_chat_access();
       const cfg = AIConfig.fromDict(AppConfig.get_ai_config());
       return {
-        skills: app.skills().map((s) => ({ id: s.id, name: s.name, allowed: access[s.id] ?? null })),
+        skills: app.skills().map((s) => ({ id: s.id, name: s.name, asks: askFence(s), allowed: access[s.id] ?? null })),
         local: staysHere(cfg),
         provider: cfg.info.label,
       };
@@ -88,6 +89,11 @@ export function chatActionsApi(app: AppState) {
       const next = Object.entries(access).filter(([id, v]) => known.has(id) && typeof v === "boolean") as Array<[string, boolean]>;
       AppConfig.set_chat_access({ ...AppConfig.get_chat_access(), ...Object.fromEntries(next) });
       return { ok: true };
+    },
+
+    /** What an answer brought by hand asks for, ready to be taken back to its chat. */
+    async chat_lookup(reply: unknown, own?: unknown): Promise<{ text: string }> {
+      return { text: (await answerLookups(app, typeof own === "string" ? own : undefined, String(reply ?? "").slice(0, 60_000)))?.text ?? "" };
     },
 
     chat_actions_preview(refs: unknown): ChatCard[] {

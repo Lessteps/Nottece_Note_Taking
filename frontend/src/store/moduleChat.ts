@@ -4,6 +4,7 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { api, type AiStreamEvent } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
+import { lookupByHand } from "../lib/lookupsByHand";
 import type { Conversation, ConversationMeta } from "../lib/types";
 
 export interface ModuleChatMessage {
@@ -20,6 +21,8 @@ export interface ModuleChatMessage {
 
 /** What the store needs from the module's API. `C` is what the panel shows about its data. */
 export interface ModuleChatWire<C> {
+  /** Its module: the assistant always knows its own data. */
+  module: string;
   context: () => Promise<C>;
   stream: (id: string, history: Array<{ role: string; content: string }>, question: string) =>
     Promise<{ reply?: string; stopped?: boolean; bridge?: boolean; prompt?: string; url?: string; label?: string }>;
@@ -224,6 +227,12 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         if (!content) return;
         set((s) => ({ awaitingPaste: false, messages: [...s.messages, { id: uid(), role: "assistant", content, at: Date.now() }] }));
         void persist();
+        const mine = visit;
+        void lookupByHand(content, wire.module).then((notice) => {
+          if (!notice || mine !== visit) return;
+          set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+          void persist();
+        });
       },
 
       vote: (id, value) => {
