@@ -30,7 +30,7 @@ export function CycleCharts() {
       <Panel title={current ? `Lo que queda del ciclo ${current.number}` : "Lo que queda del ciclo"} subtitle={burn ? `En ${burn.unit}, al final de cada día` : undefined}>
         {burn ? (
           <>
-            <LineChart width={320} labels={burn.days.map((d) => shortDate(d))} series={[
+            <LineChart detailed width={320} labels={burn.days.map((d) => shortDate(d))} series={[
               { name: "Queda", values: burn.left, colour: "var(--nv-accent)" }, { name: "Ritmo parejo", values: burn.ideal, colour: "var(--nv-faint)", dashed: true },
             ]} />
             <p className="mt-1 flex gap-4 text-[11.5px] text-dim">

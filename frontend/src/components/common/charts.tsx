@@ -133,12 +133,14 @@ export function Columns({ values, labels, colour, height = 120, format, showValu
 }
 
 /** Line chart; null values leave a gap. Several series share one scale. */
-export function LineChart({ series, labels, height = 160, width = 600, format }: {
+export function LineChart({ series, labels, height = 160, width = 600, format, detailed = false }: {
   series: Array<{ values: Array<number | null>; colour: string; dashed?: boolean; name: string }>;
   labels: string[];
   height?: number;
   /** Close to the one it will have on screen, so that its texts are not shrunk. */
   width?: number;
+  /** Marks where each line has got to and tells the values of what is under the pointer. */
+  detailed?: boolean;
   format?: (v: number) => string;
 }) {
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
@@ -169,8 +171,7 @@ export function LineChart({ series, labels, height = 160, width = 600, format }:
         <path key={s.name} d={path(s.values)} fill="none" stroke={s.colour} strokeWidth={2}
           strokeDasharray={s.dashed ? "5 4" : undefined} strokeLinejoin="round" />
       ))}
-      {/* Where a line that is still going has got to. */}
-      {series.map((s) => {
+      {detailed && series.map((s) => {
         const at = s.values.reduce<number>((last, v, i) => (v === null ? last : i), -1);
         return !s.dashed && at >= 0 && at < n && <circle key={s.name} cx={x(at)} cy={y(s.values[at]!)} r={4} fill={s.colour} stroke="var(--nv-card)" strokeWidth={2} />;
       })}
@@ -179,7 +180,7 @@ export function LineChart({ series, labels, height = 160, width = 600, format }:
           textAnchor={i === 0 ? "start" : i === n ? "end" : "middle"}>{labels[i]}</text>
       ))}
       <text x={4} y={12} fontSize={10} fill="var(--nv-faint)">{format ? format(max) : Math.round(max)}</text>
-      {labels.map((l, i) => (
+      {detailed && labels.map((l, i) => (
         <rect key={i} x={x(i) - (width - 10) / n / 2} y={0} width={(width - 10) / n} height={height} fill="transparent">
           <title>{[l, ...series.filter((s) => s.values[i] != null).map((s) => `${s.name}: ${format ? format(s.values[i]!) : s.values[i]}`)].join("\n")}</title>
         </rect>

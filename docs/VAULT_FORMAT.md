@@ -429,6 +429,7 @@ fijan los días exactos que debe devolver cada implementación.
 .notevault/proyectos/<project-id>/<project-id>.md       el proyecto
 .notevault/proyectos/<project-id>/issues/<issue-id>.md  una tarea por archivo
 .notevault/proyectos/<project-id>/ciclos/<cycle-id>.md  un ciclo por archivo
+.notevault/proyectos/<project-id>/versiones/<version-id>.md
 .notevault/proyectos/<project-id>/personas/<person-id>.md
 .notevault/proyectos/<project-id>/comentarios/<issue-id>/<comment-id>.md
 .notevault/proyectos/<project-id>/historial/<equipo>-<AAAA-MM>.jsonl
@@ -456,6 +457,7 @@ Frontmatter tipado, en este orden:
 | `in_calendar` | bool | Sus tareas con fecha aparecen en el calendario general. |
 | `cycle_weeks` | int | Opcional. Semanas de cada ciclo: 1, 2 o 4. Sin ella, el proyecto no usa ciclos. |
 | `kind` | str | Opcional. `software`: usa épicas, historias, puntos y gravedad. Sin ella, es un proyecto como cualquier otro. |
+| `limits` | JSON | Opcional. Máximo de tareas de cada columna: `{"En curso": 3}`. Al pasarse, el tablero avisa; no impide nada. |
 
 El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 
@@ -488,6 +490,7 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 | `severity` | str | Opcional. Gravedad de un error: `Baja` · `Media` · `Alta` · `Crítica` |
 | `colour` | str | Opcional. Color de una épica. |
 | `criteria` | JSON | Opcional. Criterios de aceptación, como una lista de textos `"[x] Acepta Visa"`. Al repetirse la tarea, se desmarcan. |
+| `version` | id | Opcional. Versión en la que sale. |
 
 El cuerpo es la descripción (markdown, con checklist `- [ ]`).
 
@@ -503,6 +506,14 @@ El `id` es su primer día (`c20261228`): dos equipos que avanzan de ciclo escrib
 Al abrir Proyectos, un ciclo cuyo `end` ya pasó se cierra (`closed`, `total` y `finished`, y `points` y `points_done` si había puntos), se crea el
 siguiente y sus tareas sin terminar pasan a él, con `carried` + 1. Los proyectos `Pausado` y `Terminado`
 no avanzan. Dejar de usar ciclos devuelve esas tareas al backlog y conserva los ciclos cerrados.
+
+`retro` (JSON, opcional) guarda la retrospectiva: `{"well": "…", "wrong": "…", "change": "…"}`.
+
+### Versiones — `VERSION_FIELDS`
+
+Claves: `id`, `name`, `date` (prevista) y `released` (el día en que se publicó; vacío = abierta). El cuerpo dice
+de qué trata. Al publicarla, sus tareas sin terminar pasan a otra versión o se quedan sin ninguna. Las notas no se
+guardan: se arman con sus tareas terminadas. Al eliminarla va a la papelera y sus tareas se conservan.
 
 ### Personas, comentarios e historial
 
