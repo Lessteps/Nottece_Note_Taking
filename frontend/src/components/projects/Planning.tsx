@@ -4,6 +4,7 @@ import { Repeat } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { api } from "../../lib/bridge";
 import { addDays, weekStart } from "../../lib/habits";
+import { capacityNotice } from "../../lib/projectMeasure";
 import { planOf } from "../../lib/projectPlan";
 import { epicsOf, isSoftware, pointsText } from "../../lib/projectSoftware";
 import { shortDate, todayIso } from "../../lib/tasks";
@@ -16,6 +17,7 @@ import { cn, confirmAction } from "../ui";
 import { ink } from "../../lib/ink";
 import { DueChip, PriorityMark, SoftwareChips, WaitsChip } from "./IssueBits";
 import { PersonMark } from "./People";
+import { hasRetro, RetroDialog, RetroNotes } from "./Retro";
 import { useRun } from "./useRun";
 
 const small = cn(inputBase, "py-1 text-[12px]");
@@ -113,12 +115,14 @@ function TaskList({ label, cycle, tasks, cycles, epics, empty, children }: {
   );
 }
 
-function CycleHeader({ cycle, pid, pace, colour }: { cycle: ProjectCycle; pid: string; pace: number | null; colour: string }) {
+function CycleHeader({ cycle, pid, pace, pacePoints, colour, children }: {
+  cycle: ProjectCycle; pid: string; pace: number | null; pacePoints: number | null; colour: string; children?: ReactNode;
+}) {
   const run = useRun();
   const [goal, setGoal] = useState(cycle.goal);
   const when = cycle.state === "próximo" ? ""
     : cycle.days_left > 0 ? ` · ${cycle.days_left === 1 ? "queda 1 día" : `quedan ${cycle.days_left} días`}` : cycle.days_left === 0 ? " · termina hoy" : " · en pausa";
-  const tooMuch = pace !== null && pace > 0 && cycle.total > pace;
+  const tooMuch = capacityNotice(cycle, pace, pacePoints);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -134,7 +138,8 @@ function CycleHeader({ cycle, pid, pace, colour }: { cycle: ProjectCycle; pid: s
         onBlur={() => { if (goal.trim() !== cycle.goal) void run(() => api.cycleUpdate(pid, cycle.id, { goal })); }}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
         className="w-full rounded-md bg-transparent px-1 text-[12.5px] text-text outline-none placeholder:text-faint focus:bg-surface" />
-      {tooMuch && <p className="text-[12px] text-warn">Sueles terminar {pace} {pace === 1 ? "tarea" : "tareas"} por ciclo y aquí hay {cycle.total}. Deja en el backlog lo que pueda esperar.</p>}
+      {tooMuch && <p className="text-[12px] text-warn">{tooMuch}</p>}
+      {children}
     </>
   );
 }
@@ -142,9 +147,11 @@ function CycleHeader({ cycle, pid, pace, colour }: { cycle: ProjectCycle; pid: s
 export function Planning() {
   const detail = useProjects((s) => s.detail)!;
   const run = useRun();
-  const { project: p, cycles, pace } = detail;
+  const { project: p, cycles, pace, pace_points } = detail;
   const plan = planOf(detail);
   const epics = useMemo(() => (isSoftware(p) ? epicsOf(detail.issues) : null), [detail, p]);
+  const [looking, setLooking] = useState<string | null>(null);
+  const last = isSoftware(p) ? plan.closed[0] : undefined;
   const paused = p.status === "Pausado" || p.status === "Terminado";
 
   const stop = async () => {
@@ -166,7 +173,14 @@ export function Planning() {
       {plan.open.map(({ cycle, tasks }) => (
         <TaskList key={cycle.id} label={`Ciclo ${cycle.number}`} cycle={cycle.id} tasks={tasks} cycles={cycles} epics={epics}
           empty={cycle.state === "actual" ? "Arrastra aquí lo que harás en este ciclo, o elígelo en el selector de cada tarea." : "Lo que ya sabes que toca después."}>
-          <CycleHeader cycle={cycle} pid={p.id} pace={pace} colour={p.colour} />
+          <CycleHeader cycle={cycle} pid={p.id} pace={pace} pacePoints={isSoftware(p) ? pace_points : null} colour={p.colour}>
+            {last && cycle.state === "actual" && (last.retro.change
+              ? <p className="text-[12px] text-dim"><span className="font-semibold">Del ciclo {last.number}, qué cambiar:</span> {last.retro.change}</p>
+              : !hasRetro(last) && last.total > 0 && (
+                <p className="text-[12px] text-dim">El ciclo {last.number} terminó con {last.finished} de {last.total} tareas.{" "}
+                  <button type="button" className="text-accent-text hover:underline" onClick={() => setLooking(last.id)}>Anotar qué salió bien y qué cambiar</button></p>
+              ))}
+          </CycleHeader>
         </TaskList>
       ))}
 
@@ -188,11 +202,14 @@ export function Planning() {
                 <span className="min-w-0 flex-1 truncate text-faint">{c.goal}</span>
                 {c.points > 0 && <span className="text-dim">{c.points_done}/{pointsText(c.points)}</span>}
                 <span className="text-dim">{c.finished}/{c.total} terminadas</span>
+                {isSoftware(p) && <button type="button" className="text-accent-text hover:underline" aria-label={`Retrospectiva del ciclo ${c.number}`} onClick={() => setLooking(c.id)}>{hasRetro(c) ? "Editar retrospectiva" : "Retrospectiva"}</button>}
+                {isSoftware(p) && <RetroNotes cycle={c} />}
               </li>
             ))}
           </ul>
         </details>
       )}
+      {looking && <RetroDialog key={looking} pid={p.id} cycle={cycles.find((c) => c.id === looking)!} onClose={() => setLooking(null)} />}
     </div>
   );
 }

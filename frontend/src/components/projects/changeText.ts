@@ -7,7 +7,7 @@ import type { TaskChange } from "../../lib/types";
 
 const NAMES: Record<string, string> = {
   title: "el título", type: "el tipo", status: "el estado", priority: "la prioridad", blocked_by: "a qué espera", assignee: "el responsable",
-  cycle: "el ciclo", parent: "el padre", start: "el inicio", due: "el vencimiento", due_time: "la hora", repeat: "la repetición",
+  cycle: "el ciclo", version: "la versión", parent: "el padre", start: "el inicio", due: "el vencimiento", due_time: "la hora", repeat: "la repetición",
   repeat_until: "el fin de la repetición", reminder: "el recordatorio", estimate_min: "la estimación", labels: "las etiquetas", linked_folder: "la carpeta vinculada", linked_notes: "las notas vinculadas", attachments: "los adjuntos",
   points: "los puntos", severity: "la gravedad", criteria: "los criterios", colour: "el color",
 };

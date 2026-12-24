@@ -36,7 +36,7 @@ beforeEach(async () => {
   issueUpdate.mockReset().mockImplementation(async (_p: string, _x: string, fields: object) => ({ ...issue, ...fields }));
   useProjects.setState({
     openId: "p1", issueId: "x1", reload: async () => undefined,
-    detail: { project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null }, issues: [issue], cycles: [], people: [], me: null } as unknown as ProjectDetail,
+    detail: { project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null }, issues: [issue], cycles: [], people: [], versions: [], me: null } as unknown as ProjectDetail,
   });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);

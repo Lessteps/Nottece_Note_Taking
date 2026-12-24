@@ -11,7 +11,7 @@ import { descendants, useProjects } from "../../store/projects";
 import { cn, IconButton } from "../ui";
 import { ColourRow, Field, GhostButton, input, inputBase, Modal, PrimaryButton, PRIORITY_NAMES } from "../common/forms";
 
-interface Col { name: string; was: string | null }
+interface Col { name: string; was: string | null; limit?: number }
 
 export function ProjectDialog() {
   const editing = useProjects((s) => s.editing);
@@ -51,7 +51,7 @@ export function ProjectDialog() {
       kind: p?.kind ?? "", in_calendar: p?.in_calendar ?? false, description: p?.description ?? "",
     });
     const c = p?.columns ?? meta?.default_columns ?? ["Por hacer", "En curso", "En revisión", "Hecho"];
-    setCols(c.map((name) => ({ name, was: p ? name : null })));
+    setCols(c.map((name) => ({ name, was: p ? name : null, limit: p?.limits[name] })));
     setDone(p?.done_column ?? c[c.length - 1]!);
     setKind("blanco");
     setWithTasks(true);
@@ -67,7 +67,8 @@ export function ProjectDialog() {
     const renames: Record<string, string> = {};
     for (const c of cols) if (c.was && c.was !== c.name.trim() && c.name.trim()) renames[c.was] = c.name.trim();
     const doneName = cols.find((c) => c.was === done || c.name === done)?.name.trim() ?? columns[columns.length - 1];
-    const fields = { ...f, columns, done_column: doneName, renames, deadline: f.deadline || null, start: f.start || null };
+    const limits = Object.fromEntries(cols.filter((c) => c.limit && c.name.trim()).map((c) => [c.name.trim(), c.limit!]));
+    const fields = { ...f, columns, limits, done_column: doneName, renames, deadline: f.deadline || null, start: f.start || null };
     if (!project) delete (fields as Record<string, unknown>).key;
     try {
       if (project) {
@@ -153,6 +154,10 @@ export function ProjectDialog() {
             <li key={i} className="flex items-center gap-1.5">
               <input className={cn(inputBase, "flex-1")} value={c.name}
                 onChange={(e) => setCols(cols.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              {f.kind === SOFTWARE && (
+                <input type="number" min={0} max={999} className={cn(inputBase, "w-20")} aria-label={`Máximo de tareas en ${c.name}`} title="Máximo de tareas a la vez. Vacío, sin límite." placeholder="Máx."
+                  value={c.limit ?? ""} onChange={(e) => setCols(cols.map((x, j) => (j === i ? { ...x, limit: Math.min(999, Math.max(0, Math.trunc(Number(e.target.value)))) || undefined } : x)))} />
+              )}
               <button type="button" title="Columna de «hecho»" onClick={() => setDone(c.was ?? c.name)}
                 className={cn("grid h-7 w-7 place-items-center rounded-md", (c.was ?? c.name) === done ? "bg-mint-soft text-mint" : "text-faint hover:bg-hover")}>
                 <Check size={14} />
@@ -169,7 +174,7 @@ export function ProjectDialog() {
             onKeyDown={(e) => { if (e.key === "Enter" && newCol.trim()) { setCols([...cols, { name: newCol.trim(), was: null }]); setNewCol(""); } }} />
           <GhostButton onClick={() => { if (newCol.trim()) { setCols([...cols, { name: newCol.trim(), was: null }]); setNewCol(""); } }}><Plus size={13} /></GhostButton>
         </div>
-        <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Las tareas de una columna quitada pasan a la primera.</p>
+        <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Las tareas de una columna quitada pasan a la primera.{f.kind === SOFTWARE && " Al pasar del máximo, el tablero avisa."}</p>
       </div>
       <Field label="Descripción">
         <textarea rows={3} className={cn(input, "resize-y")} value={String(f.description ?? "")} onChange={(e) => set({ description: e.target.value })} />
@@ -201,6 +206,7 @@ export function CreateIssueDialog() {
   const [points, setPoints] = useState("");
   const [criteria, setCriteria] = useState("");
   const [colour, setColour] = useState("");
+  const [version, setVersion] = useState("");
 
   useEffect(() => {
     if (!creating || !detail) return;
@@ -215,6 +221,7 @@ export function CreateIssueDialog() {
     setSeverity("");
     setPoints("");
     setCriteria("");
+    setVersion("");
     // Each epic starts with a colour of its own.
     const palette = meta?.palette ?? [];
     setColour(palette[detail.issues.filter((i) => i.type === "Submeta").length % (palette.length || 1)] ?? "#a78bfa");
@@ -232,6 +239,7 @@ export function CreateIssueDialog() {
   const sized = software && !epic && type !== "Subtarea";
   // A subtask goes in the cycle of its task, and an epic in none.
   const planned = Boolean(p.cycle_weeks) && !epic && (detail.issues.find((i) => i.id === parent)?.type ?? "Submeta") === "Submeta";
+  const versions = sized ? detail.versions.filter((v) => !v.released) : [];
   const parents = detail.issues.filter((i) => i.type !== "Subtarea");
   if (software) parents.sort((a, b) => Number(b.type === "Submeta") - Number(a.type === "Submeta"));
   const save = async () => {
@@ -240,7 +248,7 @@ export function CreateIssueDialog() {
       const x = await api.issueCreate(p.id, {
         title: title.trim() || "Nueva tarea", type, status, parent, priority, ...(planned && { cycle }), ...(description && { description }), ...(epic && { colour }),
         ...(sized && { points: points ? Number(points) : null, criteria: criteria.split("\n").map((text) => ({ text, done: false })) }),
-        ...(sized && type === "Error" && { severity }),
+        ...(sized && type === "Error" && { severity }), ...(sized && version && { version }),
       });
       setCreating(null);
       await reload();
@@ -292,6 +300,14 @@ export function CreateIssueDialog() {
             <select className={input} value={points} onChange={(e) => setPoints(e.target.value)}>
               <option value="">Sin estimar</option>
               {POINTS.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+        )}
+        {versions.length > 0 && (
+          <Field label="Versión">
+            <select className={input} value={version} onChange={(e) => setVersion(e.target.value)}>
+              <option value="">Sin versión</option>
+              {versions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select>
           </Field>
         )}

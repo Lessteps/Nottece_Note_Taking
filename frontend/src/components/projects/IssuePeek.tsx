@@ -4,7 +4,7 @@
 
 import {
   Bell, Calendar, CalendarCheck, CalendarDays, ChevronLeft, CircleDot, Clock, FileText, Flag, Folder,
-  Gauge, GitBranch, Lock, Maximize2, Minimize2, Palette, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, TriangleAlert, User, X,
+  Gauge, GitBranch, Lock, Maximize2, Minimize2, Package, Palette, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, TriangleAlert, User, X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
@@ -133,7 +133,7 @@ export function IssuePeek() {
         start: f.start || null, due: f.due || null, due_time: f.due_time || "", estimate_min: f.estimate_min ?? null,
         reminder: f.reminder || null, in_calendar: f.in_calendar, repeat: f.repeat ?? "", labels: f.labels,
         description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes, cycle: f.cycle,
-        assignee: f.assignee, blocked_by: f.blocked_by, points: f.points ?? null, severity: f.severity, colour: f.colour, criteria: f.criteria,
+        assignee: f.assignee, blocked_by: f.blocked_by, points: f.points ?? null, severity: f.severity, colour: f.colour, criteria: f.criteria, version: f.version,
       };
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
       if (Object.keys(changed).length) {
@@ -228,6 +228,8 @@ export function IssuePeek() {
   }));
   const cycleOptions: PeekOption[] = !p.cycle_weeks || !issue.card || epic ? [] : [{ value: "", label: "Backlog" },
     ...detail.cycles.filter((c) => c.state !== "cerrado" || c.id === issue.cycle).map((c) => ({ value: c.id, label: `Ciclo ${c.number} · ${c.state}` }))];
+  const versionOptions: PeekOption[] = [{ value: "", label: "Sin versión" },
+    ...detail.versions.filter((v) => !v.released || v.id === issue.version).map((v) => ({ value: v.id, label: v.released ? `${v.name} · publicada` : v.name }))];
   const personOptions: PeekOption[] = [{ value: "", label: "Sin responsable" }, ...detail.people.map((x) => ({ value: x.id, label: x.name, colour: x.colour }))];
   const waits = (f.blocked_by ?? []).map((id) => issueById(detail, id)).filter((i): i is Issue => i !== undefined);
   const waitOptions: PeekOption[] = detail.issues.filter((i) => i.id !== issue.id && !i.done && !waits.includes(i)).map((i) => ({ value: i.id, label: `${i.key} ${i.title}` }));
@@ -331,6 +333,11 @@ export function IssuePeek() {
               {software && !epic && f.type !== "Subtarea" && (
                 <PeekRow icon={<Gauge />} label="Puntos">
                   <PeekMenu ariaLabel="Puntos" value={f.points ? String(f.points) : ""} options={pointOptions} onChange={(v) => set({ points: v ? Number(v) : null })} />
+                </PeekRow>
+              )}
+              {software && !epic && f.type !== "Subtarea" && versionOptions.length > 1 && (
+                <PeekRow icon={<Package />} label="Versión">
+                  <PeekMenu ariaLabel="Versión" value={f.version ?? ""} options={versionOptions} onChange={(version) => set({ version })} />
                 </PeekRow>
               )}
               {epic && (
