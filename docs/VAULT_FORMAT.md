@@ -427,8 +427,16 @@ fijan los días exactos que debe devolver cada implementación.
 
 ```
 .notevault/proyectos/<project-id>/<project-id>.md       el proyecto
-.notevault/proyectos/<project-id>/issues/<issue-id>.md  un issue por archivo
+.notevault/proyectos/<project-id>/issues/<issue-id>.md  una tarea por archivo
+.notevault/proyectos/<project-id>/ciclos/<cycle-id>.md  un ciclo por archivo
+.notevault/proyectos/<project-id>/personas/<person-id>.md
+.notevault/proyectos/<project-id>/comentarios/<issue-id>/<comment-id>.md
+.notevault/proyectos/<project-id>/historial/<equipo>-<AAAA-MM>.jsonl
+.notevault/proyectos/perfil.json                        quién usa esta bóveda
 ```
+
+En la aplicación un issue se llama **tarea**; en los archivos conserva su nombre.
+Cada cosa va en su archivo para que dos equipos que trabajan a la vez no escriban el mismo.
 
 ### Proyecto — `PROJECT_FIELDS`
 
@@ -445,7 +453,8 @@ Frontmatter tipado, en este orden:
 | `created`, `start`, `deadline` | date | |
 | `columns` | list | Flujo del Kanban; por defecto `Por hacer,En curso,En revisión,Hecho`. |
 | `done_column` | str | La columna que cuenta como hecho. |
-| `in_calendar` | bool | Sus issues con fecha aparecen en el calendario general. |
+| `in_calendar` | bool | Sus tareas con fecha aparecen en el calendario general. |
+| `cycle_weeks` | int | Opcional. Semanas de cada ciclo: 1, 2 o 4. Sin ella, el proyecto no usa ciclos. |
 
 El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 
@@ -470,11 +479,35 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 | `reminder`, `reminder_done` | datetime, bool | Mismas reglas que los recordatorios de tareas (clave `issue:<id>`). |
 | `done_at` | date | Se pone al entrar en la columna de hecho y se borra al salir. |
 | `attachments` | list | Rutas relativas a `.notevault/` (`proyectos/adjuntos/AAAA/MM/<issue-id>-1.png`). |
+| `cycle` | id | Opcional. Ciclo en el que está planificada; vacío = backlog. Las subtareas van en el de su tarea. |
+| `carried` | int | Opcional. Veces que pasó a otro ciclo sin terminar. |
+| `assignee` | id | Opcional. Persona responsable. |
+| `blocked_by` | list | Opcional. Ids de las tareas a las que espera. Las que ya no existen se ignoran. |
 
 El cuerpo es la descripción (markdown, con checklist `- [ ]`).
 
 Una `Submeta` con hijas agrupa trabajo: no cuenta como issue en el
 progreso ni en las estadísticas; sus estadísticas son las de sus descendientes.
+
+### Ciclos — `CYCLE_FIELDS`
+
+Claves: `id`, `number`, `name`, `start`, `end`, `closed`, `total`, `finished`. El cuerpo es el objetivo.
+El `id` es su primer día (`c20261228`): dos equipos que avanzan de ciclo escriben el mismo archivo.
+
+Al abrir Proyectos, un ciclo cuyo `end` ya pasó se cierra (`closed`, `total` y `finished`), se crea el
+siguiente y sus tareas sin terminar pasan a él, con `carried` + 1. Los proyectos `Pausado` y `Terminado`
+no avanzan. Dejar de usar ciclos devuelve esas tareas al backlog y conserva los ciclos cerrados.
+
+### Personas, comentarios e historial
+
+- **Persona** (`PERSON_FIELDS`): `id`, `name`, `colour`. No hay cuentas: es un nombre dentro del proyecto.
+  `perfil.json` guarda `{ id, name }` de quien usa la bóveda, con el mismo `id` en todos sus proyectos.
+- **Comentario** (`COMMENT_FIELDS`): `id`, `by`, `name`, `at`, `edited`; el cuerpo es el texto. Las fechas
+  son ISO en UTC. Van a la papelera con su tarea.
+- **Historial**: una línea JSON por campo cambiado: `at`, `by`, `name`, `issue`, `field`, `from`, `to` y
+  `auto` si lo hizo la aplicación. Solo se añade, en un archivo por equipo y mes. Los valores se guardan
+  como se leen («Ana», «Ciclo 3», «WEB-2»); de la descripción solo se anota que cambió. El nombre del
+  equipo es un código al azar.
 
 ### Estadísticas (se calculan, no se guardan)
 

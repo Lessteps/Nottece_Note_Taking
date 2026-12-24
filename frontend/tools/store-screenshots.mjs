@@ -178,17 +178,35 @@ try {
   await shot("alimentacion-1");
 
   // ── Proyectos ──
-  const project = await call("projects_create", { name: "Mudanza", key: "MUD" });
-  const statuses = await call("projects_get", project.id).then((p) => (p.columns ?? p.project?.columns ?? []).map((c) => c.id ?? c)).catch(() => []);
-  for (const [i, [title, priority]] of [["Pedir tres presupuestos", 3], ["Empacar la cocina", 2], ["Cambiar la dirección en el banco", 1], ["Firmar el contrato", 4], ["Contratar internet", 2], ["Elegir el apartamento", 3]].entries()) {
-    const issue = await call("projects_issue_create", project.id, { title, priority, due: day(-3 - i) });
-    const status = statuses[[0, 0, 0, 1, 1, statuses.length - 1][i]];
-    if (status) await call("projects_issue_move", project.id, issue.id, status, 0);
+  const project = await call("projects_create", { name: "Lanzamiento de la tienda", key: "LAN", icon: "🚀", template: "marketing", cycle_weeks: 2, status: "En curso" });
+  const me = await call("projects_me_save", "Laura Gil");
+  await call("projects_person_save", project.id, me);
+  const [ana, leo] = [await call("projects_person_save", project.id, { name: "Ana Ruiz" }), await call("projects_person_save", project.id, { name: "Leo Paz" })];
+  const { cycles } = await call("projects_get", project.id);
+  await call("projects_cycle_update", project.id, cycles[0].id, { goal: "Abrir la tienda con la campaña lista" });
+  const made = {};
+  for (const [title, status, assignee, cycle, more] of [
+    ["Definir el público", "Publicado", me, 0, {}], ["Sesión de fotos", "Por aprobar", ana, 0, { due: day(-1), priority: 3 }],
+    ["Página de inicio", "En producción", leo, 0, { due: day(), priority: 4 }], ["Anuncio para redes", "En producción", ana, 0, { priority: 3, waits: "Sesión de fotos" }],
+    ["Correo de bienvenida", "Ideas", me, 0, { waits: "Página de inicio" }], ["Textos de los productos", "Ideas", me, 0, { due: day(-3), estimate_min: 180 }],
+    ["Vídeo de presentación", "Ideas", leo, 1, { priority: 3 }], ["Encuesta a los primeros clientes", "Ideas", me, 1, {}],
+    ["Programa de referidos", "Ideas", null, null, { priority: 3 }], ["Catálogo en PDF", "Ideas", null, null, {}],
+  ]) {
+    const { waits, ...fields } = more;
+    made[title] = await call("projects_issue_create", project.id, { title, status, ...fields, assignee: assignee?.id ?? "", cycle: cycle === null ? "" : cycles[cycle].id, blocked_by: waits ? [made[waits].id] : [] });
   }
+  const home = await call("projects_create", { name: "Mudanza", key: "MUD", icon: "📦", status: "En curso" });
+  await call("projects_issue_create", home.id, { title: "Pedir tres presupuestos", priority: 3, due: day(1) });
+  await call("projects_issue_create", home.id, { title: "Firmar el contrato", priority: 4, due: day() });
   await open("Proyectos");
-  await go(/Mudanza/);
+  await page.getByRole("button", { name: "Mi trabajo", exact: true }).click();
+  await page.waitForTimeout(1200);
+  await shot("proyectos-3");
+  await go(/Lanzamiento de la tienda/);
+  await page.getByRole("tab", { name: "Planificar" }).click();
+  await page.waitForTimeout(1200);
   await shot("proyectos-2");
-  await page.getByText("Tablero", { exact: true }).last().click();
+  await page.getByRole("tab", { name: "Tablero" }).click();
   await page.waitForTimeout(1200);
   await shot("proyectos-1");
 
