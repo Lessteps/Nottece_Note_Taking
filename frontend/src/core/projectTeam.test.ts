@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commentsOf, removeComment, saveComment } from "./projectComments";
 import { historyOf } from "./projectHistory";
-import { ProjectManager } from "./projectManager";
+import { ProjectManager, ProjectStats } from "./projectManager";
 import { startCycles, rollCycles } from "./projectCycles";
 import { me, peopleOf, removePerson, saveMe, savePerson } from "./projectPeople";
 import { workOf } from "./projectWork";
@@ -152,5 +152,17 @@ describe("my work", () => {
     pm.updateIssue(web.id, late.id, { assignee: ana.id });
     expect(seen()[0]).toEqual(["Para hoy", ["Para hoy"]]);
     expect(seen(true)[0]).toEqual(["Vencidas", ["Tarde"]]);
+  });
+});
+
+describe("what is late", () => {
+  it("is late the day after, not during the day it is due", () => {
+    const p = pm.create("Web", { deadline: day(0) });
+    const now = new Date();
+    now.setHours(23, 30);
+    const today = pm.createIssue(p.id, "Hoy", { due: day(0) })!;
+    const yesterday = pm.createIssue(p.id, "Ayer", { due: day(-1) })!;
+    expect([today.is_overdue(now), yesterday.is_overdue(now), p.is_overdue(now), p.days_left(now)]).toEqual([false, true, false, 0]);
+    expect(new ProjectStats(pm, p, now).summary().overdue).toBe(1);
   });
 });

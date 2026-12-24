@@ -82,9 +82,13 @@ export const TYPE_COLOURS: Record<string, string> = {
 export const TASKS_HEADING = "## Tareas";
 export const LEGACY_BUCKET = "proyectos-v3";
 
-function _today(): Date {
-  const d = new Date();
+/** The day, without the hour: what is due today is not late yet. */
+function _dayOf(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function _today(): Date {
+  return _dayOf(new Date());
 }
 
 export function deriveKey(name: string, taken: Iterable<string> = []): string {
@@ -190,7 +194,7 @@ export class Project {
   }
 
   days_left(today?: Date | null): number | null {
-    const t = today || _today();
+    const t = _dayOf(today || new Date());
     if (!this.deadline) return null;
     return Math.round((this.deadline.getTime() - t.getTime()) / 86400000);
   }
@@ -199,7 +203,7 @@ export class Project {
   }
 
   is_overdue(today?: Date | null): boolean {
-    const t = today || _today();
+    const t = _dayOf(today || new Date());
     return Boolean(this.deadline && this.deadline.getTime() < t.getTime() && !this.is_done);
   }
   isOverdue(today?: Date | null): boolean {
@@ -338,7 +342,7 @@ export class Issue {
   }
 
   is_overdue(today?: Date | null): boolean {
-    const t = today || _today();
+    const t = _dayOf(today || new Date());
     return Boolean(this.due && this.due.getTime() < t.getTime() && !this.is_done);
   }
   isOverdue(today?: Date | null): boolean {
@@ -1081,7 +1085,7 @@ export class ProjectStats {
       typeof projectOrId === "string"
         ? manager.get(projectOrId) || new Project({ id: projectOrId })
         : projectOrId;
-    this.today = today || _today();
+    this.today = _dayOf(today || new Date());
     this.issues = manager.issues(this.project.id);
     this.work = this.issues.filter((i) => !(i.type === T_GOAL && i.children.length > 0));
   }
