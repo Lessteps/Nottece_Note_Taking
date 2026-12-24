@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const theme = vi.hoisted(() => ({ now: "light" }));
+vi.mock("./bridge", () => ({
+  api: { appInfo: async () => ({ theme: theme.now }), getRendering: async () => ({ mode: "auto", angle: "default", liteEffects: true, reduceMotion: true }), setTheme: async () => ({}) },
+}));
+import { useApp } from "../store/app";
+import { useSettingsDialog } from "../store/panelToggles";
+import { useWebPages } from "../store/webPages";
+import { openPlace, showSavedSettings } from "./chatPlaces";
+
+const openNote = vi.fn(async () => undefined);
+beforeEach(() => {
+  openNote.mockClear();
+  useApp.setState({ openTabs: [], activeTabId: null, openNote, info: { finance_available: false } as never });
+  useWebPages.setState({ pages: [], activeId: null, open: false });
+  useSettingsDialog.setState({ open: false, section: "general" });
+});
+
+describe("where a card takes", () => {
+  it("each kind of place", async () => {
+    await openPlace({ screen: "calendario" });
+    expect(useApp.getState().openTabs).toEqual([expect.objectContaining({ kind: "module", id: "calendario" })]);
+    await openPlace({ settings: "appearance" });
+    expect(useSettingsDialog.getState()).toMatchObject({ open: true, section: "appearance" });
+    await openPlace({ note: "A/B.md" });
+    expect(openNote).toHaveBeenCalledWith("A/B.md");
+    await openPlace({ url: "https://x.com/" });
+    expect(useWebPages.getState().pages.map((p) => p.url)).toEqual(["https://x.com/"]);
+  });
+  it("not to what is not there, nor to an address that is not a page", async () => {
+    await expect(openPlace({ screen: "finanzas" })).rejects.toThrow(/instalado/);
+    await openPlace({ screen: "constructor" });
+    await openPlace({ settings: "toString" });
+    await expect(openPlace({ url: "javascript:alert(1)" })).rejects.toThrow();
+    expect(useApp.getState().openTabs).toEqual([]);
+    expect(useSettingsDialog.getState().open).toBe(false);
+    expect(useWebPages.getState().pages).toEqual([]);
+  });
+  it("shows the settings that were saved", async () => {
+    await showSavedSettings();
+    expect(useApp.getState().theme).toBe("light");
+    expect(document.documentElement.dataset).toMatchObject({ theme: "light", perf: "lite", motion: "reduced" });
+  });
+});

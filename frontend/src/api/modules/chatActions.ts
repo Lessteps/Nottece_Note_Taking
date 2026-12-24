@@ -30,6 +30,8 @@ function staysHere(cfg: AIConfig): boolean {
 }
 
 export function chatActionsApi(app: AppState) {
+  /** Cards being applied or undone: installing takes a while, and a second click must not do it again. */
+  const working = new Set<string>();
   const journal = (): ActionJournal => new ActionJournal(AppConfig.get_chat_actions_file());
 
   const refOf = (raw: unknown): ChatCardRef => {
@@ -61,14 +63,24 @@ export function chatActionsApi(app: AppState) {
     const module = { module: skill?.name ?? "", moduleId: skill?.id ?? "" };
     if (done) {
       const undoable = done.state === "applied" && Boolean(skill) && Boolean(done.changes || done.data !== undefined);
-      return { key: ref.key, ...module, state: done.state, title: done.title, lines: done.lines, undoable };
+      return { key: ref.key, ...module, state: done.state, title: done.title, lines: done.lines, undoable: undoable && !done.open, ...(done.open ? { open: done.open } : {}) };
     }
     try {
-      const { title, lines, danger } = prepare(skillFor(ref.fence), ref.body);
-      return { key: ref.key, ...module, state: "ready", title, lines, ...(danger ? { danger } : {}) };
+      const { title, lines, danger, open } = prepare(skillFor(ref.fence), ref.body);
+      return { key: ref.key, ...module, state: "ready", title, lines, ...(danger ? { danger } : {}), ...(open ? { open } : {}) };
     } catch (e) {
       return { key: ref.key, ...module, state: "blocked", title: "No se puede aplicar", lines: [], error: isApiError(e) ? e.message : "No se entendió la propuesta." };
     }
+  };
+
+  /** Now, or when it finishes: only what goes through the network or the desktop takes a while. */
+  const then = <T, R>(value: T | Promise<T>, next: (value: T) => R, key: string): R | Promise<R> => {
+    if (!(value instanceof Promise)) return next(value);
+    working.add(key);
+    return value.then(next).finally(() => working.delete(key));
+  };
+  const free = (key: string): void => {
+    if (working.has(key)) throw new ApiError("Todavía se está haciendo.");
   };
 
   return {
@@ -77,7 +89,7 @@ export function chatActionsApi(app: AppState) {
       const access = AppConfig.get_chat_access();
       const cfg = AIConfig.fromDict(AppConfig.get_ai_config());
       return {
-        skills: app.skills().map((s) => ({ id: s.id, name: s.name, asks: askFence(s), allowed: access[s.id] ?? null })),
+        skills: app.skills().map((s) => ({ id: s.id, name: s.name, ...(s.sees ? { sees: s.sees } : {}), asks: askFence(s), allowed: access[s.id] ?? null })),
         local: staysHere(cfg),
         provider: cfg.info.label,
       };
@@ -103,43 +115,51 @@ export function chatActionsApi(app: AppState) {
     },
 
     /** Doing it twice does it once. */
-    chat_action_apply(raw: unknown): ChatCard {
+    chat_action_apply(raw: unknown): ChatCard | Promise<ChatCard> {
       const ref = refOf(raw);
+      free(ref.key);
       const log = journal();
       const done = log.of(app.root).get(ref.key);
       if (done?.state === "applied") return cardOf(ref, done);
       const skill = skillFor(ref.fence);
       const action = prepare(skill, ref.body);
-      const { result, changes } = recordChanges(app.root, skill.writes, action.run);
-      const entry: JournalEntry = {
-        key: ref.key, vault: app.root, skill: skill.id, state: "applied", at: Date.now(), title: action.title, lines: action.lines,
-        ...(result === undefined ? { changes } : { data: result }),
-      };
-      try {
-        log.save(entry);
-      } catch (e) {
-        // Without the note it could be applied again: better not done at all.
-        if (result === undefined) revertChanges(app.root, changes);
-        else skill.undo?.(result);
-        throw e;
-      }
-      return cardOf(ref, entry);
+      const vault = app.root;
+      const { result, changes } = recordChanges(vault, skill.writes, () => action.run?.());
+      return then(result, (data) => {
+        const entry: JournalEntry = {
+          key: ref.key, vault, skill: skill.id, state: "applied", at: Date.now(), title: action.title, lines: action.lines,
+          ...(action.open ? { open: action.open } : data === undefined ? { changes } : { data }),
+        };
+        try {
+          log.save(entry);
+        } catch (e) {
+          // Without the note it could be applied again: better not done at all.
+          if (data === undefined) revertChanges(vault, changes);
+          else void skill.undo?.(data);
+          throw e;
+        }
+        return cardOf(ref, entry);
+      }, ref.key);
     },
 
-    chat_action_undo(raw: unknown): ChatCard {
+    chat_action_undo(raw: unknown): ChatCard | Promise<ChatCard> {
       const ref = refOf(raw);
+      free(ref.key);
       const log = journal();
       const done = log.of(app.root).get(ref.key);
       if (done?.state !== "applied") throw new ApiError("Esta tarjeta no está aplicada.");
       const skill = skillFor(ref.fence);
-      if (done.data !== undefined) skill.undo?.(done.data);
+      let undoing: void | Promise<void> = undefined;
+      if (done.data !== undefined) undoing = skill.undo?.(done.data);
       else if (done.changes) revertChanges(app.root, done.changes);
       else throw new ApiError("Pasó demasiado tiempo para deshacerlo desde aquí.");
-      app.mgrs();
-      const { changes: _c, data: _d, ...rest } = done;
-      const entry: JournalEntry = { ...rest, state: "undone", at: Date.now() };
-      log.save(entry);
-      return cardOf(ref, entry);
+      return then(undoing, () => {
+        app.mgrs();
+        const { changes: _c, data: _d, ...rest } = done;
+        const entry: JournalEntry = { ...rest, state: "undone", at: Date.now() };
+        log.save(entry);
+        return cardOf(ref, entry);
+      }, ref.key);
     },
 
     /** Not wanted. Discarding it again brings the proposal back. */

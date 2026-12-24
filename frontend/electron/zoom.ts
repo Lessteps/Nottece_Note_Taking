@@ -50,8 +50,10 @@ export function getCurrentZoomLevel(): number {
   return current;
 }
 
-export function applyZoomAction(action: ZoomAction): void {
-  current = nextZoom(current ?? 0, action);
+export const applyZoomAction = (action: ZoomAction): void => applyZoomLevel(nextZoom(current ?? 0, action));
+
+export function applyZoomLevel(level: number): void {
+  current = level;
   writeLevel(current);
   for (const w of windows) if (!w.isDestroyed()) w.webContents.setZoomLevel(current);
   browserManager.syncZoom(current);

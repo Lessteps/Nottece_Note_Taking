@@ -13,6 +13,9 @@ export interface ChatLookup {
   body: string;
 }
 
+/** Where a card takes the person: a screen, a section of Settings, a note or a web page. */
+export type ChatPlace = { screen: string } | { settings: string } | { note: string } | { url: string };
+
 export interface ChatCard {
   key: string;
   module: string;
@@ -23,6 +26,8 @@ export interface ChatCard {
   lines: Array<[string, string]>;
   danger?: boolean;
   undoable?: boolean;
+  /** It opens something instead of saving it. */
+  open?: ChatPlace;
   error?: string;
 }
 
@@ -30,6 +35,8 @@ export interface ChatCard {
 export interface ChatSkill {
   id: string;
   name: string;
+  /** What reaches the AI if it is allowed, when the name does not say it. */
+  sees?: string;
   /** Language of what it asks: `finance-consulta`. */
   asks: string;
   allowed: boolean | null;

@@ -17,7 +17,7 @@ const call = (name: string, ...args: unknown[]): any => (getRegistry()[name] as 
 const ref = (key: string, fence: string, body: unknown) => ({ key, fence, body: typeof body === "string" ? body : JSON.stringify(body) });
 const task = (key: string, name = "Pagar la luz") => ref(key, "tareas-action", { action: "create_task", name });
 const expense = (key: string) => ref(key, "finance-action", { action: "add_movement", movement: { amount: 15000, what: "Súper", date: `${new Date().getFullYear()}-12-15` } });
-const ALWAYS = ["tareas", "calendario", "notas", "vocabulario"];
+const ALWAYS = ["tareas", "calendario", "app", "web", "notas", "vocabulario"];
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "nv-chat-actions-"));
@@ -133,7 +133,7 @@ describe("permission", () => {
     expect(access).toEqual({ tareas: true, notas: false });
     setRuntimeFinance(financeProvider);
     const { skills } = call("chat_skills");
-    expect(Object.fromEntries(skills.map((s: { id: string; allowed: unknown }) => [s.id, s.allowed]))).toEqual({ tareas: true, calendario: null, notas: false, vocabulario: null, finanzas: null });
+    expect(Object.fromEntries(skills.map((s: { id: string; allowed: unknown }) => [s.id, s.allowed]))).toEqual({ tareas: true, calendario: null, app: null, web: null, notas: false, vocabulario: null, finanzas: null });
   });
   it.each([
     [{ provider: "lmstudio", base_url: "http://localhost:1234/v1" }, true], [{ provider: "ollama", base_url: "http://127.0.0.1:11434" }, true],

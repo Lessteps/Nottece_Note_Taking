@@ -104,6 +104,7 @@ export function notesSkill(app: AppState): AssistantSkill {
   return {
     id: "notas",
     name: "Notas",
+    sees: "El contenido de cualquier nota de tu vault.",
     fence: "notas-action",
     // Notes are the whole vault, so their changes are given as data instead of being looked for.
     writes: [],

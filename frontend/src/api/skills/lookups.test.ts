@@ -26,7 +26,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const MODULES = ["alimentacion", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario"];
+const MODULES = ["alimentacion", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario", "web"];
 
 describe("every module", () => {
   it.each(MODULES)("%s answers what its guide teaches, also with nothing saved", async (id) => {

@@ -68,7 +68,7 @@ describe("every module", () => {
   it("offers its actions, its own language and its data", () => {
     const skills = app.skills();
     expect(skills.map((s) => s.id).sort()).toEqual([
-      "alimentacion", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario",
+      "alimentacion", "app", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario", "web",
     ]);
     expect(new Set(skills.map((s) => s.fence)).size).toBe(skills.length);
     for (const s of skills) {

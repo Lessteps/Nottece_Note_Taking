@@ -6,6 +6,7 @@
 import { ApiError } from "./errors.js";
 import { untrash, type Trashed } from "./store.js";
 import { parseDate } from "./taskManager.js";
+import type { ChatPlace } from "../lib/chatActions.js";
 import { todayIso } from "./dates.js";
 
 /** One proposal as the model wrote it. */
@@ -18,13 +19,17 @@ export interface PreparedAction {
   /** It takes something away. */
   danger?: boolean;
   /** Does it. What it returns is given to `undo`, for changes that cannot be read from the files. */
-  run: () => unknown;
+  run?: () => unknown;
+  /** It saves nothing: it takes the person somewhere, and the interface does it. */
+  open?: ChatPlace;
 }
 
 export interface AssistantSkill {
   /** The id of the module; for what is always there, its own. */
   id: string;
   name: string;
+  /** What reaches the AI if the person allows it, when the name does not say it. */
+  sees?: string;
   /** Language of its blocks: `finance-action`. */
   fence: string;
   /** Folders or files its actions write, relative to the vault. */

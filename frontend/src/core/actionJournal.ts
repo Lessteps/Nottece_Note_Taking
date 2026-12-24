@@ -1,6 +1,7 @@
 // What the chat's cards did, on this computer: whether each one was applied, discarded or undone, and what is
 // needed to undo it. A card that was applied stays applied when its conversation is opened again.
 
+import type { ChatPlace } from "../lib/chatActions.js";
 import type { FileChange } from "./changeSet.js";
 import { loadJson, writeJson } from "./store.js";
 
@@ -15,6 +16,7 @@ export interface JournalEntry {
   lines: Array<[string, string]>;
   changes?: FileChange[];
   data?: unknown;
+  open?: ChatPlace;
 }
 
 /** Older ones keep their state but can no longer be undone. */

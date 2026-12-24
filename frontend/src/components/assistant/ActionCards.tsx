@@ -1,10 +1,11 @@
 // The changes an answer proposes, in any assistant. Nothing is saved until the person applies a card, and an
 // applied card can be undone. What each one does is decided by its module, in the backend.
 
-import { Check, CheckCheck, Loader2, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, CheckCheck, Loader2, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { ChatCard, ChatCardRef } from "../../lib/chatActions";
+import { openPlace, showSavedSettings } from "../../lib/chatPlaces";
 import { announceDataChange, onDataChange } from "../../lib/dataChanged";
 import { useApp } from "../../store/app";
 import { cn } from "../ui";
@@ -61,6 +62,9 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
       try {
         const next = await act(ref);
         done += 1;
+        // Going somewhere can close this conversation: its card is already saved.
+        if (next.open && next.state === "applied") await openPlace(next.open);
+        else if (next.moduleId === "app") await showSavedSettings().catch(() => undefined);
         if (alive.current) setViews((all) => all.map((v) => (v.key === ref.key ? next : v)));
       } catch (e) {
         errors[ref.key] = (e as Error).message;
@@ -103,7 +107,8 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
                 {v.lines.map(([label, value], i) => (
                   <div key={i} className="contents">
                     <dt className="text-faint">{label}</dt>
-                    <dd className="line-clamp-4 break-words text-text">{readable(value)}</dd>
+                    {/* Where a page takes is read whole before going. */}
+                    <dd className={cn("text-text", v.open ? "break-all" : "line-clamp-4 break-words")}>{v.open ? value : readable(value)}</dd>
                   </div>
                 ))}
               </dl>
@@ -114,12 +119,12 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
               </p>
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> Aplicado</span>}
+              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> {v.open ? "Abierto" : "Aplicado"}</span>}
               {quiet && <span className="flex-1 text-[11.5px] text-faint">{v.state === "undone" ? "Deshecho" : "Descartado"}</span>}
               {(v.state === "ready" || v.state === "undone") && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run([refOf(v.key)], api.chatActionApply)} className={v.state === "ready" ? primary : button}>
-                  {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : v.state === "ready" ? <Check size={12} /> : <RotateCcw size={12} />}
-                  {v.state === "ready" ? "Aplicar" : "Volver a aplicar"}
+                  {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : v.open ? <ArrowUpRight size={12} /> : v.state === "ready" ? <Check size={12} /> : <RotateCcw size={12} />}
+                  {v.open ? "Abrir" : v.state === "ready" ? "Aplicar" : "Volver a aplicar"}
                 </button>
               )}
               {v.state === "ready" && (
@@ -130,6 +135,11 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
               {v.state === "discarded" && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run([refOf(v.key)], (r) => api.chatActionDiscard(r, false), false)} className={button}>
                   <RotateCcw size={12} /> Recuperar
+                </button>
+              )}
+              {v.state === "applied" && v.open && (
+                <button type="button" disabled={Boolean(busy)} onClick={() => void openPlace(v.open!).catch((e: Error) => setFailed({ [v.key]: e.message }))} className={button}>
+                  <ArrowUpRight size={12} /> Abrir otra vez
                 </button>
               )}
               {v.state === "applied" && v.undoable && (

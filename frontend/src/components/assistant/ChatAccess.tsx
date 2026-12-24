@@ -46,6 +46,8 @@ const whereItGoes = ({ local, provider }: Access): string =>
 
 const names = (list: ChatSkill[]): string => new Intl.ListFormat("es", { type: "conjunction" }).format(list.map((s) => s.name));
 
+const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** Asks in the general chat about the modules that have no answer yet: all of them at first, then each new one. */
 export function ChatAccessStrip() {
   const settingsOpen = useSettingsDialog((s) => s.open);
@@ -66,6 +68,7 @@ export function ChatAccessStrip() {
         <ShieldCheck size={14} className="mt-0.5 flex-none text-accent-text" />
         <span>
           ¿Puede el chat ver y proponer cambios en {names(undecided)}? <span className="text-dim">{whereItGoes(access)}</span>
+          {undecided.filter((s) => s.sees).map((s) => <span key={s.id} className="block text-dim">{s.name}: {lower(s.sees!)}</span>)}
         </span>
       </p>
       {choosing && (
@@ -104,7 +107,7 @@ export function ChatAccessGroup({ reloadOn }: { reloadOn?: unknown }) {
         {whereItGoes(access)} Cada cambio que proponga lo confirmas tú. El asistente propio de un módulo siempre conoce el suyo.
       </p>
       {access.skills.map((s) => (
-        <Row key={s.id} label={s.name}>
+        <Row key={s.id} label={s.name} hint={s.sees}>
           <Switch label={`El chat puede ver ${s.name}`} checked={s.allowed === true} onChange={(on) => void save({ [s.id]: on })} />
         </Row>
       ))}

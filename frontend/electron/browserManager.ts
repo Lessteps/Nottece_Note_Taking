@@ -3,10 +3,16 @@ import { lookup } from "node:dns/promises";
 import { blockedPageHtml, hostOf, normalizeUrl, UsageMeter, WebStore } from "../src/core/webStore.js";
 import { getAppState } from "../src/api/registry.js";
 import { googleSignInDataUrl, isGoogleSignIn } from "../src/core/webAuth.js";
+import { ApiError } from "../src/core/errors.js";
 import { cleanRequestHeaders, cleanUserAgent } from "../src/core/webUserAgent.js";
 import { zoomActionFor } from "../src/core/zoomLevel.js";
 import { escapeHtml, isPublicAddress, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
 import { applyZoomAction } from "./zoom.js";
+
+/** Reading a page for the chat: how long it is waited for, how much of it, and a JavaScript world apart from its own. */
+const READ_PAGE_MS = 5000;
+const READ_PAGE_CHARS = 200_000;
+const READ_PAGE_WORLD = 1717;
 
 export interface BrowserBounds {
   x: number;
@@ -377,6 +383,24 @@ export class BrowserManager {
     if (!state) return;
     const store = new WebStore(state.root);
     store.addHistory(url, title);
+  }
+
+  /** What the open page shows, for the chat. The page's own code cannot see that it is read, nor change what is read. */
+  async readPage(): Promise<{ url: string; title: string; text: string } | null> {
+    const wc = this.activeWebContents();
+    const url = wc?.getURL() ?? "";
+    if (!wc || !/^https?:\/\//i.test(url)) return null;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, fail) => {
+      timer = setTimeout(() => fail(new ApiError("La página no respondió.")), READ_PAGE_MS);
+    });
+    try {
+      const code = `String(document.body ? document.body.innerText : "").slice(0, ${READ_PAGE_CHARS})`;
+      const text: unknown = await Promise.race([wc.executeJavaScriptInIsolatedWorld(READ_PAGE_WORLD, [{ code }]), late]);
+      return { url, title: wc.getTitle(), text: String(text ?? "") };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   getState(): BrowserState {

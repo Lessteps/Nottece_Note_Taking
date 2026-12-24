@@ -44,10 +44,12 @@ import { curriculumHandoffApi } from "./modules/curriculumHandoff.js";
 import { tasksApi } from "./modules/tasks.js";
 import { vaultsApi } from "./modules/vaults.js";
 import { webApi } from "./modules/web.js";
+import { appSkill } from "./skills/app.js";
 import { calendarSkill } from "./skills/calendar.js";
 import { notesSkill } from "./skills/notes.js";
 import { tasksSkill } from "./skills/tasks.js";
 import { vocabularySkill } from "./skills/vocabulary.js";
+import { webSkill } from "./skills/web.js";
 
 export type Method = (...args: any[]) => unknown;
 export type Registry = Record<string, Method>;
@@ -61,6 +63,8 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     // What the chat can do without any module; each module brings its own.
     _assistant_skill_tareas: () => tasksSkill(app),
     _assistant_skill_calendario: () => calendarSkill(app),
+    _assistant_skill_app: () => appSkill(app),
+    _assistant_skill_web: () => webSkill(app),
     _assistant_skill_notas: () => notesSkill(app),
     _assistant_skill_vocabulario: () => vocabularySkill(app),
     ...conversationsApi(app),
