@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commentsOf, removeComment, saveComment } from "./projectComments";
 import { historyOf } from "./projectHistory";
 import { ProjectManager, ProjectStats } from "./projectManager";
@@ -111,6 +111,19 @@ describe("history of a task", () => {
 });
 
 describe("comments of a task", () => {
+  it("written in the same instant, they keep their order", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-24T10:00:00Z") });
+    try {
+      const p = pm.create("Web");
+      const a = pm.createIssue(p.id, "Diseño")!;
+      const said = Array.from({ length: 8 }, (_, n) => `n${n}`);
+      for (const text of said) saveComment(pm, p.id, a.id, { text });
+      expect(commentsOf(pm, p.id, a.id).map((c) => c.text)).toEqual(said);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("one file each, oldest first, and they go to the trash with the task", () => {
     const p = pm.create("Web");
     const mine = saveMe(pm, "Dylan");

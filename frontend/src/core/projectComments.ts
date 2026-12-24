@@ -43,8 +43,12 @@ export function commentsOf(pm: ProjectManager, pid: string, xid: string): Commen
 
 /** Writes a comment, or changes the text of the one with that id. */
 export function saveComment(pm: ProjectManager, pid: string, xid: string, { id, text }: { id?: string; text: string }): Comment {
-  const now = new Date().toISOString();
-  const old = id ? commentsOf(pm, pid, xid).find((c) => c.id === id) : undefined;
+  const said = commentsOf(pm, pid, xid);
+  const old = id ? said.find((c) => c.id === id) : undefined;
+  let time = Date.now();
+  // The date is what keeps them in order: no two are of the same instant.
+  while (said.some((c) => c.at === new Date(time).toISOString())) time++;
+  const now = new Date(time).toISOString();
   const who = me(pm);
   const comment: Comment = old ? { ...old, edited: now, text } : { id: newId("k"), by: who?.id ?? "", name: who?.name ?? "", at: now, edited: "", text };
   const file = fileOf(pm, pid, xid, comment.id);
