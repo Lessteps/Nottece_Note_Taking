@@ -77,7 +77,8 @@ function Dictation({ box, setText, limit = Infinity }: Props) {
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [state]);
-  const over = state === "recording" && seconds >= MAX_SECONDS;
+  // Also when its chat goes out of sight (another module on screen): the microphone must not stay on unseen.
+  const over = state === "recording" && (seconds >= MAX_SECONDS || (seconds > 0 && button.current?.checkVisibility?.() === false));
   useEffect(() => {
     if (over) void finish();
   }); // `finish` does nothing the second time

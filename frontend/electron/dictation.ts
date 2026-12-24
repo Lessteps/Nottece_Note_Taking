@@ -11,8 +11,8 @@ import { setRuntimeDictation } from "../src/api/registry";
 import { DICTATION_RATE } from "../src/core/dictationAudio";
 import { ApiError } from "../src/core/errors";
 
-/** Loading the model takes a few seconds: it is kept for a while in case the person dictates again. */
-const IDLE_MS = 2 * 60_000;
+/** Loading the model takes a few seconds: it is kept for a while in case the person dictates again. Longer than a recording can last. */
+const IDLE_MS = 3 * 60_000;
 /** The slowest computers take less than this for the longest recording. */
 const ANSWER_MS = 5 * 60_000;
 /** The chat stops recording at two minutes. */
@@ -48,6 +48,9 @@ async function launch(): Promise<Running> {
     done();
   }));
   const run: Running = { child, waiting, ended };
+  // Before it has started it cannot be killed: whoever asks to stop it waits for this.
+  const started = await Promise.race([new Promise<boolean>((yes) => child.once("spawn", () => yes(true))), ended.then(() => false)]);
+  if (!started) throw new ApiError("No se pudo abrir el motor del dictado. Inténtalo otra vez.");
   return current = run;
 }
 

@@ -176,7 +176,7 @@ export class DictationStore {
           have += chunk.length;
           if (have > part.size) break;
           hash.update(chunk);
-          await handle.write(chunk);
+          await handle.appendFile(chunk); // all of it: `write` may stop halfway on a full disk
           onBytes(have);
         }
         await handle.sync();

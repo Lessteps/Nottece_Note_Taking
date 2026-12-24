@@ -4,7 +4,7 @@ Se instala desde «Tienda → Complementos → Dictado por voz», también en el
 
 El botón (`VoiceButton`) solo existe en los chats cuando `app_info` responde `dictation_available: true`. Escribe el texto en el cuadro y nunca lo envía.
 
-El motor es código nativo y corre en un proceso aparte (`frontend/electron/dictationWorker.ts`), que se cierra tras dos minutos sin uso. Antes de abrirlo se comprueba otra vez el SHA-256 de sus archivos. El audio va por memoria: no se escribe en disco ni sale del equipo.
+El motor es código nativo y corre en un proceso aparte (`frontend/electron/dictationWorker.ts`), que se cierra tras tres minutos sin uso. Antes de abrirlo se comprueba otra vez el SHA-256 de sus archivos. El audio va por memoria: no se escribe en disco ni sale del equipo.
 
 Los archivos están en `~/.notevault/dictation/<versión>` y se borran al desinstalar. No guarda nada en la bóveda.
 

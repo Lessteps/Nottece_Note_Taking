@@ -144,7 +144,7 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       "Entiende español e inglés sin que elijas el idioma, y pone los signos de puntuación.",
       "No envía nada por su cuenta: puedes corregir el texto antes de enviarlo.",
       "Graba hasta dos minutos cada vez.",
-      "Usa entre 1 y 1,5 GB de memoria mientras escribe, y la libera a los dos minutos.",
+      "Usa entre 1 y 1,5 GB de memoria mientras escribe, y la libera a los tres minutos.",
     ],
     data: [
       "Tu voz se convierte en texto en este equipo: no se sube a internet ni se guarda.",

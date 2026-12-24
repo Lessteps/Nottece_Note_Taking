@@ -52,7 +52,7 @@ export const RightPanel = memo(function RightPanel({ module }: { module: string 
   const sourcesOpen = useSourcesPanel((s) => s.open);
   const recordingsOpen = useRecordingsPanel((s) => s.open);
   const playerAvailable = useApp((s) => s.info?.player_available !== false);
-  const webAvailable = useApp((s) => s.info?.web_available !== false);
+  const webAvailable = useApp((s) => s.info !== null && s.info.web_available !== false); // its file may not exist: wait to know
   const codeOpen = useCodePanel((s) => s.open);
   const muscleOpen = useApp((s) => s.muscleOpen);
   const inspectorOpen = useApp((s) => s.inspectorOpen);

@@ -95,6 +95,16 @@ it("ends by itself at two minutes", async () => {
   expect(box()).toBe("Hola. ¿Qué tal?");
 });
 
+it("ends when its chat goes out of sight, so the microphone does not stay on", async () => {
+  vi.useFakeTimers();
+  await mount();
+  await click();
+  button()!.checkVisibility = () => false;
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(box()).toBe("Hola. ¿Qué tal?");
+});
+
 it("respects the limit of the box", async () => {
   await mount(8);
   await click();
