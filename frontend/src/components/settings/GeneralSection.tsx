@@ -2,7 +2,7 @@ import { FolderOpen, Vault } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type NoteSettings, type SearchEngine } from "../../lib/bridge";
 import { useVaultEmojis } from "../../lib/vaultEmoji";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useSettingsDialog, useVaultDialog } from "../../store/panelToggles";
 import { GhostButton, inputBase } from "../common/forms";
 import { Group, Row } from "./parts";
@@ -25,12 +25,13 @@ export function GeneralSection() {
   const emoji = useVaultEmojis((s) => s.getEmoji)(info?.vault_path ?? "");
   const [notes, setNotes] = useState<NoteSettings | null>(null);
   const [engine, setEngine] = useState<SearchEngine | null>(null);
+  const webAvailable = isModuleAvailable("web", info);
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
     api.noteSettings().then(setNotes).catch(fail);
-    api.webSearchEngine().then(setEngine).catch(fail);
+    if (webAvailable) api.webSearchEngine().then(setEngine).catch(fail);
     api.stats().then((s) => setCount(s.notes)).catch(() => undefined);
-  }, []);
+  }, [webAvailable]);
   const save = async (patch: Parameters<typeof api.noteSettingsSet>[0]) => setNotes(await api.noteSettingsSet(patch));
 
   return (
@@ -66,7 +67,7 @@ export function GeneralSection() {
           </Row>
         </Group>
       )}
-      {engine && (
+      {webAvailable && engine && (
         <Group title="Navegador">
           <Row label="Buscador" hint="Lo usan la barra de direcciones y el asistente. Si Google le pide al asistente una prueba de robot, sigue en DuckDuckGo.">
             <select aria-label="Buscador" className={`${inputBase} w-56 max-w-full`} value={engine} onChange={(e) => void api.webSearchEngine(e.target.value as SearchEngine).then(setEngine).catch(fail)}>

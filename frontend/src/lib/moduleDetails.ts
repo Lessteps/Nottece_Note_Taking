@@ -124,4 +124,18 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
     data: ["Cada acta es una nota normal de tu bóveda. El título predeterminado se guarda en este equipo."],
     screenshots: [],
   },
+  web: {
+    features: [
+      "Abre páginas en una pestaña de la app, al lado de tus notas.",
+      "Guarda marcadores y busca en tu historial.",
+      "Mide cuánto tiempo pasas en cada sitio y bloquea los que te distraen.",
+      "Permite que el chat lea la página abierta y te proponga abrir otras, si le das permiso.",
+      "Sin él, los enlaces se abren en el navegador de tu equipo.",
+    ],
+    data: [
+      "Marcadores, historial, tiempo de uso y restricciones: en tu bóveda, en .notevault/web.",
+      "Las sesiones que inicias en los sitios y la lista de páginas abiertas se guardan en este equipo, y siguen ahí si lo desinstalas.",
+    ],
+    screenshots: [],
+  },
 };

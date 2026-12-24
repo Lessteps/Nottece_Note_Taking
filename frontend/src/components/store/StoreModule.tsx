@@ -1,4 +1,4 @@
-import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Dumbbell, FileText, Globe, Headphones, Kanban, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CommunityList } from "../../lib/community";
@@ -20,7 +20,7 @@ import { UninstallDialog } from "./UninstallDialog";
 type Model = OfficialPackageStatus | OptionalModuleStatus | { status: "included" };
 
 const ICONS: Record<string, LucideIcon> = {
-  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, "acta-reunion": FileText,
+  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, web: Globe, "acta-reunion": FileText,
 };
 
 const STATUS_LABEL: Record<Model["status"], string> = {
@@ -275,6 +275,12 @@ export function StoreModule() {
   const others = (community?.modules ?? []).filter((m) => plain(`${m.name} ${m.description} ${m.author}`).includes(wanted));
   const inFilter = (m: { status: string }, by: Filter) => by === "all" || (m.status === "missing") === (by === "available");
   const page = STORE_MODULES.find((m) => m.id === open && models[m.id]);
+  const addons = shown.filter((m) => m.addon);
+  const grid = (modules: readonly CatalogModule[]) => (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
+      {modules.map((m) => <StoreCard key={m.id} {...props(m)} onOpen={() => show(m.id)} />)}
+    </div>
+  );
 
   if (page) {
     return (
@@ -312,11 +318,16 @@ export function StoreModule() {
         {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
         {loading && <p role="status" className="text-[13px] text-dim">Cargando módulos…</p>}
         {!loading && !shown.length && !others.some((m) => inFilter(m, filter)) && <p role="status" className="py-10 text-center text-[13px] text-dim">Ningún módulo coincide con lo que buscas.</p>}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
-          {shown.map((m) => (
-            <StoreCard key={m.id} {...props(m)} onOpen={() => show(m.id)} />
-          ))}
-        </div>
+        {grid(shown.filter((m) => !m.addon))}
+        {addons.length > 0 && (
+          <section aria-label="Complementos" className="space-y-3 border-t border-line pt-5">
+            <header>
+              <h2 className="text-[16px] font-semibold text-text">Complementos</h2>
+              <p className="mt-1 text-[13px] text-dim">Funciones extra para toda la app. Instala solo las que quieras.</p>
+            </header>
+            {grid(addons)}
+          </section>
+        )}
         {community && (
           <CommunitySection list={community} shown={others.filter((m) => inFilter(m, filter))} onList={setCommunity} onOpen={setRunning} />
         )}

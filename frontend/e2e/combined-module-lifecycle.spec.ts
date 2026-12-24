@@ -16,7 +16,7 @@ import { sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
 
-test("los ocho módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
+test("los nueve módulos coexisten y sobreviven dos ciclos de reinstalación", async () => {
   test.setTimeout(180_000);
   const env = sandboxEnv();
   const vault = join(env.NV_E2E_HOME, "NoteVault");
@@ -36,7 +36,10 @@ test("los ocho módulos coexisten y sobreviven dos ciclos de reinstalación", as
   mkdirSync(dirname(planFile), { recursive: true });
   writeFileSync(planFile, JSON.stringify({ id: "plan-combinado", name: "Plan combinado", start: "2026-01-05", end: "2026-02-28", subplans: [] }));
   /** Those with a section in the overview. */
-  const inOverview = (id: string) => id !== "player" && id !== "mentor";
+  const inOverview = (id: string) => !["player", "mentor", "web"].includes(id);
+  const bookmarks = join(vault, ".notevault", "web", "marcadores.json");
+  mkdirSync(dirname(bookmarks), { recursive: true });
+  writeFileSync(bookmarks, JSON.stringify([{ title: "Sitio combinado", url: "https://example.com/" }]));
   const modules = [
     { id: "ejercicio", label: "Ejercicio", catalog: "exercise", read: "ex_list", args: [], file: new ExerciseManager(vault).day_path(now) },
     { id: "finanzas", label: "Finanzas", catalog: "finance", read: "fin_sidebar", args: [], file: new FinanceManager(vault).dayPath(day) },
@@ -46,6 +49,7 @@ test("los ocho módulos coexisten y sobreviven dos ciclos de reinstalación", as
     { id: "metas", label: "Metas", catalog: "goals", read: "goals_list", args: [], file: goals.goal_path(goal.id) },
     { id: "habits", label: "Hábitos", catalog: "habits", read: "habits_list", args: [], file: habits._configPath },
     { id: "mentor", label: "Mentor", catalog: "mentor", read: "mentor_plan_list", args: [], file: planFile },
+    { id: "web", label: "Navegador Web", catalog: "web", read: "web_overview", args: [], file: bookmarks },
   ].map((module) => ({
     ...module,
     official: join(delivery!, "modules", JSON.parse(readFileSync(join(delivery!, "dist-electron", `${module.catalog}-catalog.json`), "utf8")).assetName),
@@ -97,6 +101,7 @@ test("los ocho módulos coexisten y sobreviven dos ciclos de reinstalación", as
       await expect(section(modules[5]!).getByText("Meta combinada", { exact: true }).first()).toBeVisible();
       await expect(section(modules[6]!).getByText("Hábito combinado", { exact: true })).toBeVisible();
       await expect(call("mentor_plan_list")).resolves.toMatchObject([{ name: "Plan combinado" }]);
+      await expect(call("web_overview")).resolves.toMatchObject({ bookmarks: [expect.objectContaining({ title: "Sitio combinado" })] });
     };
     for (const sequence of [modules, [...modules].reverse()]) {
       for (const mod of sequence) {

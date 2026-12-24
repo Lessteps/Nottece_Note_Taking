@@ -143,6 +143,19 @@ describe("the search", () => {
     expect(dialog().textContent).toContain("Nada coincide");
   });
 
+  it("the settings of the browser are there only while it is installed", async () => {
+    const settings = ["Buscador", "Navegar solo"];
+    for (const [i, id] of (["general", "permissions"] as const).entries()) {
+      await act(async () => { useApp.setState({ info: { vault_name: "v" } as never }); });
+      await show(id);
+      expect(dialog().querySelector(`[data-setting="${settings[i]}"]`)).not.toBeNull();
+      await act(async () => { useApp.setState({ info: { vault_name: "v", web_available: false } as never }); });
+      expect(dialog().querySelector(`[data-setting="${settings[i]}"]`)).toBeNull();
+      await type(field("Buscar en la configuración"), settings[i]!);
+      expect(results()).toEqual([]);
+    }
+  });
+
   it.each(SECTIONS.map((s) => [s.id, s] as const))("only lists settings that are in %s", async (id, section) => {
     await show(id);
     for (const setting of section.settings) expect(dialog().querySelector(`[data-setting="${setting}"]`), setting).not.toBeNull();

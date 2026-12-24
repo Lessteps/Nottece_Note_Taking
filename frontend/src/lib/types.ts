@@ -35,6 +35,7 @@ export interface AppInfo {
   goals_available?: boolean;
   projects_available?: boolean;
   player_available?: boolean;
+  web_available?: boolean;
   theme: "dark" | "light";
   rendering?: RenderingSettings;
   /** HOME aislado (pruebas y capturas): la app no enseña avisos de apoyo. */

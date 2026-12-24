@@ -54,7 +54,7 @@ const mount = async () => {
   await act(async () => { root.render(<StoreModule />); });
 };
 beforeEach(async () => {
-  statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", mentor: "missing", player: "missing" };
+  statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", mentor: "missing", player: "missing", web: "missing" };
   modular = true;
   community = { modules: [], offline: false };
   failure = "";
@@ -85,7 +85,7 @@ const type = (selector: string, text: string) => act(async () => {
 const search = (text: string) => type('input[type="search"]', text);
 
 it("shows every module with its state, size and publisher", () => {
-  expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión"]);
+  expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web"]);
   expect(card("Ejercicio").textContent).toMatch(/Oficial.*30,6 MB/);
   expect(["Ejercicio", "Finanzas", "Alimentación", "Proyectos"].map((n) => card(n).querySelector('[role="status"]')!.textContent))
     .toEqual(["No instalado", "Activo", "Actualización pendiente", "Paquete dañado"]);
@@ -94,9 +94,9 @@ it("shows every module with its state, size and publisher", () => {
 it("filters by installed and available, and searches without accents", async () => {
   await click(button(container, "Instalados 3"));
   expect(cards()).toEqual(["Finanzas", "Alimentación", "Proyectos"]);
-  await click(button(container, "Disponibles 6"));
-  expect(cards()).toEqual(["Ejercicio", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión"]);
-  await click(button(container, "Todos 9"));
+  await click(button(container, "Disponibles 7"));
+  expect(cards()).toEqual(["Ejercicio", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web"]);
+  await click(button(container, "Todos 10"));
   await search("alimentacion");
   expect(cards()).toEqual(["Alimentación"]);
   await search("KANBAN"); // in the description
@@ -104,6 +104,15 @@ it("filters by installed and available, and searches without accents", async () 
   await search("zzz");
   expect(cards()).toEqual([]);
   expect(container.textContent).toContain("Ningún módulo coincide");
+});
+
+it("add-ons have their own section, which is there only when it has something to show", async () => {
+  const addons = () => container.querySelector('section[aria-label="Complementos"]');
+  expect([...addons()!.querySelectorAll("article")].map((a) => a.getAttribute("aria-label"))).toEqual(["Navegador Web"]);
+  await search("marcadores");
+  expect(cards()).toEqual(["Navegador Web"]);
+  await search("kanban");
+  expect(addons()).toBeNull();
 });
 
 it("installs, opens and uninstalls", async () => {
@@ -204,7 +213,7 @@ it("the title of the meeting template shows what was saved, and a note can be cr
 });
 
 it("going back to a list that no longer has the module leaves the focus in the search box", async () => {
-  await click(button(container, "Disponibles 6"));
+  await click(button(container, "Disponibles 7"));
   await click(container.querySelector<HTMLElement>('[aria-label="Ver ficha de Ejercicio"]')!);
   expect(container.textContent).toContain("Archivo oficial: ejercicio.nvmodule");
   await click(button(container, "Instalar"));

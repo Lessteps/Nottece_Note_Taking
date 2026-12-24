@@ -17,6 +17,7 @@ for (const [stem, id, marker] of [
   ["habits", "habits", "habits_add_subtask"],
   ["mentor", "mentor", "mentor_plan_route_set"],
   ["player", "player", "en_source_list"],
+  ["web", "web", "web_restrictions_save"],
 ]) {
   const catalog = JSON.parse(extractFile(archive, `dist-electron/${stem}-catalog.json`).toString("utf8"));
   if (catalog.id !== id || !/^[a-f0-9]{64}$/.test(catalog.sha256) || catalog.assetName !== `${id}-${catalog.sha256.slice(0, 16)}.nvmodule`) throw new Error("Catálogo oficial inválido.");

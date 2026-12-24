@@ -26,6 +26,7 @@ import { habitsProvider, type HabitsProvider } from "./habitsProvider.js";
 import { mentorProvider, type MentorProvider } from "./mentorProvider.js";
 import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
 import { playerProvider, type PlayerProvider } from "./playerProvider.js";
+import { webProvider, type WebProvider } from "./webProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
 import { topicLookupFor } from "./topicLookup.js";
 
@@ -146,6 +147,7 @@ export class AppState {
   private mentor: MentorProvider | null = mentorProvider;
   private projects: ProjectsProvider | null = projectsProvider;
   playerProvider: PlayerProvider | null = playerProvider;
+  webProvider: WebProvider | null = webProvider;
 
   constructor(vaultPath: string, { exerciseEnabled = true }: AppStateOptions = {}) {
     this.exercise = exerciseEnabled ? exerciseProvider : null;

@@ -34,6 +34,7 @@ const features = [
   { id: "habits", entries: ["habits/HabitsModule"], provider: "habits", marker: "habits_add_subtask" },
   { id: "mentor", entries: ["mentor/MentorModule", "mentor/MentorAssistant", "mentor/PomodoroAssessmentModal", "TopBarPomodoro"], provider: "mentor", marker: "mentor_plan_route_set", plugins: [useHost()] },
   { id: "player", entries: ["english/EnglishPlayer", "english/MiniPlayer", "english/SourcesPanel", "english/RecordingsPanel"], provider: "player", marker: "en_source_list" },
+  { id: "web", entries: ["web/WebModule", "web/WebRail"], provider: "web", marker: "web_restrictions_save" },
 ].map((feature) => ({ ...feature, roots: new Set(feature.entries.map((entry) => `src/components/${entry}.tsx`)) }));
 function closure(roots, omit = new Set(), shared = new Set()) {
   const seen = new Set();

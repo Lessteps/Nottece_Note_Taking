@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { api } from "./lib/bridge";
 import { flushAll, isModuleAvailable, useApp, wasJustWritten } from "./store/app";
+import { useWebPages } from "./store/webPages";
 import { shouldRefreshTree } from "./lib/watchFlush";
 import { useMini } from "./store/miniPlayer";
 import { usePlayer } from "./store/player";
@@ -332,6 +333,7 @@ export function App() {
       useSourcesPanel.getState().setOpen(false);
       useRecordingsPanel.getState().setOpen(false);
     }
+    if (id === "web" && !available) useWebPages.getState().setOpen(false);
     // Its clock stops: there is no plan to save the minutes in.
     if (id === "mentor" && !available) usePomodoro.getState().pause();
   }), []);

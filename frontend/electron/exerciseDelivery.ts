@@ -6,8 +6,10 @@ import type { MentorProvider } from "../src/api/mentorProvider";
 import type { NutritionProvider } from "../src/api/nutritionProvider";
 import type { ProjectsProvider } from "../src/api/projectsProvider";
 import type { PlayerProvider } from "../src/api/playerProvider";
-import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer } from "../src/api/registry";
+import type { WebProvider } from "../src/api/webProvider";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer, setRuntimeWeb } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
+import { browserManager } from "./browserManager";
 import { createModuleDelivery } from "./moduleDelivery";
 
 const rendererAsset = (key: string) => /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/.test(key);
@@ -71,6 +73,16 @@ const playerDelivery = createModuleDelivery({
   acceptsAsset: rendererAsset,
 });
 
+const webDelivery = createModuleDelivery({
+  id: "web", title: officialModuleName("web"), manifestName: "web-catalog.json", exportName: "webProvider",
+  activate: (provider: WebProvider | null) => {
+    setRuntimeWeb(provider);
+    if (!provider) browserManager.destroy(); // no page stays open behind
+  },
+  valid: (value): value is WebProvider => hasMethods(value, ["methods"]),
+  acceptsAsset: rendererAsset,
+});
+
 export const officialDeliveries = {
   ejercicio: exerciseDelivery,
   finanzas: financeDelivery,
@@ -80,4 +92,5 @@ export const officialDeliveries = {
   habits: habitsDelivery,
   mentor: mentorDelivery,
   player: playerDelivery,
+  web: webDelivery,
 } satisfies Record<OfficialModuleId, unknown>;

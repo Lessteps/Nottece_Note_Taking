@@ -11,7 +11,7 @@ test("la Tienda se abre desde la barra y desde Configuración, busca y abre los 
     const rail = page.getByRole("navigation", { name: "Módulos", exact: true });
     await storeButton(page).click();
     const store = page.getByRole("region", { name: "Tienda" });
-    await expect(store.getByRole("article")).toHaveCount(9);
+    await expect(store.getByRole("article")).toHaveCount(10);
     await store.getByRole("searchbox", { name: "Buscar módulos" }).fill("alimentacion");
     await expect(store.getByRole("article")).toHaveCount(1);
     await store.getByRole("button", { name: "Ver ficha de Alimentación", exact: true }).click();

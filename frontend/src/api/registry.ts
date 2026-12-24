@@ -34,6 +34,8 @@ import { ppApi } from "./modules/pp.js";
 import { practiceApi } from "./modules/practice.js";
 import type { ProjectsProvider } from "./projectsProvider.js";
 import type { PlayerProvider } from "./playerProvider.js";
+import type { WebProvider } from "./webProvider.js";
+import { endTask } from "./webTask.js";
 import { studyApi, setWarmApp, warmStudyIndex } from "./modules/study.js";
 import { studySpaceApi } from "./modules/studySpace.js";
 import { topicRegenerateApi } from "./modules/topicRegenerate.js";
@@ -43,13 +45,11 @@ import { curriculumAutoApi } from "./modules/curriculumAuto.js";
 import { curriculumHandoffApi } from "./modules/curriculumHandoff.js";
 import { tasksApi } from "./modules/tasks.js";
 import { vaultsApi } from "./modules/vaults.js";
-import { webApi } from "./modules/web.js";
 import { appSkill } from "./skills/app.js";
 import { calendarSkill } from "./skills/calendar.js";
 import { notesSkill } from "./skills/notes.js";
 import { tasksSkill } from "./skills/tasks.js";
 import { vocabularySkill } from "./skills/vocabulary.js";
-import { webSkill } from "./skills/web.js";
 
 export type Method = (...args: any[]) => unknown;
 export type Registry = Record<string, Method>;
@@ -64,7 +64,6 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     _assistant_skill_tareas: () => tasksSkill(app),
     _assistant_skill_calendario: () => calendarSkill(app),
     _assistant_skill_app: () => appSkill(app),
-    _assistant_skill_web: () => webSkill(app),
     _assistant_skill_notas: () => notesSkill(app),
     _assistant_skill_vocabulario: () => vocabularySkill(app),
     ...conversationsApi(app),
@@ -78,7 +77,7 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     ...notesExtrasApi(app),
     ...optionalModulesApi(app),
     ...vaultsApi(app),
-    ...webApi(app),
+    ...(includeOptional ? app.webProvider?.methods(app) : {}),
     ...(includeOptional ? app.habitsProvider?.methods(app) : {}),
     ...(includeOptional ? app.exerciseProvider?.methods(app) : {}),
     ...(includeOptional ? app.financeProvider?.methods(app) : {}),
@@ -118,6 +117,7 @@ let habitsMethods: Registry = {};
 let mentorMethods: Registry = {};
 let projectsMethods: Registry = {};
 let playerMethods: Registry = {};
+let webMethods: Registry = {};
 
 /** Create the AppState for the active vault and build the registry. Called once
  * from the Electron main process on startup. */
@@ -133,6 +133,7 @@ export function initRegistry(vaultPath?: string, options?: AppStateOptions): App
   void setRuntimeMentor(appState.mentorProvider);
   setRuntimeProjects(appState.projectsProvider);
   setRuntimePlayer(appState.playerProvider);
+  setRuntimeWeb(appState.webProvider);
   // The study module warms its cache off-thread at startup (see warmStudyIndex).
   setWarmApp(appState);
   return appState;
@@ -222,8 +223,16 @@ export function setRuntimePlayer(provider: PlayerProvider | null): void {
   updateLiveRegistry();
 }
 
+export function setRuntimeWeb(provider: WebProvider | null): void {
+  if (!appState) throw new Error("AppState no inicializado.");
+  webMethods = provider?.methods(appState) ?? {};
+  appState.webProvider = provider;
+  if (!provider) endTask(appState);
+  updateLiveRegistry();
+}
+
 function updateLiveRegistry(): void {
-  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods });
+  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods, ...webMethods });
 }
 
 /** Own methods only: `constructor`, `toString`, `__proto__`… must never resolve to inherited functions. */

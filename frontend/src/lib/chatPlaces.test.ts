@@ -54,6 +54,12 @@ describe("where a card takes", () => {
     expect(useSettingsDialog.getState().open).toBe(false);
     expect(useWebPages.getState().pages).toEqual([]);
   });
+  it("a page needs the browser", async () => {
+    useApp.setState({ info: { web_available: false } as never });
+    await expect(openPlace({ url: "https://x.com/" })).rejects.toThrow(/Tienda/);
+    expect(useApp.getState().openTabs).toEqual([]);
+    expect(useWebPages.getState()).toMatchObject({ pages: [], open: false });
+  });
   it("saves what is being written before the chat touches it", async () => {
     const save = vi.fn(async (_path: string) => undefined);
     useApp.setState({ save, notes: { "a.md": { dirty: true }, "b.md": { dirty: false }, "c.md": { dirty: true, conflict: true } } as never });
