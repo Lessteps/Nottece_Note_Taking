@@ -205,6 +205,9 @@ export interface Occurrence {
   checkable: boolean;
   links: Array<Record<string, string>>;
   reminder_min: number | null;
+  location?: string;
+  notes?: string;
+  description?: string;
 }
 
 export interface CalItem {

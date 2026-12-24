@@ -6,9 +6,11 @@
 import {
   Check,
   CheckSquare,
+  Clock,
   ExternalLink,
   EyeOff,
   Layers,
+  MapPin,
   Pencil,
   Plus,
   Repeat,
@@ -167,6 +169,97 @@ export async function removeOccurrenceOrHideHabit(occ: Occurrence): Promise<void
   }
 }
 
+function formatOccTimeRange(occ: Occurrence): string {
+  if (!occ.start) return "Todo el día";
+  const [hStr, mStr] = occ.start.split(":");
+  const startMin = (Number(hStr) || 0) * 60 + (Number(mStr) || 0);
+  const dur = Math.max(0, Number(occ.duration_min) || 0);
+  if (!dur) return occ.start;
+  const endMin = (startMin + dur) % (24 * 60);
+  const endStr = `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+  const durLabel =
+    dur >= 60
+      ? dur % 60 === 0
+        ? `${dur / 60}h`
+        : `${Math.floor(dur / 60)}h ${dur % 60}m`
+      : `${dur} min`;
+  return `${occ.start} – ${endStr} (${durLabel})`;
+}
+
+function occKindLabel(occ: Occurrence): string {
+  if (occ.id.startsWith("habit:") || occ.source === "habit" || occ.kind === "habit") return "Hábito";
+  if (occ.source === "exercise" || occ.kind === "exercise") return "Ejercicio";
+  if (occ.kind === "routine") return "Rutina";
+  if (occ.kind === "event") return "Evento";
+  if (occ.kind === "task") return "Tarea";
+  if (occ.source === "metas" || occ.kind === "goal_item") return "Meta";
+  if (isIntegratedBlock(occ)) return "Bloque Mentor";
+  return occ.kind || "Bloque";
+}
+
+function buildOccurrenceDetailItems(occ: Occurrence): MenuItem[] {
+  const timeText = formatOccTimeRange(occ);
+  const kindLabel = occKindLabel(occ);
+  const notesText = (occ.notes || occ.description || "").trim();
+  return [
+    {
+      custom: (
+        <div className="flex flex-col gap-1.5 px-2.5 py-2 text-left">
+          <div className="flex items-start gap-2">
+            <span
+              className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ background: occ.colour || "var(--color-accent)" }}
+              aria-hidden
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-semibold leading-snug text-text break-words">
+                {occ.title}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-dim">
+                <span className="inline-flex items-center gap-1 font-mono">
+                  <Clock size={11} aria-hidden />
+                  {occ.date} · {timeText}
+                </span>
+                <span className="rounded bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-dim">
+                  {kindLabel}
+                </span>
+                {occ.checkable && (
+                  <span
+                    className={
+                      occ.done
+                        ? "rounded bg-mint/15 px-1.5 py-0.5 text-[10px] font-semibold text-mint"
+                        : "rounded bg-panel px-1.5 py-0.5 text-[10px] text-faint"
+                    }
+                  >
+                    {occ.done ? "Completado" : "Pendiente"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          {occ.location && (
+            <div className="flex items-center gap-1.5 text-[11.5px] text-dim">
+              <MapPin size={12} className="shrink-0 text-faint" aria-hidden />
+              <span className="break-words">{occ.location}</span>
+            </div>
+          )}
+          {occ.reminder_min != null && occ.reminder_min > 0 && (
+            <div className="text-[11px] text-faint">
+              Recordatorio: {occ.reminder_min} min antes
+            </div>
+          )}
+          {notesText && (
+            <p className="whitespace-pre-wrap rounded-md border border-line/70 bg-panel/70 px-2 py-1.5 text-[11.5px] leading-relaxed text-dim">
+              {notesText}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    { separator: true },
+  ];
+}
+
 export function activate(occ: Occurrence, e: { clientX: number; clientY: number; preventDefault: () => void }) {
   const cal = useCalendar.getState();
 
@@ -180,7 +273,7 @@ export function activate(occ: Occurrence, e: { clientX: number; clientY: number;
     return;
   }
 
-  const items: MenuItem[] = [];
+  const items: MenuItem[] = [...buildOccurrenceDetailItems(occ)];
   if (occ.checkable) {
     items.push(
       occ.done
@@ -226,7 +319,7 @@ export function openOccurrenceContextMenu(
 ) {
   const cal = useCalendar.getState();
   const app = useApp.getState();
-  const items: MenuItem[] = [];
+  const items: MenuItem[] = [...buildOccurrenceDetailItems(occ)];
 
   // Marcar / desmarcar si es checkable
   if (occ.checkable) {

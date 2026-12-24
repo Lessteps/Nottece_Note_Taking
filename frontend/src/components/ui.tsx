@@ -257,6 +257,8 @@ export function DialogHost() {
 export interface MenuItem {
   /** A rule between groups; `label`, `icon` and `onSelect` are ignored. */
   separator?: boolean;
+  /** Non-interactive custom header/card rendered at the top of the menu. */
+  custom?: ReactNode;
   label?: string;
   icon?: ReactNode;
   danger?: boolean;
@@ -326,6 +328,9 @@ function MenuItems({ items, onDone }: { items: MenuItem[]; onDone: () => void })
       {items.map((it, i) => {
         if (it.separator) {
           return <div key={`sep-${i}`} className="my-1 h-px bg-line" role="separator" />;
+        }
+        if (it.custom) {
+          return <div key={`custom-${i}`}>{it.custom}</div>;
         }
         const nested = Boolean(it.items?.length);
         return (
