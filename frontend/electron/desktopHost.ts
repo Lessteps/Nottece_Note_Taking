@@ -29,4 +29,8 @@ export const desktopHost: DesktopHost = {
     if (isOfficialModuleId(id)) declineModules([id]); // removing it is an answer: do not offer it again
   },
   page: () => browserManager.readPage(),
+  seen: () => browserManager.seenPage(),
+  move: (to) => browserManager.movePage(to),
+  press: (view, item) => browserManager.pressInPage(view, item),
+  fill: (view, fields, send) => browserManager.fillPage(view, fields, send),
 };

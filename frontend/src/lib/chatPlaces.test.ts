@@ -2,13 +2,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const theme = vi.hoisted(() => ({ now: "light" }));
+const ready = vi.hoisted(() => vi.fn(async (_url: string) => ({})));
 vi.mock("./bridge", () => ({
-  api: { appInfo: async () => ({ theme: theme.now }), getRendering: async () => ({ mode: "auto", angle: "default", liteEffects: true, reduceMotion: true }), setTheme: async () => ({}) },
+  api: { appInfo: async () => ({ theme: theme.now }), getRendering: async () => ({ mode: "auto", angle: "default", liteEffects: true, reduceMotion: true }), setTheme: async () => ({}), browserReady: ready },
 }));
 import { useApp } from "../store/app";
 import { useSettingsDialog } from "../store/panelToggles";
 import { useWebPages } from "../store/webPages";
-import { openPlace, showSavedSettings } from "./chatPlaces";
+import { useAssistantChoice } from "../store/assistantChoice";
+import { useNavState } from "../store/navState";
+import { keepAssistant, openPlace, showBrowser, showSavedSettings } from "./chatPlaces";
 
 const openNote = vi.fn(async () => undefined);
 beforeEach(() => {
@@ -28,6 +31,19 @@ describe("where a card takes", () => {
     expect(openNote).toHaveBeenCalledWith("A/B.md");
     await openPlace({ url: "https://x.com/" });
     expect(useWebPages.getState().pages.map((p) => p.url)).toEqual(["https://x.com/"]);
+  });
+  it("waits for the page, in front of the person and with the same assistant", async () => {
+    useNavState.getState().set("web.tab", "bookmarks");
+    ready.mockRejectedValueOnce(new Error("sin red"));
+    const going = openPlace({ url: "https://x.com/" });
+    keepAssistant("finanzas");
+    await going;
+    expect(ready).toHaveBeenLastCalledWith("https://x.com/");
+    expect(useNavState.getState().values["web.tab"]).toBe("browser");
+    expect(useAssistantChoice.getState().picked).toBe("finanzas");
+    useNavState.getState().set("web.tab", "history");
+    showBrowser();
+    expect(useNavState.getState().values["web.tab"]).toBe("browser");
   });
   it("not to what is not there, nor to an address that is not a page", async () => {
     await expect(openPlace({ screen: "finanzas" })).rejects.toThrow(/instalado/);

@@ -17,6 +17,7 @@ export interface JournalEntry {
   changes?: FileChange[];
   data?: unknown;
   open?: ChatPlace;
+  page?: true;
 }
 
 /** Older ones keep their state but can no longer be undone. */

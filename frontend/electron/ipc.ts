@@ -107,6 +107,8 @@ export function registerIpc(): void {
         return await browserManager.navigate(String(args[0] || ""));
       case "browser_action":
         return browserManager.action(parseBrowserAction(args[0]));
+      case "browser_ready":
+        return await browserManager.waitFor(String(args[0] || ""));
       case "browser_state":
         return browserManager.getState();
       case "browser_destroy":

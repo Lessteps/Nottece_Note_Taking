@@ -9,7 +9,8 @@
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
-import { lookupByHand } from "../lib/lookupsByHand";
+import { GO_ON } from "../lib/chatActions";
+import { lookupByHand, pageByHand } from "../lib/lookupsByHand";
 import type { ConversationMeta } from "../lib/types";
 import { vaultMode } from "../lib/assistantModes";
 import { bodyOf, useApp } from "./app";
@@ -41,6 +42,8 @@ export interface ChatMessage {
   streaming?: boolean;
   /** The user stopped it: what is there is the partial answer. */
   stopped?: boolean;
+  /** The app wrote it for the person. */
+  auto?: boolean;
   error?: boolean;
   /** Context chips of a user turn. */
   contexts?: ChatContext[];
@@ -89,7 +92,9 @@ interface AssistantState {
   setMode: (mode: string) => void;
   /** Adds a message the app itself writes (a status line, or an interactive card) and saves the conversation. */
   addMessage: (role: "system" | "assistant", content: string) => Promise<void>;
-  ask: (question: string, selection?: string) => Promise<void>;
+  ask: (question: string, selection?: string, auto?: boolean) => Promise<void>;
+  /** A page the person accepted is ready: the assistant looks at it and goes on. */
+  goOn: () => Promise<void>;
   stop: () => Promise<void>;
   vote: (id: string, value: 1 | -1) => void;
   pasteReply: (text: string) => void;
@@ -171,7 +176,18 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     await persist(set, get);
   },
 
-  ask: async (question, selection = "") => {
+  goOn: async () => {
+    if (get().busy) return;
+    const last = get().messages.at(-1);
+    const notice = await pageByHand().catch(() => null);
+    // The person may have opened another conversation meanwhile.
+    if (!last || !get().messages.includes(last)) return;
+    if (!notice) return get().ask(GO_ON, "", true);
+    set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+    await persist(set, get);
+  },
+
+  ask: async (question, selection = "", auto = false) => {
     const q = question.trim();
     if (!q || get().busy) return;
     get().show();
@@ -188,6 +204,7 @@ export const useAssistant = create<AssistantState>((set, get) => ({
       role: "user",
       content: q,
       at: Date.now(),
+      ...(auto ? { auto } : {}),
       contexts: [
         ...get().folders.map((f) => ({ path: f, text: "", folder: true })),
         ...get().files.map((f) => ({ path: f, text: "", file: true })),

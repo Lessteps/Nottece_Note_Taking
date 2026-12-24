@@ -4,7 +4,7 @@
 
 import type { ChatMessage } from "../core/aiClient.js";
 import { askFence } from "../core/assistantSkill.js";
-import { lookupsEnd, splitChatActions, type ChatLookup } from "../lib/chatActions.js";
+import { GO_ON, LOOK_AT_PAGE, lookupsEnd, splitChatActions, type ChatLookup } from "../lib/chatActions.js";
 import { AppConfig } from "./appConfig.js";
 import type { AppState } from "./appState.js";
 
@@ -58,6 +58,8 @@ export async function chatWithLookups(
   app: AppState, own: string | undefined, messages: ChatMessage[], send: (messages: ChatMessage[], handlers: Handlers) => Promise<string>, { signal, onDelta }: Handlers,
 ): Promise<string> {
   const turns = [...messages];
+  // The person accepted a page: it is looked at without waiting for the model to ask for it.
+  let first = messages.at(-1)?.content.trim() === GO_ON ? LOOK_AT_PAGE : "";
   let whole = "";
   const say = (text: string): void => {
     whole += text;
@@ -84,7 +86,8 @@ export async function chatWithLookups(
     };
     let reply: string;
     try {
-      reply = await send(turns, { signal: turn.signal, onDelta: take });
+      reply = first || (await send(turns, { signal: turn.signal, onDelta: take }));
+      first = "";
     } catch (e) {
       if (cut < 0) throw e; // it was not us who stopped it
       reply = got;

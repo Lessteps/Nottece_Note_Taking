@@ -3,7 +3,9 @@ import { lookup } from "node:dns/promises";
 import { blockedPageHtml, hostOf, normalizeUrl, UsageMeter, WebStore } from "../src/core/webStore.js";
 import { getAppState } from "../src/api/registry.js";
 import { googleSignInDataUrl, isGoogleSignIn } from "../src/core/webAuth.js";
+import type { HostPage, PageMove } from "../src/core/desktopHost.js";
 import { ApiError } from "../src/core/errors.js";
+import { pageTool, type PageCommand, type PageField, type PageItem, type PageReading } from "../src/core/pageTool.js";
 import { cleanRequestHeaders, cleanUserAgent } from "../src/core/webUserAgent.js";
 import { zoomActionFor } from "../src/core/zoomLevel.js";
 import { escapeHtml, isPublicAddress, isPublicHttpUrl, isSafeHttpUrl } from "./urlPolicy.js";
@@ -12,7 +14,12 @@ import { applyZoomAction } from "./zoom.js";
 /** Reading a page for the chat: how long it is waited for, how much of it, and a JavaScript world apart from its own. */
 const READ_PAGE_MS = 5000;
 const READ_PAGE_CHARS = 200_000;
+const READ_PAGE_ITEMS = 600;
 const READ_PAGE_WORLD = 1717;
+/** How long a page may take to open before the chat reads what there is. */
+const PAGE_LOAD_MS = 15_000;
+
+const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 
 export interface BrowserBounds {
   x: number;
@@ -84,6 +91,10 @@ export class BrowserManager {
   private attached = false;
   private currentUrl = "https://www.google.com";
   private currentTitle = "";
+  /** The last address the interface asked for. */
+  private asked = { url: "", at: 0 };
+  /** What the chat last read of the page that is open. */
+  private seen: HostPage | null = null;
   private isLoading = false;
   private currentFavicon = "";
   private meterTimer: NodeJS.Timeout | null = null;
@@ -231,6 +242,7 @@ export class BrowserManager {
     });
 
     wc.on("did-navigate", (_e, url) => {
+      this.seen = null;
       if (!url.startsWith("data:text/html")) {
         this.currentUrl = url;
         this.currentTitle = wc.getTitle();
@@ -385,22 +397,109 @@ export class BrowserManager {
     store.addHistory(url, title);
   }
 
-  /** What the open page shows, for the chat. The page's own code cannot see that it is read, nor change what is read. */
-  async readPage(): Promise<{ url: string; title: string; text: string } | null> {
+  /** The web page that is open, or null: the app's own notices are not one. */
+  private webPage(): WebContents | null {
     const wc = this.activeWebContents();
-    const url = wc?.getURL() ?? "";
-    if (!wc || !/^https?:\/\//i.test(url)) return null;
+    return wc && /^https?:\/\//i.test(wc.getURL()) ? wc : null;
+  }
+
+  /** Waits until nothing is loading, and a little more: pages go on by themselves after a click. */
+  private async settle(): Promise<void> {
+    const end = Date.now() + PAGE_LOAD_MS;
+    for (let quiet = 0; quiet < 3 && Date.now() < end; ) {
+      await pause(150);
+      const wc = this.activeWebContents();
+      const url = wc?.getURL() ?? "";
+      quiet = wc && !wc.isLoadingMainFrame() && url && url !== "about:blank" ? quiet + 1 : 0;
+    }
+  }
+
+  /** Waits for a page the interface has just been asked to open. */
+  async waitFor(rawUrl: string): Promise<BrowserState> {
+    const url = normalizeUrl(rawUrl);
+    const start = Date.now();
+    const arrived = (): boolean => (this.asked.url === url && this.asked.at >= start - 1000) || this.activeWebContents()?.getURL() === url;
+    while (!arrived() && Date.now() < start + 6000) await pause(50);
+    await this.settle();
+    return this.getState();
+  }
+
+  /** The page's own code can neither see this nor change it: it runs in a world apart. */
+  private async inPage(wc: WebContents, command: PageCommand): Promise<PageReading | null> {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, fail) => {
-      timer = setTimeout(() => fail(new ApiError("La página no respondió.")), READ_PAGE_MS);
+      timer = setTimeout(() => fail(new ApiError("La página no respondió. Mira si tiene un aviso abierto.")), READ_PAGE_MS);
     });
     try {
-      const code = `String(document.body ? document.body.innerText : "").slice(0, ${READ_PAGE_CHARS})`;
-      const text: unknown = await Promise.race([wc.executeJavaScriptInIsolatedWorld(READ_PAGE_WORLD, [{ code }]), late]);
-      return { url, title: wc.getTitle(), text: String(text ?? "") };
+      const code = `(${pageTool.toString()})(${JSON.stringify(command)})`;
+      const answer = (await Promise.race([wc.executeJavaScriptInIsolatedWorld(READ_PAGE_WORLD, [{ code }], true), late])) as ReturnType<typeof pageTool>;
+      if ("error" in answer) throw new ApiError(answer.error);
+      return "reading" in answer ? answer.reading : null;
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      console.warn("[browserManager] page:", (e as Error).message);
+      throw new ApiError("La página no dejó hacerlo.");
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async read(screen: boolean): Promise<HostPage | null> {
+    const wc = this.webPage();
+    if (!wc) return null;
+    const reading = await this.inPage(wc, { do: "read", chars: READ_PAGE_CHARS, items: READ_PAGE_ITEMS, screen });
+    if (!reading) return null;
+    const page: HostPage = { ...reading, url: wc.getURL(), title: wc.getTitle() };
+    // What was numbered before keeps its number while the page is the same.
+    const before = this.seen?.view === page.view ? this.seen.items : [];
+    const numbers = new Set(page.items.map((i) => i.n));
+    this.seen = { ...page, items: [...before.filter((i) => !numbers.has(i.n)), ...page.items].slice(-5000) };
+    return page;
+  }
+
+  /** What the open page shows, for the chat. */
+  async readPage(): Promise<HostPage | null> {
+    if (this.activeWebContents()?.isLoadingMainFrame()) await this.settle();
+    return this.read(false);
+  }
+
+  seenPage(): HostPage | null {
+    return this.webPage() ? this.seen : null;
+  }
+
+  async movePage(to: PageMove): Promise<HostPage | null> {
+    const wc = this.webPage();
+    if (!wc) return null;
+    if (to === "back" || to === "forward") {
+      const history = wc.navigationHistory;
+      if (!(to === "back" ? history.canGoBack() : history.canGoForward())) throw new ApiError(to === "back" ? "No hay una página anterior." : "No hay una página siguiente.");
+      if (to === "back") history.goBack();
+      else history.goForward();
+      await this.settle();
+      return this.read(false);
+    }
+    await this.inPage(wc, { do: "scroll", to });
+    // Time for what the page brings while it is scrolled.
+    await pause(700);
+    return this.read(true);
+  }
+
+  async pressInPage(view: string, item: PageItem): Promise<void> {
+    const wc = this.webPage();
+    if (!wc) throw new ApiError("No hay ninguna página abierta en el navegador.");
+    await this.inPage(wc, { do: "click", view, item });
+    await this.settle();
+  }
+
+  async fillPage(view: string, fields: PageField[], send?: PageItem | true): Promise<void> {
+    const wc = this.webPage();
+    if (!wc) throw new ApiError("No hay ninguna página abierta en el navegador.");
+    await this.inPage(wc, { do: "fill", view, fields });
+    if (!send) return;
+    // Many pages wake up their button when the form is complete.
+    await pause(300);
+    await this.inPage(wc, send === true ? { do: "send", view, item: fields.at(-1)!.item } : { do: "click", view, item: send });
+    await this.settle();
   }
 
   getState(): BrowserState {
@@ -476,6 +575,7 @@ export class BrowserManager {
     this.attached = true;
 
     const targetUrl = normalizeUrl(url || this.currentUrl || "https://www.google.com");
+    if (url) this.asked = { url: targetUrl, at: Date.now() };
 
     // When the renderer uses `<webview>`, `<webview src=...>` handles the initial
     // load; only trigger an explicit navigate if a different URL is requested later.
@@ -519,6 +619,7 @@ export class BrowserManager {
   async navigate(rawUrl: string): Promise<BrowserState> {
     const url = normalizeUrl(rawUrl);
     this.currentUrl = url;
+    this.asked = { url, at: Date.now() };
     const wc = this.activeWebContents();
     if (!wc) {
       return this.getState();

@@ -101,7 +101,8 @@ function ContextChip({ ctx, onRemove }: { ctx: ChatContext; onRemove?: () => voi
   );
 }
 
-function AssistantBody({ m }: { m: ChatMessage }) {
+function AssistantBody({ m, last }: { m: ChatMessage; last: boolean }) {
+  const goOn = useAssistant((s) => s.goOn);
   const ref = useRef<HTMLDivElement>(null);
   // The `nv-action` block is not shown as text: it becomes a card once complete.
   const { text, action, ask, skills, cards, lookups } = useMemo(() => {
@@ -115,7 +116,7 @@ function AssistantBody({ m }: { m: ChatMessage }) {
       <Lookups lookups={lookups} live={m.streaming && !/[^`\s]\s*$/.test(m.content)} />
       <div ref={ref} className="nv-chat-prose" dangerouslySetInnerHTML={{ __html: html }} />
       {action && !m.streaming && <ActionCard action={action} />}
-      <ActionCards cards={cards} />
+      <ActionCards cards={cards} chat={{ id: "general", ...(last ? { goOn } : {}) }} />
       {ask && !m.streaming && <AskCard ask={ask} />}
       {skills && !m.streaming && <SkillsCard data={skills} />}
     </>
@@ -178,7 +179,7 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
     }
   };
 
-  if (m.role === "system") {
+  if (m.role === "system" || m.auto) {
     return <div className="mx-auto w-fit rounded-lg bg-elevated px-3 py-2 text-center text-[11.5px] text-dim">{m.content}</div>;
   }
 
@@ -224,7 +225,7 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
       )}
 
       {m.content ? (
-        <AssistantBody m={m} />
+        <AssistantBody m={m} last={live} />
       ) : (
         !m.streaming && <p className="text-[12px] text-faint">Sin respuesta.</p>
       )}

@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DesktopHost, HostModule } from "../../core/desktopHost.js";
+import type { DesktopHost, HostModule, HostPage } from "../../core/desktopHost.js";
+import type { PageItem } from "../../core/pageTool.js";
 import { levelFor, ZOOM_MAX, zoomPercent } from "../../core/zoomLevel.js";
 import { WebStore } from "../../core/webStore.js";
 import { SCREENS, SETTINGS_SECTIONS } from "../../lib/appPlaces.js";
@@ -30,6 +31,18 @@ const error = (fence: string, body: unknown) => look(card(fence, body)).error;
 const ask = async (id: string, q: Record<string, unknown>): Promise<string> => app.skills().find((s) => s.id === id)!.ask!(q);
 const context = (id: string) => app.skills().find((s) => s.id === id)!.context();
 
+const PAGE: HostPage = {
+  view: "v1", url: "https://x.com/pan", title: "Pan", text: "Pan de campo", at: 0,
+  items: [
+    { n: 1, kind: "link", label: "Masa madre", url: "https://x.com/masa" },
+    { n: 2, kind: "field", label: "Buscar", type: "search", state: "vacío" },
+    { n: 3, kind: "button", label: "Buscar", sends: true, url: "otro.com" },
+    { n: 4, kind: "private", label: "Contraseña" },
+    { n: 5, kind: "list", label: "País", options: ["Argentina", "Chile"], state: "Chile" },
+    { n: 6, kind: "check", label: "Avisarme", state: "sin marcar" },
+  ],
+};
+
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "nv-desk-"));
   level = 0;
@@ -54,6 +67,10 @@ beforeEach(() => {
     install: vi.fn(async (id: string) => set(id, "active")),
     uninstall: vi.fn(async (id: string) => set(id, "missing")),
     page: vi.fn(async () => null),
+    seen: vi.fn(() => null),
+    move: vi.fn(async () => null),
+    press: vi.fn(async () => undefined),
+    fill: vi.fn(async () => undefined),
   } satisfies DesktopHost;
   r = buildRegistry(app) as typeof r;
 });
@@ -182,7 +199,7 @@ describe("the browser", () => {
     const ref = card("web", { action: "open_page", url });
     expect(look(ref)).toMatchObject({ state: "ready", open: { url }, lines: [["Sitio", "ejemplo.com"], ["Dirección", url]] });
     expect(r.chat_action_apply!(ref)).toMatchObject({ state: "applied", undoable: false, open: { url } });
-    expect(look(card("web", { action: "search", text: "pan casero & más" })).open.url).toBe("https://www.google.com/search?q=pan%20casero%20%26%20m%C3%A1s");
+    expect(look(card("web", { action: "search", text: "pan casero & más" })).open.url).toBe("https://duckduckgo.com/?q=pan%20casero%20%26%20m%C3%A1s");
   });
   it.each(["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "about:blank", "https://banco.com@malo.com/", "https://u:p@x.com", `https://x.com/${"a".repeat(700)}`, "", "http://"])("does not open %s", (url) => {
     const seen = look(card("web", { action: "open_page", url }));
@@ -198,9 +215,83 @@ describe("the browser", () => {
   });
   it("reads the open page in parts, and says when there is none", async () => {
     expect(await ask("web", { page: "open" })).toMatch(/No hay ninguna página/);
-    vi.mocked(app.host!.page).mockResolvedValue({ url: "https://x.com/pan", title: "Pan", text: `${"a ".repeat(9_000)}FINAL` });
-    expect(await ask("web", { page: "open" })).toMatch(/^Pan · https:\/\/x\.com\/pan \(parte 1 de 2\)/);
-    expect(await ask("web", { page: "open", part: 2 })).toMatch(/FINAL$/);
+    vi.mocked(app.host!.page).mockResolvedValue({ ...PAGE, text: `${"a ".repeat(6_000)}FINAL` });
+    expect(await ask("web", { page: "abierta" })).toMatch(/^Pan · https:\/\/x\.com\/pan \(parte 1 de 2\)/);
+    expect(await ask("web", { page: "abierta", part: 2 })).toMatch(/FINAL$/);
+  });
+  it("numbers the links, buttons and fields of the page, and never the private ones as writable", async () => {
+    vi.mocked(app.host!.page).mockResolvedValue(PAGE);
+    const said = await ask("web", { page: "abierta" });
+    for (const line of [
+      "view: v1", "[1] enlace «Masa madre» → https://x.com/masa", "[2] campo «Buscar» (search, vacío)", "[3] botón «Buscar»",
+      "[4] campo privado «Contraseña»: solo lo escribe el usuario", "[5] lista «País»: Argentina | Chile (elegido: Chile)", "[6] casilla «Avisarme» (sin marcar)",
+    ]) expect(said).toContain(line);
+  });
+  it("puts every link within reach, however many there are", async () => {
+    const items = Array.from({ length: 400 }, (_, i): PageItem => ({ n: i + 1, kind: "link", label: `Resultado ${i + 1}`, url: `https://x.com/${i + 1}` }));
+    vi.mocked(app.host!.page).mockResolvedValue({ ...PAGE, items });
+    const parts = Number(/parte 1 de (\d+)/.exec(await ask("web", { page: "abierta" }))![1]);
+    let all = "";
+    for (let part = 1; part <= parts; part++) all += await ask("web", { page: "abierta", part });
+    for (const { n } of items) expect(all).toContain(`[${n}] enlace`);
+  });
+  it("scrolls and goes back without a card", async () => {
+    vi.mocked(app.host!.move).mockResolvedValue({ ...PAGE, at: 40 });
+    expect(await ask("web", { move: "abajo" })).toMatch(/bajada al 40 %/);
+    await ask("web", { move: "atrás" });
+    expect(vi.mocked(app.host!.move).mock.calls).toEqual([["down"], ["back"]]);
+    await expect(ask("web", { move: "volando" })).rejects.toThrow(/Solo se puede ir/);
+  });
+  it("presses only from its card, which says what the app read and not what the model says", async () => {
+    vi.mocked(app.host!.seen).mockReturnValue(PAGE);
+    const ref = card("web", { action: "click", view: "v1", item: 1, label: "Otra cosa", url: "https://malo.com" });
+    expect(look(ref)).toMatchObject({ state: "ready", page: true, title: "Seguir un enlace", lines: [["Sitio", "x.com"], ["Enlace", "«Masa madre»"], ["Va a", "https://x.com/masa"]] });
+    expect(app.host!.press).not.toHaveBeenCalled();
+    expect(await r.chat_action_apply!(ref)).toMatchObject({ state: "applied", page: true, undoable: false });
+    expect(app.host!.press).toHaveBeenCalledExactlyOnceWith("v1", PAGE.items[0]);
+    await r.chat_action_apply!(ref);
+    expect(app.host!.press).toHaveBeenCalledTimes(1);
+    expect(() => r.chat_action_undo!(ref)).toThrow();
+    // Reopened later, from the journal.
+    expect(look(ref)).toMatchObject({ state: "applied", page: true, undoable: false });
+    expect(look(card("web", { action: "click", view: "v1", item: 3 }))).toMatchObject({ danger: true });
+  });
+  it("fills and sends, with every value whole in the card", async () => {
+    vi.mocked(app.host!.seen).mockReturnValue(PAGE);
+    const long = "pan ".repeat(400).trim();
+    const ref = card("web", { action: "fill", view: "v1", fields: [{ item: 2, value: `${long}\u200B` }, { item: 5, value: "argentina" }, { item: 6, value: true }], send: 3 });
+    expect(look(ref)).toMatchObject({
+      state: "ready", danger: true, page: true, title: "Rellenar y enviar",
+      lines: [["Sitio", "x.com"], ["Buscar", long], ["País", "Argentina"], ["Avisarme", "Marcar"], ["Después", "Pulsar «Buscar»"], ["Envía a", "otro.com"]],
+    });
+    await r.chat_action_apply!(ref);
+    const [b, , , p, c] = PAGE.items.slice(1);
+    expect(app.host!.fill).toHaveBeenCalledExactlyOnceWith("v1", [{ item: b, value: long }, { item: p, value: "Argentina" }, { item: c, value: true }], PAGE.items[2]);
+    expect(look(card("web", { action: "fill", view: "v1", fields: [{ item: 2, value: "x" }] }))).toMatchObject({ title: "Rellenar en la página" });
+  });
+  it.each([
+    [{ action: "click", view: "otra", item: 1 }, /cambió/],
+    [{ action: "click", view: "v1", item: 99 }, /no está en la página/],
+    [{ action: "click", view: "v1", item: 2 }, /se rellena/],
+    [{ action: "click", view: "v1", item: 4 }, /tienes que escribir tú/],
+    [{ action: "fill", view: "v1", fields: [{ item: 4, value: "secreto" }] }, /tienes que escribir tú/],
+    [{ action: "fill", view: "v1", fields: [{ item: 1, value: "x" }] }, /no se escribe/],
+    [{ action: "fill", view: "v1", fields: [{ item: 5, value: "Perú" }] }, /no tiene la opción/],
+    [{ action: "fill", view: "v1", fields: [{ item: 6, value: "sí" }] }, /se marca o se desmarca/],
+    [{ action: "fill", view: "v1", fields: [{ item: 2, value: "a" }, { item: 2, value: "b" }] }, /repetido/],
+    [{ action: "fill", view: "v1", fields: [{ item: 2, value: "x".repeat(3001) }] }, /demasiado largo/],
+    [{ action: "fill", view: "v1", fields: [] }, /Falta qué escribir/],
+    [{ action: "fill", view: "v1", fields: [{ item: 2, value: "x" }], send: 5 }, /no es un botón/],
+  ])("refuses %j", (body, why) => {
+    vi.mocked(app.host!.seen).mockReturnValue(PAGE);
+    expect(look(card("web", body))).toMatchObject({ state: "blocked", error: expect.stringMatching(why) });
+  });
+  it("keeps the card when the page did not let it", async () => {
+    vi.mocked(app.host!.seen).mockReturnValue(PAGE);
+    vi.mocked(app.host!.press).mockRejectedValueOnce(new Error("no"));
+    const ref = card("web", { action: "click", view: "v1", item: 1 });
+    await expect(r.chat_action_apply!(ref)).rejects.toThrow();
+    expect(look(ref)).toMatchObject({ state: "ready" });
   });
   it("saves and removes bookmarks, and takes it back", async () => {
     const add = card("web", { action: "add_bookmark", title: "Pan", url: "https://x.com/pan" });

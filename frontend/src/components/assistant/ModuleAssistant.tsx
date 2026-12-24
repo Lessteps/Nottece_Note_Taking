@@ -17,7 +17,7 @@ import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
-import { ActionCards } from "./ActionCards";
+import { ActionCards, type CardsChat } from "./ActionCards";
 import { Lookups } from "./Lookups";
 import { AssistantHeader } from "./AssistantHeader";
 import type { AssistantId } from "../../store/assistantChoice";
@@ -59,6 +59,7 @@ export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }
   const model = useChat((s) => s.model);
   const providerLabel = useChat((s) => s.providerLabel);
   const ask = useChat((s) => s.ask);
+  const goOn = useChat((s) => s.goOn);
   const stop = useChat((s) => s.stop);
   const vote = useChat((s) => s.vote);
   const pasteReply = useChat((s) => s.pasteReply);
@@ -212,7 +213,7 @@ export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }
               </div>
             )}
             {messages.map((m) => (
-              <Message key={m.id} m={m} live={m.id === streamingId} thinking={profile.thinking} onVote={(value) => vote(m.id, value)} />
+              <Message key={m.id} m={m} chat={{ id: profile.id, ...(m === last ? { goOn } : {}) }} live={m.id === streamingId} thinking={profile.thinking} onVote={(value) => vote(m.id, value)} />
             ))}
           </div>
 
@@ -274,8 +275,9 @@ export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }
   );
 }
 
-function Message({ m, live, thinking, onVote }: {
+function Message({ m, chat, live, thinking, onVote }: {
   m: ModuleChatMessage;
+  chat: CardsChat;
   live: boolean;
   thinking: string;
   onVote: (value: 1 | -1) => void;
@@ -291,7 +293,7 @@ function Message({ m, live, thinking, onVote }: {
   const html = useMemo(() => renderMarkdown(text, { noCache: live }), [text, live]);
   useCodeCopy(body);
 
-  if (m.role === "system") {
+  if (m.role === "system" || m.auto) {
     return <div className="mx-auto w-fit rounded-lg bg-elevated px-3 py-2 text-center text-[11.5px] text-dim">{m.content}</div>;
   }
   if (m.role === "user") {
@@ -322,7 +324,7 @@ function Message({ m, live, thinking, onVote }: {
       )}
       <Lookups lookups={lookups} live={live && !/[^`\s]\s*$/.test(m.content)} />
       <div ref={body} className={cn("nv-chat-prose", m.error && "text-danger")} dangerouslySetInnerHTML={{ __html: html }} />
-      {!m.error && <ActionCards cards={cards} />}
+      {!m.error && <ActionCards cards={cards} chat={chat} />}
       {live && (
         <span className="mt-1 inline-flex items-center gap-2 text-[11.5px] text-faint">
           <span className="nv-caret" />

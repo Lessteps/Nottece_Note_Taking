@@ -28,6 +28,8 @@ export interface ChatCard {
   undoable?: boolean;
   /** It opens something instead of saving it. */
   open?: ChatPlace;
+  /** It uses the open web page: it cannot be undone, and it is read whole before accepting it. */
+  page?: true;
   error?: string;
 }
 
@@ -41,6 +43,14 @@ export interface ChatSkill {
   asks: string;
   allowed: boolean | null;
 }
+
+/** What the app says for the person when a page is ready, so that the assistant goes on by itself. */
+export const GO_ON = "Listo, ya está en el navegador. Sigue con lo que te pedí.";
+/** How it looks at the open page. */
+export const LOOK_AT_PAGE = '```web-consulta\n{"page":"abierta"}\n```';
+
+/** After it there is a page the assistant has not seen. */
+export const leadsToPage = (card: ChatCard): boolean => Boolean(card.page || (card.open && "url" in card.open));
 
 // `nv-action` belongs to the notes assistant and has its own card.
 const START = /```((?!nv-)[a-z]+-(?:action|consulta))[ \t]*\r?\n?/g;

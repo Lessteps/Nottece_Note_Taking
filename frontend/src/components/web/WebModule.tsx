@@ -108,6 +108,7 @@ export function WebModule() {
         {tab === "browser" ? (
           page ? (
             <BrowserPanel
+              pageId={page.id}
               url={page.url}
               onPageState={(state) =>
                 patchPage(page.id, { url: state.url, title: state.title, favicon: state.favicon })

@@ -22,6 +22,8 @@ export interface PreparedAction {
   run?: () => unknown;
   /** It saves nothing: it takes the person somewhere, and the interface does it. */
   open?: ChatPlace;
+  /** It uses the open web page, which cannot be undone. */
+  page?: true;
 }
 
 export interface AssistantSkill {

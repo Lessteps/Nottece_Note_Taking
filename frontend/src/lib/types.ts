@@ -1242,6 +1242,7 @@ export interface ConversationMessage {
   at: number;
   ms?: number;
   stopped?: boolean;
+  auto?: boolean;
   error?: boolean;
   contexts?: ConversationContext[];
   vote?: 0 | 1 | -1;

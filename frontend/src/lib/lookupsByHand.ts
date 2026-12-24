@@ -2,18 +2,24 @@
 // for the same chat. See api/chatLookups.ts for the providers that answer inside the app.
 
 import { api } from "./bridge";
-import { splitChatActions } from "./chatActions";
+import { LOOK_AT_PAGE, splitChatActions } from "./chatActions";
 import { copyText } from "./clipboard";
 
 /** What to tell the person, or null when the answer asks for nothing. */
-export async function lookupByHand(reply: string, own?: string): Promise<string | null> {
+export async function lookupByHand(reply: string, own?: string, lead = "Pidió datos de la app."): Promise<string | null> {
   if (!splitChatActions(reply, 0).lookups.length) return null;
   try {
     const { text } = await api.chatLookup(reply, own);
     return (await copyText(text))
-      ? "Pidió datos de la app. Ya están copiados: pégalos en ese mismo chat y trae su respuesta con «Pegar respuesta»."
-      : "Pidió datos de la app, pero no se pudieron copiar. Vuelve a pegar su respuesta.";
+      ? `${lead} Los datos ya están copiados: pégalos en ese mismo chat y trae su respuesta con «Pegar respuesta».`
+      : `${lead} Los datos no se pudieron copiar. Vuelve a pegar su respuesta.`;
   } catch (e) {
-    return `Pidió datos de la app, pero no se pudieron buscar: ${(e as Error).message}`;
+    return `${lead} Los datos no se pudieron buscar: ${(e as Error).message}`;
   }
+}
+
+/** After a page the person accepted: null when the assistant answers inside the app and can go on by itself. */
+export async function pageByHand(own?: string): Promise<string | null> {
+  const { config } = await api.aiSettings();
+  return config.is_bridge ? lookupByHand(LOOK_AT_PAGE, own, "La página ya está abierta.") : null;
 }

@@ -4,10 +4,11 @@
 import { ArrowUpRight, Check, CheckCheck, Loader2, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
-import type { ChatCard, ChatCardRef } from "../../lib/chatActions";
-import { openPlace, showSavedSettings } from "../../lib/chatPlaces";
+import { leadsToPage, type ChatCard, type ChatCardRef } from "../../lib/chatActions";
+import { keepAssistant, openPlace, showBrowser, showSavedSettings } from "../../lib/chatPlaces";
 import { announceDataChange, onDataChange } from "../../lib/dataChanged";
 import { useApp } from "../../store/app";
+import type { AssistantId } from "../../store/assistantChoice";
 import { cn } from "../ui";
 
 const button = "inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[12px] text-dim hover:text-text disabled:opacity-50";
@@ -22,7 +23,13 @@ const readable = (value: string): string =>
     return day.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short", year });
   });
 
-export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
+export interface CardsChat {
+  id: AssistantId;
+  /** Only in the last answer: a page accepted there is what the assistant was waiting for. */
+  goOn?: () => Promise<void>;
+}
+
+export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: CardsChat }) {
   const [views, setViews] = useState<ChatCard[]>([]);
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -57,14 +64,25 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
     setFailed({});
     const errors: Record<string, string> = {};
     let done = 0;
+    let page = false;
     for (const ref of list) {
       if (alive.current) setBusy(ref.key);
       try {
+        // What is pressed or written in a page is done in front of the person.
+        if (changesData && views.find((v) => v.key === ref.key)?.page) {
+          showBrowser();
+          if (chat) keepAssistant(chat.id);
+        }
         const next = await act(ref);
         done += 1;
         // Going somewhere can close this conversation: its card is already saved.
-        if (next.open && next.state === "applied") await openPlace(next.open);
+        if (next.open && next.state === "applied") {
+          const going = openPlace(next.open);
+          if (chat) keepAssistant(chat.id);
+          await going;
+        }
         else if (next.moduleId === "app") await showSavedSettings().catch(() => undefined);
+        page ||= next.state === "applied" && leadsToPage(next);
         if (alive.current) setViews((all) => all.map((v) => (v.key === ref.key ? next : v)));
       } catch (e) {
         errors[ref.key] = (e as Error).message;
@@ -76,6 +94,7 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
     }
     if (done && changesData) announceDataChange();
     else if (done) void look();
+    if (page) await chat?.goOn?.();
   };
 
   if (!cards.length) return null;
@@ -107,8 +126,8 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
                 {v.lines.map(([label, value], i) => (
                   <div key={i} className="contents">
                     <dt className="text-faint">{label}</dt>
-                    {/* Where a page takes is read whole before going. */}
-                    <dd className={cn("text-text", v.open ? "break-all" : "line-clamp-4 break-words")}>{v.open ? value : readable(value)}</dd>
+                    {/* Where a page takes and what is written in it are read whole before accepting. */}
+                    <dd className={cn("text-text", v.open ? "break-all" : v.page ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "line-clamp-4 break-words")}>{v.open || v.page ? value : readable(value)}</dd>
                   </div>
                 ))}
               </dl>
@@ -119,7 +138,7 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
               </p>
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> {v.open ? "Abierto" : "Aplicado"}</span>}
+              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> {v.open ? "Abierto" : v.page ? "Hecho" : "Aplicado"}</span>}
               {quiet && <span className="flex-1 text-[11.5px] text-faint">{v.state === "undone" ? "Deshecho" : "Descartado"}</span>}
               {(v.state === "ready" || v.state === "undone") && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run([refOf(v.key)], api.chatActionApply)} className={v.state === "ready" ? primary : button}>

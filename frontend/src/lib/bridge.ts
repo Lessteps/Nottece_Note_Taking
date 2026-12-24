@@ -1168,6 +1168,8 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   browserSetBounds: (bounds: BrowserBounds) => call<{ ok: boolean }>("browser_set_bounds", bounds),
   browserNavigate: (url: string) => call<BrowserState>("browser_navigate", url),
   browserAction: (action: "back" | "forward" | "reload" | "stop") => call<BrowserState>("browser_action", action),
+  /** Once the page the app was just asked to open has loaded, or could not. */
+  browserReady: (url: string) => call<BrowserState>("browser_ready", url),
   browserState: () => call<BrowserState>("browser_state"),
   browserDestroy: () => call<{ ok: boolean }>("browser_destroy"),
   onBrowserState: (cb: (state: BrowserState) => void): (() => void) => {

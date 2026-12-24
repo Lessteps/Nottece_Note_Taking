@@ -11,9 +11,12 @@ import { toggleFace } from "../../lib/panelFaces";
 import { useWebPages } from "../../store/webPages";
 
 export function BrowserPanel({
+  pageId,
   url,
   onPageState,
 }: {
+  /** Another page may ask for an address this one already asked for and left. */
+  pageId?: string;
   /** The page the rail selected: changing it navigates the browser there. */
   url?: string;
   /** Lets the rail keep the page's title, address and icon up to date. */
@@ -147,9 +150,14 @@ export function BrowserPanel({
     };
   }, [updateBounds]);
 
+  const lastPageRef = useRef(pageId);
   // The rail picked another page: the one native view navigates to it.
   useEffect(() => {
     initialUrlRef.current = initialUrl;
+    if (lastPageRef.current !== pageId) {
+      lastPageRef.current = pageId;
+      lastRequestedUrlRef.current = undefined;
+    }
     if (!url || !attached.current) return;
     const target = normalizeUrl(url);
     if (target === state.url || target === lastRequestedUrlRef.current) return;
@@ -160,7 +168,7 @@ export function BrowserPanel({
         onPageStateRef.current?.(s);
       }
     }).catch(() => undefined);
-  }, [url, initialUrl, state.url]);
+  }, [pageId, url, initialUrl, state.url]);
 
   const handleNavigate = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -304,7 +312,8 @@ export function BrowserPanel({
             src={initialWebviewSrcRef.current}
             partition="persist:nvweb"
             allowpopups
-            className="h-full w-full flex-1 border-none"
+            // A page without a background of its own is written for a white one.
+            className="h-full w-full flex-1 border-none bg-white"
           />
         ) : (
           <iframe

@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
 vi.mock("../lib/bridge", () => ({ api: h.api }));
 vi.mock("../lib/clipboard", () => ({ copyText: h.copyText, readClipboard: vi.fn() }));
 
+import { GO_ON } from "../lib/chatActions";
 import { useExerciseCoach } from "./exerciseCoach";
 import { useFinanceCoach } from "./financeCoach";
 import { useNutritionCoach } from "./nutritionCoach";
@@ -68,6 +69,22 @@ describe.each([
     await asked;
     expect(s().busy).toBe(false);
     expect(wire("ConversationSave").mock.calls.at(-1)![1].map((m: { content: string }) => m.content)).toEqual(["q1", "par"]);
+  });
+
+  it("goes on by itself after a page, and by hand it leaves the page copied", async () => {
+    h.api.aiSettings.mockResolvedValue({ config: { is_bridge: false } });
+    wire("ChatStream").mockResolvedValue({ reply: "Sigo.", stopped: false });
+    await s().goOn();
+    expect(wire("ChatStream").mock.calls.at(-1)![2]).toBe(GO_ON);
+    expect(s().messages[0]).toMatchObject({ role: "user", content: GO_ON, auto: true });
+    s().newConversation();
+    h.api.aiSettings.mockResolvedValue({ config: { is_bridge: true } });
+    h.api.chatLookup = vi.fn(async () => ({ text: "LA PÁGINA" }));
+    wire("ChatStream").mockClear();
+    await s().goOn();
+    expect(wire("ChatStream")).not.toHaveBeenCalled();
+    expect(h.copyText).toHaveBeenLastCalledWith("LA PÁGINA");
+    expect(s()).toMatchObject({ awaitingPaste: true, messages: [{ role: "system" }] });
   });
 
   it("stopping before the request leaves does not send it", async () => {

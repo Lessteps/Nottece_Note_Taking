@@ -5,13 +5,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ states: {} as Record<string, string>, needs: {} as Record<string, string>, applied: [] as string[], skills: { skills: [] as unknown[], local: false, provider: "OpenAI" }, saved: vi.fn(), open: {} as Record<string, unknown>, went: [] as unknown[] }));
-vi.mock("../../lib/chatPlaces", () => ({ openPlace: async (p: unknown) => void h.went.push(p), showSavedSettings: async () => undefined }));
+const h = vi.hoisted(() => ({ states: {} as Record<string, string>, needs: {} as Record<string, string>, applied: [] as string[], skills: { skills: [] as unknown[], local: false, provider: "OpenAI" }, saved: vi.fn(), open: {} as Record<string, unknown>, page: new Set<string>(), went: [] as unknown[] }));
+vi.mock("../../lib/chatPlaces", () => ({ openPlace: async (p: unknown) => void h.went.push(p), showBrowser: () => void h.went.push("browser"), keepAssistant: (id: string) => void h.went.push(id), showSavedSettings: async () => undefined }));
 vi.mock("../../lib/bridge", () => {
   const view = ({ key }: { key: string }) => {
     const waits = h.needs[key] && h.states[h.needs[key]!] !== "applied";
     const state = h.states[key] ?? (waits ? "blocked" : "ready");
-    return { key, module: "Tareas", moduleId: "tareas", state, title: `Tarjeta ${key}`, lines: [["Tarea", key]], ...(h.open[key] ? { open: h.open[key] } : {}), ...(waits ? { error: `Falta ${h.needs[key]}` } : {}), undoable: state === "applied" && !h.open[key] };
+    return { key, module: "Tareas", moduleId: "tareas", state, title: `Tarjeta ${key}`, lines: [["Tarea", key]], ...(h.open[key] ? { open: h.open[key] } : {}), ...(h.page.has(key) ? { page: true } : {}), ...(waits ? { error: `Falta ${h.needs[key]}` } : {}), undoable: state === "applied" && !h.open[key] };
   };
   return {
     api: {
@@ -55,6 +55,7 @@ beforeEach(() => {
   h.needs = {};
   h.applied = [];
   h.open = {};
+  h.page.clear();
   h.went = [];
   h.saved.mockReset();
   h.saved.mockImplementation(async (next: Record<string, boolean>) => {
@@ -69,6 +70,41 @@ afterEach(() => {
 });
 
 describe("ActionCards", () => {
+  it("goes on by itself once a page is ready, and only then", async () => {
+    h.page.add("pulsar");
+    h.open.abrir = { url: "https://x.com" };
+    h.open.ir = { screen: "metas" };
+    const goOn = vi.fn(async () => void h.went.push("sigue"));
+    await act(async () => root.render(<ActionCards cards={refs("tarea", "ir", "pulsar", "abrir")} chat={{ id: "finanzas", goOn }} />));
+    await click("Aplicar");
+    await click("Abrir");
+    expect(goOn).not.toHaveBeenCalled();
+    h.went = [];
+    await click("Aplicar");
+    expect(h.went).toEqual(["browser", "finanzas", "sigue"]);
+    expect(host.textContent).toContain("Hecho");
+    h.went = [];
+    await click("Abrir", 1); // the first one is now «Abrir otra vez»
+    expect(h.went).toEqual([{ url: "https://x.com" }, "finanzas", "sigue"]);
+  });
+  it("does not go on when it could not be done, was discarded, or the talk moved on", async () => {
+    h.page.add("a").add("b").add("c");
+    h.needs.a = "z";
+    const goOn = vi.fn();
+    await act(async () => root.render(<ActionCards cards={refs("a", "b")} chat={{ id: "general", goOn }} />));
+    await click("Descartar");
+    expect(goOn).not.toHaveBeenCalled();
+    await act(async () => root.render(<ActionCards cards={refs("c")} chat={{ id: "general" }} />));
+    await click("Aplicar");
+    expect(h.states.c).toBe("applied");
+  });
+  it("shows whole what is written in a page", async () => {
+    h.page.add("2031-12-25");
+    await act(async () => root.render(<ActionCards cards={refs("2031-12-25")} />));
+    const value = host.querySelector("dd")!;
+    expect(value.textContent).toBe("2031-12-25");
+    expect(value.className).not.toContain("line-clamp");
+  });
   it("writes dates the way people read them", async () => {
     await act(async () => root.render(<ActionCards cards={refs("2031-12-25", "Copia 2031-12-25 vieja")} />));
     const values = [...host.querySelectorAll("dd")].map((d) => d.textContent);

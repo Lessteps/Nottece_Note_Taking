@@ -4,7 +4,8 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { api, type AiStreamEvent } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
-import { lookupByHand } from "../lib/lookupsByHand";
+import { GO_ON } from "../lib/chatActions";
+import { lookupByHand, pageByHand } from "../lib/lookupsByHand";
 import type { Conversation, ConversationMeta } from "../lib/types";
 
 export interface ModuleChatMessage {
@@ -15,6 +16,8 @@ export interface ModuleChatMessage {
   at: number;
   ms?: number;
   stopped?: boolean;
+  /** The app wrote it for the person. */
+  auto?: boolean;
   error?: boolean;
   vote?: 1 | -1;
 }
@@ -50,7 +53,9 @@ export interface ModuleChatState<C> {
   /** The question went to a web chat by hand and its answer has not come back yet. */
   awaitingPaste: boolean;
 
-  ask: (question: string) => Promise<void>;
+  ask: (question: string, auto?: boolean) => Promise<void>;
+  /** A page the person accepted is ready: the assistant looks at it and goes on. */
+  goOn: () => Promise<void>;
   stop: () => Promise<void>;
   pasteReply: (text: string) => void;
   vote: (id: string, value: 1 | -1) => void;
@@ -157,7 +162,17 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         }
       },
 
-      ask: async (question) => {
+      goOn: async () => {
+        if (get().busy) return;
+        const mine = visit;
+        const notice = await pageByHand(wire.module).catch(() => null);
+        if (mine !== visit) return;
+        if (!notice) return get().ask(GO_ON, true);
+        set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+        await persist();
+      },
+
+      ask: async (question, auto = false) => {
         const q = question.trim();
         if (!q || get().busy) return;
         listen();
@@ -174,7 +189,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
           awaitingPaste: false,
           messages: [
             ...before,
-            { id: uid(), role: "user", content: q, at: Date.now() },
+            { id: uid(), role: "user", content: q, at: Date.now(), ...(auto ? { auto } : {}) },
             { id: answerId, role: "assistant", content: "", at: Date.now() },
           ],
         });
@@ -269,7 +284,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
           conversationId: conv.id,
           title: conv.title,
           messages: (conv.messages || []).map((m) => ({
-            id: uid(), role: m.role, content: m.content, thinking: m.thinking, at: m.at, ms: m.ms, stopped: m.stopped, error: m.error,
+            id: uid(), role: m.role, content: m.content, thinking: m.thinking, at: m.at, ms: m.ms, stopped: m.stopped, error: m.error, auto: m.auto,
             vote: m.vote === 1 || m.vote === -1 ? m.vote : undefined,
           })),
         });

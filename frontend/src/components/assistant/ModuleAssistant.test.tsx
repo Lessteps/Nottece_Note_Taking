@@ -81,7 +81,7 @@ describe("ModuleAssistant", () => {
     await act(async () => button("Pegar respuesta")!.click());
     expect(h.lookup).toHaveBeenCalledWith(h.clip, "finanzas");
     expect(vi.mocked(copyText)).toHaveBeenLastCalledWith("RESULTADO");
-    expect(host.textContent).toContain("Ya están copiados");
+    expect(host.textContent).toContain("ya están copiados");
     expect(host.querySelector("[data-testid=lookups]")!.textContent).toBe("Finanzas · 2026-03-01 · 2026-03-31");
     expect(host.textContent).not.toContain("finance-consulta");
     h.clip = "Gastaste 120.";

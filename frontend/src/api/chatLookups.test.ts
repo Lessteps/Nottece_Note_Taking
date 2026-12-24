@@ -6,6 +6,7 @@ vi.mock("./appConfig.js", () => ({ AppConfig: { get_chat_access: () => hoisted.a
 
 import type { AssistantSkill } from "../core/assistantSkill.js";
 import { ApiError } from "../core/errors.js";
+import { GO_ON, splitChatActions } from "../lib/chatActions.js";
 import type { AppState } from "./appState.js";
 import { answerLookups, chatWithLookups, MAX_ROUNDS } from "./chatLookups.js";
 
@@ -73,6 +74,15 @@ describe("chatWithLookups", () => {
     expect(shown).not.toContain("9999");
   });
 
+  it("looks at the page by itself after the person accepts one", async () => {
+    hoisted.access = { web: true };
+    app = { skills: () => [skill("web", "Navegador", (q) => `texto de la página ${String(q.page)}`)] } as unknown as AppState;
+    const said = await chatWithLookups(app, undefined, [{ role: "user", content: GO_ON }], model("Encontré esto.") as never, { signal: new AbortController().signal, onDelta: (t) => { shown += t; } });
+    expect(turns).toHaveLength(1);
+    expect(turns[0]!.at(-1)!.content).toContain("texto de la página abierta");
+    expect(said).toBe(shown);
+    expect(splitChatActions(said, 0)).toMatchObject({ text: "Encontré esto.", lookups: [{ fence: "web-consulta" }] });
+  });
   it("answers several at once", async () => {
     await talk(model(`${block("finanzas", { from: "2026-03-01" })}\n${block("finanzas", { from: "2026-04-01" })}`, "Listo."));
     expect(turns).toHaveLength(2);

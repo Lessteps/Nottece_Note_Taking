@@ -50,6 +50,7 @@ const { apiMock, copyTextMock, streamSinks } = vi.hoisted(() => {
 vi.mock("../lib/bridge", () => ({ api: apiMock }));
 vi.mock("../lib/clipboard", () => ({ copyText: copyTextMock }));
 
+import { GO_ON } from "../lib/chatActions";
 import { actionContext, useAssistant, type ChatMessage } from "./assistant";
 import { useApp } from "./app";
 
@@ -105,6 +106,15 @@ function reset() {
 beforeEach(reset);
 
 describe("panel", () => {
+  it("goes on by itself after a page the person accepted", async () => {
+    apiMock.aiSettings.mockResolvedValue({ config: { is_bridge: false } } as never);
+    apiMock.aiChatStream.mockResolvedValue({ reply: "Sigo." } as never);
+    await state().addMessage("assistant", "Abre esto.");
+    await state().goOn();
+    expect((apiMock.aiChatStream.mock.calls.at(-1)! as unknown[])[2]).toBe(GO_ON);
+    expect(state().messages.at(-2)).toMatchObject({ role: "user", content: GO_ON, auto: true });
+  });
+
   it("abrir y cerrar se recuerda entre sesiones", () => {
     state().setOpen(true);
     expect(localStorage.getItem("nv.assistant.open")).toBe("1");
