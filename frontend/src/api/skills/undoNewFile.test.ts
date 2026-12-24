@@ -28,6 +28,19 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+describe("the history of a task", () => {
+  it("forgets what was undone, and keeps what came after without getting in the way", () => {
+    const p = api.projects_create({ name: "Web" });
+    const [a, b] = ["Portada", "Menú"].map((title) => api.projects_issue_create(p.id, { title }));
+    const change = card("proyectos", { action: "update_issue", project: p.id, issue: a.key, changes: { priority: 4 } });
+    api.chat_action_apply(change);
+    api.projects_issue_update(p.id, b.id, { priority: 1 });
+    expect(api.chat_action_undo(change)).toMatchObject({ state: "undone" });
+    const told = (id: string) => api.projects_issue_activity(p.id, id).history.map((h: any) => h.field);
+    expect([told(a.id), told(b.id)]).toEqual([["created"], ["created", "priority"]]);
+  });
+});
+
 describe("values that are not what they look like", () => {
   const preview = (fence: string, body: unknown) => api.chat_actions_preview([card(fence, body)])[0];
   it("does not take the names of the language for a type or a date", () => {
