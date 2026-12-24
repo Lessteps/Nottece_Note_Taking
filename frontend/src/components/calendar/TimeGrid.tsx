@@ -10,7 +10,6 @@ import { useCalendar, type ZoomInterval } from "../../store/calendar";
 import { useModuleVisible } from "../ModuleHost";
 import { cn } from "../ui";
 import { activate, canDrag, openOccurrenceContextMenu, openSlotContextMenu } from "./actions";
-import { fill } from "../../lib/ink";
 
 export const ZOOM_CONFIG: Record<ZoomInterval, {
   hourHeight: number;
@@ -209,7 +208,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                         o.done && "line-through opacity-60",
                         isSelected && "ring-2 ring-accent ring-offset-1 ring-offset-surface font-semibold shadow-md",
                       )}
-                      style={{ background: fill(o.colour) }}
+                      style={{ background: o.colour }}
                     >
                       {o.title}
                     </button>
@@ -287,7 +286,8 @@ export function TimeGrid({ days }: { days: string[] }) {
                     if (dragging && drag.type === "move" && drag.moved && drag.day !== d) return null;
                     const start = dragging ? drag.start : p.start;
                     const end = dragging ? drag.start + drag.duration : p.end;
-                    const h = Math.max(18, ((end - start) / 60) * HOUR - 2);
+                    const rawH = ((end - start) / 60) * HOUR - 1;
+                    const h = Math.max(6, rawH);
                     const isSelected = p.occ.id === selectedOccId;
                     return (
                       <div
@@ -312,30 +312,31 @@ export function TimeGrid({ days }: { days: string[] }) {
                           openOccurrenceContextMenu(p.occ, e);
                         }}
                         className={cn(
-                          "absolute cursor-pointer overflow-hidden rounded-md px-1.5 py-0.5 text-[11.5px] leading-tight text-white shadow-sm transition-all",
-                          p.occ.done && "line-through opacity-55",
+                          "absolute cursor-pointer overflow-hidden rounded-md px-1.5 text-[11.5px] leading-none text-white shadow-sm transition-all",
+                          h >= 16 ? "py-0.5 leading-tight" : "py-0 flex items-center",
+                          p.occ.done && "opacity-55",
                           dragging && "z-10 ring-2 ring-white/60",
                           isSelected && "z-30 ring-4 ring-accent ring-offset-2 ring-offset-surface shadow-2xl scale-[1.03] animate-pulse",
                         )}
                         style={{
-                          top: (start / 60) * HOUR + 1,
+                          top: (start / 60) * HOUR,
                           height: h,
                           left: `calc(${(p.col / p.cols) * 100}% + 2px)`,
                           width: `calc(${100 / p.cols}% - 4px)`,
-                          background: fill(p.occ.colour),
+                          background: p.occ.colour,
                         }}
                       >
                         {h < 26 ? (
-                          <div className="flex items-center justify-between gap-1 overflow-hidden leading-tight">
-                            <span className="truncate font-medium">{p.occ.title}</span>
-                            <span className="shrink-0 font-mono text-[9.5px]">{fmtHm(start)}</span>
+                          <div className={cn("flex w-full items-center justify-between gap-1 overflow-hidden", h < 14 ? "text-[8.5px]" : "text-[10.5px]")}>
+                            <span className={cn("truncate font-medium", p.occ.done && "line-through")}>{p.occ.title}</span>
+                            <span className="shrink-0 font-mono text-[8.5px] opacity-85">{fmtHm(start)}</span>
                           </div>
                         ) : (
                           <>
-                            <div className="truncate font-medium">{p.occ.title}</div>
-                            <div className="truncate font-mono text-[10px]">{fmtHm(start)} – {fmtHm(end)}</div>
+                            <div className={cn("truncate font-medium", p.occ.done && "line-through")}>{p.occ.title}</div>
+                            <div className="truncate font-mono text-[10px] opacity-85">{fmtHm(start)} – {fmtHm(end)}</div>
                             {p.occ.kind === "integrated_block" && Boolean((p.occ.links?.[0] as Record<string, any> | undefined)?.topicCount) && (
-                              <div className="truncate font-mono text-[9px]">
+                              <div className="truncate font-mono text-[9px] opacity-90 text-white/95">
                                 ⚡ {(p.occ.links[0] as Record<string, any>).topicCount} sub-eventos
                               </div>
                             )}
@@ -356,7 +357,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                   {drag?.type === "move" && drag.moved && drag.day === d && drag.occ.date !== d && (
                     <div
                       className="absolute inset-x-0.5 z-10 rounded-md px-1.5 py-0.5 text-[11.5px] text-white ring-2 ring-white/60"
-                      style={{ top: (drag.start / 60) * HOUR, height: (drag.duration / 60) * HOUR - 2, background: fill(drag.occ.colour) }}
+                      style={{ top: (drag.start / 60) * HOUR, height: (drag.duration / 60) * HOUR - 2, background: drag.occ.colour }}
                     >
                       {drag.occ.title}
                     </div>
@@ -371,11 +372,11 @@ export function TimeGrid({ days }: { days: string[] }) {
                   )}
                   {!drag && draft && draft.date === d && (
                     <div
-                      className="pointer-events-none absolute inset-x-0.5 z-10 rounded-md px-1.5 py-0.5 text-[11.5px] text-white"
+                      className="pointer-events-none absolute inset-x-0.5 z-10 rounded-md px-1.5 py-0.5 text-[11.5px] text-white opacity-85"
                       style={{
                         top: ((Number(draft.start!.slice(0, 2)) * 60 + Number(draft.start!.slice(3))) / 60) * HOUR,
                         height: ((draft.duration ?? 30) / 60) * HOUR - 2,
-                        background: fill(draft.colour ?? "var(--nv-accent)"),
+                        background: draft.colour ?? "var(--nv-accent)",
                       }}
                     >
                       {draft.title || "(Sin título)"}
