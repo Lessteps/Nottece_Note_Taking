@@ -1,8 +1,10 @@
 import {
-  block, dayOf, dayOrToday, lines, numberOf, objectOf, pick, repeatLabel, requiredNumber, requiredText, textOf, unknownAction, type AssistantSkill, type Proposal,
+  answer, block, counted, dayOf, dayOrToday, inPeriod, lines, listed, numberOf, objectOf, periodOf, pick, repeatLabel, requiredNumber, requiredText,
+  says, textOf, unknownAction, type AssistantSkill, type Proposal,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { todayIso } from "../../core/dates.js";
+import { totals } from "../../core/financeManager.js";
 import { LAYOUT } from "../../core/vaultFormat.js";
 import { formatMoney } from "../../lib/money.js";
 import type { AppState } from "../appState.js";
@@ -10,7 +12,8 @@ import { financeApi } from "../modules/finance.js";
 
 const RECENT_DAYS = 14;
 const SHOWN = 25;
-const TYPES: Record<string, string> = { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro" };
+const TYPES: Record<string, string> = { gasto: "Gasto", ingreso: "Ingreso", ahorro: "Ahorro", retiro: "Retiro", transferencia: "Transferencia" };
+const SUMS: Record<string, string> = { ingreso: "ingresos", gasto: "gastos", ahorro: "ahorrado", retiro: "retirado de los ahorros", transferencia: "pasado entre cuentas" };
 
 type Movement = Record<string, any> & { id: string; type: string; amount_cents: number };
 
@@ -54,13 +57,13 @@ export function financeSkill(app: AppState): AssistantSkill {
   /** The one movement of a day a proposal means. An id is enough; without it, what it was and how much must leave only one. */
   const movementOf = (p: Proposal): { day: string; mov: Movement } => {
     const id = textOf(p.movement_id ?? p.id);
-    // The day of a movement is in its id until somebody moves it.
+    // The id says when it was written, which is almost always its day.
     const day = dayOf(p.day ?? p.date) || (/^mv(\d{4})(\d{2})(\d{2})-/.exec(id)?.slice(1).join("-") ?? todayIso());
     const list = fm().day(new Date(`${day}T12:00:00`)) as Movement[];
     if (id) {
-      const mov = list.find((m) => m.id === id);
-      if (!mov) throw new ApiError(`No se encontró ese movimiento el ${day}.`);
-      return { day, mov };
+      const at = [day, ...(fm().allDays() as Date[]).map(isoOf)].find((d) => fm().day(d).some((m) => m.id === id));
+      if (!at) throw new ApiError("No se encontró ese movimiento.");
+      return { day: at, mov: fm().day(at).find((m) => m.id === id) as Movement };
     }
     const what = textOf(p.what).toLowerCase();
     const amount = numberOf(p.amount, "El importe");
@@ -96,6 +99,49 @@ export function financeSkill(app: AppState): AssistantSkill {
         recent.length ? `Movimientos de los últimos ${RECENT_DAYS} días:\n${recent.slice(0, SHOWN).map(([d, x]) =>
           `- [${x.id}] ${isoOf(d)} ${TYPES[x.type] ?? x.type} ${nameOf(x)}${x.category ? ` · ${names.get(x.category) ?? ""}` : ""}`).join("\n")}` : `Sin movimientos en los últimos ${RECENT_DAYS} días.`,
       ].join("\n");
+    },
+    asks: [
+      "Totales y movimientos de cualquier fecha. Todo es opcional: sin fechas es todo el historial; \"category\" y \"account\" son nombres exactos; \"type\" es \"gasto\", \"ingreso\", \"ahorro\", \"retiro\" o \"transferencia\"; \"text\" busca en la descripción:",
+      block("finance-consulta", { from: "2026-03-01", to: "2026-03-31", category: "Comida", text: "super" }),
+    ].join("\n"),
+    ask(q) {
+      const m = fm();
+      const period = periodOf(q);
+      const category = textOf(q.category) ? pick(categories(), q.category, "categoría") : null;
+      const account = textOf(q.account) ? pick(accounts(), q.account, "cuenta") : null;
+      const type = textOf(q.type).toLowerCase();
+      const names = new Map(categories().map((c) => [c.id, c.name]));
+      const accountNames = new Map(accounts().map((a) => [a.id, a.name]));
+      const found = (m.allDays() as Date[]).filter((d) => inPeriod(isoOf(d), period)).flatMap((d) =>
+        (m.day(d) as Movement[]).filter((x) =>
+          (!type || x.type === type)
+          && (!category || x.category === category.id || (x.splits ?? []).some((s: Proposal) => s.category === category.id))
+          && (!account || x.account_id === account.id || x.to_account_id === account.id)
+          && says(q.text, x.what, x.reason, ...(x.tags ?? []))).map((x): [Date, Movement] => [d, x]));
+      if (!found.length) return "No hay movimientos así.";
+      found.sort(([a], [b]) => b.getTime() - a.getTime());
+
+      // A split movement counts in each category only with its part.
+      const spent = (rows: Array<[Date, Movement]>, kind: keyof typeof TYPES): Array<[string, number]> =>
+        Object.entries(m.byCategory(rows, kind) as Record<string, number>).filter(([id]) => !category || id === category.id).sort((a, b) => b[1] - a[1]);
+      const sums = (rows: Array<[Date, Movement]>): string => {
+        const all = totals(rows.map(([, x]) => x));
+        const part = (kind: string): number => (category ? spent(rows, kind).reduce((n, [, c]) => n + c, 0) : all[kind] ?? 0);
+        return Object.entries(SUMS).map(([kind, label]) => [label, part(kind)] as const).filter(([, n]) => n).map(([label, n]) => `${label} ${formatMoney(n)}`).join(", ") || "sin importes";
+      };
+      const byMonth = new Map<string, Array<[Date, Movement]>>();
+      for (const row of found) byMonth.set(isoOf(row[0]).slice(0, 7), [...(byMonth.get(isoOf(row[0]).slice(0, 7)) ?? []), row]);
+      const kinds = (["gasto", "ingreso"] as const).flatMap((kind) => {
+        const list = spent(found, kind);
+        return list.length && !category ? [`${TYPES[kind]}s por categoría: ${list.map(([id, n]) => `${names.get(id) ?? "Sin categoría"} ${formatMoney(n)}`).join(", ")}.`] : [];
+      });
+      return answer(
+        `${counted(found.length, "movimiento", "movimientos")} entre ${isoOf(found.at(-1)![0])} y ${isoOf(found[0]![0])}. ${category ? `En ${category.name}` : "Totales"}: ${sums(found)}.`,
+        ...kinds,
+        byMonth.size > 1 && listed("Por mes", [...byMonth].map(([month, rows]) => `${month}: ${sums(rows)}`), 36),
+        listed("Movimientos, del más reciente al más antiguo", found.map(([d, x]) =>
+          `[${x.id}] ${isoOf(d)} ${TYPES[x.type] ?? x.type} ${nameOf(x)}${x.category ? ` · ${names.get(x.category) ?? ""}` : ""}${x.account_id ? ` · ${accountNames.get(x.account_id) ?? ""}` : ""}${x.reason ? ` · ${textOf(x.reason, 80)}` : ""}`), 80),
+      );
     },
     guide: [
       "Los importes son números sin puntos de miles ni símbolos. Registrar un gasto o un ingreso (\"category\" es una de la lista; \"account\" es opcional):",

@@ -1,6 +1,6 @@
 import {
-  block, dayOf, lines, numberOf, objectOf, pick, REPEAT_GUIDE, repeatLabel, repeatOf, requiredText, textOf, timeOf, unknownAction,
-  type AssistantSkill, type Proposal,
+  block, dayOf, inPeriod, lines, listed, numberOf, objectOf, periodOf, pick, REPEAT_GUIDE, repeatLabel, repeatOf, requiredText, says, textOf, timeOf,
+  unknownAction, type AssistantSkill, type Proposal,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { LAYOUT } from "../../core/vaultFormat.js";
@@ -51,6 +51,19 @@ export function tasksSkill(app: AppState): AssistantSkill {
       const rows = open.slice(0, SHOWN).map((t) =>
         `- [${t.id}] ${t.name}${t.due ? ` · vence ${when(t.due, t.due_time ?? "")}${t.overdue ? " (atrasada)" : ""}` : ""}${t.subject ? ` · ${t.subject}` : ""}${t.status === "Sin empezar" ? "" : ` · ${t.status}`}${t.repeat ? ` · ${t.repeat_label}` : ""}`);
       return `${open.length} pendientes${open.length > SHOWN ? ` (se muestran ${SHOWN})` : ""}:\n${rows.join("\n")}`;
+    },
+    asks: [
+      "Buscar entre todas las tareas, también las hechas. \"status\": \"hechas\" o \"pendientes\"; las fechas son las de vencimiento:",
+      block("tareas-consulta", { text: "luz", status: "hechas", from: "2026-01-01", to: "2026-03-31" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q);
+      const status = textOf(q.status).toLowerCase();
+      const found = all().filter((t) => (!period || inPeriod(t.due, period)) && says(q.text, t.name, t.body, t.subject)
+        && (/^(hecha|completad)/.test(status) ? t.done : /^pendiente/.test(status) ? !t.done : !status || String(t.status).toLowerCase() === status))
+        .sort((a, b) => String(b.due ?? b.created ?? "").localeCompare(String(a.due ?? a.created ?? "")));
+      return listed("Tareas", found.map((t) =>
+        `[${t.id}] ${t.name} · ${t.status}${t.due ? ` · vence ${when(t.due, t.due_time ?? "")}` : ""}${t.created ? ` · creada ${t.created}` : ""}${t.subject ? ` · ${t.subject}` : ""}${textOf(t.body) ? ` · ${textOf(t.body, found.length > 20 ? 100 : 600)}` : ""}`), 100) || "No hay tareas así.";
     },
     guide: [
       "Crear una tarea (algo por hacer, con o sin fecha). \"priority\" va de 1 (baja) a 3 (alta):",

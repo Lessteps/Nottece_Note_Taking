@@ -1,4 +1,6 @@
-import { block, dayOrToday, lines, pick, requiredNumber, textOf, unknownAction, type AssistantSkill } from "../../core/assistantSkill.js";
+import {
+  answer, block, dayOrToday, inPeriod, lines, listed, periodOf, pick, requiredNumber, textOf, unknownAction, type AssistantSkill,
+} from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { todayIso } from "../../core/dates.js";
 import { planName, planStatus, PlanStore } from "../../core/mentor/plan.js";
@@ -14,9 +16,12 @@ const NEXT_TOPICS = 4;
 
 export function mentorSkill(app: AppState): AssistantSkill {
   const log = mentorTimeLogApi(app);
-  const plans = () => new PlanStore(app.root).list()
-    .filter((p) => planStatus(p, todayIso()) === "activo")
-    .map((p) => ({ id: p.id, name: planName(p), areas: p.subplans.map((s) => ({ id: areaKeyOf(s), name: s.area, topics: s.topics })) }));
+  const every = () => new PlanStore(app.root).list().map((p) => ({
+    id: p.id, name: planName(p), start: p.start, end: p.end, status: planStatus(p, todayIso()),
+    areas: p.subplans.map((s) => ({ id: areaKeyOf(s), name: s.area, topics: s.topics })),
+  }));
+  type StudyPlan = ReturnType<typeof every>[number];
+  const plans = () => every().filter((p) => p.status === "activo");
 
   return {
     id: "mentor",
@@ -35,6 +40,35 @@ export function mentorSkill(app: AppState): AssistantSkill {
           return `  - ${a.name}: ${a.topics.length - left.length} de ${a.topics.length} temas · ${byArea[a.id] ?? 0} min en ${WEEK_DAYS} días${left.length ? ` · siguen: ${left.slice(0, NEXT_TOPICS).map((t) => t.title).join(", ")}` : ""}`;
         })].join("\n");
       }).join("\n");
+    },
+    asks: [
+      "Todos sus planes de estudio, también los terminados:",
+      block("mentor-consulta", { ask: "plans" }),
+      "Un plan entero: cada tema, cuándo lo completó y el tiempo estudiado en cualquier fecha (sin \"plan\", el tiempo de todos):",
+      block("mentor-consulta", { plan: "id o nombre exacto", from: "2026-01-01", to: "2026-03-31" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q);
+      const all = every();
+      if (!all.length) return "No hay planes de estudio.";
+      const one = textOf(q.plan) ? pick(all, q.plan, "plan de estudio") : null;
+      const head = (p: StudyPlan): string => {
+        const topics = p.areas.flatMap((a) => a.topics);
+        return `[${p.id}] ${p.name} · ${p.status} · del ${p.start} al ${p.end} · ${topics.filter((t) => t.completedAt).length} de ${topics.length} temas`;
+      };
+      if (!one && !period) return listed("Planes de estudio", all.map(head));
+      const studied = (one ? [one] : all).flatMap((p) => {
+        const names = new Map(p.areas.map((a) => [a.id, a.name]));
+        return log.mentor_timelog_get({ id: p.id }).entries.filter((e) => inPeriod(e.date, period)).map((e) => ({ ...e, area: names.get(e.areaKey) ?? e.areaKey }));
+      }).sort((a, b) => b.date.localeCompare(a.date));
+      const byArea = new Map<string, number>();
+      for (const e of studied) byArea.set(e.area, (byArea.get(e.area) ?? 0) + e.minutes);
+      return answer(
+        one && head(one),
+        ...(one?.areas ?? []).map((a) => listed(a.name, a.topics.map((t) => `${t.title} · ${t.completedAt ? `completado el ${t.completedAt.slice(0, 10)}` : t.route === "skipped" ? "fuera de la ruta" : `pendiente, semana ${t.targetWeek}`}`), 80)),
+        `Tiempo estudiado${period ? ` entre ${period.from} y ${period.to}` : ""}: ${studied.reduce((n, e) => n + e.minutes, 0)} min${byArea.size ? ` (${[...byArea].map(([a, n]) => `${a} ${n} min`).join(", ")})` : ""}.`,
+        listed("Bloques", studied.map((e) => `${e.date}: ${e.area}, ${e.minutes} min${e.work ? ` de ${WORK_LABEL[e.work].toLowerCase()}` : ""}${e.note ? ` · ${textOf(e.note, 160)}` : ""}`), 80),
+      );
     },
     guide: [
       `Registrar tiempo de estudio ya hecho en un área de un plan ("work" es opcional: ${Object.entries(WORK_LABEL).map(([k, v]) => `"${k}" (${v.toLowerCase()})`).join(", ")}):`,

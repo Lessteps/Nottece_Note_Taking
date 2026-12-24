@@ -1,5 +1,6 @@
 import {
-  block, dayOf, dayOrToday, lines, numberOf, objectOf, pick, requiredText, textOf, unknownAction, type AssistantSkill,
+  answer, block, dayOf, dayOrToday, inPeriod, lines, listed, numberOf, objectOf, periodOf, pick, requiredText, says, textOf, unknownAction,
+  type AssistantSkill,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { GOAL_STATUSES, LAYOUT } from "../../core/vaultFormat.js";
@@ -29,6 +30,28 @@ export function goalsSkill(app: AppState): AssistantSkill {
         const steps = items(g.id).filter((i) => i.status !== "Hecha").slice(0, SHOWN_ITEMS).map((i) => `  - [${i.id}] ${i.name}${i.due ? ` · vence ${i.due}` : ""}${i.unit ? ` · se mide en ${i.unit}` : ""}`);
         return [`- [${g.id}] ${g.name} · ${Math.round(Number(g.progress) || 0)} %${g.status === "Activa" ? "" : ` · ${g.status}`}${g.end ? ` · hasta ${g.end}` : ""}`, ...steps].join("\n");
       }).join("\n");
+    },
+    asks: [
+      "Todas sus metas, también las logradas y abandonadas; \"from\" y \"to\" muestran lo que completó en esas fechas:",
+      block("metas-consulta", { from: "2026-01-01", to: "2026-03-31" }),
+      "Una meta entera, con su descripción y cada submeta:",
+      block("metas-consulta", { goal: "id o nombre exacto" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q);
+      const list = goals();
+      if (!list.length) return "No hay metas.";
+      const head = (g: Goal): string => `[${g.id}] ${g.name} · ${g.status} · ${Math.round(Number(g.progress) || 0)} %${g.start ? ` · desde ${g.start}` : ""}${g.end ? ` · hasta ${g.end}` : ""}`;
+      if (textOf(q.goal)) {
+        const g = pick(list, q.goal, "meta");
+        return answer(head(g), g.description && String(g.description).slice(0, 3000), listed("Submetas", items(g.id).map((i) =>
+          `[${i.id}] ${i.name} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}${i.unit ? ` · ${i.value ?? 0} de ${i.target ?? "?"} ${i.unit}` : ""}${i.done_at ? ` · hecha el ${i.done_at}` : ""}${i.repeat ? " · se repite" : ""}`)));
+      }
+      if (period) {
+        const done = list.flatMap((g) => items(g.id).filter((i) => i.done_at && inPeriod(i.done_at, period)).map((i) => `${i.done_at}: ${i.name} (${g.name})`)).sort();
+        return listed(`Submetas completadas entre ${period.from} y ${period.to}`, done) || "No completó submetas en esas fechas.";
+      }
+      return listed("Metas", list.filter((g) => says(q.text, g.name, g.description)).map(head)) || "No hay metas así.";
     },
     guide: [
       "Crear una meta con sus submetas (\"end\" es la fecha límite; \"priority\" va de 1 a 4):",

@@ -190,6 +190,57 @@ export function pick<T extends Named>(list: T[], wanted: unknown, what: string):
     : `No se encontró «${text}» (${what}).`);
 }
 
+// ── Answering a question ───────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+const noon = (iso: string): Date => new Date(`${iso}T12:00:00`);
+
+export interface Period { from: string; to: string }
+
+/** The days a question is about. Without "to" it goes up to today; without any date, null. */
+export function periodOf(query: Proposal): Period | null {
+  const from = dayOf(query.from ?? query.date);
+  const to = dayOf(query.to ?? query.date);
+  if (!from && !to) return null;
+  const today = todayIso();
+  const period = { from: from || "1970-01-01", to: to || (from > today ? from : today) };
+  if (period.from > period.to) throw new ApiError("La fecha «from» va después de «to».");
+  return period;
+}
+
+/** The last `days` days, today included. */
+export const lastDays = (days: number): Period => ({ from: todayIso(new Date(Date.now() - (days - 1) * DAY_MS)), to: todayIso() });
+
+/** Every day of a period, for the modules that keep a file per day. */
+export function daysOf({ from, to }: Period, max = 400): string[] {
+  const total = Math.round((noon(to).getTime() - noon(from).getTime()) / DAY_MS) + 1;
+  if (total > max) throw new ApiError(`Son ${total} días: pide como mucho ${max}, con «from» y «to».`);
+  return Array.from({ length: total }, (_, i) => {
+    const d = noon(from);
+    d.setDate(d.getDate() + i);
+    return todayIso(d);
+  });
+}
+
+export const inPeriod = (day: unknown, period: Period | null): boolean => !period || (typeof day === "string" && day >= period.from && day <= period.to);
+
+/** Has it every word searched for? Without accents or capitals; with nothing to search, yes. */
+export function says(wanted: unknown, ...where: unknown[]): boolean {
+  const text = where.map(plain).join(" ");
+  return plain(textOf(wanted)).split(" ").every((word) => text.includes(word));
+}
+
+/** A list under its title, up to a point. */
+export function listed(title: string, rows: string[], max = 120): string {
+  if (!rows.length) return "";
+  return `${title}${rows.length > max ? ` (son ${rows.length}, se muestran ${max})` : ""}:\n${rows.slice(0, max).map((x) => `- ${x}`).join("\n")}`;
+}
+
+export const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The parts of an answer that say something. */
+export const answer = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join("\n");
+
 /** The lines of a card, without the empty ones. */
 export const lines = (...all: Array<[string, unknown] | false | null | undefined | "">): Array<[string, string]> =>
   all.flatMap((l) => (l && textOf(l[1]) ? [[l[0], textOf(l[1], 400)] as [string, string]] : []));

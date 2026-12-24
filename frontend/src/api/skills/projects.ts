@@ -1,5 +1,6 @@
 import {
-  block, dayOf, lines, numberOf, objectOf, pick, requiredText, textOf, unknownAction, type AssistantSkill, type Proposal,
+  answer, block, dayOf, inPeriod, lines, listed, numberOf, objectOf, periodOf, pick, requiredText, says, textOf, unknownAction, type AssistantSkill,
+  type Proposal,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { ISSUE_TYPES, LAYOUT } from "../../core/vaultFormat.js";
@@ -57,6 +58,32 @@ export function projectsSkill(app: AppState): AssistantSkill {
           ...list.slice(0, SHOWN_ISSUES).map((i) => `  - ${i.key} ${i.title} · ${i.type} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}`),
         ].join("\n");
       }).join("\n");
+    },
+    asks: [
+      "Todos sus proyectos, también los terminados; \"text\" busca en todas las incidencias, y \"from\" y \"to\" muestran las que se terminaron en esas fechas:",
+      block("proyectos-consulta", { text: "menú", from: "2026-01-01", to: "2026-03-31" }),
+      "Un proyecto entero, con la descripción de cada incidencia:",
+      block("proyectos-consulta", { project: "id o nombre exacto" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q);
+      const list = projects();
+      if (!list.length) return "No hay proyectos.";
+      const row = (i: Row, more = 0): string =>
+        `${i.key} ${i.title} · ${i.type} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}${i.done_at ? ` · terminada el ${i.done_at}` : ""}${more && textOf(i.description) ? ` · ${textOf(i.description, more)}` : ""}`;
+      if (textOf(q.project)) {
+        const p = pick(list, q.project, "proyecto");
+        const all = issues(p.id).filter((i) => says(q.text, i.title, i.description));
+        return answer(`[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""}`, textOf(p.description, 2000), listed("Incidencias", all.map((i) => row(i, all.length > 30 ? 120 : 400))) || "Sin incidencias.");
+      }
+      if (period || textOf(q.text)) {
+        const found = list.flatMap((p) => issues(p.id).filter((i) => (!period || (i.done_at && inPeriod(i.done_at, period))) && says(q.text, i.title, i.description, ...(i.labels ?? []))).map((i) => `${p.name}: ${row(i, 200)}`));
+        return listed("Incidencias", found) || "No hay incidencias así.";
+      }
+      return listed("Proyectos", list.map((p) => {
+        const all = issues(p.id);
+        return `[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} · ${all.filter((i) => i.done).length} de ${all.length} incidencias terminadas`;
+      }));
     },
     guide: [
       "Crear un proyecto con sus primeras tareas:",

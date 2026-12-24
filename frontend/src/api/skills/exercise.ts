@@ -1,9 +1,12 @@
 import {
-  block, dayOrToday, lines, numberOf, objectOf, pick, requiredNumber, requiredText, textOf, unknownAction, type AssistantSkill, type Proposal,
+  answer, block, counted, dayOrToday, daysOf, inPeriod, lastDays, lines, listed, numberOf, objectOf, periodOf, pick, requiredNumber, requiredText,
+  says, textOf, unknownAction, type AssistantSkill, type Proposal,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { todayIso } from "../../core/dates.js";
 import { LAYOUT, WEEKDAY_KEYS } from "../../core/vaultFormat.js";
+import { entrySets } from "../../lib/exerciseSets.js";
+import { MEASUREMENT_FIELDS, MEASUREMENT_LABELS } from "../../lib/exerciseTypes.js";
 import type { AppState } from "../appState.js";
 import { exerciseApi } from "../modules/exercise.js";
 
@@ -59,6 +62,42 @@ export function exerciseSkill(app: AppState): AssistantSkill {
         week.length ? `Rutina de la semana:\n${week.join("\n")}` : "Todavía no hay rutina.",
         own.length ? `Biblioteca propia: ${own.slice(0, LIB_SHOWN).map((e) => e.name).join(", ")}.` : "",
       ].filter(Boolean).join("\n");
+    },
+    asks: [
+      "Lo que entrenó en cualquier fecha, con pesos y repeticiones, su peso y sus medidas (sin fechas, los últimos 30 días). \"exercise\" es solo un ejercicio:",
+      block("coach-consulta", { from: "2026-01-01", to: "2026-03-31", exercise: "Sentadilla" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q) ?? lastDays(30);
+      const m = mgr();
+      const names = new Map(m.exercises().map((e) => [String(e.id), String(e.name)]));
+      const wanted = q.exercise ?? q.text;
+      const years = new Set<string>();
+      const days = daysOf(period, 800).flatMap((day) => {
+        const done = Object.entries(m.getLog(day).entries).filter(([id, e]) => e.done && says(wanted, names.get(id) ?? "")).map(([id, e]) => {
+          const sets = entrySets(e).map((s) => `${s.weight ? `${s.weight} kg × ` : ""}${s.reps || "?"}`).join(", ");
+          return `${names.get(id) ?? "Ejercicio borrado"}${sets ? ` (${sets})` : ""}${e.notes ? ` [${textOf(e.notes, 120)}]` : ""}`;
+        });
+        if (!done.length) return [];
+        years.add(day.slice(0, 4));
+        return [{ day, done }];
+      });
+      const sessions = new Map([...years].flatMap((y) => Object.entries(m.sessionsOfYear(Number(y)))));
+      const minutes = (day: string): string => {
+        const s = sessions.get(day);
+        const long = s?.end ? Math.round((new Date(s.end).getTime() - new Date(s.start).getTime()) / 60_000) : 0;
+        return long > 0 ? ` · ${long} min` : "";
+      };
+      const profile = m.getProfile();
+      const body = textOf(wanted) ? [] : profile.weight_history.filter((w) => inPeriod(w.date, period)).map((w) => `${w.date}: ${w.weight} kg`);
+      const sizes = textOf(wanted) ? [] : (profile.measurements ?? []).filter((x) => inPeriod(x.date, period)).map((x) =>
+        `${x.date}: ${MEASUREMENT_FIELDS.filter((f) => x[f]).map((f) => `${MEASUREMENT_LABELS[f]} ${x[f]}${f === "body_fat" ? " %" : " cm"}`).join(", ")}`);
+      return answer(
+        `Entre ${period.from} y ${period.to}: ${counted(days.length, "día entrenado", "días entrenados")}.`,
+        listed("Entrenamientos", days.reverse().map(({ day, done }) => `${day}: ${done.join("; ")}${minutes(day)}`), 100),
+        listed("Peso corporal", body, 100),
+        listed("Medidas", sizes, 60),
+      );
     },
     guide: [
       `Añadir ejercicios a un día de la rutina ("day": ${WEEKDAY_KEYS.map((d) => `"${d}"`).join(", ")}). Los músculos son: ${MUSCLES}:`,

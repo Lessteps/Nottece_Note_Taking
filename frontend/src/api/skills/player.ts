@@ -1,6 +1,10 @@
+import * as fs from "node:fs";
 import * as path from "node:path";
-import { block, lines, objectOf, requiredText, textOf, unknownAction, type AssistantSkill } from "../../core/assistantSkill.js";
-import { listSources, SOURCE_KIND_LABELS, SOURCE_KINDS, sourcesDir, type SourceKind } from "../../core/english/sources.js";
+import {
+  answer, block, lines, listed, objectOf, pick, requiredText, says, textOf, unknownAction, type AssistantSkill,
+} from "../../core/assistantSkill.js";
+import { absolutePath, listSources, SOURCE_KIND_LABELS, SOURCE_KINDS, sourcesDir, type SourceKind } from "../../core/english/sources.js";
+import { parseSubtitles } from "../../core/english/subtitles.js";
 import { ApiError } from "../../core/errors.js";
 import type { AppState } from "../appState.js";
 import { englishPlayerApi } from "../modules/englishPlayer.js";
@@ -21,6 +25,24 @@ export function playerSkill(app: AppState): AssistantSkill {
       return list.length
         ? `Para escuchar y leer:\n${list.slice(0, SHOWN).map((s) => `- ${s.title} (${SOURCE_KIND_LABELS[s.kind]}${s.media ? "" : ", solo texto"})`).join("\n")}`
         : "Todavía no hay audios, videos ni textos.";
+    },
+    asks: [
+      "Todo lo que tiene para escuchar y leer, o el texto completo de uno:",
+      block("reproductor-consulta", { title: "título exacto" }),
+    ].join("\n"),
+    ask(q) {
+      const list = listSources(app.root);
+      if (!list.length) return "No hay audios, videos ni textos.";
+      if (!textOf(q.title)) return listed("Para escuchar y leer", list.filter((s) => says(q.text, s.title)).map((s) => `${s.title} · ${SOURCE_KIND_LABELS[s.kind]}${s.media ? "" : " · solo texto"}${s.transcript ? "" : " · sin transcripción"}`)) || "No hay nada así.";
+      const source = pick(list.map((s) => ({ ...s, name: s.title })), q.title, "título");
+      if (!source.transcript) return `«${source.title}» no tiene transcripción.`;
+      let text = "";
+      try {
+        text = fs.readFileSync(absolutePath(app.root, source.transcript), "utf8");
+      } catch {
+        return `No se encontró la transcripción de «${source.title}».`;
+      }
+      return answer(source.title, parseSubtitles(text).map((c) => c.text.replace(/\n/g, " ")).join(" ") || text);
     },
     guide: [
       `Guardar un texto en inglés para practicarlo leyendo y escuchando ("kind": ${SOURCE_KINDS.map((k) => `"${k}"`).join(", ")}). Escribe el texto completo, de varias frases:`,

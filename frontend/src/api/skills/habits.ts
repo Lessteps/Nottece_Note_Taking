@@ -1,5 +1,6 @@
 import {
-  block, dayOrToday, lines, numberOf, objectOf, pick, requiredText, textOf, timeOf, unknownAction, type AssistantSkill,
+  answer, block, dayOrToday, daysOf, lastDays, lines, listed, numberOf, objectOf, periodOf, pick, requiredText, textOf, timeOf, unknownAction,
+  type AssistantSkill,
 } from "../../core/assistantSkill.js";
 import { CHANGED_LATER } from "../../core/changeSet.js";
 import { ApiError } from "../../core/errors.js";
@@ -29,6 +30,29 @@ export function habitsSkill(app: AppState): AssistantSkill {
       if (!list.length) return "No hay hábitos.";
       return `Hábitos (los de hoy dicen si ya están hechos):\n${list.slice(0, 60).map((h) =>
         `- [${h.id}] ${h.name} · ${h.schedule}${today.active.includes(h.id) ? (today.completed[h.id] ? " · hoy hecho" : " · hoy pendiente") : ""}`).join("\n")}`;
+    },
+    asks: [
+      "Cuántas veces cumplió sus hábitos en cualquier fecha, y lo que escribió esos días (sin fechas, los últimos 30 días). \"habit\" es solo uno, con sus días:",
+      block("habitos-consulta", { from: "2026-03-01", to: "2026-03-31", habit: "Leer" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q) ?? lastDays(30);
+      const list = all();
+      if (!list.length) return "No hay hábitos.";
+      const one = textOf(q.habit) ? pick(list, q.habit, "hábito") : null;
+      const days = daysOf(period).filter((d) => d <= todayIso()).map((d) => api.habits_day(d));
+      const rows = (one ? [one] : list).map((h) => {
+        const due = days.filter((d) => d.active.includes(h.id));
+        const done = due.filter((d) => d.completed[h.id]);
+        return { h, due, done };
+      });
+      const notes = days.filter((d) => d.notes || d.journal).map((d) => `${d.date}: ${[d.notes, d.journal].filter(Boolean).map((t) => textOf(t, 300)).join(" · ")}`);
+      return answer(
+        listed(`Entre ${period.from} y ${period.to}`, rows.map(({ h, due, done }) => `${h.name}: ${done.length} de ${due.length} días${due.length ? ` (${Math.round((done.length / due.length) * 100)} %)` : ""}`)),
+        one && rows[0]!.done.length > 0 && `Días hechos: ${rows[0]!.done.map((d) => d.date).join(", ")}.`,
+        !one && days.length <= 14 && listed("Por día", days.map((d) => `${d.date}: ${list.filter((h) => d.completed[h.id]).map((h) => h.name).join(", ") || "ninguno"}`)),
+        listed("Lo que escribió", notes, 40),
+      );
     },
     guide: [
       "Marcar un hábito como hecho un día (con \"done\": false se desmarca):",
