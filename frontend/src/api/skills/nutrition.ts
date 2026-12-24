@@ -98,6 +98,9 @@ export function nutritionSkill(app: AppState): AssistantSkill {
       block("nutrition-action", { action: "remove_meal_item", meal: "cena", date: "2026-01-30", item: "id o nombre exacto" }),
       "Guardar un alimento en la despensa:",
       block("nutrition-action", { action: "add_food_to_pantry", entry: { name: "Panqueques de avena", serving_size: 1, serving_unit: "porción", calories: 280, protein: 14, carbs: 42, fat: 6, category: "Desayunos" } }),
+      "Quitar algo de la despensa o borrar una receta, solo si lo pide:",
+      block("nutrition-action", { action: "remove_food_from_pantry", food: "nombre exacto" }),
+      block("nutrition-action", { action: "delete_recipe", recipe: "nombre exacto" }),
     ].join("\n"),
     prepare(p) {
       switch (p.action) {
@@ -145,6 +148,14 @@ export function nutritionSkill(app: AppState): AssistantSkill {
             lines: lines(["Alimento", name], ["Porción", `${size} ${unit}`], ["Aporta", shown(m)], ["Categoría", f.category]),
             run: () => void api.nutri_food_save({ name, serving_size: size, serving_unit: unit, ...m, category: textOf(f.category, 60) || undefined }),
           };
+        }
+        case "remove_food_from_pantry": {
+          const f = pick(mgr().foods(), textOf(p.food) || objectOf(p.food).name, "alimento de tu despensa");
+          return { title: "Quitar de la despensa", danger: true, lines: lines(["Alimento", f.name], ["Aporta", shown(f)]), run: () => void api.nutri_food_delete(f.id) };
+        }
+        case "delete_recipe": {
+          const x = pick(mgr().recipes(), p.recipe, "receta");
+          return { title: "Borrar receta", danger: true, lines: lines(["Receta", x.name], ["Ingredientes", x.ingredients.map((i) => i.name).join(", ")]), run: () => void api.nutri_recipe_delete(x.id) };
         }
         default: return unknownAction(p.action);
       }

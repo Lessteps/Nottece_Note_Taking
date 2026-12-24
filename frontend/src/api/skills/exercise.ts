@@ -111,6 +111,9 @@ export function exerciseSkill(app: AppState): AssistantSkill {
       "Guardar un ejercicio en su biblioteca, o quitarlo de ella:",
       block("coach-action", { action: "add_to_library", exercise: { name: "Curl en banco", equipment: "dumbbell", muscles: { primary: ["biceps"], secondary: [] }, how_to: "Pautas breves" } }),
       block("coach-action", { action: "remove_from_library", exercise_name: "nombre exacto" }),
+      "Borrar un peso corporal mal anotado, o una rutina guardada, solo si lo pide:",
+      block("coach-action", { action: "remove_weight", date: "2026-01-30" }),
+      block("coach-action", { action: "delete_routine", routine: "nombre exacto" }),
     ].join("\n"),
     prepare(p) {
       switch (p.action) {
@@ -163,6 +166,16 @@ export function exerciseSkill(app: AppState): AssistantSkill {
         case "remove_from_library": {
           const e = pick(library(), p.slug ?? p.exercise_name ?? p.name, "ejercicio de tu biblioteca");
           return { title: "Quitar de la biblioteca", danger: true, lines: lines(["Ejercicio", e.name]), run: () => void api.ex_library_remove(e.id) };
+        }
+        case "remove_weight": {
+          const date = dayOrToday(p.date);
+          const found = mgr().getProfile().weight_history.find((w) => w.date === date);
+          if (!found) throw new ApiError(`No hay un peso anotado el ${date}.`);
+          return { title: "Borrar peso corporal", danger: true, lines: lines(["Peso", `${found.weight} kg`], ["Día", date]), run: () => void api.ex_weight_remove(date) };
+        }
+        case "delete_routine": {
+          const x = pick(mgr().routines(), p.routine ?? p.name, "rutina guardada");
+          return { title: "Borrar rutina", danger: true, lines: lines(["Rutina", x.name], ["Ejercicios", String(x.exercise_ids.length)]), run: () => void api.ex_routine_remove(x.id) };
         }
         default: return unknownAction(p.action);
       }

@@ -1287,10 +1287,15 @@ export class PlanStore {
 
   /** Manda el archivo del plan a la papelera de la vault (`mentor-plans`); false si no existía. */
   trash(id: string): boolean {
-    if (!PLAN_ID_RE.test(id)) return false;
+    return this.remove(id) !== null;
+  }
+
+  /** Lo mismo, y dice dónde quedó para poder traerlo de vuelta. */
+  remove(id: string): store.Trashed | null {
+    if (!PLAN_ID_RE.test(id)) return null;
     const target = this._path(id);
     _planFileCache.forget(target);
-    return store.toTrash(this.vaultRoot, target, "mentor-plans") !== null;
+    return store.trashed(this.vaultRoot, target, "mentor-plans");
   }
 
   /** Todos los planes legibles, por fecha de inicio (y de creación). */

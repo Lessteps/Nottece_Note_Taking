@@ -4,6 +4,7 @@
 // names a module. An answer proposes changes in fenced blocks; the person confirms each one in its card.
 
 import { ApiError } from "./errors.js";
+import { untrash, type Trashed } from "./store.js";
 import { parseDate } from "./taskManager.js";
 import { todayIso } from "./dates.js";
 
@@ -244,6 +245,11 @@ export const answer = (...parts: Array<string | false | null | undefined>): stri
 /** The lines of a card, without the empty ones. */
 export const lines = (...all: Array<[string, unknown] | false | null | undefined | "">): Array<[string, string]> =>
   all.flatMap((l) => (l && textOf(l[1]) ? [[l[0], textOf(l[1], 400)] as [string, string]] : []));
+
+/** Undoes a deletion that went to the trash whole. */
+export function bringBack(vaultRoot: string, gone: Trashed): void {
+  if (!untrash(vaultRoot, gone)) throw new ApiError("Ya no está en la papelera, o hay otra cosa en su lugar.");
+}
 
 export const unknownAction = (action: unknown): never => {
   throw new ApiError(`Esta versión no sabe hacer «${textOf(action, 60) || "esa acción"}».`);

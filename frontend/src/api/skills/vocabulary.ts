@@ -1,5 +1,5 @@
 import {
-  block, counted, lines, listed, objectOf, requiredText, says, textOf, unknownAction, type AssistantSkill,
+  block, counted, lines, listed, objectOf, pick, requiredText, says, textOf, unknownAction, type AssistantSkill,
 } from "../../core/assistantSkill.js";
 import { CEFR_LEVELS } from "../../core/english/mining.js";
 import { EnglishVocabularyManager } from "../../core/englishVocabularyManager.js";
@@ -35,8 +35,14 @@ export function vocabularySkill(app: AppState): AssistantSkill {
     guide: [
       "Guardar una palabra o expresión en inglés para repasarla (\"level\" de A1 a C2):",
       block("vocabulario-action", { action: "add_word", word: "run into", meaning: "encontrarse con alguien por casualidad", level: "B1" }),
+      "Borrar una palabra, solo si lo pide:",
+      block("vocabulario-action", { action: "delete_word", word: "palabra exacta" }),
     ].join("\n"),
     prepare(p) {
+      if (p.action === "delete_word") {
+        const w = pick(words().map((x) => ({ ...x, name: x.word })), p.word, "palabra");
+        return { title: "Borrar palabra", danger: true, lines: lines(["Palabra", w.word], ["Significado", w.meaning]), run: () => void new EnglishVocabularyManager(app.root).removeWord(w.id) };
+      }
       if (p.action !== "add_word") return unknownAction(p.action);
       const w = objectOf(p.word, p);
       const word = requiredText(w.word, "Falta la palabra.", 80);

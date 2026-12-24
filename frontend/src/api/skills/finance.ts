@@ -162,6 +162,11 @@ export function financeSkill(app: AppState): AssistantSkill {
       "Crear una categoría (\"kind\": \"gasto\" o \"ingreso\") o una meta de ahorro:",
       block("finance-action", { action: "create_category", category: { name: "Mascotas", kind: "gasto", budget: 50000 } }),
       block("finance-action", { action: "create_goal", goal: { name: "Viaje", target: 1200000, deadline: "2026-12-01" } }),
+      "Borrar, solo si lo pide, una categoría, una meta de ahorro, un gasto programado o una cuenta (una cuenta con movimientos se archiva):",
+      block("finance-action", { action: "delete_category", category: "nombre exacto" }),
+      block("finance-action", { action: "delete_goal", goal: "nombre exacto" }),
+      block("finance-action", { action: "delete_recurring", recurring: "nombre exacto" }),
+      block("finance-action", { action: "delete_account", account: "nombre exacto" }),
     ].join("\n"),
     prepare(p) {
       switch (p.action) {
@@ -288,6 +293,33 @@ export function financeSkill(app: AppState): AssistantSkill {
               name, icon: "", target_cents: target, suggested_cents: 0, start: todayIso(), deadline, colour: "#38bdf8", show_in_daily: true,
               cadence: { mode: "rule", rule: "daily" }, status: "Activa", notes: "",
             }),
+          };
+        }
+        case "delete_category": {
+          const c = pick(categories(), textOf(p.category) || objectOf(p.category).name, "categoría");
+          return { title: "Borrar categoría", danger: true, lines: lines(["Categoría", c.name], ["Para", TYPES[c.kind]]), run: () => void api.fin_category_delete(c.id) };
+        }
+        case "delete_goal": {
+          const g = pick(goals(), textOf(p.goal) || objectOf(p.goal).name, "meta de ahorro");
+          return {
+            title: "Borrar meta de ahorro", danger: true, lines: lines(["Meta", g.name], ["Ahorrado", formatMoney(fm().saved(g.id))], ["Objetivo", formatMoney(g.target_cents)]),
+            run: () => void api.fin_goal_delete(g.id),
+          };
+        }
+        case "delete_recurring": {
+          const list = fm().recurrents().map((x) => ({ ...x, id: String(x.id), name: String(x.what || TYPES[x.type]) }) as Movement & { name: string });
+          const x = pick(list, textOf(p.recurring) || objectOf(p.recurring).what, "movimiento programado");
+          return {
+            title: "Borrar movimiento programado", danger: true, lines: lines(["Concepto", x.name], ["Importe", formatMoney(x.amount_cents)], ["Se repite", repeatLabel(String(x.rule ?? ""))]),
+            run: () => void api.fin_recurring_delete(x.id),
+          };
+        }
+        case "delete_account": {
+          const a = pick(accounts(), p.account, "cuenta");
+          const used = fm().isAccountReferenced(a.id);
+          return {
+            title: used ? "Archivar cuenta" : "Borrar cuenta", danger: true, lines: lines(["Cuenta", a.name], used && ["Movimientos", "Se conservan"]),
+            run: () => void api.fin_account_delete(a.id),
           };
         }
         default: return unknownAction(p.action);

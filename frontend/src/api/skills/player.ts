@@ -47,9 +47,15 @@ export function playerSkill(app: AppState): AssistantSkill {
     guide: [
       `Guardar un texto en inglés para practicarlo leyendo y escuchando ("kind": ${SOURCE_KINDS.map((k) => `"${k}"`).join(", ")}). Escribe el texto completo, de varias frases:`,
       block("reproductor-action", { action: "add_text", title: "A day in London", kind: "podcast", text: "Full text in English..." }),
+      "Quitar uno de la lista, solo si lo pide (los archivos no se borran):",
+      block("reproductor-action", { action: "remove_text", title: "título exacto" }),
       "Los audios y videos se añaden desde el Reproductor.",
     ].join("\n"),
     prepare(p) {
+      if (p.action === "remove_text") {
+        const s = pick(listSources(app.root).map((x) => ({ ...x, name: x.title })), p.title, "título");
+        return { title: "Quitar del Reproductor", danger: true, lines: lines(["Título", s.title], ["Tipo", SOURCE_KIND_LABELS[s.kind]]), run: () => void englishPlayerApi(app).en_source_remove(s.id) };
+      }
       if (p.action !== "add_text") return unknownAction(p.action);
       const t = objectOf(p.source, p);
       const title = requiredText(t.title, "El texto necesita un título.", 100);
