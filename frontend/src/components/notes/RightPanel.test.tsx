@@ -64,9 +64,9 @@ describe("RightPanel", () => {
     useWebPages.setState({ open: false });
     await mount("ejercicio");
     expect(labels()).toContain("Acceso panel lateral");
-    // Siete puertas en Ejercicio: la suya (el esquema muscular) y las seis de la app (con el Calendario, la Tienda y el Mentor).
+    // Seis puertas en Ejercicio: la suya (el esquema muscular) y las cinco de la app (Calendario, Asistente, Navegador, esquema de la nota y Tienda).
     const strip = container.querySelector('aside[aria-label="Acceso panel lateral"]')!;
-    expect(strip.querySelectorAll("button")).toHaveLength(7);
+    expect(strip.querySelectorAll("button")).toHaveLength(6);
   });
 
   it("el esquema muscular abre su cara en Ejercicio, y solo ahí", async () => {
@@ -80,7 +80,7 @@ describe("RightPanel", () => {
     expect(labels()).toContain("Acceso panel lateral");
   });
 
-  it("el globo trae las páginas también fuera de Notas", async () => {
+  it("la lista de páginas se ve también fuera de Notas", async () => {
     await mount("ejercicio");
     expect(labels()).toContain("Páginas del navegador");
   });

@@ -2,13 +2,13 @@ import { usePracticeHistory } from "../../store/practiceHistory";
 // La tira de lanzadores del borde derecho de Notas: aparece cuando el panel no
 // esta mostrando nada y sus botones son las caras que puede tener.
 //
-// El globo no es el modulo del navegador: muestra y oculta la lista de paginas
-// *dentro* del panel, sin moverte de donde estas.
+// El globo abre el navegador; dentro de el, muestra y oculta su lista de paginas en
+// el panel.
 //
 // Los botones se pueden reordenar arrastrándolos con el ratón; el orden se recuerda
 // (ver lib/launcherOrder).
 
-import { History, Bug, Calendar, CalendarClock, ClipboardList, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles, Store } from "lucide-react";
+import { History, Bug, Calendar, CalendarClock, ClipboardList, Globe, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles, Store } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toggleFace } from "../../lib/panelFaces";
 import { applyLauncherOrder, loadLauncherOrder, moveLauncher, saveLauncherOrder } from "../../lib/launcherOrder";
@@ -16,14 +16,13 @@ import { subjectUsesLatex, useActiveSubject } from "../../lib/useActiveSubject";
 import { useRecordingsPanel, useReviewPanel, useSourcesPanel } from "../../store/panelToggles";
 import { useCodePanel } from "../../store/codePanel";
 import { useRegenTasksPanel } from "../../store/regenTasksPanel";
-import { isModuleAvailable, useApp } from "../../store/app";
+import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { useWebPages } from "../../store/webPages";
 import { cn } from "../ui";
 
 export function PanelLaunchers({ module, planning = false }: { module: string; planning?: boolean }) {
   const active = useApp((s) => s.active);
-  const mentorAvailable = useApp((s) => isModuleAvailable("mentor", s.info));
   const historyOpen = usePracticeHistory((s) => s.open);
   const historyContext = usePracticeHistory((s) => s.context);
   const inspectorOpen = useApp((s) => s.inspectorOpen);
@@ -111,20 +110,11 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
       ),
     },
     {
-      // Not a face of the panel: opens the Mentor tab (today's plan, goals, projects, notes and chat).
-      id: "mentor", show: mentorAvailable,
-      node: (
-        <button type="button" title="Mentor: plan de hoy, metas y conversación" aria-label="Mentor"
-          onClick={() => useApp.getState().setModule("mentor")} className={cell(false)}>
-          <GraduationCap size={16} />
-        </button>
-      ),
-    },
-    {
+      // Opens the browser, whose only button is this one. Once there, it shows and hides the list of pages.
       id: "pages", show: true,
       node: (
-        <button type="button" title={pagesOpen ? "Ocultar las páginas del navegador" : "Mostrar las páginas del navegador"} aria-label="Páginas del navegador"
-          aria-pressed={pagesOpen} onClick={() => toggleFace("pages")} className={cell(pagesOpen)}>
+        <button type="button" title={module !== "web" ? "Navegador Web" : pagesOpen ? "Ocultar las páginas del navegador" : "Mostrar las páginas del navegador"} aria-label="Navegador Web"
+          aria-current={module === "web" ? "page" : undefined} aria-pressed={module === "web" ? pagesOpen : undefined} onClick={() => (module === "web" ? toggleFace("pages") : useApp.getState().setModule("web"))} className={cell(module === "web")}>
           <Globe size={16} />
           {pages > 0 && (
             <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 font-mono text-[9.5px] font-bold text-white">

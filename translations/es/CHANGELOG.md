@@ -40,7 +40,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - Módulos: si tu bóveda tiene datos de un módulo que no está instalado (por ejemplo, si vienes de la 0.1.0, que los traía todos), la app te ofrece instalarlo. «Ahora no» se recuerda.
 
 ### Cambiado
-- El Calendario se abre desde la tira del borde derecho, en todas las pantallas, en lugar de la barra lateral.
+- El Calendario y el navegador se abren desde la tira del borde derecho, en todas las pantallas, en lugar de la barra lateral. Dentro del navegador, su botón muestra u oculta la lista de páginas. El Mentor se abre solo desde la barra lateral.
 - Finanzas: diseño nuevo en todas las pantallas.
 - Se puede estudiar sin Mentor: notas, temas, ejercicios y repasos se quedan en la app. Los planes, la agenda, el pomodoro y el chat de Mentor van con el módulo, y un plan que se estaba ejecutando queda en pausa hasta que lo vuelvas a instalar.
 - Ejercicio: la hora de cada ejercicio en el calendario ahora es de Ejercicio, así que funciona sin Hábitos. Se conservan las que ya tenías.

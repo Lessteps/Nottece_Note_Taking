@@ -36,13 +36,13 @@ beforeEach(() => {
 
 describe("PanelLaunchers", () => {
   it("las tres caras del panel son excluyentes", () => {
-    mount();
+    mount("web");
     // El asistente abierto: el globo lo cierra y trae las páginas al panel.
     act(() => {
       useAssistant.setState({ open: true });
     });
     act(() => {
-      byLabel("Páginas del navegador").click();
+      byLabel("Navegador Web").click();
     });
     expect(useAssistant.getState().open).toBe(false);
     expect(useWebPages.getState().open).toBe(true);
@@ -58,27 +58,31 @@ describe("PanelLaunchers", () => {
     expect(useApp.getState().inspectorOpen).toBe(true);
   });
 
-  it("shows and hides the pages inside the panel, staying where you are", () => {
+  it("opens the browser from any module, leaving the panel as it was", () => {
+    useApp.setState({ openTabs: [], activeTabId: null });
+    useAssistant.setState({ open: true });
     mount();
+    expect(byLabel("Navegador Web").getAttribute("aria-current")).toBeNull();
+    act(() => byLabel("Navegador Web").click());
+    expect(useApp.getState().activeTabId).toBe("module:web");
+    expect(useAssistant.getState().open).toBe(true);
     expect(useWebPages.getState().open).toBe(false);
+  });
 
-    act(() => {
-      byLabel("Páginas del navegador").click();
-    });
+  it("shows and hides the list of pages once in the browser", () => {
+    mount("web");
+    expect(byLabel("Navegador Web").getAttribute("aria-current")).toBe("page");
+    expect(byLabel("Navegador Web").getAttribute("aria-pressed")).toBe("false");
+    act(() => byLabel("Navegador Web").click());
     expect(useWebPages.getState().open).toBe(true);
-    // Nunca cambia de funcionalidad: la lista vive dentro del panel.
-    expect(useApp.getState().module).toBe("notas");
-
-    act(() => {
-      byLabel("Páginas del navegador").click();
-    });
+    expect(byLabel("Navegador Web").getAttribute("aria-pressed")).toBe("true");
+    act(() => byLabel("Navegador Web").click());
     expect(useWebPages.getState().open).toBe(false);
-    expect(useApp.getState().module).toBe("notas");
   });
 
   it("says how many pages the panel holds", () => {
     mount();
-    expect(byLabel("Páginas del navegador").textContent).toContain("1");
+    expect(byLabel("Navegador Web").textContent).toContain("1");
   });
 
   it("keeps the outline button for notes that exist", () => {
@@ -164,30 +168,13 @@ describe("PanelLaunchers: Tienda", () => {
   });
 });
 
-describe("PanelLaunchers: Mentor", () => {
-  it("muestra 'Mentor' justo debajo de 'Asistente IA' y abre la pestaña completa del Mentor", () => {
-    mount();
-    const labels = [...container.querySelectorAll("aside button")].map((b) => b.getAttribute("aria-label"));
-    expect(labels.indexOf("Mentor")).toBe(labels.indexOf("Asistente IA") + 1);
-    // Las instrucciones de la IA viven en Configuración, no en la barra
-    expect(labels).not.toContain("Skills");
-    expect(labels.indexOf("Páginas del navegador")).toBe(labels.indexOf("Mentor") + 1);
-
-    act(() => {
-      byLabel("Mentor").click();
-    });
-    expect(useApp.getState().module).toBe("mentor");
-    // no es una cara del panel: no abre ni cierra el asistente
-    expect(useAssistant.getState().open).toBe(false);
-  });
-});
-
 describe("PanelLaunchers: what is not here", () => {
-  it.each(["notas", "home", "mentor"])("has no screenshot button in %s, not even in an order saved with it", (module) => {
-    localStorage.setItem("nv.launcherOrder", JSON.stringify(["capture", "assistant"]));
+  it.each(["notas", "home", "mentor"])("has no Mentor nor screenshot button in %s, not even in an order saved with them", (module) => {
+    localStorage.setItem("nv.launcherOrder", JSON.stringify(["mentor", "capture", "assistant"]));
     mount(module);
     const labels = [...container.querySelectorAll("aside button")].map((b) => b.getAttribute("aria-label"));
     expect(labels[0]).toBe("Asistente IA");
-    expect(labels).not.toContain("Captura de pantalla");
+    // The Mentor opens from the left bar, and the instructions for the AI are in Settings.
+    for (const gone of ["Mentor", "Captura de pantalla", "Skills"]) expect(labels).not.toContain(gone);
   });
 });

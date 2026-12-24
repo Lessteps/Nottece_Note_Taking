@@ -28,7 +28,7 @@ test("en el tema claro se lee el texto de todas las pantallas", async () => {
     };
     const TABS = "[role=tab]";
     const names = await rail.getByRole("button").evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label") ?? ""));
-    for (const name of names.filter((n) => n && n !== "Navegador Web")) {
+    for (const name of names.filter(Boolean)) {
       if (process.env.NV_CONTRAST_LOG) console.log(name, seen.size, Math.round(performance.now() / 1000));
       await rail.getByRole("button", { name, exact: true }).click();
       await page.waitForTimeout(500);

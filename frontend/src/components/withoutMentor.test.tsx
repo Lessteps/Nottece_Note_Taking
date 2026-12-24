@@ -15,9 +15,8 @@ import { useRoute } from "../store/mentorRoute";
 import { useSettingsDialog } from "../store/panelToggles";
 import { isIntegratedBlock } from "./calendar/actions";
 import { GoalsBoard } from "./goals/GoalsBoard";
-import { PanelLaunchers } from "./notes/PanelLaunchers";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { TopBar } from "./Shell";
+import { IconRail, TopBar } from "./Shell";
 import { AddToPlan } from "./study/CurriculumHandoffPanel";
 import { RouteToggle } from "./study/RouteUi";
 
@@ -38,7 +37,7 @@ afterEach(async () => {
 });
 
 it.each([
-  ["the button of the right strip", <PanelLaunchers module="notas" />, 'button[aria-label="Mentor"]'],
+  ["its button in the left bar", <IconRail />, 'button[aria-label="Mentor"]'],
   ["the study clock", <TopBar />, 'button[aria-label="Pomodoro global"]'],
   ["linking a plan to a goal", <GoalsBoard />, '[data-testid="goals-link-mentor-btn"]'],
   ["the route switch", <RouteToggle />, '[data-testid="route-toggle"]'],
