@@ -249,9 +249,17 @@ export const counted = (n: number, one: string, many: string): string => `${n} $
 /** The parts of an answer that say something. */
 export const answer = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join("\n");
 
-/** The lines of a card, without the empty ones. */
+/** More than this is not read in a card. */
+const MAX_LINE = 20_000;
+const whole = (value: unknown): string => {
+  // Its lines are kept: a note is read as it will be written.
+  const text = typeof value === "string" ? value.trim() : textOf(value);
+  return text.length > MAX_LINE ? `${text.slice(0, MAX_LINE)}… (y sigue)` : text;
+};
+
+/** The lines of a card, without the empty ones. Whole: the person accepts what they can read. */
 export const lines = (...all: Array<[string, unknown] | false | null | undefined | "">): Array<[string, string]> =>
-  all.flatMap((l) => (l && textOf(l[1]) ? [[l[0], textOf(l[1], 400)] as [string, string]] : []));
+  all.flatMap((l) => (l && textOf(l[1]) ? [[l[0], whole(l[1])] as [string, string]] : []));
 
 /** Undoes a deletion that went to the trash whole. */
 export function bringBack(vaultRoot: string, gone: Trashed): void {

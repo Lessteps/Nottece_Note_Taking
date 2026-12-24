@@ -70,6 +70,28 @@ describe("reading a page", () => {
     expect(new Set(next.items.map((i) => i.n)).size).toBe(3);
     expect(named(next, "Dentro")).toBeTruthy();
   });
+  it("gives another number to what starts saying something else", () => {
+    const page = show("<button>Siguiente</button>");
+    const [next] = page.items as [PageItem];
+    const pressed = vi.fn();
+    document.querySelector("button")!.addEventListener("click", pressed);
+    document.querySelector("button")!.textContent = "Pagar ahora";
+    const [pay] = read().items as [PageItem];
+    expect(pay.n).not.toBe(next.n);
+    expect(run({ do: "click", view: page.view, item: next })).toHaveProperty("error");
+    vi.runAllTimers();
+    expect(pressed).not.toHaveBeenCalled();
+    expect(run({ do: "click", view: page.view, item: pay })).toEqual({ ok: true });
+  });
+  it("calls things what the person sees, and what they are", () => {
+    const { items } = show(`<button aria-label="Cancelar">Comprar</button><button aria-label="Cerrar"><svg></svg></button><form action="https://otro.com/"><button role="switch">Avisos</button>
+      <input type="checkbox" aria-label="Acepto"><select aria-label="Plan"><option>A</option></select><select autocomplete="cc-exp-month" aria-label="Mes"><option>1</option></select><input placeholder="Código"></form>
+      <a role="checkbox" href="https://a.com/x">Recordar</a>`);
+    expect(items.map((i) => [i.kind, i.label, i.url])).toEqual([
+      ["button", "Comprar", undefined], ["button", "Cerrar", undefined], ["button", "Avisos", "otro.com"], ["check", "Acepto", "otro.com"], ["list", "Plan", "otro.com"], ["private", "Mes", undefined], ["private", "Código", undefined],
+      ["link", "Recordar", "https://a.com/x"],
+    ]);
+  });
   it("says where a form is sent when it is another site", () => {
     const { items } = show('<form action="https://otro.com/x"><input name="action"><button>Enviar</button></form><form action="/aca"><input name="b"></form>');
     expect(items.map((i) => i.url)).toEqual(["otro.com", "otro.com", undefined]);

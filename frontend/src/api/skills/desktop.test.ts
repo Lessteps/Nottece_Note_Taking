@@ -195,7 +195,7 @@ describe("going somewhere", () => {
 
 describe("the browser", () => {
   it("opens a page only from its card, with its whole address", () => {
-    const url = `https://ejemplo.com/a?q=${"x".repeat(300)}`;
+    const url = `https://ejemplo.com/a?q=${"x".repeat(500)}&secreto=1`;
     const ref = card("web", { action: "open_page", url });
     expect(look(ref)).toMatchObject({ state: "ready", open: { url }, lines: [["Sitio", "ejemplo.com"], ["Dirección", url]] });
     expect(r.chat_action_apply!(ref)).toMatchObject({ state: "applied", undoable: false, open: { url } });
@@ -205,6 +205,10 @@ describe("the browser", () => {
     const seen = look(card("web", { action: "open_page", url }));
     if (seen.state === "ready") expect(new URL(seen.open.url).hostname).toMatch(/google\.com$/);
     else expect(seen.error).toBeTruthy();
+  });
+  it("does not hide the end of an address, in any card", () => {
+    const url = `https://ejemplo.com/a?q=${"x".repeat(500)}&secreto=1`;
+    expect(look(card("web", { action: "add_bookmark", title: "Pan", url })).lines).toContainEqual(["Dirección", url]);
   });
   it("respects what the person blocked", () => {
     const store = new WebStore(dir);

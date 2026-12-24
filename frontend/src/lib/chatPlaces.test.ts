@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const theme = vi.hoisted(() => ({ now: "light" }));
 const ready = vi.hoisted(() => vi.fn(async (_url: string) => ({})));
 vi.mock("./bridge", () => ({
-  api: { appInfo: async () => ({ theme: theme.now }), getRendering: async () => ({ mode: "auto", angle: "default", liteEffects: true, reduceMotion: true }), setTheme: async () => ({}), browserReady: ready },
+  api: { appInfo: async () => ({ theme: theme.now }), getRendering: async () => ({ mode: "auto", angle: "default", liteEffects: true, reduceMotion: true }), setTheme: async () => ({}), setUnsaved: async () => ({}), browserReady: ready },
 }));
 import { useApp } from "../store/app";
 import { useSettingsDialog } from "../store/panelToggles";
 import { useWebPages } from "../store/webPages";
 import { useAssistantChoice } from "../store/assistantChoice";
 import { useNavState } from "../store/navState";
-import { keepAssistant, openPlace, showBrowser, showSavedSettings } from "./chatPlaces";
+import { keepAssistant, openPlace, saveOpenNotes, showBrowser, showSavedSettings } from "./chatPlaces";
 
 const openNote = vi.fn(async () => undefined);
 beforeEach(() => {
@@ -53,6 +53,12 @@ describe("where a card takes", () => {
     expect(useApp.getState().openTabs).toEqual([]);
     expect(useSettingsDialog.getState().open).toBe(false);
     expect(useWebPages.getState().pages).toEqual([]);
+  });
+  it("saves what is being written before the chat touches it", async () => {
+    const save = vi.fn(async (_path: string) => undefined);
+    useApp.setState({ save, notes: { "a.md": { dirty: true }, "b.md": { dirty: false }, "c.md": { dirty: true, conflict: true } } as never });
+    await saveOpenNotes();
+    expect(save.mock.calls.map(([p]) => p)).toEqual(["a.md"]);
   });
   it("shows the settings that were saved", async () => {
     await showSavedSettings();

@@ -110,9 +110,16 @@ describe("panel", () => {
     apiMock.aiSettings.mockResolvedValue({ config: { is_bridge: false } } as never);
     apiMock.aiChatStream.mockResolvedValue({ reply: "Sigo." } as never);
     await state().addMessage("assistant", "Abre esto.");
-    await state().goOn();
+    await state().goOn()();
     expect((apiMock.aiChatStream.mock.calls.at(-1)! as unknown[])[2]).toBe(GO_ON);
     expect(state().messages.at(-2)).toMatchObject({ role: "user", content: GO_ON, auto: true });
+    // Not in the conversation that was opened meanwhile.
+    const go = state().goOn();
+    state().newConversation();
+    await state().addMessage("assistant", "Otra.");
+    const calls = apiMock.aiChatStream.mock.calls.length;
+    await go();
+    expect(apiMock.aiChatStream.mock.calls).toHaveLength(calls);
   });
 
   it("abrir y cerrar se recuerda entre sesiones", () => {

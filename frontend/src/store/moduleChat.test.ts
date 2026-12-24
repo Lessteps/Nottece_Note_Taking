@@ -74,17 +74,32 @@ describe.each([
   it("goes on by itself after a page, and by hand it leaves the page copied", async () => {
     h.api.aiSettings.mockResolvedValue({ config: { is_bridge: false } });
     wire("ChatStream").mockResolvedValue({ reply: "Sigo.", stopped: false });
-    await s().goOn();
+    await s().goOn()();
     expect(wire("ChatStream").mock.calls.at(-1)![2]).toBe(GO_ON);
     expect(s().messages[0]).toMatchObject({ role: "user", content: GO_ON, auto: true });
     s().newConversation();
     h.api.aiSettings.mockResolvedValue({ config: { is_bridge: true } });
     h.api.chatLookup = vi.fn(async () => ({ text: "LA PÁGINA" }));
     wire("ChatStream").mockClear();
-    await s().goOn();
+    await s().goOn()();
     expect(wire("ChatStream")).not.toHaveBeenCalled();
     expect(h.copyText).toHaveBeenLastCalledWith("LA PÁGINA");
     expect(s()).toMatchObject({ awaitingPaste: true, messages: [{ role: "system" }] });
+  });
+
+  it("does not go on in another conversation, nor over something else that was said", async () => {
+    h.api.aiSettings.mockResolvedValue({ config: { is_bridge: false } });
+    wire("ChatStream").mockResolvedValue({ reply: "Uno.", stopped: false });
+    await s().ask("abre");
+    let go = s().goOn();
+    s().newConversation();
+    await go();
+    expect(wire("ChatStream")).toHaveBeenCalledTimes(1);
+    await s().ask("abre");
+    go = s().goOn();
+    await s().ask("otra cosa");
+    await go();
+    expect(wire("ChatStream")).toHaveBeenCalledTimes(3);
   });
 
   it("stopping before the request leaves does not send it", async () => {

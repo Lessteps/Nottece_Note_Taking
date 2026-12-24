@@ -170,7 +170,7 @@ export function webSkill(app: AppState): AssistantSkill {
           const serious = item.sends || (item.kind !== "link" && SERIOUS.test(item.label));
           return {
             title: item.kind === "link" ? "Seguir un enlace" : "Pulsar en la página", page: true, ...(serious ? { danger: true } : {}),
-            lines: [siteOf(page), [item.kind === "link" ? "Enlace" : item.kind === "check" ? "Casilla" : "Botón", nameOf(item)], ...(item.url ? [[item.kind === "link" ? "Va a" : "Envía a", item.url] as [string, string]] : [])],
+            lines: [siteOf(page), [item.kind === "link" ? "Enlace" : item.kind === "check" ? "Casilla" : "Botón", nameOf(item)], ...(item.url && item.kind !== "check" ? [[item.kind === "link" ? "Va a" : "Envía a", item.url] as [string, string]] : [])],
             run: () => app.host!.press(page.view, item),
           };
         }

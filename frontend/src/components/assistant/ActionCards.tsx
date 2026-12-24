@@ -5,7 +5,7 @@ import { ArrowUpRight, Check, CheckCheck, Loader2, RotateCcw, TriangleAlert, Und
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import { leadsToPage, type ChatCard, type ChatCardRef } from "../../lib/chatActions";
-import { keepAssistant, openPlace, showBrowser, showSavedSettings } from "../../lib/chatPlaces";
+import { keepAssistant, openPlace, saveOpenNotes, showBrowser, showSavedSettings } from "../../lib/chatPlaces";
 import { announceDataChange, onDataChange } from "../../lib/dataChanged";
 import { useApp } from "../../store/app";
 import type { AssistantId } from "../../store/assistantChoice";
@@ -23,10 +23,24 @@ const readable = (value: string): string =>
     return day.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short", year });
   });
 
+/** A long value can always be read whole before accepting it. */
+function Value({ value, whole }: { value: string; whole: boolean }) {
+  const [all, setAll] = useState(false);
+  const long = !whole && (value.length > 180 || value.split("\n").length > 4);
+  return (
+    <dd className="min-w-0 text-text">
+      <span className={cn("block [overflow-wrap:anywhere]", whole || all ? "whitespace-pre-wrap" : "line-clamp-4")}>{value}</span>
+      {long && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="text-[11px] text-accent-text hover:underline">{all ? "Ver menos" : "Ver todo"}</button>
+      )}
+    </dd>
+  );
+}
+
 export interface CardsChat {
   id: AssistantId;
   /** Only in the last answer: a page accepted there is what the assistant was waiting for. */
-  goOn?: () => Promise<void>;
+  goOn?: () => () => Promise<void>;
 }
 
 export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: CardsChat }) {
@@ -65,6 +79,9 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
     const errors: Record<string, string> = {};
     let done = 0;
     let page = false;
+    // This conversation, whatever the person opens while the page loads.
+    const goOn = chat?.goOn?.();
+    if (changesData) await saveOpenNotes().catch(() => undefined);
     for (const ref of list) {
       if (alive.current) setBusy(ref.key);
       try {
@@ -94,7 +111,7 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
     }
     if (done && changesData) announceDataChange();
     else if (done) void look();
-    if (page) await chat?.goOn?.();
+    if (page) await goOn?.();
   };
 
   if (!cards.length) return null;
@@ -127,7 +144,7 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
                   <div key={i} className="contents">
                     <dt className="text-faint">{label}</dt>
                     {/* Where a page takes and what is written in it are read whole before accepting. */}
-                    <dd className={cn("text-text", v.open ? "break-all" : v.page ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "line-clamp-4 break-words")}>{v.open || v.page ? value : readable(value)}</dd>
+                    <Value value={v.open || v.page ? value : readable(value)} whole={Boolean(v.open || v.page)} />
                   </div>
                 ))}
               </dl>

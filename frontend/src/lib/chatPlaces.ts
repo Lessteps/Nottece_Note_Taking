@@ -34,6 +34,12 @@ export function showBrowser(): void {
   useApp.getState().openTab({ kind: "module", id: "web" });
 }
 
+/** What is written in an open note and not saved yet, before the chat changes, moves or deletes it. */
+export async function saveOpenNotes(): Promise<void> {
+  const { notes, save } = useApp.getState();
+  await Promise.all(Object.keys(notes).filter((p) => notes[p]!.dirty && !notes[p]!.conflict).map((p) => save(p)));
+}
+
 /** Going to another screen changes the assistant in front: the one that was talking stays. */
 export function keepAssistant(id: AssistantId): void {
   useAssistantChoice.getState().pick(id);

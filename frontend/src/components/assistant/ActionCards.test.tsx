@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ states: {} as Record<string, string>, needs: {} as Record<string, string>, applied: [] as string[], skills: { skills: [] as unknown[], local: false, provider: "OpenAI" }, saved: vi.fn(), open: {} as Record<string, unknown>, page: new Set<string>(), went: [] as unknown[] }));
-vi.mock("../../lib/chatPlaces", () => ({ openPlace: async (p: unknown) => void h.went.push(p), showBrowser: () => void h.went.push("browser"), keepAssistant: (id: string) => void h.went.push(id), showSavedSettings: async () => undefined }));
+vi.mock("../../lib/chatPlaces", () => ({ openPlace: async (p: unknown) => void h.went.push(p), showBrowser: () => void h.went.push("browser"), saveOpenNotes: async () => void h.went.push("guardado"), keepAssistant: (id: string) => void h.went.push(id), showSavedSettings: async () => undefined }));
 vi.mock("../../lib/bridge", () => {
   const view = ({ key }: { key: string }) => {
     const waits = h.needs[key] && h.states[h.needs[key]!] !== "applied";
@@ -74,29 +74,39 @@ describe("ActionCards", () => {
     h.page.add("pulsar");
     h.open.abrir = { url: "https://x.com" };
     h.open.ir = { screen: "metas" };
-    const goOn = vi.fn(async () => void h.went.push("sigue"));
+    const goOn = () => { h.went.push("aquí"); return async () => void h.went.push("sigue"); };
     await act(async () => root.render(<ActionCards cards={refs("tarea", "ir", "pulsar", "abrir")} chat={{ id: "finanzas", goOn }} />));
     await click("Aplicar");
     await click("Abrir");
-    expect(goOn).not.toHaveBeenCalled();
+    expect(h.went).not.toContain("sigue");
     h.went = [];
     await click("Aplicar");
-    expect(h.went).toEqual(["browser", "finanzas", "sigue"]);
+    // The conversation is taken before leaving it, and the open notes are saved first.
+    expect(h.went).toEqual(["aquí", "guardado", "browser", "finanzas", "sigue"]);
     expect(host.textContent).toContain("Hecho");
     h.went = [];
     await click("Abrir", 1); // the first one is now «Abrir otra vez»
-    expect(h.went).toEqual([{ url: "https://x.com" }, "finanzas", "sigue"]);
+    expect(h.went).toEqual(["aquí", "guardado", { url: "https://x.com" }, "finanzas", "sigue"]);
   });
   it("does not go on when it could not be done, was discarded, or the talk moved on", async () => {
     h.page.add("a").add("b").add("c");
     h.needs.a = "z";
-    const goOn = vi.fn();
+    const after = vi.fn();
+    const goOn = () => after;
     await act(async () => root.render(<ActionCards cards={refs("a", "b")} chat={{ id: "general", goOn }} />));
     await click("Descartar");
-    expect(goOn).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
     await act(async () => root.render(<ActionCards cards={refs("c")} chat={{ id: "general" }} />));
     await click("Aplicar");
     expect(h.states.c).toBe("applied");
+  });
+  it("lets a long value be read whole before accepting it", async () => {
+    const long = `Uno ${"dos ".repeat(80)}tres`;
+    await act(async () => root.render(<ActionCards cards={refs(long, "corto")} />));
+    expect(buttons("Ver todo")).toHaveLength(1);
+    expect(host.querySelector("dd span")!.className).toContain("line-clamp");
+    await click("Ver todo");
+    expect(host.querySelector("dd span")!.className).not.toContain("line-clamp");
   });
   it("shows whole what is written in a page", async () => {
     h.page.add("2031-12-25");
@@ -120,10 +130,10 @@ describe("ActionCards", () => {
     expect(value.className).not.toContain("line-clamp");
     expect(h.went).toEqual([]);
     await click("Abrir");
-    expect(h.went).toEqual([{ url }]);
+    expect(h.went).toEqual(["guardado", { url }]);
     expect(buttons("Deshacer")).toHaveLength(0);
     await click("Abrir otra vez");
-    expect(h.went).toHaveLength(2);
+    expect(h.went).toEqual(["guardado", { url }, { url }]);
     expect(h.applied).toEqual([url]);
   });
   it("does nothing until a card is applied, and tells the screens when it is", async () => {

@@ -54,8 +54,9 @@ export interface ModuleChatState<C> {
   awaitingPaste: boolean;
 
   ask: (question: string, auto?: boolean) => Promise<void>;
-  /** A page the person accepted is ready: the assistant looks at it and goes on. */
-  goOn: () => Promise<void>;
+  /** Taken before a page opens. What it returns is called when the page is ready: the assistant looks at it and goes
+   * on, unless the person went to another conversation or said something else meanwhile. */
+  goOn: () => () => Promise<void>;
   stop: () => Promise<void>;
   pasteReply: (text: string) => void;
   vote: (id: string, value: 1 | -1) => void;
@@ -162,14 +163,18 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         }
       },
 
-      goOn: async () => {
-        if (get().busy) return;
+      goOn: () => {
         const mine = visit;
-        const notice = await pageByHand(wire.module).catch(() => null);
-        if (mine !== visit) return;
-        if (!notice) return get().ask(GO_ON, true);
-        set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
-        await persist();
+        const last = get().messages.at(-1)?.id;
+        const here = (): boolean => mine === visit && !get().busy && get().messages.at(-1)?.id === last;
+        return async () => {
+          if (!here()) return;
+          const notice = await pageByHand(wire.module).catch(() => null);
+          if (!here()) return;
+          if (!notice) return get().ask(GO_ON, true);
+          set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+          await persist();
+        };
       },
 
       ask: async (question, auto = false) => {

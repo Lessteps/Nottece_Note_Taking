@@ -4,7 +4,8 @@
 //
 // Electron sends the source of `pageTool` to a JavaScript world apart from the page's own, so the site can neither
 // see that it is read nor change what is read. For that reason the function uses nothing from outside itself.
-// A number always means the same element while the page is the same; another page has another `view`.
+// A number always means the same element, saying the same, while the page is the same: when a button changes what it
+// says it gets another number, so an old card can never press it. Another page has another `view`.
 
 export type PageItemKind = "link" | "button" | "field" | "list" | "check" | "private";
 
@@ -55,7 +56,7 @@ export function pageTool(command: PageCommand): PageAnswer {
   const PRIVATE_USE = /password|one-time-code|^cc-|\bcc-/;
   const PRIVATE_NAME = /contrase|passw|passcode|(?<!palabras? )\bclave\b|\bpin\b|\botp\b|one.?time|\bcv[vc]2?\b|card.?(num|no\b)|cc.?num|n[uú]mero de (la )?tarjeta|c[oó]digo de (verificaci|seguridad|acceso)|(security|verification) code|\biban\b/i;
 
-  interface Memory { view: string; count: number; numbers: WeakMap<Element, number>; elements: Map<number, WeakRef<Element>> }
+  interface Memory { view: string; count: number; numbers: WeakMap<Element, { n: number; as: string }>; elements: Map<number, WeakRef<Element>> }
   const world = globalThis as unknown as { nottecePage?: Memory };
   const memory = (world.nottecePage ??= {
     view: Math.random().toString(36).slice(2, 8).padEnd(6, "0"), count: 0, numbers: new WeakMap(), elements: new Map(),
@@ -80,9 +81,13 @@ export function pageTool(command: PageCommand): PageAnswer {
     if (tag === "input" && !/^(submit|button|image|reset|checkbox|radio)$/.test(type) || tag === "textarea" || (el as HTMLElement).isContentEditable || role === "textbox") {
       const labels = Array.from((el as HTMLInputElement).labels ?? [], (l) => l.textContent).join(" ");
       const named = [labels, attr(el, "name"), attr(el, "id"), attr(el, "aria-label"), attr(el, "placeholder"), byIds(attr(el, "aria-labelledby"))].join(" ").replace(/[_-]/g, " ");
-      return PRIVATE_TYPE.test(type) || PRIVATE_USE.test(attr(el, "autocomplete")) || PRIVATE_NAME.test(named) ? "private" : "field";
+      const alone = [labels, attr(el, "aria-label"), attr(el, "placeholder")].some((t) => /^c[oó]digo\W*$/i.test(t.trim()));
+      return alone || PRIVATE_TYPE.test(type) || PRIVATE_USE.test(attr(el, "autocomplete")) || PRIVATE_NAME.test(named) ? "private" : "field";
     }
-    if (tag === "select") return "list";
+    if (tag === "select") return PRIVATE_USE.test(attr(el, "autocomplete")) ? "private" : "list";
+    // Whatever it says it is, this goes somewhere or sends something.
+    if (tag === "a" && el.hasAttribute("href")) return "link";
+    if (/^(submit|image)$/.test(type) && formOf(el)) return "button";
     if (/^(checkbox|radio)$/.test(type) || /^(checkbox|radio|switch)$/.test(role)) return "check";
     return tag === "a" || role === "link" ? "link" : "button";
   };
@@ -93,7 +98,8 @@ export function pageTool(command: PageCommand): PageAnswer {
     const button = tagOf(el) === "input" && kind === "button" ? input.value || input.alt || "Enviar" : "";
     const own = kind === "link" || kind === "button" || kind === "check" ? (el as HTMLElement).innerText || el.textContent : "";
     const image = el.querySelector("img[alt],svg title");
-    for (const text of [button, attr(el, "aria-label"), byIds(attr(el, "aria-labelledby")), labels, own, attr(el, "placeholder"), attr(el, "title"), image && (attr(image, "alt") || image.textContent), attr(el, "name")]) {
+    // What the person sees goes before what the page says about itself.
+    for (const text of [button, own, attr(el, "aria-label"), byIds(attr(el, "aria-labelledby")), labels, attr(el, "placeholder"), attr(el, "title"), image && (attr(image, "alt") || image.textContent), attr(el, "name")]) {
       const said = clean(text, 120);
       if (said) return said;
     }
@@ -116,7 +122,7 @@ export function pageTool(command: PageCommand): PageAnswer {
       if (typeof href === "string" && href && !/^javascript:/i.test(href)) item.url = href;
     }
     const form = formOf(el);
-    if (kind === "field" || (kind === "button" && /^(submit|image)$/.test(typeOf(el)) && form)) {
+    if (/^(field|list|check)$/.test(kind) || (kind === "button" && /^(submit|image)$/.test(typeOf(el)) && form)) {
       if (kind === "button") item.sends = true;
       // `action` may be the name of one of its fields.
       const to = siteOf((kind === "button" && attr(el, "formaction")) || (form && attr(form, "action")) || document.baseURI);
@@ -134,6 +140,9 @@ export function pageTool(command: PageCommand): PageAnswer {
     }
     return item;
   };
+
+  /** What a card shows of an element. If any of it changes, it is another one. */
+  const says = (i: PageItem): string => JSON.stringify([i.kind, i.label, i.url, i.type, i.sends, i.options]);
 
   /** Also what is inside open web components. */
   const all = (root: Document | ShadowRoot, out: Element[] = []): Element[] => {
@@ -166,7 +175,7 @@ export function pageTool(command: PageCommand): PageAnswer {
     if (!el?.isConnected || !visible(el)) throw new Error(CHANGED);
     // The person accepted this one, not another that took its place.
     const now = describe(el, item.n);
-    if (now.kind !== item.kind || now.label !== item.label || now.url !== item.url) throw new Error(CHANGED);
+    if (says(now) !== says(item)) throw new Error(CHANGED);
     if ((el as HTMLInputElement).disabled || attr(el, "aria-disabled") === "true") throw new Error(`«${item.label}» está desactivado en la página.`);
     return el as HTMLElement;
   };
@@ -263,15 +272,17 @@ export function pageTool(command: PageCommand): PageAnswer {
       if (items.length >= command.items) break;
       if ((el as HTMLInputElement).type === "hidden" || !visible(el)) continue;
       if (command.screen && !onScreen(el.getBoundingClientRect())) continue;
-      const n = memory.numbers.get(el) ?? ++memory.count;
-      const item = describe(el, n);
+      const item = describe(el, 0);
       if (!item.label && !item.url && !/^(field|list|private)$/.test(item.kind)) continue;
       // The picture and the title of a result are usually two links to the same place.
       const same = item.kind === "link" ? `${item.label}\n${item.url}` : "";
       if (same && known.has(same)) continue;
       known.add(same);
-      memory.numbers.set(el, n);
-      memory.elements.set(n, new WeakRef(el));
+      const as = says(item);
+      const before = memory.numbers.get(el);
+      item.n = before?.as === as ? before.n : ++memory.count;
+      memory.numbers.set(el, { n: item.n, as });
+      memory.elements.set(item.n, new WeakRef(el));
       items.push(item);
     }
 
