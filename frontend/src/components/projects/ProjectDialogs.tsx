@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { todayIso } from "../../lib/tasks";
 import { PROJECT_KINDS, projectKind } from "../../lib/projectKinds";
-import { bugText, isSoftware, POINTS, SEVERITIES, SOFTWARE, storyText, typeName, typesOf } from "../../lib/projectSoftware";
+import { bugText, isSoftware, POINTS, SEVERITIES, SOFTWARE, storyText, typeIcon, typeName, typesOf } from "../../lib/projectSoftware";
 import { useApp } from "../../store/app";
 import { descendants, useProjects } from "../../store/projects";
 import { cn, IconButton } from "../ui";
 import { ColourRow, Field, GhostButton, input, inputBase, Modal, PrimaryButton, PRIORITY_NAMES } from "../common/forms";
+
+import { draftFields, draftTypes, OwnSettings, sentFields, sentTypes, type FieldDraft, type TypeDraft } from "./OwnSettings";
 
 interface Col { name: string; was: string | null; limit?: number }
 
@@ -28,6 +30,8 @@ export function ProjectDialog() {
   const [f, setF] = useState<Record<string, unknown>>({});
   const [cols, setCols] = useState<Col[]>([]);
   const [done, setDone] = useState("");
+  const [types, setTypes] = useState<TypeDraft[]>([]);
+  const [fields, setFields] = useState<FieldDraft[]>([]);
   const [newCol, setNewCol] = useState("");
   const [kind, setKind] = useState("blanco");
   const [withTasks, setWithTasks] = useState(true);
@@ -53,6 +57,8 @@ export function ProjectDialog() {
     const c = p?.columns ?? meta?.default_columns ?? ["Por hacer", "En curso", "En revisión", "Hecho"];
     setCols(c.map((name) => ({ name, was: p ? name : null, limit: p?.limits[name] })));
     setDone(p?.done_column ?? c[c.length - 1]!);
+    setTypes(draftTypes(p?.types ?? []));
+    setFields(draftFields(p?.fields ?? []));
     setKind("blanco");
     setWithTasks(true);
     setWeeks(0);
@@ -68,16 +74,16 @@ export function ProjectDialog() {
     for (const c of cols) if (c.was && c.was !== c.name.trim() && c.name.trim()) renames[c.was] = c.name.trim();
     const doneName = cols.find((c) => c.was === done || c.name === done)?.name.trim() ?? columns[columns.length - 1];
     const limits = Object.fromEntries(cols.filter((c) => c.limit && c.name.trim()).map((c) => [c.name.trim(), c.limit!]));
-    const fields = { ...f, columns, limits, done_column: doneName, renames, deadline: f.deadline || null, start: f.start || null };
-    if (!project) delete (fields as Record<string, unknown>).key;
+    const sent = { ...f, columns, limits, done_column: doneName, renames, deadline: f.deadline || null, start: f.start || null };
+    if (!project) delete (sent as Record<string, unknown>).key;
     try {
       if (project) {
-        await api.projectsUpdate(project.id, fields);
+        await api.projectsUpdate(project.id, { ...sent, types: sentTypes(types), fields: sentFields(fields) });
         setEditing(null);
         await reload();
         await loadAll();
       } else {
-        const p = await api.projectsCreate({ ...fields, template: kind, with_tasks: withTasks, cycle_weeks: weeks });
+        const p = await api.projectsCreate({ ...sent, template: kind, with_tasks: withTasks, cycle_weeks: weeks });
         setEditing(null);
         await loadAll();
         await open(p.id);
@@ -176,6 +182,7 @@ export function ProjectDialog() {
         </div>
         <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Las tareas de una columna quitada pasan a la primera.{f.kind === SOFTWARE && " Al pasar del máximo, el tablero avisa."}</p>
       </div>
+      {project && <OwnSettings types={types} fields={fields} onTypes={setTypes} onFields={setFields} />}
       <Field label="Descripción">
         <textarea rows={3} className={cn(input, "resize-y")} value={String(f.description ?? "")} onChange={(e) => set({ description: e.target.value })} />
       </Field>
@@ -268,7 +275,7 @@ export function CreateIssueDialog() {
       <div className="grid grid-cols-2 gap-3">
         <Field label="Tipo">
           <select className={input} value={type} onChange={(e) => setType(e.target.value)}>
-            {typesOf(meta?.types ?? [], p, type).map((t) => <option key={t} value={t}>{meta?.type_icons[t]} {typeName(t, p)}</option>)}
+            {typesOf(meta?.types ?? [], p, type).map((t) => <option key={t} value={t}>{typeIcon(t, meta, p)} {typeName(t, p)}</option>)}
           </select>
         </Field>
         <Field label="Estado">
