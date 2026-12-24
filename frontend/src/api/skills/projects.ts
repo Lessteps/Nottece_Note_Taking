@@ -27,10 +27,11 @@ export function projectsSkill(app: AppState): AssistantSkill {
     return list.find((i) => i.key === textOf(wanted).toUpperCase()) ?? pick(list, wanted, `tarea de «${project.name}»`);
   };
 
+  const ownTypes = (project: Row): string[] => project.types.map((t: { name: string }) => t.name);
   const fieldsOf = (project: Row, p: Proposal): Record<string, unknown> => {
     // In a software project the submeta is called epic.
     const type = textOf(p.type) === "Épica" ? "Submeta" : textOf(p.type);
-    if (type && !(ISSUE_TYPES as readonly string[]).includes(type)) throw new ApiError(`El tipo «${type.slice(0, 40)}» no existe.`);
+    if (type && ![...ISSUE_TYPES, ...ownTypes(project)].includes(type)) throw new ApiError(`El tipo «${type.slice(0, 40)}» no existe.`);
     if (type === "Historia" && !isSoftware(project as never)) throw new ApiError(`«${project.name}» no es un proyecto de software: no tiene historias.`);
     const status = textOf(p.status, 60);
     if (status && !project.columns.includes(status)) throw new ApiError(`«${project.name}» no tiene la columna «${status}». Tiene: ${project.columns.join(", ")}.`);
@@ -60,7 +61,7 @@ export function projectsSkill(app: AppState): AssistantSkill {
       return open.slice(0, SHOWN_PROJECTS).map((p) => {
         const list = worded(p, issues(p.id)).filter((i) => !i.done);
         return [
-          `- [${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} ${isSoftware(p as never) ? " · de software" : ""} · columnas: ${p.columns.join(", ")}`,
+          `- [${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} ${isSoftware(p as never) ? " · de software" : ""} · columnas: ${p.columns.join(", ")}${p.types.length ? ` · tipos propios: ${ownTypes(p).join(", ")}` : ""}`,
           ...list.slice(0, SHOWN_ISSUES).map((i) => `  - ${i.key} ${i.title} · ${i.type} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}`),
         ].join("\n");
       }).join("\n");

@@ -6,7 +6,7 @@ const issue = (o: Partial<Issue>): Issue => ({
   id: o.id ?? "x", number: 1, key: "P-1", type: "Tarea", icon: "", type_colour: "", parent: "", title: "t", status: "Por hacer",
   priority: 2, order: 0, estimate_min: null, labels: [], created: null, start: null, due: null, due_time: "", repeat: "",
   repeat_until: null, in_calendar: false, reminder: null, done_at: null, attachments: [], updated: null, description: "",
-  children: [], done: false, overdue: false, linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [], version: "", ...o,
+  children: [], done: false, overdue: false, linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [], version: "", fields: {}, ...o,
 });
 
 describe("planForDay", () => {

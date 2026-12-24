@@ -16,7 +16,7 @@ const { CreateIssueDialog } = await import("./ProjectDialogs");
 const TYPES = ["Submeta", "Tarea", "Subtarea", "Error", "Mejora", "Historia"];
 const epic = { id: "e", type: "Submeta", key: "WEB-1", title: "Pagos", icon: "", criteria: [], children: [] } as unknown as Issue;
 const detail = (kind: string) => ({
-  project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null, kind }, issues: [epic], cycles: [], people: [], me: null,
+  project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null, kind, types: [], fields: [] }, issues: [epic], cycles: [], people: [], me: null,
   versions: [{ id: "v1", name: "1.0", released: "2026-12-01" }, { id: "v2", name: "1.1", released: null }],
 }) as unknown as ProjectDetail;
 

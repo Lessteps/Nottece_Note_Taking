@@ -13,10 +13,11 @@ describe("software projects", () => {
   it("calls epic what other projects call submeta, and only there offers stories", () => {
     expect([typeName("Submeta", software), typeName("Submeta", other), typeName("Error", software)]).toEqual(["Épica", "Submeta", "Error"]);
     expect([groupWords(software), groupWords(other)]).toEqual([{ one: "épica", many: "épicas" }, { one: "submeta", many: "submetas" }]);
-    expect(typesOf(TYPES, software)).toEqual(["Submeta", "Historia", "Tarea", "Subtarea", "Error", "Mejora"]);
-    expect(typesOf(TYPES, other)).toEqual(["Submeta", "Tarea", "Subtarea", "Error", "Mejora"]);
+    expect(typesOf(TYPES, { ...software, types: [] })).toEqual(["Submeta", "Historia", "Tarea", "Subtarea", "Error", "Mejora"]);
+    expect(typesOf(TYPES, { ...other, types: [] })).toEqual(["Submeta", "Tarea", "Subtarea", "Error", "Mejora"]);
     // A story of a project that is no longer of software keeps its type.
-    expect(typesOf(TYPES, other, "Historia")).toContain("Historia");
+    expect(typesOf(TYPES, { ...other, types: [] }, "Historia")).toContain("Historia");
+    expect(typesOf(TYPES, { ...other, types: [{ name: "Diseño", icon: "", colour: "" }] }, "Quitado").slice(-3)).toEqual(["Mejora", "Diseño", "Quitado"]);
   });
 
   it("writes a story and a bug as Markdown, leaving out what is empty", () => {

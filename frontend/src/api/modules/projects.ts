@@ -20,13 +20,16 @@ import { releaseVersion, removeVersion, saveVersion, type Version, versionsOf } 
 import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, pointsOf, pointsPace, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
 import { historyOf, startsOf } from "../../core/projectHistory.js";
 import { me, peopleOf, removePerson, saveMe, savePerson } from "../../core/projectPeople.js";
+import { changeMany, saveTypes } from "../../core/projectOwn.js";
 import { workOf } from "../../core/projectWork.js";
 import { Recurrence } from "../../core/recurrence.js";
-import { toTrash, writeText } from "../../core/store.js";
+import { newId, toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
+import { parseFilters, readFilter, used } from "../../lib/projectFilter.js";
+import { FIELD_KINDS, MAX_OWN, NO_COLOUR, NO_ICON, parseFields, parseValues, readValue } from "../../lib/projectOwn.js";
 import { projectKind } from "../../lib/projectKinds.js";
 import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES } from "../../lib/projectSoftware.js";
-import type { Criterion, CycleRetro } from "../../lib/types.js";
+import type { Criterion, CycleRetro, OwnField, OwnType } from "../../lib/types.js";
 import type { AppState } from "../appState.js";
 import {
   clampInt,
@@ -47,6 +50,8 @@ const todayDate = (): Date => {
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const _PERSON_RE = /^u\d{8}-[0-9a-z]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
+/** What makes sense to put in several tasks at once. */
+const MANY = ["status", "priority", "assignee", "cycle", "version", "parent", "type", "due"];
 export const MAX_NOTE_BYTES = 5 * 1024 * 1024;
 
 function listItem(value: unknown, maxLen = 60): string {
@@ -54,7 +59,8 @@ function listItem(value: unknown, maxLen = 60): string {
   return oneLine(value, maxLen).replace(/,/g, " ").trim();
 }
 
-export function issueDict(i: Issue, today: Date): Record<string, unknown> {
+export function issueDict(i: Issue, today: Date, types: OwnType[]): Record<string, unknown> {
+  const own = types.find((t) => t.name === i.type);
   const extra = i.extra || {};
   let notes = extra.linked_notes || [];
   if (typeof notes === "string") {
@@ -69,8 +75,8 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     number: i.number,
     key: i.key,
     type: i.type,
-    icon: TYPE_ICONS[i.type] || "",
-    type_colour: TYPE_COLOURS[i.type] || "#8b8b96",
+    icon: TYPE_ICONS[i.type] || own?.icon || "",
+    type_colour: TYPE_COLOURS[i.type] || own?.colour || NO_COLOUR,
     parent: i.parent,
     title: i.title,
     status: i.status,
@@ -100,6 +106,7 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     colour: i.colour,
     criteria: parseCriteria(extra.criteria),
     version: i.version,
+    fields: parseValues(extra.fields),
     description: i.description,
     children: (i.children || []).map((c) => c.id),
     done: i.is_done,
@@ -128,6 +135,9 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
     cycle_weeks: p.cycle_weeks,
     kind: p.kind,
     limits: { ...(p.extra.limits ?? {}) },
+    types: p.types,
+    fields: parseFields(p.extra.fields),
+    filters: parseFilters(p.extra.filters),
     description: p.description,
     days_left: p.days_left(today),
     overdue: p.is_overdue(today),
@@ -164,6 +174,42 @@ function limitsOf(raw: unknown, columns: string[]): Record<string, number> | nul
   }
   return Object.keys(out).length ? out : null;
 }
+
+function valuesOf(raw: Record<string, unknown>): Record<string, unknown> | null {
+  const kept = Object.entries(raw).filter(([, v]) => v !== null);
+  return kept.length ? Object.fromEntries(kept) : null;
+}
+
+/** At most `MAX_OWN`, each with a name that no other has. */
+function named(raw: unknown, what: string, taken: string[] = []): Array<Record<string, unknown> & { name: string }> {
+  if (!Array.isArray(raw) || raw.length > MAX_OWN || raw.some((x) => !x || typeof x !== "object")) throw new ApiError(`Un proyecto tiene como mucho ${MAX_OWN} ${what}.`);
+  const seen = new Set(taken.map((t) => t.toLowerCase()));
+  return raw.map((x) => {
+    const name = oneLine(x.name, 40);
+    if (!name) throw new ApiError(`Falta un nombre en ${what}.`);
+    if (seen.has(name.toLowerCase())) throw new ApiError(`«${name}» ya existe: no puede haber dos con el mismo nombre.`);
+    seen.add(name.toLowerCase());
+    return { ...x, name };
+  });
+}
+
+const ownTypes = (raw: unknown): Array<OwnType & { was?: string }> => named(raw, "tipos propios", [...ISSUE_TYPES, "Épica"]).map((t) => ({
+  name: t.name, icon: oneLine(t.icon, 8) || NO_ICON, colour: _HEX_RE.test(String(t.colour)) ? String(t.colour) : NO_COLOUR, was: oneLine(t.was, 40),
+}));
+
+const ownFields = (raw: unknown): OwnField[] => named(raw, "campos propios").map((f) => {
+  const kind = FIELD_KINDS.find(([k]) => k === f.kind)?.[0];
+  if (!kind) throw new ApiError("Ese tipo de campo no existe.");
+  const options = kind === "list" && Array.isArray(f.options) ? [...new Set(f.options.map((o) => oneLine(o, 60)).filter(Boolean))].slice(0, 100) : [];
+  if (kind === "list" && !options.length) throw new ApiError(`La lista «${f.name}» necesita opciones.`);
+  return { id: /^f\d{8}-[0-9a-z]{6}$/.test(String(f.id)) ? String(f.id) : newId("f"), name: f.name, kind, options, card: Boolean(f.card) };
+});
+
+const namedFilters = (raw: unknown): Array<Record<string, unknown>> => named(raw, "filtros").map((f) => ({
+  id: /^q\d{8}-[0-9a-z]{6}$/.test(String(f.id)) ? f.id : newId("q"), name: f.name, filter: used(readFilter(f.filter)),
+}));
+
+const orNone = <T>(list: T[]): T[] | null => (list.length ? list : null);
 
 function cycleDict(c: Cycle, issues: Issue[], today: string): Record<string, unknown> {
   const cards = cardsOf(issues, c.id);
@@ -376,6 +422,11 @@ export function projectsApi(app: AppState) {
     return comment.id;
   }
 
+  function needIssues(pid: string, ids: unknown): string[] {
+    if (!Array.isArray(ids) || !ids.length) throw new ApiError("Elige al menos una tarea.");
+    return [...new Set(ids.map((id) => needIssue(pid, String(id)).id))];
+  }
+
   function needVersion(pid: string, id: unknown): Version {
     const version = versionsOf(pm(), pid).find((v) => v.id === id);
     if (!version) throw new ApiError("Esa versión ya no existe.");
@@ -393,7 +444,7 @@ export function projectsApi(app: AppState) {
       out.title = oneLine(f.title, 200) || "Nueva tarea";
     }
     if ("type" in f) {
-      if (!ISSUE_TYPES.includes(f.type)) {
+      if (!ISSUE_TYPES.includes(f.type) && !p.types.some((t) => t.name === f.type)) {
         throw new ApiError("Tipo inválido.");
       }
       if (f.type === T_STORY && !isSoftware(p)) throw new ApiError("Las historias son de los proyectos de software.");
@@ -494,8 +545,17 @@ export function projectsApi(app: AppState) {
       if (f.colour && !_HEX_RE.test(String(f.colour))) throw new ApiError("Color inválido.");
       out.colour = f.colour || "";
     }
-    if ("linked_folder" in f || "linked_notes" in f || "criteria" in f) {
+    if ("linked_folder" in f || "linked_notes" in f || "criteria" in f || "fields" in f) {
       const extra: Record<string, any> = {};
+      if ("fields" in f) {
+        extra.fields = {};
+        for (const field of parseFields(p.extra.fields)) {
+          if (!(field.id in (f.fields ?? {}))) continue;
+          const value = readValue(field, f.fields[field.id]);
+          if (value === undefined) throw new ApiError(`«${field.name}» no admite ese valor.`);
+          extra.fields[field.id] = value;
+        }
+      }
       if ("criteria" in f) {
         if (!Array.isArray(f.criteria)) throw new ApiError("Criterios inválidos.");
         extra.criteria = dumpCriteria(f.criteria.map((c: any) => ({ text: oneLine(c?.text, 300), done: Boolean(c?.done) })).filter((c: Criterion) => c.text).slice(0, 50));
@@ -571,7 +631,7 @@ export function projectsApi(app: AppState) {
       return {
         project: projectDict(p, today),
         progress: mgr.progress(p),
-        issues: sortedIssues.map((i) => issueDict(i, today)),
+        issues: sortedIssues.map((i) => issueDict(i, today, p.types)),
         cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
         pace: cyclePace(cycles),
         pace_points: pointsPace(cycles),
@@ -638,6 +698,10 @@ export function projectsApi(app: AppState) {
       if (f.key && f.key !== p.key && mgr.projects().some((o) => o.key === f.key)) {
         throw new ApiError("Esa clave ya la usa otro proyecto.");
       }
+      // All of it is checked before anything is written.
+      const types = "types" in fields ? ownTypes(fields.types) : null;
+      const own = "fields" in fields ? ownFields(fields.fields) : null;
+      const filters = "filters" in fields ? namedFilters(fields.filters) : null;
       mgr.update(p.id, f);
       if (cols) {
         const [cleanCols, doneCol, renames] = cols;
@@ -651,6 +715,8 @@ export function projectsApi(app: AppState) {
       if ("limits" in fields) {
         mgr.update(p.id, { extra: { limits: limitsOf(fields.limits, (mgr.get(p.id) ?? p).columns) } });
       }
+      if (types) saveTypes(mgr, p.id, types);
+      if (own || filters) mgr.update(p.id, { extra: { ...(own && { fields: orNone(own) }), ...(filters && { filters: orNone(filters) }) } });
       const updated = mgr.get(p.id) || p;
       return projectDict(updated, new Date());
     },
@@ -733,11 +799,12 @@ export function projectsApi(app: AppState) {
       const title = String(f.title || "Nueva tarea");
       delete f.title;
       const mgr = pm();
+      if (f.extra?.fields) f.extra.fields = valuesOf(f.extra.fields);
       const i = mgr.createIssue(p.id, title, f);
       if (!i) {
         throw new ApiError("No se pudo crear la tarea.");
       }
-      return issueDict(mgr.getIssue(p.id, i.id) || i, new Date());
+      return issueDict(mgr.getIssue(p.id, i.id) || i, new Date(), p.types);
     },
 
     projects_issue_update(pid: string, xid: string, fields: Record<string, unknown>) {
@@ -758,6 +825,8 @@ export function projectsApi(app: AppState) {
       delete f.parent;
       if ("extra" in f) {
         const merged = { ...(issue.extra || {}), ...f.extra };
+        // A value that is put as null is taken away; the ones that are not sent stay.
+        if (f.extra.fields) merged.fields = valuesOf({ ...parseValues(issue.extra?.fields), ...f.extra.fields });
         f.extra = merged;
       }
       const mgr = pm();
@@ -765,7 +834,25 @@ export function projectsApi(app: AppState) {
       if (parent !== undefined && parent !== issue.parent) {
         mgr.reparent(p.id, issue.id, parent || null);
       }
-      return issueDict(needIssue(p.id, issue.id), new Date());
+      return issueDict(needIssue(p.id, issue.id), new Date(), p.types);
+    },
+
+    /** Everything is checked first: either it can be done in all of them or nothing changes. */
+    projects_issues_update(pid: string, ids: string[], fields: Record<string, unknown>) {
+      const p = needProject(pid);
+      const chosen = needIssues(p.id, ids);
+      const { add_labels, remove_labels, ...rest } = fields ?? {};
+      const alien = Object.keys(rest).find((k) => !MANY.includes(k));
+      if (alien) throw new ApiError("Eso se cambia tarea por tarea.");
+      const labels = (raw: unknown): string[] => (Array.isArray(raw) ? raw.map((l) => listItem(l, 40)).filter(Boolean) : []);
+      return changeMany(pm(), p.id, chosen, issueFields(p, rest), { add: labels(add_labels), remove: labels(remove_labels) });
+    },
+
+    projects_issues_delete(pid: string, ids: string[]) {
+      const p = needProject(pid);
+      const chosen = needIssues(p.id, ids);
+      for (const id of chosen) pm().deleteIssue(p.id, id);
+      return { changed: chosen.length };
     },
 
     projects_issue_move(pid: string, xid: string, status: string, index: number) {
@@ -795,7 +882,7 @@ export function projectsApi(app: AppState) {
           name,
           tasks: rows.map(([p, i]) => ({
             project: { id: p.id, name: p.name, icon: p.icon, colour: p.colour, done_column: p.done_column },
-            ...issueDict(i, today),
+            ...issueDict(i, today, p.types),
             person: peopleOf(mgr, p.id).find((x) => x.id === i.assignee) ?? null,
             waits_for: i.blockers.filter((b) => !b.is_done).map((b) => b.key),
           })),
