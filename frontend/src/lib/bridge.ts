@@ -5,6 +5,8 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
+import type { EpicIdea } from "./epicIdea";
+import type { ImportColumns } from "./projectImport";
 import type { DictationVoiceId, DictationVoices } from "./dictationVoices";
 import type { ChatCard, ChatCardRef, ChatPermission, ChatSkill } from "./chatActions";
 import type { CommunityList } from "./community";
@@ -338,6 +340,9 @@ export const api = {
   projectsMeta: () => call<ProjectsMeta>("projects_meta"),
   projectsList: () => call<ProjectCard[]>("projects_list"),
   projectsGet: (pid: string) => call<ProjectDetail>("projects_get", pid),
+  projectsImport: (file: { text: string; columns: ImportColumns; name: string }) => call<Project>("projects_import", file),
+  projectsEpicPropose: (pid: string, idea: string) => call<EpicIdea>("projects_epic_propose", pid, idea),
+  projectsEpicCreate: (pid: string, epic: EpicIdea) => call<Issue>("projects_epic_create", pid, epic),
   projectsCreate: (fields: Record<string, unknown>) => call<Project>("projects_create", fields),
   projectsUpdate: (pid: string, fields: Record<string, unknown>) => call<Project>("projects_update", pid, fields),
   projectsDelete: (pid: string) => call<{ ok: boolean }>("projects_delete", pid),

@@ -53,8 +53,8 @@ import {
 } from "../../core/practice/exams.js";
 import { loadAllAttempts } from "../../core/practice/ledger.js";
 import { clearExerciseIndexCache, scanVaultAsync } from "../../core/practice/exerciseIndex.js";
-import { AIConfig, isTransientAiError, sendChat } from "../../core/aiClient.js";
-import { currentAiSignal } from "../../core/aiAbort.js";
+import { AIConfig, isTransientAiError } from "../../core/aiClient.js";
+import { askStructured } from "../../core/aiStructured.js";
 import {
   applyPlanToPractica,
   buildReevaluationMessages,
@@ -286,33 +286,6 @@ export function findTopicManifest(
     }
   } catch {}
   return null;
-}
-
-/**
- * A reasoning model spends part of max_tokens thinking before it writes, so the
- * chat's small budget (1500 by default) returns an EMPTY answer for anything
- * structured (measured with deepseek: exercises and practice plans came back
- * blank). Structured calls get a generous budget, and one bigger retry when the
- * answer still comes back empty.
- */
-const STRUCTURED_BUDGETS = [6000, 14000, 24000];
-/**
- * `accept` lets a caller reject an answer that is not usable yet — typically one cut
- * off by the token limit — and retry with the next, bigger budget.
- */
-export async function askStructured(
-  cfg: AIConfig,
-  messages: Array<{ role: string; content: string }>,
-  accept: (reply: string) => boolean = () => true,
-): Promise<string> {
-  let reply = "";
-  for (const budget of STRUCTURED_BUDGETS) {
-    const wide = new AIConfig({ ...cfg.toDict(), max_tokens: Math.max(cfg.max_tokens, budget), include_note: false });
-    const signal = currentAiSignal(); // «Ejecutar plan» cancela de verdad: la señal ambiental mata la petición
-    reply = signal ? await sendChat(wide, messages as any, { signal }) : await sendChat(wide, messages as any);
-    if (reply.trim() && accept(reply)) return reply;
-  }
-  return reply;
 }
 
 /** The topic's own theory notes (everything that is not a view file or the manifest). */

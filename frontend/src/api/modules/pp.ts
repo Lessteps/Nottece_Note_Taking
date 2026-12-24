@@ -27,7 +27,7 @@ import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { finalText, gradeText, ideasText, planText, postmortemText, reviewText, specText } from "../../core/ppractice/chatText.js";
 import { ChatLog } from "./studySpace.js";
-import { askStructured } from "./study.js";
+import { askStructured } from "../../core/aiStructured.js";
 import { todayIso } from "../../core/dates.js";
 
 const MAX_SPEC_ATTEMPTS = 3;

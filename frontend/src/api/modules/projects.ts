@@ -8,6 +8,7 @@ import {
   PALETTE,
   PROJECT_STATUS_COLORS,
   PROJECT_STATUSES,
+  T_GOAL,
   T_STORY,
   TYPE_COLOURS,
   TYPE_ICONS,
@@ -20,16 +21,22 @@ import { releaseVersion, removeVersion, saveVersion, type Version, versionsOf } 
 import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, pointsOf, pointsPace, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
 import { historyOf, startsOf } from "../../core/projectHistory.js";
 import { me, peopleOf, removePerson, saveMe, savePerson } from "../../core/projectPeople.js";
+import { AIConfig } from "../../core/aiClient.js";
+import { askStructured } from "../../core/aiStructured.js";
+import { importProject } from "../../core/projectImport.js";
 import { changeMany, saveTypes } from "../../core/projectOwn.js";
 import { workOf } from "../../core/projectWork.js";
 import { Recurrence } from "../../core/recurrence.js";
 import { newId, toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
+import { type EpicIdea, epicPrompt, readEpic } from "../../lib/epicIdea.js";
+import { IMPORT_COLUMNS, type ImportColumns, type ImportPlan, planImport } from "../../lib/projectImport.js";
 import { parseFilters, readFilter, used } from "../../lib/projectFilter.js";
 import { FIELD_KINDS, MAX_OWN, NO_COLOUR, NO_ICON, parseFields, parseValues, readValue } from "../../lib/projectOwn.js";
 import { projectKind } from "../../lib/projectKinds.js";
-import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES } from "../../lib/projectSoftware.js";
+import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES, storyText } from "../../lib/projectSoftware.js";
 import type { Criterion, CycleRetro, OwnField, OwnType } from "../../lib/types.js";
+import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import {
   clampInt,
@@ -52,6 +59,7 @@ const _PERSON_RE = /^u\d{8}-[0-9a-z]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
 /** What makes sense to put in several tasks at once. */
 const MANY = ["status", "priority", "assignee", "cycle", "version", "parent", "type", "due"];
+const MAX_IMPORT_CHARS = 30_000_000;
 export const MAX_NOTE_BYTES = 5 * 1024 * 1024;
 
 function listItem(value: unknown, maxLen = 60): string {
@@ -173,6 +181,15 @@ function limitsOf(raw: unknown, columns: string[]): Record<string, number> | nul
     if (n && columns.includes(column)) out[column] = n;
   }
   return Object.keys(out).length ? out : null;
+}
+
+/** What a pure function says is wrong is said to the person as it is. */
+function orApiError<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (e) {
+    throw new ApiError((e as Error).message);
+  }
 }
 
 function valuesOf(raw: Record<string, unknown>): Record<string, unknown> | null {
@@ -420,6 +437,12 @@ export function projectsApi(app: AppState) {
     if (!comment) throw new ApiError("Ese comentario ya no existe.");
     if (comment.by && comment.by !== me(pm())?.id) throw new ApiError("Solo quien escribió el comentario puede cambiarlo.");
     return comment.id;
+  }
+
+  function needSoftware(pid: string): Project {
+    const p = needProject(pid);
+    if (!isSoftware(p)) throw new ApiError("Solo los proyectos de software tienen épicas.");
+    return p;
   }
 
   function needIssues(pid: string, ids: unknown): string[] {
@@ -688,6 +711,49 @@ export function projectsApi(app: AppState) {
       }
       if (weeks) startCycles(mgr, p.id, weeks, todayDate());
       return projectDict(needProject(p.id), new Date());
+    },
+
+    /** A new project with the tasks of a CSV. `columns` tells which headers each thing is read from. */
+    projects_import(file: { text: string; columns: ImportColumns; name: string }) {
+      const name = oneLine(file?.name, 120);
+      if (!name) throw new ApiError("Escribe un nombre para el proyecto.");
+      if (typeof file.text !== "string" || file.text.length > MAX_IMPORT_CHARS) throw new ApiError("El archivo es demasiado grande.");
+      const columns = Object.fromEntries(IMPORT_COLUMNS.map(([id]) => {
+        const headers: unknown = file.columns?.[id] ?? [];
+        if (!Array.isArray(headers)) throw new ApiError("Columnas inválidas.");
+        return [id, headers.map(String)];
+      })) as ImportColumns;
+      return projectDict(importProject(pm(), name, orApiError(() => planImport(file.text, columns)) as ImportPlan), new Date());
+    },
+
+    /** It only proposes: nothing is created until `projects_epic_create`. */
+    async projects_epic_propose(pid: string, idea: string): Promise<EpicIdea> {
+      const p = needSoftware(pid);
+      const text = String(idea ?? "").trim().slice(0, 8000);
+      if (!text) throw new ApiError("Escribe la idea.");
+      const cfg = AIConfig.fromDict(AppConfig.get_ai_config());
+      if (cfg.is_bridge) throw new ApiError("Tu IA no está conectada a la app. Usa «Copiar petición» y pega aquí su respuesta.");
+      const epics = pm().issues(p.id).filter((i) => i.type === T_GOAL).map((i) => i.title);
+      const fits = (reply: string): boolean => { try { return Boolean(readEpic(reply)); } catch { return false; } };
+      try {
+        return readEpic(await askStructured(cfg, [{ role: "user", content: epicPrompt(text, p, epics) }], fits));
+      } catch (e) {
+        throw new ApiError((e as Error).message);
+      }
+    },
+
+    projects_epic_create(pid: string, idea: EpicIdea) {
+      const p = needSoftware(pid);
+      const { title, goal, stories } = orApiError(() => readEpic(idea && typeof idea === "object" ? idea : {}));
+      const mgr = pm();
+      const colour = PALETTE[mgr.issues(p.id).filter((i) => i.type === T_GOAL).length % PALETTE.length];
+      const epic = mgr.createIssue(p.id, title, issueFields(p, { type: T_GOAL, description: goal, colour }))!;
+      for (const s of stories) {
+        mgr.createIssue(p.id, s.title, issueFields(p, {
+          type: T_STORY, parent: epic.id, description: storyText(s), points: s.points, priority: s.priority, criteria: s.criteria.map((text) => ({ text, done: false })),
+        }));
+      }
+      return issueDict(needIssue(p.id, epic.id), new Date(), p.types);
     },
 
     projects_update(pid: string, fields: Record<string, unknown>) {

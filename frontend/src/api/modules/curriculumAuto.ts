@@ -24,7 +24,7 @@ import type { AppState } from "../appState.js";
 import { curriculumCoverageFor } from "./curriculumCoverage.js";
 import { engineBlockedReason } from "./regenEngines.js";
 import { invalidateVaultCaches } from "../vaultInvalidate.js";
-import { askStructured } from "./study.js";
+import { askStructured } from "../../core/aiStructured.js";
 import { isCompleteTheory, sanitizeRequires } from "./studySpace.js";
 import { stampSkillVersion } from "./skillFreshness.js";
 

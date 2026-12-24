@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseCsvDateTime, parseWorkoutCsv } from "./workoutCsv";
+import { parseCsv } from "./csv";
+import { parseCsvDateTime, parseWorkoutCsv } from "./workoutCsv";
 
 const STRONG = `Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;Notes;Workout Notes;RPE
 2024-01-15 08:30:00;Push;1h 5m;Bench Press (Barbell);W;40;10;0;0;;;
