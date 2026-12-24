@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { _electron as electron, type ElectronApplication } from "playwright";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
@@ -111,6 +111,18 @@ test("NV-W-012 a blocked part of a site is blocked also when the page moves by i
   await go("/videos", "Videos");
   await inPage("document.querySelector('button').click()").catch(() => undefined);
   await expect.poll(pageText).toContain("Página bloqueada");
+});
+
+test("NV-W-015 going back from the notice leaves the page that was closed behind", async () => {
+  const rules = JSON.parse(readFileSync(join(web, "restricciones.json"), "utf8")) as object;
+  await go("/uno", "Primera");
+  await go("/dos", "Segunda");
+  // The rules change with the page open, as when its time runs out.
+  writeFileSync(join(web, "restricciones.json"), JSON.stringify({ ...rules, blocked_patterns: ["/dos"] }));
+  await expect.poll(pageText).toContain("Página bloqueada");
+  await win.getByRole("button", { name: "Atrás" }).click();
+  await expect.poll(pageText).toContain("Primera");
+  writeFileSync(join(web, "restricciones.json"), JSON.stringify(rules));
 });
 
 test("NV-W-013 the time counts only while the page is on screen, and shows at once", async () => {

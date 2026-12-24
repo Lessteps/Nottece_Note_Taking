@@ -161,8 +161,13 @@ export class AppState {
   /** The time per site of the browser. A single one: what it has not written yet counts for everybody who asks. */
   get webMeter(): UsageMeter {
     if (this.meter?.store?.root !== this.root) {
-      this.meter?.flush();
+      const before = this.meter;
       this.meter = new UsageMeter(new WebStore(this.root));
+      try {
+        before?.flush();
+      } catch {
+        // That vault is gone, and its last seconds with it.
+      }
     }
     return this.meter!;
   }

@@ -135,6 +135,8 @@ export class BrowserManager {
   private isLoading = false;
   private currentFavicon = "";
   private meterTimer: NodeJS.Timeout | null = null;
+  /** The page the notice on its way takes the place of. */
+  private closed = "";
   /** The last visit written in the history: its address, its place in the page's own history, and when. */
   private visit = { url: "", index: -1, at: 0 };
   private lastBounds: BrowserBounds | null = null;
@@ -149,8 +151,17 @@ export class BrowserManager {
   private block(wc: WebContents, url: string): boolean {
     const [allowed, reason] = this.check(url);
     if (allowed) return false;
+    this.closed = url;
     void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(blockedPageHtml(url, reason))}`).catch(() => undefined);
     return true;
+  }
+
+  /** Behind the notice stays the page it closed: going back would open it, and close it, again and again. */
+  private forgetClosed(wc: WebContents): void {
+    const history = wc.navigationHistory;
+    const before = history.getActiveIndex() - 1;
+    if (this.closed && before >= 0 && history.getEntryAtIndex(before)?.url === this.closed) history.removeEntryAtIndex(before);
+    this.closed = "";
   }
 
   private onScreen(): boolean {
@@ -319,7 +330,7 @@ export class BrowserManager {
         this.currentTitle = wc.getTitle();
         // What the interface opens by itself does not go through `will-navigate`.
         if (!this.block(wc, url)) this.recordVisit(wc, url, false);
-      }
+      } else this.forgetClosed(wc);
       this.notifyState();
     });
 
