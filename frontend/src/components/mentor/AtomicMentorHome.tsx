@@ -1606,7 +1606,14 @@ export function AtomicMentorHome({
                               )}
                             >
                               {/* Left: Optional START badge + 3D tactile circular button */}
-                              <div className="flex shrink-0 flex-col items-center">
+                              <div
+                                className={cn(
+                                  "flex shrink-0 flex-col items-center",
+                                  atomRef &&
+                                    (atomRef.gate === "mastered" || atomRef.masteryUnit || hadErrors || rems.length > 0) &&
+                                    "mr-12",
+                                )}
+                              >
                                 {status === "in_progress" && !showAllLabels && (
                                   <div className="pointer-events-none relative mb-1.5 rounded-xl border border-line-strong bg-card px-3.5 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider text-accent-text shadow-sm">
                                     START
@@ -1744,7 +1751,7 @@ export function AtomicMentorHome({
                                   data-testid={showAllLabels ? "atomic-node-label" : "atomic-node-inline-details"}
                                   className={cn(
                                     "flex min-w-0 flex-col gap-1.5 text-left",
-                                    showAllLabels ? "flex-1" : "max-w-[360px] pl-1",
+                                    showAllLabels || hasOpenPopover ? "min-w-[280px] flex-1" : "max-w-[420px]",
                                   )}
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
