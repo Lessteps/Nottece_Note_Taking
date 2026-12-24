@@ -5,6 +5,7 @@
 
 import { ChevronLeft, Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { epicColour, groupWords, isSoftware, noGroups } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
 import type { Issue } from "../../lib/types";
 import { descendants, issueById, useProjects } from "../../store/projects";
@@ -31,6 +32,8 @@ export function submetaNumbers(issues: Issue[], now = Date.now()) {
     progress: issues.length ? done / issues.length : 0,
     doneThisWeek: week,
     estimate: issues.reduce((n, i) => n + (i.estimate_min ?? 0), 0),
+    points: issues.reduce((n, i) => n + (i.points ?? 0), 0),
+    pointsDone: issues.filter((i) => i.done).reduce((n, i) => n + (i.points ?? 0), 0),
     estimateDone: issues.filter((i) => i.done).reduce((n, i) => n + (i.estimate_min ?? 0), 0),
   };
 }
@@ -51,6 +54,9 @@ function SubmetaStats({ id }: { id: string }) {
   const p = detail.project;
   if (!goal) return null;
   const all = tasksOf(detail, id);
+  const words = groupWords(p);
+  /** What an epic is made of. */
+  const part = isSoftware(p) ? "Historia" : "Tarea";
   const direct = all.filter((i) => i.parent === id);
   const n = submetaNumbers(all);
   const byStatus = p.columns.map((c, idx) => ({
@@ -66,14 +72,14 @@ function SubmetaStats({ id }: { id: string }) {
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-6 pt-3">
       <div className="flex items-center gap-2">
-        <GhostButton onClick={() => openSubmeta(null)} className="border-transparent px-1.5"><ChevronLeft size={14} /> Volver a las submetas</GhostButton>
+        <GhostButton onClick={() => openSubmeta(null)} className="border-transparent px-1.5"><ChevronLeft size={14} /> Volver a las {words.many}</GhostButton>
         <span className="flex-1" />
         <GhostButton onClick={() => openIssue(goal.id)}><Pencil size={13} /> Editar propiedades…</GhostButton>
         <GhostButton onClick={() => { setGoal(goal.id); setTab("tablero"); }}>Ver en tablero</GhostButton>
-        <PrimaryButton onClick={() => setCreating({ parent: goal.id, type: "Tarea" })}><Plus size={14} /> Tarea</PrimaryButton>
+        <PrimaryButton onClick={() => setCreating({ parent: goal.id, type: part })}><Plus size={14} /> {part}</PrimaryButton>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-[26px]" style={{ color: ink(goal.type_colour) }}>{goal.icon}</span>
+        <span className="text-[26px]" style={{ color: ink(epicColour(goal)) }}>{goal.icon}</span>
         <div className="min-w-0">
           <div className="font-mono text-[11px] font-semibold text-faint">{goal.key}</div>
           <h2 className="truncate text-[20px] font-bold text-text">{goal.title}</h2>
@@ -92,7 +98,10 @@ function SubmetaStats({ id }: { id: string }) {
         <StatTile value={goal.due ? (daysLeft! < 0 ? `${-daysLeft!} d tarde` : `${daysLeft} d`) : "—"} label={goal.due ? `Entrega ${shortDate(goal.due)}` : "Sin fecha límite"}
           colour={goal.due && daysLeft! < 0 ? "var(--nv-danger)" : undefined} />
       </div>
-      <BlockProgress value={n.progress} colour={p.colour} blocks={30} />
+      <div className="flex items-center gap-3">
+        <BlockProgress value={n.progress} colour={goal.colour || p.colour} blocks={30} />
+        {n.points > 0 && <span className="text-[12.5px] text-dim">{n.pointsDone} de {n.points} puntos hechos</span>}
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <Panel title="Por estado">
           <div className="flex items-center gap-6">
@@ -107,8 +116,8 @@ function SubmetaStats({ id }: { id: string }) {
           {n.estimate > 0 && <p className="mt-3 text-[11.5px] text-faint">Estimación: {Math.round(n.estimateDone / 60 * 10) / 10} h de {Math.round(n.estimate / 60 * 10) / 10} h hechas.</p>}
         </Panel>
       </div>
-      <Panel title="Tareas de la submeta" action={<GhostButton onClick={() => setCreating({ parent: goal.id, type: "Tarea" })}><Plus size={13} /> Tarea</GhostButton>}>
-        {!direct.length && <p className="text-[12.5px] text-faint">Sin tareas todavía. Usa «+ Tarea» para desglosar la submeta.</p>}
+      <Panel title={isSoftware(p) ? "Historias y tareas de la épica" : "Tareas de la submeta"} action={<GhostButton onClick={() => setCreating({ parent: goal.id, type: part })}><Plus size={13} /> {part}</GhostButton>}>
+        {!direct.length && <p className="text-[12.5px] text-faint">Sin tareas todavía. Usa «+ {part}» para desglosar la {words.one}.</p>}
         <ul className="space-y-1">
           {direct.map((k) => (
             <li key={k.id} className="flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-hover">
@@ -154,7 +163,7 @@ export function SubmetasPanel() {
         id: i.id, icon: i.icon, code: i.key, name: i.title, status: i.status,
         statusColour: i.status === p.done_column ? "var(--nv-mint)" : undefined,
         priority: i.priority, progress: n.total ? n.progress : i.done ? 1 : 0, done: n.done, total: n.total,
-        start: i.start, due: i.due, overdue: i.overdue, finished: i.done, colour: i.type_colour || p.colour,
+        start: i.start, due: i.due, overdue: i.overdue, finished: i.done, colour: i.colour || i.type_colour || p.colour,
         children: kids,
       };
     };
@@ -165,14 +174,15 @@ export function SubmetasPanel() {
 
   if (submetaId) return <SubmetaStats id={submetaId} />;
 
-  const empty = all.length ? "No hay submetas que coincidan con los filtros." : "Sin submetas. Una submeta agrupa las tareas que llevan a un objetivo.";
+  const words = groupWords(p);
+  const empty = all.length ? `No hay ${words.many} que coincidan con los filtros.` : noGroups(p);
   return (
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-6 pt-3">
       <SubmetaFilters query={query} onQuery={setQuery} status={status} onStatus={setStatus} statuses={p.columns}
-        hideDone={hideDone} onHideDone={setHideDone}>
+        hideDone={hideDone} onHideDone={setHideDone} many={words.many}>
         <span className="flex-1" />
         <ViewToggle value={view} onChange={setView} />
-        <PrimaryButton onClick={() => setCreating({ type: "Submeta" })}><Plus size={14} /> Nueva submeta</PrimaryButton>
+        <PrimaryButton onClick={() => setCreating({ type: "Submeta" })}><Plus size={14} /> Nueva {words.one}</PrimaryButton>
       </SubmetaFilters>
       {view === "lista" ? (
         <div className="overflow-x-auto">
@@ -189,7 +199,7 @@ export function SubmetasPanel() {
       ) : (
         <SubmetaCardGrid rows={rows} onOpen={openIssue} onDetail={openSubmeta} empty={empty} />
       )}
-      <div className="font-mono text-[10.5px] text-faint">{rows.length} de {all.length} submetas</div>
+      <div className="font-mono text-[10.5px] text-faint">{rows.length} de {all.length} {words.many}</div>
     </div>
   );
 }

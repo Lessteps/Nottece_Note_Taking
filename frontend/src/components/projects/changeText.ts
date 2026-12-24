@@ -1,6 +1,7 @@
 // A line of the history of a task, as a person reads it. Pure.
 
 import { PRIORITY_NAMES } from "../common/forms";
+import { pointsText, SOFTWARE, typeName } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
 import type { TaskChange } from "../../lib/types";
 
@@ -8,16 +9,21 @@ const NAMES: Record<string, string> = {
   title: "el título", type: "el tipo", status: "el estado", priority: "la prioridad", blocked_by: "a qué espera", assignee: "el responsable",
   cycle: "el ciclo", parent: "el padre", start: "el inicio", due: "el vencimiento", due_time: "la hora", repeat: "la repetición",
   repeat_until: "el fin de la repetición", reminder: "el recordatorio", estimate_min: "la estimación", labels: "las etiquetas", linked_folder: "la carpeta vinculada", linked_notes: "las notas vinculadas", attachments: "los adjuntos",
+  points: "los puntos", severity: "la gravedad", criteria: "los criterios", colour: "el color",
 };
 
 function value(field: string, v: string): string {
   if (field === "priority") return PRIORITY_NAMES[Number(v)] ?? v;
   if (field === "estimate_min") return `${v} min`;
+  if (field === "points") return pointsText(Number(v));
   if (field === "reminder") return v.replace("T", " ");
   return ["start", "due", "repeat_until"].includes(field) ? shortDate(v) : v;
 }
 
-export function changeText({ field, from, to, auto }: TaskChange): string {
+export function changeText({ field, from, to, auto }: TaskChange, kind = ""): string {
+  if (field === "type" && kind === SOFTWARE) return `cambió el tipo: ${typeName(from, { kind })} → ${typeName(to, { kind })}`;
+  if (field === "criteria" && (from === to || !from || !to)) return to ? "cambió los criterios" : "quitó los criterios";
+  if (field === "colour") return "cambió el color";
   if (field === "created") return "creó la tarea";
   if (field === "repeated") return to ? `la terminó (era para el ${shortDate(to)})` : "la terminó";
   if (field === "description") return "cambió la descripción";

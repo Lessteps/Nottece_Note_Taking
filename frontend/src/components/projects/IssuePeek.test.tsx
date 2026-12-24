@@ -11,6 +11,7 @@ vi.mock("../../lib/bridge", async (load) => ({
   api: new Proxy({}, { get: (_, k) => (k === "issueUpdate" ? issueUpdate : () => Promise.resolve({ comments: [], history: [] })) }),
 }));
 const { useProjects } = await import("../../store/projects");
+const { useApp } = await import("../../store/app");
 const { IssuePeek } = await import("./IssuePeek");
 
 const issue = {
@@ -51,6 +52,36 @@ it("sends only what was changed, also when it is emptied, and nothing when nothi
   expect(issueUpdate.mock.calls).toEqual([["p1", "x1", { description: "" }]]);
   await save();
   expect(issueUpdate).toHaveBeenCalledTimes(1);
+});
+
+const show = (kind: string, task: Partial<Issue>) => act(async () => {
+  const detail = useProjects.getState().detail!;
+  useProjects.setState({ detail: { ...detail, project: { ...detail.project, kind }, issues: [{ ...issue, ...task }] } });
+});
+
+it("a software project has points, criteria and the form of its types; the others do not", async () => {
+  const has = (label: string) => document.querySelector(`[aria-label="${label}"]`) !== null;
+  expect(["Puntos", "Gravedad", "Añadir criterio"].map(has)).toEqual([false, false, false]);
+  await show("software", { id: "x2", type: "Error", description: "" });
+  await act(async () => useProjects.setState({ issueId: "x2" }));
+  expect(["Puntos", "Gravedad", "Añadir criterio"].map(has)).toEqual([true, true, true]);
+  await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent === "Usar la plantilla de error")!.click(); });
+  expect(description().value).toContain("### Qué se esperaba");
+  await show("software", { id: "x3", type: "Submeta" });
+  await act(async () => useProjects.setState({ issueId: "x3" }));
+  expect(["Puntos", "Gravedad", "Añadir criterio", "Añadir historia"].map(has)).toEqual([false, false, false, true]);
+});
+
+it("finishing with criteria left says so, and saves it", async () => {
+  const notes: string[] = [];
+  useApp.setState({ toast: (_kind: string, text: string) => { notes.push(text); } } as never);
+  const criteria = [{ text: "Funciona", done: false }];
+  await show("software", { id: "x4", criteria });
+  await act(async () => useProjects.setState({ issueId: "x4" }));
+  issueUpdate.mockImplementation(async (_p: string, _x: string, fields: object) => ({ ...issue, criteria, ...fields, status: "Hecho", done: true }));
+  await type(title(), "Portada lista");
+  await save();
+  expect(notes).toEqual(["WEB-1 se terminó con 1 criterio sin marcar."]);
 });
 
 it("sends again what could not be saved", async () => {

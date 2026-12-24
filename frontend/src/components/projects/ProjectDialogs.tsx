@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { todayIso } from "../../lib/tasks";
 import { PROJECT_KINDS, projectKind } from "../../lib/projectKinds";
+import { bugText, isSoftware, POINTS, SEVERITIES, SOFTWARE, storyText, typeName, typesOf } from "../../lib/projectSoftware";
 import { useApp } from "../../store/app";
 import { descendants, useProjects } from "../../store/projects";
 import { cn, IconButton } from "../ui";
@@ -37,7 +38,7 @@ export function ProjectDialog() {
     setCols(to.columns.map((name) => ({ name, was: null })));
     setDone(to.columns.at(-1)!);
     setWeeks(to.cycleWeeks);
-    setF((x) => ({ ...x, icon: !x.icon || x.icon === from.icon ? to.icon : x.icon }));
+    setF((x) => ({ ...x, kind: to.mode ?? "", icon: !x.icon || x.icon === from.icon ? to.icon : x.icon }));
   };
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function ProjectDialog() {
       name: p?.name ?? "", key: p?.key ?? "", icon: p?.icon ?? "", status: p?.status ?? meta?.statuses[0] ?? "Planeado",
       area: p?.area ?? "", start: p?.start ?? todayIso(), deadline: p?.deadline ?? "",
       colour: p?.colour ?? meta?.palette[cards.length % (meta?.palette.length || 1)] ?? "#2383e2",
-      in_calendar: p?.in_calendar ?? false, description: p?.description ?? "",
+      kind: p?.kind ?? "", in_calendar: p?.in_calendar ?? false, description: p?.description ?? "",
     });
     const c = p?.columns ?? meta?.default_columns ?? ["Por hacer", "En curso", "En revisión", "Hecho"];
     setCols(c.map((name) => ({ name, was: p ? name : null })));
@@ -141,6 +142,10 @@ export function ProjectDialog() {
         <input type="checkbox" className="accent-[var(--nv-accent)]" checked={Boolean(f.in_calendar)} onChange={(e) => set({ in_calendar: e.target.checked })} />
         Mostrar sus tareas con fecha en el calendario general
       </label>
+      <label className="flex items-center gap-2 text-[12.5px] text-dim">
+        <input type="checkbox" className="accent-[var(--nv-accent)]" checked={f.kind === SOFTWARE} onChange={(e) => set({ kind: e.target.checked ? SOFTWARE : "" })} />
+        Proyecto de software: épicas, historias, puntos y errores con gravedad
+      </label>
       <div>
         <Field label="Flujo (columnas del tablero)"><span /></Field>
         <ul className="space-y-1">
@@ -173,6 +178,9 @@ export function ProjectDialog() {
   );
 }
 
+const NO_STORY = { who: "", want: "", so: "" };
+const NO_BUG = { steps: "", expected: "", actual: "" };
+
 export function CreateIssueDialog() {
   const creating = useProjects((s) => s.creating);
   const setCreating = useProjects((s) => s.setCreating);
@@ -187,27 +195,51 @@ export function CreateIssueDialog() {
   const [parent, setParent] = useState("");
   const [priority, setPriority] = useState(2);
   const [cycle, setCycle] = useState("");
+  const [story, setStory] = useState(NO_STORY);
+  const [bug, setBug] = useState(NO_BUG);
+  const [severity, setSeverity] = useState("");
+  const [points, setPoints] = useState("");
+  const [criteria, setCriteria] = useState("");
+  const [colour, setColour] = useState("");
 
   useEffect(() => {
     if (!creating || !detail) return;
     const par = detail.issues.find((i) => i.id === creating.parent);
     setTitle("");
-    setType(creating.type ?? (par && par.type !== "Submeta" ? "Subtarea" : "Tarea"));
+    setType(creating.type ?? (par && par.type !== "Submeta" ? "Subtarea" : par && isSoftware(detail.project) ? "Historia" : "Tarea"));
     setStatus(creating.status ?? detail.project.columns[0]!);
     setParent(creating.parent ?? "");
     setPriority(2);
+    setStory(NO_STORY);
+    setBug(NO_BUG);
+    setSeverity("");
+    setPoints("");
+    setCriteria("");
+    // Each epic starts with a colour of its own.
+    const palette = meta?.palette ?? [];
+    setColour(palette[detail.issues.filter((i) => i.type === "Submeta").length % (palette.length || 1)] ?? "#a78bfa");
     // From the board, a new task goes where it is being looked at.
     const { tab, cycleView } = useProjects.getState();
     setCycle(creating.cycle ?? (tab === "tablero" ? detail.cycles.find((c) => c.state !== "cerrado" && c.state === cycleView)?.id : undefined) ?? "");
-  }, [creating, detail]);
+    // Only when it is opened: a reload must not wipe what is being written.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creating]);
 
   if (!creating || !detail) return null;
   const p = detail.project;
-  // A subtask goes in the cycle of its task.
-  const planned = Boolean(p.cycle_weeks) && (detail.issues.find((i) => i.id === parent)?.type ?? "Submeta") === "Submeta";
+  const software = isSoftware(p);
+  const epic = software && type === "Submeta";
+  const sized = software && !epic && type !== "Subtarea";
+  // A subtask goes in the cycle of its task, and an epic in none.
+  const planned = Boolean(p.cycle_weeks) && !epic && (detail.issues.find((i) => i.id === parent)?.type ?? "Submeta") === "Submeta";
   const save = async () => {
+    const description = !software ? "" : type === "Historia" ? storyText(story) : type === "Error" ? bugText(bug) : "";
     try {
-      const x = await api.issueCreate(p.id, { title: title.trim() || "Nueva tarea", type, status, parent, priority, ...(planned && { cycle }) });
+      const x = await api.issueCreate(p.id, {
+        title: title.trim() || "Nueva tarea", type, status, parent, priority, ...(planned && { cycle }), ...(description && { description }), ...(epic && { colour }),
+        ...(sized && { points: points ? Number(points) : null, criteria: criteria.split("\n").map((text) => ({ text, done: false })) }),
+        ...(sized && type === "Error" && { severity }),
+      });
       setCreating(null);
       await reload();
       openIssue(parent ? parent : x.id);
@@ -226,7 +258,7 @@ export function CreateIssueDialog() {
       <div className="grid grid-cols-2 gap-3">
         <Field label="Tipo">
           <select className={input} value={type} onChange={(e) => setType(e.target.value)}>
-            {meta?.types.map((t) => <option key={t} value={t}>{meta.type_icons[t]} {t}</option>)}
+            {typesOf(meta?.types ?? [], p, type).map((t) => <option key={t} value={t}>{meta?.type_icons[t]} {typeName(t, p)}</option>)}
           </select>
         </Field>
         <Field label="Estado">
@@ -253,7 +285,43 @@ export function CreateIssueDialog() {
             </select>
           </Field>
         )}
+        {sized && (
+          <Field label="Puntos">
+            <select className={input} value={points} onChange={(e) => setPoints(e.target.value)}>
+              <option value="">Sin estimar</option>
+              {POINTS.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+        )}
+        {sized && type === "Error" && (
+          <Field label="Gravedad">
+            <select className={input} value={severity} onChange={(e) => setSeverity(e.target.value)}>
+              <option value="">Sin indicar</option>
+              {SEVERITIES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </Field>
+        )}
       </div>
+      {epic && <Field label="Color"><ColourRow colours={meta?.palette ?? []} value={colour} onChange={setColour} /></Field>}
+      {software && type === "Historia" && (
+        <>
+          <Field label="Como"><input className={input} value={story.who} onChange={(e) => setStory({ ...story, who: e.target.value })} placeholder="clienta de la tienda" /></Field>
+          <Field label="Quiero"><input className={input} value={story.want} onChange={(e) => setStory({ ...story, want: e.target.value })} placeholder="pagar con tarjeta" /></Field>
+          <Field label="Para"><input className={input} value={story.so} onChange={(e) => setStory({ ...story, so: e.target.value })} placeholder="no tener que salir a pagar" /></Field>
+        </>
+      )}
+      {software && type === "Error" && (
+        <>
+          <Field label="Pasos para repetirlo (uno por línea)"><textarea rows={3} className={cn(input, "resize-y")} value={bug.steps} onChange={(e) => setBug({ ...bug, steps: e.target.value })} /></Field>
+          <Field label="Qué se esperaba"><textarea rows={2} className={cn(input, "resize-y")} value={bug.expected} onChange={(e) => setBug({ ...bug, expected: e.target.value })} /></Field>
+          <Field label="Qué pasó"><textarea rows={2} className={cn(input, "resize-y")} value={bug.actual} onChange={(e) => setBug({ ...bug, actual: e.target.value })} /></Field>
+        </>
+      )}
+      {sized && (
+        <Field label="Criterios de aceptación (uno por línea)">
+          <textarea rows={3} className={cn(input, "resize-y")} value={criteria} onChange={(e) => setCriteria(e.target.value)} placeholder="Qué tiene que cumplirse para darla por hecha" />
+        </Field>
+      )}
     </Modal>
   );
 }

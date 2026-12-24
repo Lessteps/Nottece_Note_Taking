@@ -19,6 +19,10 @@ export const typeName = (type: string, p: Kind): string => (type === GOAL && isS
 
 export const groupWords = (p: Kind): { one: string; many: string } => (isSoftware(p) ? { one: "épica", many: "épicas" } : { one: "submeta", many: "submetas" });
 
+export const noGroups = (p: Kind): string => (isSoftware(p)
+  ? "Sin épicas. Una épica reúne las historias de una misma parte del producto."
+  : "Sin submetas. Una submeta agrupa las tareas que llevan a un objetivo.");
+
 export const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** The types to choose from, with the one a task already has. */
@@ -55,6 +59,8 @@ export function parseCriteria(raw: unknown): Criterion[] {
 }
 
 export const criteriaDone = (list: Criterion[]): string => `${list.filter((c) => c.done).length}/${list.length}`;
+
+export const pointsText = (n: number): string => `${n} ${n === 1 ? "punto" : "puntos"}`;
 
 /** Finishing with something left to check is allowed, but never goes unnoticed. */
 export function pendingNotice({ key, criteria }: Pick<Issue, "key" | "criteria">): string {

@@ -1,5 +1,6 @@
 // Resumen: stat tiles, charts and one row per Submeta.
 
+import { epicColour, groupWords, isSoftware, noGroups, typeName } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
 import { issueById, useProjects } from "../../store/projects";
 import { BarList, BlockProgress, Columns, Donut, LineChart } from "../common/charts";
@@ -15,6 +16,7 @@ export function Resumen() {
   const setTab = useProjects((s) => s.setTab);
   const { project: p, stats } = detail;
   const s = stats.summary;
+  const words = groupWords(p);
 
   const statusParts = stats.by_status.map(([c, n], i) => ({
     name: `${c}: ${n}`, value: n, colour: c === p.done_column ? "#4ade80" : STATUS_COLOURS[i % STATUS_COLOURS.length]!,
@@ -31,22 +33,22 @@ export function Resumen() {
         <StatTile value={stats.cycle_days ?? "—"} label="Ciclo medio (días)" />
       </div>
 
-      <Panel title="◆  Metas y Submetas del Proyecto"
-        action={<GhostButton onClick={() => setTab("submetas")}>Abrir panel de submetas ›</GhostButton>}>
-        {!stats.submetas.length && <p className="text-[12.5px] text-faint">Sin submetas. Una submeta agrupa las tareas que llevan a un objetivo.</p>}
+      <Panel title={isSoftware(p) ? "◆  Épicas" : "◆  Metas y Submetas del Proyecto"}
+        action={<GhostButton onClick={() => setTab("submetas")}>Abrir panel de {words.many} ›</GhostButton>}>
+        {!stats.submetas.length && <p className="text-[12.5px] text-faint">{noGroups(p)}</p>}
         <div className="space-y-2">
           {stats.submetas.map((g) => {
             const goal = issueById(detail, g.id);
             if (!goal) return null;
             return (
               <div key={g.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
-                <span style={{ color: ink(goal.type_colour) }}>{goal.icon}</span>
+                <span style={{ color: ink(epicColour(goal)) }}>{goal.icon}</span>
                 <button type="button" onClick={() => openSubmeta(goal.id)} className="min-w-0 truncate text-[13.5px] font-medium text-text hover:underline">
                   <span className="mr-1.5 font-mono text-[11px] text-faint">{goal.key}</span>{goal.title}
                 </button>
                 {goal.due && <span className="text-[11.5px] text-faint">⏰ {shortDate(goal.due)}</span>}
                 <span className="ml-auto flex items-center gap-2">
-                  <BlockProgress value={g.progress} colour={p.colour} />
+                  <BlockProgress value={g.progress} colour={goal.colour || p.colour} />
                   <span className="font-mono text-[11px] text-dim">{g.done}/{g.total}</span>
                 </span>
               </div>
@@ -69,7 +71,7 @@ export function Resumen() {
         <Panel title="Abiertas por prioridad">
           <BarList rows={[...stats.by_priority].reverse().map(([pr, n]) => ({ label: PRIORITY_NAMES[pr]!, value: n, colour: PRIORITY_COLOURS[pr] }))} />
           <div className="mt-4 border-t border-line pt-3">
-            <BarList rows={stats.by_type.map(([t, n]) => ({ label: t, value: n }))} />
+            <BarList rows={stats.by_type.map(([t, n]) => ({ label: typeName(t, p), value: n }))} />
           </div>
         </Panel>
         <Panel title="Burndown · pendientes por día">
