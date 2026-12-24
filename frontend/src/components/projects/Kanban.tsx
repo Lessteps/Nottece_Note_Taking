@@ -9,7 +9,8 @@ import type { Issue } from "../../lib/types";
 import { descendants, useProjects } from "../../store/projects";
 import { Chip, inputBase, PRIORITY_NAMES } from "../common/forms";
 import { cn, IconButton } from "../ui";
-import { DueChip, PriorityMark } from "./IssueBits";
+import { DueChip, PriorityMark, WaitsChip } from "./IssueBits";
+import { PersonMark } from "./People";
 import { ink } from "../../lib/ink";
 
 export function Kanban() {
@@ -22,6 +23,7 @@ export function Kanban() {
   const cycleView = useProjects((s) => s.cycleView);
   const setCycleView = useProjects((s) => s.setCycleView);
   const [q, setQ] = useState("");
+  const [person, setPerson] = useState("");
   const [prio, setPrio] = useState(0);
   const [label, setLabel] = useState("");
   const [overdue, setOverdue] = useState(false);
@@ -45,6 +47,7 @@ export function Kanban() {
     if (label && !i.labels.includes(label)) return false;
     if (inGoal && !inGoal.has(i.id)) return false;
     if (!inView(i)) return false;
+    if (person && i.assignee !== (person === "nadie" ? "" : person)) return false;
     if (overdue && !i.overdue) return false;
     if (week && !(i.due && !i.done && i.due <= weekEnd)) return false;
     return true;
@@ -61,6 +64,13 @@ export function Kanban() {
             <option value="próximo">Próximo ciclo</option>
             <option value="backlog">Backlog</option>
             <option value="todas">Todas las tareas</option>
+          </select>
+        )}
+        {detail.people.length > 0 && (
+          <select aria-label="Responsable" className={sel} value={person} onChange={(e) => setPerson(e.target.value)}>
+            <option value="">Responsable: todos</option>
+            {detail.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            <option value="nadie">Sin responsable</option>
           </select>
         )}
         <select className={sel} value={prio} onChange={(e) => setPrio(Number(e.target.value))}>
@@ -136,10 +146,14 @@ export function Kanban() {
                         <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={i.type}>{i.icon}</span>
                         <span className="font-mono text-[11px] text-faint">{i.key}</span>
                         <PriorityMark p={i.priority} />
+                        <WaitsChip task={i} />
                         <DueChip issue={i} />
                         {i.card && i.carried > 1 && !i.done && <span title={`Pasó ${i.carried} veces al ciclo siguiente sin terminar`}><Chip colour="var(--nv-warn)">↻ {i.carried}</Chip></span>}
                         {i.labels.slice(0, 3).map((l) => <Chip key={l}>{l}</Chip>)}
-                        {i.children.length > 0 && <span className="ml-auto font-mono text-[10.5px] text-faint">↳ {i.children.length}</span>}
+                        <span className="ml-auto flex items-center gap-1.5">
+                          {i.children.length > 0 && <span className="font-mono text-[10.5px] text-faint">↳ {i.children.length}</span>}
+                          <PersonMark id={i.assignee} />
+                        </span>
                       </div>
                     </button>
                   </div>

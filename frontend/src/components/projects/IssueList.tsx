@@ -7,7 +7,8 @@ import { issueById, useProjects } from "../../store/projects";
 import { inputBase } from "../common/forms";
 import { StatusSelect } from "../tasks/controls";
 import { cn, IconButton } from "../ui";
-import { DueChip, PriorityMark } from "./IssueBits";
+import { DueChip, PriorityMark, WaitsChip } from "./IssueBits";
+import { PersonMark } from "./People";
 import { ink } from "../../lib/ink";
 
 const SORTS: Array<[string, string]> = [["manual", "Orden manual"], ["number", "Clave"], ["priority", "Prioridad"], ["due", "Fecha"], ["status", "Estado"]];
@@ -49,7 +50,7 @@ export function IssueList() {
         <label className="flex items-center gap-1.5 text-[12px] text-dim">
           <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> Ocultar hechas
         </label>
-        <span className="ml-auto text-[11.5px] text-faint">{detail.issues.length} issues</span>
+        <span className="ml-auto text-[11.5px] text-faint">{detail.issues.length} tareas</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
         <div className="overflow-hidden rounded-xl border border-line bg-card">
@@ -69,8 +70,10 @@ export function IssueList() {
               <button type="button" onClick={() => openIssue(i.id)} className={cn("min-w-0 flex-1 truncate text-left text-[13px]", i.done ? "text-faint line-through" : "text-text")}>
                 {i.title}
               </button>
+              <WaitsChip task={i} />
               <DueChip issue={i} />
               <PriorityMark p={i.priority} />
+              <PersonMark id={i.assignee} />
               <StatusSelect value={i.status} statuses={p.columns} onChange={(v) => void moveIssue(i.id, v, 10 ** 6)} />
               {i.type !== "Subtarea" && (
                 <IconButton title="Crear hija" className="opacity-0 group-hover:opacity-100" onClick={() => setCreating({ parent: i.id })}><Plus size={13} /></IconButton>

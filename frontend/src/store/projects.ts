@@ -15,6 +15,8 @@ interface ProjectsState {
   areas: Area[];
   loaded: boolean;
   openId: string | null;
+  /** What is seen when no project is open. */
+  home: "tablero" | "trabajo";
   detail: ProjectDetail | null;
   tab: ProjectTab;
   issueId: string | null;
@@ -29,6 +31,7 @@ interface ProjectsState {
 
   loadAll: () => Promise<void>;
   open: (pid: string | null) => Promise<void>;
+  goHome: (home: ProjectsState["home"]) => Promise<void>;
   reload: () => Promise<void>;
   setTab: (t: ProjectTab) => void;
   openIssue: (xid: string | null) => void;
@@ -51,6 +54,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   areas: [],
   loaded: false,
   openId: null,
+  home: "tablero",
   detail: null,
   tab: "resumen",
   issueId: null,
@@ -79,6 +83,11 @@ export const useProjects = create<ProjectsState>((set, get) => ({
     if (pid !== get().openId) set({ tab: "resumen", issueId: null, submetaId: null, goalFilter: "", cycleView: "actual", detail: null });
     set({ openId: pid });
     await get().reload();
+  },
+
+  goHome: async (home) => {
+    set({ home });
+    await get().open(null);
   },
 
   reload: async () => {

@@ -1,0 +1,30 @@
+// A line of the history of a task, as a person reads it. Pure.
+
+import { PRIORITY_NAMES } from "../common/forms";
+import { shortDate } from "../../lib/tasks";
+import type { TaskChange } from "../../lib/types";
+
+const NAMES: Record<string, string> = {
+  title: "el título", type: "el tipo", status: "el estado", priority: "la prioridad", blocked_by: "a qué espera", assignee: "el responsable",
+  cycle: "el ciclo", parent: "el padre", start: "el inicio", due: "el vencimiento", due_time: "la hora", repeat: "la repetición",
+  repeat_until: "el fin de la repetición", reminder: "el recordatorio", estimate_min: "la estimación", labels: "las etiquetas", attachments: "los adjuntos",
+};
+
+function value(field: string, v: string): string {
+  if (field === "priority") return PRIORITY_NAMES[Number(v)] ?? v;
+  if (field === "estimate_min") return `${v} min`;
+  if (field === "reminder") return v.replace("T", " ");
+  return ["start", "due", "repeat_until"].includes(field) ? shortDate(v) : v;
+}
+
+export function changeText({ field, from, to, auto }: TaskChange): string {
+  if (field === "created") return "creó la tarea";
+  if (field === "description") return "cambió la descripción";
+  if (field === "in_calendar") return to ? "la puso en el calendario" : "la quitó del calendario";
+  if (field === "attachments" || field === "repeat") return `cambió ${NAMES[field]}`;
+  if (field === "cycle" && auto) return to ? `pasó sin terminar al ${to}` : "volvió al backlog";
+  if (field === "cycle" && !to) return "la devolvió al backlog";
+  const what = NAMES[field] ?? field;
+  if (from && to) return `cambió ${what}: ${value(field, from)} → ${value(field, to)}`;
+  return to ? `puso ${what}: ${value(field, to)}` : from ? `quitó ${what} (${value(field, from)})` : `cambió ${what}`;
+}

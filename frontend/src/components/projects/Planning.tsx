@@ -8,32 +8,17 @@ import { planOf } from "../../lib/projectPlan";
 import { shortDate, todayIso } from "../../lib/tasks";
 import { minutesText } from "../../lib/timeLog";
 import type { Issue, ProjectCycle } from "../../lib/types";
-import { useApp } from "../../store/app";
 import { useProjects } from "../../store/projects";
 import { BlockProgress } from "../common/charts";
 import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn, confirmAction } from "../ui";
 import { ink } from "../../lib/ink";
-import { DueChip, PriorityMark } from "./IssueBits";
+import { DueChip, PriorityMark, WaitsChip } from "./IssueBits";
+import { PersonMark } from "./People";
+import { useRun } from "./useRun";
 
 const small = cn(inputBase, "py-1 text-[12px]");
 const WEEKS: Array<[number, string]> = [[1, "1 semana"], [2, "2 semanas"], [4, "4 semanas"]];
-
-/** Runs an operation of the API and shows its result; false if it failed. */
-function useRun() {
-  const reload = useProjects((s) => s.reload);
-  const toast = useApp((s) => s.toast);
-  return async (work: () => Promise<unknown>): Promise<boolean> => {
-    try {
-      await work();
-      await reload();
-      return true;
-    } catch (e) {
-      toast("error", (e as Error).message);
-      return false;
-    }
-  };
-}
 
 function StartCycles({ pid }: { pid: string }) {
   const run = useRun();
@@ -75,10 +60,12 @@ function TaskRow({ task, cycles }: { task: Issue; cycles: ProjectCycle[] }) {
           <Chip colour={task.carried > 1 ? "var(--nv-warn)" : undefined}>↻ {task.carried}</Chip>
         </span>
       )}
+      <WaitsChip task={task} />
       <PriorityMark p={task.priority} />
       <DueChip issue={task} />
       {task.estimate_min ? <span className="flex-none font-mono text-[11px] text-faint">{minutesText(task.estimate_min)}</span> : null}
       <span className="max-w-28 flex-none truncate text-[11.5px] text-dim">{task.status}</span>
+      <PersonMark id={task.assignee} />
       {open.length > 0 && (
         <select aria-label={`Ciclo de ${task.key}`} className={cn(small, "w-36 flex-none")} value={open.some((c) => c.id === task.cycle) ? task.cycle : ""}
           onChange={(e) => void updateIssue(task.id, { cycle: e.target.value })}>

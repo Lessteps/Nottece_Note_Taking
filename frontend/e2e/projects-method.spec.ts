@@ -124,3 +124,59 @@ test("NV-PM-004 a project without cycles is as before, and can start and stop us
   await expect(win.getByRole("heading", { name: "Trabaja por ciclos" })).toBeVisible();
   await expect.poll(() => titles("Backlog")).toEqual(["Pintar"]);
 });
+
+const nav = (name: string) => win.locator("aside[class*='w-[240px]']").getByRole("button", { name, exact: true });
+const task = () => win.getByRole("dialog", { name: "Detalle de la tarea" });
+async function pick(field: string, option: RegExp) {
+  await task().getByTitle(field, { exact: true }).click();
+  await win.getByRole("option", { name: option }).click();
+}
+
+test("NV-PM-005 a task has a person, waits for another one, and keeps what is said and what changes", async () => {
+  await list("Backlog").getByLabel("Añadir tarea a Backlog").fill("Comprar la pintura");
+  await win.keyboard.press("Enter");
+  await expect.poll(() => titles("Backlog")).toHaveLength(2);
+  await win.getByRole("button", { name: "Personas", exact: true }).click();
+  const people = win.getByRole("dialog", { name: "Personas de Casa" });
+  await people.getByLabel("Tu nombre").fill("Dylan");
+  await win.keyboard.press("Enter");
+  await expect(people.getByLabel("Nombre de Dylan")).toBeVisible();
+  await people.getByLabel("Nombre de otra persona").fill("Ana");
+  await win.keyboard.press("Enter");
+  await expect(people.getByLabel("Nombre de Ana")).toBeVisible();
+  await people.getByRole("button", { name: "Listo" }).click();
+
+  await list("Backlog").getByRole("button", { name: "Pintar" }).click();
+  await pick("Responsable", /Dylan/);
+  await pick("Añadir a qué espera", /Comprar la pintura/);
+  await task().getByLabel("Escribir un comentario").fill("¿De qué color?");
+  await task().getByRole("button", { name: "Comentar" }).click();
+  await expect(task().getByText("¿De qué color?")).toBeVisible();
+  await task().getByRole("button", { name: "Guardar", exact: true }).click();
+  await task().getByText(/^Historial/).click();
+  await expect(task().getByText("Dylan puso el responsable: Dylan")).toBeVisible();
+  await expect(task().getByText("Dylan puso a qué espera: CAS-2")).toBeVisible();
+  await win.keyboard.press("Escape");
+  await expect(task()).toHaveCount(0);
+  await expect(list("Backlog").locator("[data-task]", { hasText: "Pintar" })).toContainText("🔒 CAS-2");
+});
+
+test("NV-PM-006 «Mi trabajo» gathers what needs attention from every project", async () => {
+  await nav("Mi trabajo").click();
+  await expect(list("Bloqueadas")).toContainText("Pintar");
+  await expect(list("En este ciclo")).toContainText("Definir el objetivo y el público");
+
+  // Once what it waited for is finished, it is not blocked any more.
+  await win.locator("aside[class*='w-[240px]']").getByRole("button", { name: /Casa/ }).click();
+  await tab("Lista").click();
+  await win.getByLabel("Hecha: Comprar la pintura").check();
+  await expect(win.getByLabel("Hecha: Comprar la pintura")).toBeChecked();
+  await nav("Mi trabajo").click();
+  await expect(list("En este ciclo")).toBeVisible();
+  await expect(list("Bloqueadas")).toHaveCount(0);
+
+  await list("En este ciclo").getByRole("button", { name: /Contratar la imprenta/ }).click();
+  await expect(task()).toContainText("Contratar la imprenta");
+  await win.keyboard.press("Escape");
+  await expect(tab("Resumen")).toBeVisible();
+});

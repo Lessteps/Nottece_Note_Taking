@@ -15,6 +15,7 @@ import { cn, confirmAction } from "../ui";
 import { IssuePeek } from "./IssuePeek";
 import { IssueList } from "./IssueList";
 import { Kanban } from "./Kanban";
+import { PeopleButton } from "./People";
 import { Planning } from "./Planning";
 import { ProjectCalendar } from "./ProjectCalendar";
 import { ProjectNotes } from "./ProjectNotes";
@@ -60,10 +61,11 @@ export function ProjectView() {
           <div className="flex items-center gap-2">
             <GhostButton onClick={() => void open(null)} className="border-transparent px-1.5"><ChevronLeft size={14} /> Proyectos</GhostButton>
             <span className="flex-1" />
+            <PeopleButton />
             <GhostButton onClick={() => setEditing(p.id)}><Pencil size={13} /> Editar proyecto…</GhostButton>
             <GhostButton danger onClick={async () => {
               if (!(await confirmAction("Eliminar proyecto",
-                `¿Eliminar «${p.name}» y sus ${detail.issues.length} issues? Se mueve a la papelera de la vault. Si solo quieres cerrarlo, cámbialo a «Terminado».`,
+                `¿Eliminar «${p.name}» y sus ${detail.issues.length} tareas? Se mueve a la papelera de la vault. Si solo quieres cerrarlo, cámbialo a «Terminado».`,
                 "Eliminar", true))) return;
               try {
                 await api.projectsDelete(p.id);
