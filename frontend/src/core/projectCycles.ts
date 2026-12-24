@@ -98,7 +98,7 @@ function carry(pm: ProjectManager, pid: string, to: string): void {
     if (i.card !== i || i.is_done || !over.has(i.cycle)) continue;
     i.cycle = to;
     i.carried = to ? (i.carried ?? 0) + 1 : null;
-    pm.saveIssue(i);
+    pm.saveIssue(i, true);
   }
 }
 

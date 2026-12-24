@@ -36,7 +36,7 @@ function issue(over: Partial<Issue> = {}): Issue {
     due_time: "", repeat: "", repeat_until: null, in_calendar: false,
     reminder: null, done_at: null, attachments: [], updated: null,
     description: "", children: [], done: false, overdue: false,
-    linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, ...over,
+    linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, ...over,
   };
 }
 
@@ -47,6 +47,8 @@ function detail(over: Partial<ProjectDetail> = {}, issues: Issue[] = [issue()]):
     issues,
     cycles: [],
     pace: null,
+    people: [],
+    me: null,
     stats: {
       summary: { total: 1, done: 0, open: 1, overdue: 0, progress: 0, estimate_min: 0, estimate_done_min: 0 },
       by_status: [], by_priority: [], by_type: [], submetas: [],

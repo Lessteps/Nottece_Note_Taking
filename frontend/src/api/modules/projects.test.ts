@@ -182,6 +182,40 @@ describe("projectsApi", () => {
     expect(api.projects_list()).toHaveLength(3);
   });
 
+  it("gives tasks to people, and only theirs can be changed in the comments", () => {
+    const ana = api.projects_person_save(p.id, { name: "  Ana " });
+    const mine = api.projects_me_save("Dylan");
+    api.projects_person_save(p.id, { id: mine.id, name: "Dylan" });
+    expect(() => api.projects_person_save(p.id, { name: "ana" })).toThrow("Ya hay alguien que se llama «ana»");
+    expect(() => api.projects_person_save(p.id, { name: " " })).toThrow(ApiError);
+    expect(() => api.projects_person_save(p.id, { id: "../../x", name: "X" })).toThrow(ApiError);
+    const a = api.projects_issue_create(p.id, { title: "A", assignee: ana.id }) as Record<string, any>;
+    expect(() => api.projects_issue_update(p.id, a.id, { assignee: "u20200101-aaaaaa" })).toThrow(ApiError);
+    const d = api.projects_get(p.id) as Record<string, any>;
+    expect([d.people.map((x: any) => x.name), d.me, d.issues[0].assignee]).toEqual([["Ana", "Dylan"], mine, ana.id]);
+
+    const said = api.projects_comment_save(p.id, a.id, { text: " Listo " });
+    api.projects_me_save("Dylan");
+    expect(api.projects_comment_save(p.id, a.id, { id: said.id, text: "Casi" })).toMatchObject({ text: "Casi", name: "Dylan" });
+    const file = path.join(tmpDir, ".notevault/proyectos", p.id, "comentarios", a.id, `${said.id}.md`);
+    fs.writeFileSync(file, fs.readFileSync(file, "utf-8").replace(mine.id, ana.id));
+    expect(() => api.projects_comment_save(p.id, a.id, { id: said.id, text: "Otra cosa" })).toThrow("Solo quien escribió");
+    expect(() => api.projects_comment_delete(p.id, a.id, said.id)).toThrow("Solo quien escribió");
+    expect(() => api.projects_comment_save(p.id, a.id, { text: "  " })).toThrow(ApiError);
+    expect(api.projects_issue_activity(p.id, a.id)).toMatchObject({ comments: [{ text: "Casi" }], history: [{ field: "created" }] });
+
+    api.projects_person_remove(p.id, ana.id);
+    expect((api.projects_get(p.id) as any).issues[0].assignee).toBe("");
+  });
+
+  it("a task waits for others, but two never wait for each other", () => {
+    const [a, b] = ["A", "B"].map((title) => api.projects_issue_create(p.id, { title }) as Record<string, any>);
+    expect(api.projects_issue_update(p.id, b!.id, { blocked_by: [a!.id, "nada"] })).toMatchObject({ blocked: true, blocked_by: [a!.id] });
+    expect(() => api.projects_issue_update(p.id, a!.id, { blocked_by: [b!.id] })).toThrow("se bloquearían entre ellas");
+    expect(() => api.projects_issue_update(p.id, a!.id, { blocked_by: [a!.id] })).toThrow("a sí misma");
+    expect(api.projects_my_work()).toMatchObject({ shared: false, groups: [{ name: "Bloqueadas", tasks: [{ title: "B", waits_for: [a!.key], project: { name: "Portafolio web" } }] }] });
+  });
+
   it("plans tasks in the cycles of the project, and says how each one goes", () => {
     const before = api.projects_get(p.id) as Record<string, any>;
     expect([before.cycles, before.pace, before.project.cycle_weeks]).toEqual([[], null, null]);

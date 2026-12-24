@@ -14,7 +14,11 @@ import {
   type Project,
   ProjectStats,
 } from "../../core/projectManager.js";
+import { commentsOf, removeComment, saveComment } from "../../core/projectComments.js";
 import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
+import { historyOf } from "../../core/projectHistory.js";
+import { me, peopleOf, removePerson, saveMe, savePerson } from "../../core/projectPeople.js";
+import { workOf } from "../../core/projectWork.js";
 import { Recurrence } from "../../core/recurrence.js";
 import { toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
@@ -37,6 +41,7 @@ const todayDate = (): Date => {
 };
 
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const _PERSON_RE = /^u\d{8}-[0-9a-z]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
 export const MAX_NOTE_BYTES = 5 * 1024 * 1024;
 
@@ -83,6 +88,9 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     cycle: i.card?.cycle ?? "",
     carried: i.carried ?? 0,
     card: i.card === i,
+    assignee: i.assignee,
+    blocked: i.is_blocked,
+    blocked_by: i.blockers.map((b) => b.id),
     description: i.description,
     children: (i.children || []).map((c) => c.id),
     done: i.is_done,
@@ -320,6 +328,14 @@ export function projectsApi(app: AppState) {
     return i;
   }
 
+  /** Only what the person who uses this vault wrote can be changed. */
+  function needComment(pid: string, xid: string, cid: unknown): string {
+    const comment = commentsOf(pm(), pid, xid).find((c) => c.id === cid);
+    if (!comment) throw new ApiError("Ese comentario ya no existe.");
+    if (comment.by && comment.by !== me(pm())?.id) throw new ApiError("Solo quien escribió el comentario puede cambiarlo.");
+    return comment.id;
+  }
+
   function issueFields(p: Project, fields: unknown): Record<string, any> {
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
       throw new ApiError("Datos de la tarea inválidos.");
@@ -400,6 +416,20 @@ export function projectsApi(app: AppState) {
       }
       out.cycle = cid;
     }
+    if ("assignee" in f) {
+      const who = String(f.assignee || "");
+      if (who && !peopleOf(pm(), p.id).some((x) => x.id === who)) {
+        throw new ApiError("Esa persona ya no está en el proyecto.");
+      }
+      out.assignee = who;
+    }
+    if ("blocked_by" in f) {
+      if (!Array.isArray(f.blocked_by)) {
+        throw new ApiError("Bloqueos inválidos.");
+      }
+      const known = new Set(pm().issues(p.id).map((i) => i.id));
+      out.blocked_by = [...new Set(f.blocked_by.map(String))].filter((id) => known.has(id));
+    }
     if ("linked_folder" in f || "linked_notes" in f) {
       const extra: Record<string, any> = {};
       if ("linked_folder" in f) {
@@ -476,6 +506,8 @@ export function projectsApi(app: AppState) {
         issues: sortedIssues.map((i) => issueDict(i, today)),
         cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
         pace: cyclePace(cycles),
+        people: peopleOf(mgr, p.id),
+        me: me(mgr),
         stats: {
           summary: stats.summary(),
           by_status: stats.by_status(),
@@ -594,6 +626,10 @@ export function projectsApi(app: AppState) {
       if (f.cycle && issue.card !== issue) {
         throw new ApiError("Una subtarea va en el ciclo de su tarea.");
       }
+      const wait = (f.blocked_by as string[] | undefined)?.find((id) => pm().waitsFor(p.id, id, issue.id));
+      if (wait) {
+        throw new ApiError(wait === issue.id ? "Una tarea no puede esperarse a sí misma." : `${needIssue(p.id, wait).key} ya espera a ${issue.key}: se bloquearían entre ellas.`);
+      }
       const parent = "parent" in f ? f.parent : undefined;
       delete f.parent;
       if ("extra" in f) {
@@ -622,6 +658,73 @@ export function projectsApi(app: AppState) {
       const p = needProject(pid);
       needIssue(p.id, xid);
       pm().deleteIssue(p.id, String(xid));
+      return { ok: true };
+    },
+
+    /** Mine and what nobody has; `all`, also what others do. */
+    projects_my_work(all = false) {
+      const mgr = pm();
+      const today = new Date();
+      for (const p of mgr.projects()) rollCycles(mgr, p.id);
+      return {
+        groups: workOf(mgr, Boolean(all)).map(([name, rows]) => ({
+          name,
+          tasks: rows.map(([p, i]) => ({
+            project: { id: p.id, name: p.name, icon: p.icon, colour: p.colour, done_column: p.done_column },
+            ...issueDict(i, today),
+            person: peopleOf(mgr, p.id).find((x) => x.id === i.assignee) ?? null,
+            waits_for: i.blockers.filter((b) => !b.is_done).map((b) => b.key),
+          })),
+        })),
+        shared: mgr.projects().some((p) => peopleOf(mgr, p.id).length > 0),
+      };
+    },
+
+    /** The name of who uses this vault. */
+    projects_me_save(name: string) {
+      const clean = oneLine(name, 60);
+      if (!clean) throw new ApiError("Escribe tu nombre.");
+      return saveMe(pm(), clean);
+    },
+
+    projects_person_save(pid: string, fields: { id?: string; name: string; colour?: string }) {
+      const p = needProject(pid);
+      const name = oneLine(fields?.name, 60);
+      const id = String(fields?.id ?? "");
+      if (!name) throw new ApiError("Escribe el nombre de la persona.");
+      if (id && !_PERSON_RE.test(id)) throw new ApiError("Persona inválida.");
+      if (fields.colour && !_HEX_RE.test(fields.colour)) throw new ApiError("Color inválido.");
+      const people = peopleOf(pm(), p.id);
+      if (people.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new ApiError(`Ya hay alguien que se llama «${name}» en el proyecto.`);
+      return savePerson(pm(), p.id, { name, ...(id && { id }), ...(fields.colour && { colour: fields.colour }) });
+    },
+
+    projects_person_remove(pid: string, id: string) {
+      const p = needProject(pid);
+      if (!peopleOf(pm(), p.id).some((x) => x.id === id)) throw new ApiError("Esa persona ya no está en el proyecto.");
+      removePerson(pm(), p.id, id);
+      return { ok: true };
+    },
+
+    projects_issue_activity(pid: string, xid: string) {
+      const p = needProject(pid);
+      const issue = needIssue(p.id, xid);
+      return { comments: commentsOf(pm(), p.id, issue.id), history: historyOf(pm(), p.id, issue.id) };
+    },
+
+    projects_comment_save(pid: string, xid: string, fields: { id?: string; text: string }) {
+      const p = needProject(pid);
+      const issue = needIssue(p.id, xid);
+      const text = String(fields?.text ?? "").trim().slice(0, 20_000);
+      if (!text) throw new ApiError("El comentario está vacío.");
+      const id = fields.id ? needComment(p.id, issue.id, fields.id) : undefined;
+      return saveComment(pm(), p.id, issue.id, { text, ...(id && { id }) });
+    },
+
+    projects_comment_delete(pid: string, xid: string, cid: string) {
+      const p = needProject(pid);
+      const issue = needIssue(p.id, xid);
+      removeComment(pm(), p.id, issue.id, needComment(p.id, issue.id, cid));
       return { ok: true };
     },
 

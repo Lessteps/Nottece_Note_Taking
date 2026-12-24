@@ -14,7 +14,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
+import { commentsDir } from "./projectComments";
 import { joinCurrent } from "./projectCycles";
+import { record, type Snapshot, snapshot } from "./projectHistory";
 import { Recurrence } from "./recurrence";
 import { Occurrence } from "./scheduleFormat";
 import {
@@ -233,9 +235,13 @@ export class Issue {
   updated: Date | null;
   cycle: string;
   carried: number | null;
+  assignee: string;
+  blocked_by: string[];
   description: string;
   extra: Record<string, any>;
   children: Issue[] = [];
+  /** The tasks it waits for that are still there. */
+  blockers: Issue[] = [];
   /** The task it is planned with: itself, or the one it is a subtask of. Null for a submeta that only groups. */
   card: Issue | null = this;
   done_column = "";
@@ -294,6 +300,8 @@ export class Issue {
     this.updated = values.updated ? parseIsoDatetime(values.updated) : null;
     this.cycle = String(values.cycle || "");
     this.carried = Number(values.carried) || null;
+    this.assignee = String(values.assignee || "");
+    this.blocked_by = splitList(values.blocked_by);
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -311,6 +319,10 @@ export class Issue {
   }
   get isDone(): boolean {
     return this.is_done;
+  }
+
+  get is_blocked(): boolean {
+    return !this.is_done && this.blockers.some((i) => !i.is_done);
   }
 
   get key(): string {
@@ -365,10 +377,17 @@ export class ProjectManager {
   private _stamp: string | null = null;
   private _issues: Map<string, [string, Issue[], [string, string, string[]]]> = new Map();
   private _migrated = false;
+  /** Each task as it was last read or written, to tell in its history what changes. */
+  private _seen: Map<string, Snapshot> = new Map();
 
-  constructor(vaultRoot: string) {
+  /** `device` names the file this one adds the history to. */
+  constructor(vaultRoot: string, private readonly _device: string | (() => string) = "local") {
     this.vaultRoot = path.resolve(vaultRoot);
     this.projectsDir = path.join(this.vaultRoot, LAYOUT.projects_dir);
+  }
+
+  get device(): string {
+    return typeof this._device === "string" ? this._device : this._device();
   }
 
   projectPath(pid: string): string {
@@ -633,6 +652,7 @@ export class ProjectManager {
         }
       }
       ProjectManager._link(out);
+      for (const i of out) this._seen.set(i.id, snapshot(i));
       this._issues.set(pid, [
         stamp,
         out,
@@ -676,6 +696,7 @@ export class ProjectManager {
       let card = i;
       for (let up = byId.get(i.parent); up && up.type !== T_GOAL; up = byId.get(up.parent)) card = up;
       i.card = card.type === T_GOAL && card.children.length ? null : card;
+      i.blockers = i.blocked_by.map((id) => byId.get(id)).filter((b): b is Issue => b !== undefined && b !== i);
     }
   }
 
@@ -717,12 +738,30 @@ export class ProjectManager {
     return out;
   }
 
-  saveIssue(issue: Issue): void {
+  /** Whether `xid` cannot go on until `other` is finished, by itself or through others. */
+  waitsFor(pid: string, xid: string, other: string): boolean {
+    const seen = new Set<string>();
+    const stack = [xid];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (id === other) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      stack.push(...(this.getIssue(pid, id)?.blocked_by ?? []));
+    }
+    return false;
+  }
+
+  /** `auto` when the app does it by itself. */
+  saveIssue(issue: Issue, auto = false): void {
     writeText(
       this.issuePath(issue.project, issue.id),
       dumpDoc(ISSUE_FIELDS, issue.values(), issue.extra, issue.description),
     );
+    const before = this._seen.get(issue.id);
+    this._seen.set(issue.id, snapshot(issue));
     this._issues.delete(issue.project);
+    record(this, issue, before, auto);
   }
   save_issue(issue: Issue): void {
     this.saveIssue(issue);
@@ -786,7 +825,7 @@ export class ProjectManager {
           issue.priority = Math.max(1, Math.min(4, Math.trunc(Number(v))));
         } else if (k === "repeat") {
           issue.repeat = Recurrence.parse(v).toString();
-        } else if (k === "labels" || k === "attachments") {
+        } else if (k === "labels" || k === "attachments" || k === "blocked_by") {
           (issue as any)[k] = splitList(v);
         } else if (k === "reminder" || k === "updated") {
           (issue as any)[k] = v ? parseIsoDatetime(v) : null;
@@ -939,6 +978,7 @@ export class ProjectManager {
     const nodes = [issue, ...this.descendants(issue)];
     for (const node of nodes) {
       toTrash(this.vaultRoot, this.issuePath(pid, node.id), `proyectos/${pid}`);
+      toTrash(this.vaultRoot, commentsDir(this, pid, node.id), `proyectos/${pid}`);
     }
     this._issues.delete(pid);
   }
