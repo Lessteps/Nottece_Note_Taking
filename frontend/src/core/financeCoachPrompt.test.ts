@@ -46,7 +46,6 @@ describe("financeCoachPrompt", () => {
     expect(prompt).toContain("Fondo de emergencia");
     expect(prompt).toContain("Alquiler");
     expect(prompt).toContain("Supermercado Coto");
-    expect(prompt).toContain("finance-action");
     expect(prompt).toContain("CAPACIDAD DE BÚSQUEDA Y ANÁLISIS DE PERIODO");
   });
 
@@ -103,7 +102,6 @@ describe("financeCoachPrompt", () => {
     expect(prompt).toContain("solo los más recientes");
     expect(prompt).toContain("Carrefour");
     expect(prompt).toContain("@Visa [factura adjunta] {id:mv42}");
-    expect(prompt).toContain("edit_movement");
     expect(prompt).not.toMatch(/Kiosco[^\n]*\[factura adjunta\]/);
   });
 

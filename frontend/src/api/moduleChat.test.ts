@@ -4,11 +4,12 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const hoisted = vi.hoisted(() => ({ ai: {} as Record<string, unknown>, dirs: { ex: "", fin: "", nutri: "" } }));
+const hoisted = vi.hoisted(() => ({ ai: {} as Record<string, unknown>, access: {} as Record<string, boolean>, dirs: { ex: "", fin: "", nutri: "" } }));
 
 vi.mock("./appConfig.js", () => ({
   AppConfig: {
     get_ai_config: () => hoisted.ai,
+    get_chat_access: () => hoisted.access,
     get_exercise_coach_conversations_dir: () => hoisted.dirs.ex,
     get_finance_coach_conversations_dir: () => hoisted.dirs.fin,
     get_nutrition_coach_conversations_dir: () => hoisted.dirs.nutri,
@@ -29,10 +30,10 @@ const sse = (...parts: string[]): Response =>
   });
 
 describe.each([
-  { id: "ex" as const, make: exerciseCoachApi, who: "Coach de Entrenamiento", stop: "_shutdown_exercise_coach" },
-  { id: "fin" as const, make: financeCoachApi, who: "Asesor Financiero", stop: "_shutdown_finance_coach" },
-  { id: "nutri" as const, make: nutritionCoachApi, who: "Asesor Nutricional", stop: "_shutdown_nutrition_coach" },
-])("chat of $who", ({ id, make, who, stop }) => {
+  { id: "ex" as const, module: "ejercicio", make: exerciseCoachApi, who: "Coach de Entrenamiento", stop: "_shutdown_exercise_coach" },
+  { id: "fin" as const, module: "finanzas", make: financeCoachApi, who: "Asesor Financiero", stop: "_shutdown_finance_coach" },
+  { id: "nutri" as const, module: "alimentacion", make: nutritionCoachApi, who: "Asesor Nutricional", stop: "_shutdown_nutrition_coach" },
+])("chat of $who", ({ id, module, make, who, stop }) => {
   let vault = "";
   let methods: Record<string, Fn>;
   let sent: Array<{ id: string; type: string; text?: string }>;
@@ -43,7 +44,12 @@ describe.each([
     hoisted.dirs[id] = fs.mkdtempSync(path.join(os.tmpdir(), "nv-chat-convs-"));
     hoisted.ai = { ...OLLAMA };
     sent = [];
+    hoisted.access = {};
     const app = new AppState(vault);
+    const skill = (own: string) => ({
+      id: own, name: `Módulo ${own}`, fence: `${own}-action`, writes: [], context: () => `datos de ${own}`, guide: `acciones de ${own}`, prepare: () => ({ title: "", lines: [], run: () => undefined }),
+    });
+    app.skills = () => [skill("tareas"), skill(module), skill("notas")];
     app.window = { webContents: { send: (_: string, data: { id: string; type: string }) => sent.push(data) } };
     methods = make(app) as unknown as Record<string, Fn>;
   });
@@ -66,6 +72,19 @@ describe.each([
     ]);
     expect(sent.map((e) => e.type)).toEqual(["start", "delta", "delta", "done"]);
     expect(sent.filter((e) => e.type === "delta").map((e) => e.text).join("")).toBe("Hola mundo");
+  });
+
+  it("can always change its own module, and the others only when the person allows it", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => sse("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    hoisted.access = { tareas: true, [module]: false };
+    await call("chat_stream", "a1", [], "hola");
+    const system: string = JSON.parse(String(fetchMock.mock.calls[0]![1].body)).messages[0].content;
+    expect(system).toContain(`acciones de ${module}`);
+    expect(system).not.toContain(`datos de ${module}`); // its own prompt already has them, in more detail
+    expect(system).toContain("datos de tareas");
+    expect(system).not.toContain("datos de notas");
+    expect(system).toContain("ver ni cambiar: Módulo notas");
   });
 
   it("rejects a turn without id or question", async () => {

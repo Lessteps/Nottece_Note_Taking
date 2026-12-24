@@ -217,6 +217,7 @@ export function exerciseCoachApi(app: AppState) {
 
   const chat = moduleChat(app, {
     prefix: "ex_coach",
+    module: "ejercicio",
     name: "Coach de Entrenamiento",
     untitled: "Consulta de entrenamiento",
     dir: () => AppConfig.get_exercise_coach_conversations_dir(),

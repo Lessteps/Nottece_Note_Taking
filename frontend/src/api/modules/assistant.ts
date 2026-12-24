@@ -32,6 +32,7 @@ import { ApiError } from "../../core/errors.js";
 import { CUT_MSG } from "../../core/aiRequest.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
+import { chatSkillsPrompt } from "../chatSkillsPrompt.js";
 import { oneLine } from "../common.js";
 import { ChangeStore } from "../../core/mentor/planChange.js";
 import { PLAN_ID_RE } from "../../core/mentor/plan.js";
@@ -102,6 +103,7 @@ export function assistantApi(app: AppState) {
     mode = "",
     folders: string[] = [],
     files: string[] = [],
+    acts = false,
   ): ChatMessage[] => {
     if (!Array.isArray(history)) throw new ApiError("Historial inválido.");
     const q = String(question || "").trim().slice(0, MAX_TEXT);
@@ -147,7 +149,8 @@ export function assistantApi(app: AppState) {
       note_title: title,
       note_body: body,
       selection: String(selection || "").slice(0, MAX_TEXT),
-      workspace_prompt: [wsPrompt, workspace].filter(Boolean).join("\n\n"),
+      // The modes that write files have their own protocol.
+      workspace_prompt: [wsPrompt, workspace, acts && !vaultMode && !picked.length ? chatSkillsPrompt(app) : ""].filter(Boolean).join("\n\n"),
       ...(vaultMode ? { mode: vaultMode } : picked.length ? { mode: FILES_MODE } : {}),
     });
   };
@@ -447,7 +450,7 @@ export function assistantApi(app: AppState) {
     ): Promise<Record<string, unknown>> {
       const id = String(streamId || "").slice(0, 64);
       if (!id) throw new ApiError("Falta el identificador del flujo.");
-      const messages = chatMessages(history, question, noteRel, selection, mode, Array.isArray(folders) ? folders.map(String) : [], Array.isArray(files) ? files.map(String) : []);
+      const messages = chatMessages(history, question, noteRel, selection, mode, Array.isArray(folders) ? folders.map(String) : [], Array.isArray(files) ? files.map(String) : [], true);
       const cfg = configFor(mode);
       if (cfg.is_bridge) {
         return {

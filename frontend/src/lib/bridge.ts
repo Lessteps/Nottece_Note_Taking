@@ -5,6 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
+import type { ChatCard, ChatCardRef, ChatSkill } from "./chatActions";
 import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
@@ -957,6 +958,13 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   studyLearningStatus: (folder: string) => call<Record<string, { enabled: boolean; entries: number }>>("study_learning_status", folder),
   studyLearningSet: (folder: string, skill: string, enabled: boolean) =>
     call<{ skill: string; enabled: boolean; entries: number }>("study_learning_set", folder, skill, enabled),
+  /** The modules the chat can work with, what the person allows and where it is sent. */
+  chatSkills: () => call<{ skills: ChatSkill[]; local: boolean; provider: string }>("chat_skills"),
+  chatSkillsSave: (access: Record<string, boolean>) => call<{ ok: boolean }>("chat_skills_save", access),
+  chatActionsPreview: (cards: ChatCardRef[]) => call<ChatCard[]>("chat_actions_preview", cards),
+  chatActionApply: (card: ChatCardRef) => call<ChatCard>("chat_action_apply", card),
+  chatActionUndo: (card: ChatCardRef) => call<ChatCard>("chat_action_undo", card),
+  chatActionDiscard: (card: ChatCardRef, discard = true) => call<ChatCard>("chat_action_discard", card, discard),
   /** The competency checklist for the chat: recommended ones, and how every skill would be practised here. */
   studyTopicSkillOptions: (folder: string) =>
     call<import("../lib/assistantModes").ParsedSkills & { current?: boolean }>("study_topic_skill_options", folder),

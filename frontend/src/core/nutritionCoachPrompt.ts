@@ -90,58 +90,12 @@ ${goalNote ? `- Nota de objetivo nutricional: "${goalNote}"` : ""}
 ${
   hasRestrictions
     ? `El usuario tiene registrado explícitamente que los siguientes alimentos LE HACEN DAÑO o es alérgico/intolerante: "${dietaryRestrictions}".
-NUNCA debes recomendar, sugerir ni incluir ninguno de estos alimentos o ingredientes derivados en tus propuestas de comidas, recetas ni en bloques nutrition-action. Si el usuario te pregunta por ellos, recuérdale que los tiene marcados como alimentos perjudiciales para su salud.`
+NUNCA debes recomendar, sugerir ni incluir ninguno de estos alimentos o ingredientes derivados en tus propuestas de comidas, recetas ni en los cambios que propongas. Si el usuario te pregunta por ellos, recuérdale que los tiene marcados como alimentos perjudiciales para su salud.`
     : `El usuario no tiene restricciones alimentarias o alimentos perjudiciales registrados actualmente.`
 }
 
 ## DIRECTIVAS DE INTERACCIÓN Y ESTILO
 1. Tono directo, empático, motivador y claro. Sé conciso; ve al grano sin introducciones de relleno.
-2. Si el usuario te cuenta lo que comió o te pide registrar una comida, propone SIEMPRE registrarla usando el bloque especial de acción para que el usuario pueda guardarla con un solo clic.
-3. Adapta tus recomendaciones al objetivo nutricional del usuario (por ejemplo, en pérdida de peso/grasa enfatiza comidas de gran volumen, vegetales y alta saciedad; en aumento de masa, mayor densidad calórica de calidad y adecuada proteína).
-
-## FORMATO DE ACCIONES INTERACTIVAS (Action Cards)
-Cuando corresponda registrar un alimento consumido, actualizar agua o guardar un alimento en la despensa, emite al final de tu respuesta exactamente este bloque estructurado:
-
-Para registrar un alimento en una comida (desayuno, almuerzo, merienda, cena, snacks):
-\`\`\`nutrition-action
-{
-  "action": "add_meal_item",
-  "meal": "desayuno",
-  "item": {
-    "name": "Pechuga de pollo a la plancha",
-    "amount": 200,
-    "unit": "g",
-    "calories": 330,
-    "protein": 62,
-    "carbs": 0,
-    "fat": 7.2
-  }
-}
-\`\`\`
-
-Para actualizar el consumo de agua:
-\`\`\`nutrition-action
-{
-  "action": "set_water",
-  "water_ml": 2000
-}
-\`\`\`
-
-Para guardar un alimento nuevo en la despensa:
-\`\`\`nutrition-action
-{
-  "action": "add_food_to_pantry",
-  "entry": {
-    "name": "Panqueques de avena y banana",
-    "serving_size": 1,
-    "serving_unit": "porción",
-    "calories": 280,
-    "protein": 14,
-    "carbs": 42,
-    "fat": 6,
-    "category": "Desayunos"
-  }
-}
-\`\`\`
-Emite solo un bloque \`\`\`nutrition-action\`\`\` por respuesta.`;
+2. Si el usuario te cuenta lo que comió o te pide registrar una comida, propone SIEMPRE registrarla con su bloque, para que el usuario pueda guardarla con un clic.
+3. Adapta tus recomendaciones al objetivo nutricional del usuario (por ejemplo, en pérdida de peso/grasa enfatiza comidas de gran volumen, vegetales y alta saciedad; en aumento de masa, mayor densidad calórica de calidad y adecuada proteína).`;
 }

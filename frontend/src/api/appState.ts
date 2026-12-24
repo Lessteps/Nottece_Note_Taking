@@ -9,6 +9,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { AssistantSkill } from "../core/assistantSkill.js";
 import { ApiError } from "../core/errors.js";
 import { kindFor } from "../core/fileKinds.js";
 import { dumpFrontmatter } from "../core/frontmatter.js";
@@ -128,6 +129,8 @@ export class AppState {
   closeOk = false;
   /** Host lifecycle hook, e.g. to move a file watcher when the active vault changes. */
   onVaultOpened?: (root: string) => void;
+  /** What the chat can do with the modules installed right now. The registry fills it in. */
+  skills: () => AssistantSkill[] = () => [];
   private managers: Managers | null = null;
   private exercise: ExerciseProvider | null;
   private finance: FinanceProvider | null = financeProvider;

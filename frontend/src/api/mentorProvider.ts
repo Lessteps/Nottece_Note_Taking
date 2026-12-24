@@ -5,6 +5,7 @@ import { atomicApi } from "./modules/atomic.js";
 import { mentorApi } from "./modules/mentor.js";
 import { mentorAreasOverviewApi } from "./modules/mentorAreasOverview.js";
 import type { Method, Registry } from "./registry.js";
+import { mentorSkill } from "./skills/mentor.js";
 
 export interface MentorProvider {
   calendar(root: string): MentorCalendarSource;
@@ -37,5 +38,5 @@ function stoppable(methods: Registry): Registry {
 
 export const mentorProvider: MentorProvider = {
   calendar: (root) => new MentorCalendarSource(root),
-  methods: (app) => stoppable({ ...mentorApi(app), ...mentorAreasOverviewApi(app), ...atomicApi(app) }),
+  methods: (app) => stoppable({ ...mentorApi(app), ...mentorAreasOverviewApi(app), ...atomicApi(app), _assistant_skill_mentor: () => mentorSkill(app) }),
 };

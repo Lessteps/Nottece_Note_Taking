@@ -56,6 +56,9 @@ const INTERNAL_ONLY = new Set([
   "_shutdown_mentor_execution", // mentorExecute.ts: lifecycle hook
   "_shutdown_atomic", // atomic.ts: lifecycle hook
   "_shutdown_player_media", // englishPlayer.ts: lifecycle hook
+  "_assistant_skill_tareas", "_assistant_skill_calendario", "_assistant_skill_notas", "_assistant_skill_vocabulario", // read by the chat
+  "_assistant_skill_finanzas", "_assistant_skill_alimentacion", "_assistant_skill_ejercicio", "_assistant_skill_metas",
+  "_assistant_skill_habits", "_assistant_skill_proyectos", "_assistant_skill_mentor", "_assistant_skill_player",
 ]);
 
 let dir = "";

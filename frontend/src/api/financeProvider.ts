@@ -4,6 +4,7 @@ import { financeApi } from "./modules/finance.js";
 import { financeCoachApi } from "./modules/financeCoach.js";
 import { financeReceiptApi } from "./modules/financeReceipt.js";
 import type { Registry } from "./registry.js";
+import { financeSkill } from "./skills/finance.js";
 
 export interface FinanceProvider {
   open(root: string): { manager: FinanceManager; calendar: FinanceCalendarSource };
@@ -31,5 +32,5 @@ export const financeProvider: FinanceProvider = {
       })),
     };
   },
-  methods: (app) => ({ ...financeApi(app), ...financeCoachApi(app), ...financeReceiptApi(app) }),
+  methods: (app) => ({ ...financeApi(app), ...financeCoachApi(app), ...financeReceiptApi(app), _assistant_skill_finanzas: () => financeSkill(app) }),
 };

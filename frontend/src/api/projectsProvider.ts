@@ -3,6 +3,7 @@ import type { AppState } from "./appState.js";
 import { projectFoldersApi } from "./modules/projectFolders.js";
 import { projectsApi } from "./modules/projects.js";
 import type { Registry } from "./registry.js";
+import { projectsSkill } from "./skills/projects.js";
 
 export interface ProjectsProvider {
   open(root: string): { manager: ProjectManager; calendar: ProjectCalendarSource };
@@ -15,7 +16,7 @@ export const projectsProvider: ProjectsProvider = {
     const manager = new ProjectManager(root);
     return { manager, calendar: new ProjectCalendarSource(manager) };
   },
-  methods: (app) => ({ ...projectsApi(app), ...projectFoldersApi(app) }),
+  methods: (app) => ({ ...projectsApi(app), ...projectFoldersApi(app), _assistant_skill_proyectos: () => projectsSkill(app) }),
   panels(app) {
     const api = projectsApi(app);
     return api.projects_list()

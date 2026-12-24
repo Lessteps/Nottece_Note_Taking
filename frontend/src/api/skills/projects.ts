@@ -1,0 +1,114 @@
+import {
+  block, dayOf, lines, numberOf, objectOf, pick, requiredText, textOf, unknownAction, type AssistantSkill, type Proposal,
+} from "../../core/assistantSkill.js";
+import { ApiError } from "../../core/errors.js";
+import { ISSUE_TYPES, LAYOUT } from "../../core/vaultFormat.js";
+import type { AppState } from "../appState.js";
+import { projectsApi } from "../modules/projects.js";
+
+const SHOWN_PROJECTS = 10;
+const SHOWN_ISSUES = 25;
+const PRIORITY = ["", "Baja", "Media", "Alta", "Urgente"];
+
+type Row = Record<string, any> & { id: string; name: string };
+
+export function projectsSkill(app: AppState): AssistantSkill {
+  const api = projectsApi(app);
+  const projects = () => api.projects_list() as Row[];
+  const issues = (project: string) => (api.projects_get(project).issues as Array<Record<string, any>>).map((i): Row => ({ ...i, id: String(i.id), name: String(i.title) }));
+  /** By its key («APP-3»), its id or its title. */
+  const issueOf = (project: Row, wanted: unknown): Row => {
+    const list = issues(project.id);
+    return list.find((i) => i.key === textOf(wanted).toUpperCase()) ?? pick(list, wanted, `incidencia de «${project.name}»`);
+  };
+
+  const fieldsOf = (project: Row, p: Proposal): Record<string, unknown> => {
+    const type = textOf(p.type);
+    if (type && !(ISSUE_TYPES as readonly string[]).includes(type)) throw new ApiError(`El tipo «${type.slice(0, 40)}» no existe.`);
+    const status = textOf(p.status, 60);
+    if (status && !project.columns.includes(status)) throw new ApiError(`«${project.name}» no tiene la columna «${status}». Tiene: ${project.columns.join(", ")}.`);
+    const priority = numberOf(p.priority, "La prioridad", { min: 1, max: 4 });
+    const estimate = numberOf(p.estimate_min, "La estimación", { max: 100_000 });
+    const due = dayOf(p.due);
+    const labels = Array.isArray(p.labels) ? p.labels.map((l) => textOf(l, 40)).filter(Boolean) : [];
+    return {
+      ...(textOf(p.title) ? { title: textOf(p.title) } : {}), ...(type ? { type } : {}), ...(status ? { status } : {}), ...(priority ? { priority } : {}),
+      ...(due ? { due } : {}), ...(estimate !== null ? { estimate_min: estimate } : {}), ...(labels.length ? { labels } : {}),
+      ...(String(p.description ?? "").trim() ? { description: String(p.description).trim() } : {}),
+    };
+  };
+  const shown = (f: Record<string, any>) => lines(
+    ["Título", f.title], ["Tipo", f.type], ["Columna", f.status], f.priority && ["Prioridad", PRIORITY[f.priority]], ["Vence", f.due],
+    f.estimate_min && ["Estimación", `${f.estimate_min} min`], ["Etiquetas", (f.labels ?? []).join(", ")], ["Descripción", f.description],
+  );
+
+  return {
+    id: "proyectos",
+    name: "Proyectos",
+    fence: "proyectos-action",
+    writes: [LAYOUT.projects_dir],
+    context() {
+      const open = projects().filter((p) => p.status !== "Terminado");
+      if (!open.length) return "No hay proyectos abiertos.";
+      return open.slice(0, SHOWN_PROJECTS).map((p) => {
+        const list = issues(p.id).filter((i) => !i.done);
+        return [
+          `- [${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} · columnas: ${p.columns.join(", ")}`,
+          ...list.slice(0, SHOWN_ISSUES).map((i) => `  - ${i.key} ${i.title} · ${i.type} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}`),
+        ].join("\n");
+      }).join("\n");
+    },
+    guide: [
+      "Crear un proyecto con sus primeras tareas:",
+      block("proyectos-action", { action: "create_project", name: "Página web", description: "Opcional", deadline: "2026-03-31", issues: ["Diseñar la portada"] }),
+      `Crear una incidencia en un proyecto ("type": ${ISSUE_TYPES.map((t) => `"${t}"`).join(", ")}; "priority" de 1 a 4):`,
+      block("proyectos-action", { action: "create_issue", project: "id o nombre exacto", title: "Corregir el menú", type: "Error", priority: 3, due: "2026-02-10", description: "Opcional" }),
+      "Cambiarla o moverla de columna, solo con lo que cambia:",
+      block("proyectos-action", { action: "update_issue", project: "id o nombre exacto", issue: "clave, como WEB-3", changes: { status: "nombre exacto de la columna" } }),
+      "Borrar una incidencia, solo si lo pide (los proyectos se borran en Proyectos):",
+      block("proyectos-action", { action: "delete_issue", project: "id o nombre exacto", issue: "clave, como WEB-3" }),
+    ].join("\n"),
+    prepare(p) {
+      if (p.action === "create_project") {
+        const f = objectOf(p.project, p);
+        const name = requiredText(f.name, "El proyecto necesita un nombre.", 120);
+        const deadline = dayOf(f.deadline);
+        const first = (Array.isArray(f.issues) ? f.issues : []).map((i) => textOf(objectOf(i).title ?? i)).filter(Boolean).slice(0, 30);
+        return {
+          title: "Nuevo proyecto",
+          lines: lines(["Proyecto", name], ["Entrega", deadline], ["Descripción", f.description], ["Tareas", first.join(", ")]),
+          run: () => {
+            const made = api.projects_create({ name, ...(deadline ? { deadline } : {}), description: String(f.description ?? "") });
+            for (const title of first) api.projects_issue_create(String(made.id), { title });
+          },
+        };
+      }
+      const project = pick(projects(), p.project, "proyecto");
+      switch (p.action) {
+        case "create_issue": {
+          const fields = { ...fieldsOf(project, objectOf(p.issue, p)) };
+          requiredText(fields.title, "La incidencia necesita un título.");
+          return { title: "Nueva incidencia", lines: [["Proyecto", project.name], ...shown(fields)], run: () => void api.projects_issue_create(project.id, fields) };
+        }
+        case "update_issue": {
+          const issue = issueOf(project, p.issue);
+          const { status, ...rest } = fieldsOf(project, objectOf(p.changes)) as Record<string, any>;
+          if (!status && !Object.keys(rest).length) throw new ApiError("La propuesta no dice qué cambiar.");
+          return {
+            title: status && !Object.keys(rest).length ? "Mover incidencia" : "Cambiar incidencia",
+            lines: [["Incidencia", `${issue.key} ${issue.title}`], ...shown({ ...rest, status })],
+            run: () => {
+              if (Object.keys(rest).length) api.projects_issue_update(project.id, issue.id, rest);
+              if (status) api.projects_issue_move(project.id, issue.id, status, 0);
+            },
+          };
+        }
+        case "delete_issue": {
+          const issue = issueOf(project, p.issue);
+          return { title: "Borrar incidencia", danger: true, lines: lines(["Proyecto", project.name], ["Incidencia", `${issue.key} ${issue.title}`]), run: () => void api.projects_issue_delete(project.id, issue.id) };
+        }
+        default: return unknownAction(p.action);
+      }
+    },
+  };
+}

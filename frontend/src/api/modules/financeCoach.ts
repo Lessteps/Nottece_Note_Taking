@@ -236,6 +236,7 @@ export function financeCoachApi(app: AppState) {
 
   const chat = moduleChat(app, {
     prefix: "fin_coach",
+    module: "finanzas",
     name: "Asesor Financiero",
     untitled: "Consulta financiera",
     dir: () => AppConfig.get_finance_coach_conversations_dir(),

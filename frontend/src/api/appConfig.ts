@@ -379,6 +379,20 @@ export const AppConfig = {
     write(s);
   },
 
+  /** Which modules the chat may see and change. What is missing has not been decided. */
+  get_chat_access(): Record<string, boolean> {
+    return Object.fromEntries(Object.entries(plainObject(read().chat_access)).filter((e): e is [string, boolean] => typeof e[1] === "boolean"));
+  },
+  set_chat_access(access: Record<string, boolean>): void {
+    const s = read();
+    s.chat_access = access;
+    write(s);
+  },
+  /** What the chat's cards did on this computer, so they can be undone. */
+  get_chat_actions_file(): string {
+    return path.join(APP_DATA_DIR, "chat_actions.json");
+  },
+
   /** Chat history lives beside the settings, never inside a vault: the vault is
    * synced between devices and a tutoring conversation is private to this one. */
   get_conversations_dir(): string {
