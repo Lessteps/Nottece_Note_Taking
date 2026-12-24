@@ -31,7 +31,7 @@ function Tick({ checked, ariaLabel, onChange }: { checked: boolean; ariaLabel: s
     <label className="relative grid h-4 w-4 flex-none place-items-center">
       <input type="checkbox" aria-label={ariaLabel} checked={checked} onChange={(e) => onChange(e.target.checked)}
         className="peer absolute inset-0 cursor-pointer appearance-none rounded-[4px] border border-line-strong checked:border-accent checked:bg-accent" />
-      <svg viewBox="0 0 24 24" className="pointer-events-none hidden h-3 w-3 text-white peer-checked:block" fill="none"
+      <svg viewBox="0 0 24 24" className="pointer-events-none relative hidden h-3 w-3 text-white peer-checked:block" fill="none"
         stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
     </label>
   );

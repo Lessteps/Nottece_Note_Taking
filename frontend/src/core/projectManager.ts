@@ -388,6 +388,9 @@ export class Issue {
   }
 }
 
+/** A submeta that holds others is not work to do itself, and an epic never is. */
+export const onlyGroups = (i: Issue, p: Project): boolean => i.type === T_GOAL && (i.children.length > 0 || p.kind === SOFTWARE);
+
 export class ProjectManager {
   vaultRoot: string;
   projectsDir: string;
@@ -849,8 +852,7 @@ export class ProjectManager {
     issue.key_prefix = project.key;
     ProjectManager._applyIssue(issue, fields);
     ProjectManager._stampDone(issue, project.done_column);
-    const groups = issue.type === T_GOAL && project.kind === SOFTWARE;
-    if (!groups && !issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
+    if (!onlyGroups(issue, project) && !issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
     this.saveIssue(issue);
     return issue;
   }
@@ -1118,7 +1120,7 @@ export class ProjectManager {
 
   progress(project: Project): number {
     const issues = this.issues(project.id).filter(
-      (i) => i.type !== T_GOAL || !i.children.length,
+      (i) => !onlyGroups(i, project),
     );
     if (!issues.length) return 0.0;
     const doneCount = issues.filter((i) => i.is_done).length;
@@ -1141,7 +1143,7 @@ export class ProjectStats {
         : projectOrId;
     this.today = _dayOf(today || new Date());
     this.issues = manager.issues(this.project.id);
-    this.work = this.issues.filter((i) => !(i.type === T_GOAL && i.children.length > 0));
+    this.work = this.issues.filter((i) => !onlyGroups(i, this.project));
   }
 
   static _summary(issues: Issue[], today: Date): Record<string, any> {
@@ -1209,7 +1211,7 @@ export class ProjectStats {
     for (const goal of goals) {
       const members = this.manager
         .descendants(goal)
-        .filter((d) => !(d.type === T_GOAL && d.children.length > 0));
+        .filter((d) => !onlyGroups(d, this.project));
       out.push([goal, ProjectStats._summary(members, this.today)]);
     }
     return out;

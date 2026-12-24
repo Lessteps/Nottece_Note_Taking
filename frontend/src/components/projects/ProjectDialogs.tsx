@@ -232,6 +232,8 @@ export function CreateIssueDialog() {
   const sized = software && !epic && type !== "Subtarea";
   // A subtask goes in the cycle of its task, and an epic in none.
   const planned = Boolean(p.cycle_weeks) && !epic && (detail.issues.find((i) => i.id === parent)?.type ?? "Submeta") === "Submeta";
+  const parents = detail.issues.filter((i) => i.type !== "Subtarea");
+  if (software) parents.sort((a, b) => Number(b.type === "Submeta") - Number(a.type === "Submeta"));
   const save = async () => {
     const description = !software ? "" : type === "Historia" ? storyText(story) : type === "Error" ? bugText(bug) : "";
     try {
@@ -274,7 +276,7 @@ export function CreateIssueDialog() {
         <Field label="Padre">
           <select className={input} value={parent} onChange={(e) => setParent(e.target.value)}>
             <option value="">Sin padre</option>
-            {detail.issues.filter((i) => i.type !== "Subtarea").map((i) => <option key={i.id} value={i.id}>{i.icon} {i.key} {i.title}</option>)}
+            {parents.map((i) => <option key={i.id} value={i.id}>{i.icon} {i.key} {i.title}</option>)}
           </select>
         </Field>
         {planned && (
@@ -329,5 +331,6 @@ export function CreateIssueDialog() {
 export function parentOptions(d: NonNullable<ReturnType<typeof useProjects.getState>["detail"]>, id: string) {
   const banned = descendants(d, id);
   banned.add(id);
-  return d.issues.filter((i) => !banned.has(i.id) && i.type !== "Subtarea").sort((a, b) => a.number - b.number);
+  return d.issues.filter((i) => !banned.has(i.id) && i.type !== "Subtarea")
+    .sort((a, b) => (isSoftware(d.project) ? Number(b.type === "Submeta") - Number(a.type === "Submeta") : 0) || a.number - b.number);
 }

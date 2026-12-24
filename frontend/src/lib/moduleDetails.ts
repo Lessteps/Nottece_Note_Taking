@@ -51,6 +51,7 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
     features: [
       "Empieza con una plantilla: software, marketing, clases, eventos o clientes.",
       "Organiza el trabajo en un tablero Kanban, una lista o un calendario.",
+      "En los de software, organiza el trabajo en épicas e historias, con puntos y criterios de aceptación.",
       "Trabaja por ciclos de 1, 2 o 4 semanas: lo que no termines pasa solo al siguiente.",
       "Mira en «Mi trabajo» lo vencido, lo de hoy y lo bloqueado de todos tus proyectos.",
       "Pon un responsable a cada tarea y marca cuáles esperan a otras.",

@@ -86,6 +86,17 @@ describe("software projects", () => {
     expect(detail().issues.find((i) => i.id === epic.id)!.card).toBe(true);
   });
 
+  it("an epic without stories is not work to do", () => {
+    const today = new Date().toLocaleDateString("sv");
+    make({ title: "Pagos", type: "Submeta", status: "En curso", due: today });
+    const work = () => (api.projects_my_work() as { groups: Array<{ tasks: unknown[] }> }).groups.flatMap((g) => g.tasks);
+    expect(detail().stats.summary.total).toBe(0);
+    expect(work()).toEqual([]);
+    api.projects_update(pid, { kind: "" });
+    expect(detail().stats.summary.total).toBe(1);
+    expect(work()).toHaveLength(1);
+  });
+
   it("a cycle adds up its points, and keeps them when it closes", () => {
     startCycles(pm(), pid, 1, TODAY, TODAY);
     const cycle = cyclesOf(pm(), pid)[0]!;
