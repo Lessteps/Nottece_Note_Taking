@@ -17,22 +17,12 @@ export interface AtomicTopicPromptTarget {
   isCapstone?: boolean;
 }
 
-const RESERVED_WIN_NAMES = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
-
 function sanitizeSegment(name: string): string {
-  const cleaned = name
-    .replace(/[\x00-\x1f\x7f]/g, "")
+  return name
     .replace(/[<>:"/\\|?*]/g, "")
-    .replace(/\.{2,}/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^[. ]+|[. ]+$/g, "")
-    .slice(0, 72)
-    .replace(/[. ]+$/g, "");
-  if (!cleaned || cleaned === "." || cleaned === ".." || RESERVED_WIN_NAMES.test(cleaned)) {
-    return "";
-  }
-  return cleaned;
+    .slice(0, 72);
 }
 
 function slug(value: string): string {
@@ -55,11 +45,10 @@ export function atomicTargetPaths(t: AtomicTopicPromptTarget): {
 } {
   const pNum = String(Math.max(1, Math.trunc(t.phaseOrder))).padStart(2, "0");
   const aNum = String(Math.max(1, Math.trunc(t.atomOrder))).padStart(2, "0");
-  const spaceSeg = sanitizeSegment(t.space) || "Programación";
   const areaSeg = sanitizeSegment(t.area);
   const phaseSeg = `Phase ${pNum} - ${sanitizeSegment(t.phaseTitle)}`;
   const atomSeg = `A${aNum} - ${sanitizeSegment(t.title)}`;
-  const phaseFolder = `${spaceSeg}/_atomic/${areaSeg}/${phaseSeg}`;
+  const phaseFolder = `${t.space}/_atomic/${areaSeg}/${phaseSeg}`;
   const atomFolder = `${phaseFolder}/${atomSeg}`;
   const phaseId = slug(`${areaSeg}-${phaseSeg}`);
   const atomId = slug(`${phaseId}-a${aNum}-${t.title}`);
@@ -107,17 +96,20 @@ export function buildAtomicGenerationPrompt(targets: readonly AtomicTopicPromptT
     "Create the following **Atomic Learning** topic(s) in the NoteVault vault, written 100% in **English**.",
     "Do NOT modify or delete any existing Note (`.md`) or Canvas (`.canvas`) folders — write ONLY inside `<Space>/_atomic/`.",
     "",
-    "## Rules (atomic_skill + atomic_practice_skill)",
+    "## Rules (Canonical Atomic Template — atomic_skill + atomic_practice_skill)",
     "1. **One Atom = One Micro-Concept:** `atom.md` must have YAML frontmatter (`learning_system: atomic`, `atom_id`, `phase_id`, `order`, `title`, `area`, `subject: programming`, `language`, `prerequisites`, `mastery_score: 100`) and exactly four sections:",
-    "   - `## Concept` (<= 120 words, plain English, zero untaught syntax/functions)",
-    "   - `## Example` (ONE runnable fenced code block + 1–2 sentences explaining why it works)",
-    "   - `## Expected Output` (exact verified output in a ```text block)",
-    "   - `## Common Pitfall` (one realistic mistake and how to avoid it)",
-    "2. **4–6 Strictly Scoped Progressive Exercises per Atom (D1 → D2 → D3):**",
-    "   - Store under `Ejercicios/<mode>/` with frontmatter `type: exercise`, `learning_system: atomic`, `id`, `atom_id`, `phase_id`, `title`, `mode`, `discipline`, `difficulty: 1|2|3`, `assistance: nohelp`, `topic`.",
+    "   - **Clean human `title`:** Do NOT include leading syllabus numbers like `0.1 `, `5.3.0.5 `, or `9.16.1 ` in `title` (the map node already displays sequence order).",
+    "   - `## Concept` (<= 120 words, plain English, complete sentences ending in `.`, `!`, or `?`, zero filler phrases like 'establishes a core invariant' or 'es un concepto fundamental')",
+    "   - `## Example` (ONE real, topic-specific runnable fenced code block — NEVER generic `checkTopic()`/`verifyConcept()` placeholders — plus 1–2 sentences explaining why it works)",
+    "   - `## Expected Output` (exact verified output in a ```text block — NEVER 'Verified execution...')",
+    "   - `## Common Pitfall` (one concrete, realistic mistake and how to avoid it)",
+    "2. **2–6 Strictly Scoped Progressive Exercises per Atom (at least 2 DISTINCT modes, D1 → D2 → D3):**",
+    "   - Store under `Ejercicios/<mode>/ej_<mode>_<atom_id>_<n>.md` with **mandatory YAML frontmatter**: `type: exercise`, `learning_system: atomic`, `id`, `atom_id`, `phase_id`, `order`, **`title` (descriptive action-oriented human title — NEVER `ex01`, `ex02`, `ex_gold_implement`, or `Aplicar y explicar:`)**, `mode`, `discipline`, `difficulty: 1|2|3`, `assistance: nohelp`, `topic`.",
     "   - Match `topic_type` (`theoretical` → concept skills only: `pg_true_false`, `pg_classify`, `pg_compare`, `pg_quiz`, `explain`, `find_error`; `procedural` → code/execution skills: `trace`, `cloze`, `implement`, `debug`, `test`, `commands`, `project_structure`, `query`; `mixed` → 1–2 concept skills first, then code skills).",
-    "   - Mastery ladder: (1) D1 recognition/trace check, (2) D1 guided implementation/cloze mirroring the example with fresh domain values, (3) D2 independent applied automation/backend task, (4) D2 behavioural pitfall/debug check, (5–6) D3 edge-case/mastery boss.",
+    "   - Mastery ladder: (1) D1 recognition/trace check, (2) D1 guided implementation/cloze mirroring the example with fresh domain values, (3) D2 independent applied task, (4) D2 behavioural pitfall/debug check, (5–6) D3 edge-case/mastery boss.",
     "   - **Zero scope leakage:** NEVER use functions, operators, lists, or control flow not taught in this Atom or its listed prerequisites.",
+    "   - **Clear, congruent instructions (no ambiguous placeholders):** Every `## Statement` must map 1-to-1 to its `## Rubric`. Whenever an exercise uses `input()` or variables, include a concrete **Sample Input → Sample Output** block (and explicitly state to print variable values without quotes, never literal `<placeholder>` text).",
+    "   - **Strict structural diversity (NO cloned templates):** NEVER reuse the same script skeleton or output layout across the Worked Example and exercises with just renamed strings/variables. Each exercise must use a distinct automation scenario, output shape, and code structure.",
     "3. **Strict 100/100 Mastery Rubric:**",
     "   - Every exercise must have 2–4 unambiguous, binary, verifiable `- [ ]` rubric items so the AI judge can award `100/100` objectively.",
     "   - Verify every code example and solution by running it before finishing.",
@@ -195,7 +187,9 @@ export function buildAtomicAutoMessages(
     "4. Match topic type: theoretical topics use concept skills only (pg_true_false, pg_classify, pg_compare, pg_quiz, explain, find_error); procedural topics use trace/cloze/implement/debug/test/commands/query; mixed topics start with 1-2 concept checks then code.",
     "5. Produce 4 to 6 progressive exercises (D1 recognition/trace -> D1 guided implement/cloze -> D2 applied automation task -> D2 behavioural pitfall/debug -> D3 edge-case boss) with 2 to 4 unambiguous binary rubric items each for 100/100 grading.",
     "6. NO HIDDEN RUBRIC REQUIREMENTS: Every exercise statement MUST include a short '**What your answer must include:**' (or '**Requirements:**') bullet list that tells the learner EVERY concept, output, or mechanism the rubric checks — without spoiling the answer or True/False verdict.",
-    "7. Reply with ONLY ONE valid JSON object (no markdown fences, no commentary before or after).",
+    "7. CLEAR, CONGRUENT INSTRUCTIONS: Each numbered step in the statement must match the rubric 1-to-1. For interactive (`input()`) or variable-based exercises, NEVER rely on bare `<placeholder>` tokens alone — always include a concrete **Sample Input** and **Sample Output** block and note explicitly that variables are printed unquoted (not as literal `<name>` text).",
+    "8. STRICT STRUCTURAL DIVERSITY (NO CLONED TEMPLATES): NEVER reuse the same script skeleton, line layout, or 'banner + 2 key-value lines + blank line + footer' template across the Worked Example and exercises with swapped variable names or strings. Every exercise must have a genuinely different automation domain, output shape, and code structure.",
+    "9. Reply with ONLY ONE valid JSON object (no markdown fences, no commentary before or after).",
     ...skillHints,
   ].join("\n\n");
 
@@ -302,7 +296,7 @@ export function buildErrorRemediationMessages(
     "You are NoteVault's Atomic Error Remediation Coach.",
     "Write 100% in English. Your job is to create a focused remediation sub-branch (e.g., 1.1) that permanently cures the learner's recorded mistake(s).",
     "Rules:",
-    "1. NEVER repeat the original failed exercise wording or values. Design 2 brand-new, concrete micro-exercises (D1 diagnostic + D2 applied automation task) that force the learner to actively apply the exact rule they missed.",
+    "1. NEVER repeat the original failed exercise wording or values. Design 2 brand-new, concrete micro-exercises (D1 diagnostic + D2 applied automation task) with genuinely DIFFERENT structures, layouts, and scenarios so the learner cannot copy-paste one template into the other.",
     "2. Zero scope leakage: ONLY use syntax and concepts already taught in this Atom or earlier.",
     "3. NO HIDDEN RUBRIC REQUIREMENTS: every exercise statement MUST explicitly state what the answer must produce or explain (without spoiling the answer).",
     "4. Prefer deterministic fixed-output code/trace exercises (with exact expected ```text output blocks) when possible so NoteVault can grade them locally in <200ms.",
@@ -355,24 +349,30 @@ export function buildErrorRemediationPrompt(
   mode: "web" | "agent",
 ): string {
   const [sys, usr] = buildErrorRemediationMessages(target);
-  const subFolder = `${target.atomFolder}/_remediation/R${String(target.branchOrder).padStart(2, "0")} - <Short-Slug>`;
-  const footer =
-    mode === "agent"
-      ? [
-          "---",
-          "AGENT HANDOFF INSTRUCTIONS:",
-          `Create the remediation sub-branch inside "${subFolder}" with:`,
-          "1. `atom.md` (with `source_error_ids` in frontmatter listing: " +
-            JSON.stringify(target.errors.map((e) => e.id)) +
-            ")",
-          "2. `Ejercicios/<mode>/ej_<mode>_rem_<id>_<n>.md` for each exercise.",
-          "OR return ONLY the JSON object above so the learner can paste it directly into Nottece.",
-        ].join("\n")
-      : [
-          "---",
-          "WEB AI INSTRUCTIONS:",
-          "Return ONLY the single JSON object above (no prose before or after) so I can paste it directly into Nottece to create my error-practice sub-path.",
-        ].join("\n");
+  const remCode = `R${String(target.branchOrder).padStart(2, "0")}`;
+  const subFolder = `${target.atomFolder}/_remediation/${remCode} - <ShortSlug>`;
+  if (mode === "agent") {
+    const agentSys = sys!.content.replace(
+      /7\. Reply with ONLY ONE valid JSON object.*$/m,
+      "7. Create the files directly in the vault using your file tools (do NOT reply with raw JSON).",
+    );
+    const footer = [
+      "---",
+      "AGENT HANDOFF INSTRUCTIONS (OVERRIDE: DO NOT OUTPUT RAW JSON):",
+      `Create the remediation sub-branch directly on disk inside "${subFolder}" with:`,
+      "1. `atom.md` (with `source_error_ids` in frontmatter listing: " +
+        JSON.stringify(target.errors.map((e) => e.id)) +
+        ")",
+      `2. Short UNIQUE exercise IDs including the parent atom tag (never reuse bare \`ej_trc_r01_1\` across different atoms) under \`Ejercicios/<mode>/ej_<short>_<atom>_r${String(target.branchOrder).padStart(2, "0")}_<n>.md\`.`,
+      "3. Keep the folder slug short (<=15 chars, or just `" + remCode + "`) so every full Windows path stays well under 235 characters.",
+    ].join("\n");
+    return `${agentSys}\n\n${usr!.content}\n\n${footer}`;
+  }
+  const footer = [
+    "---",
+    "WEB AI INSTRUCTIONS:",
+    "Return ONLY the single JSON object above (no prose before or after) so I can paste it directly into Nottece to create my error-practice sub-path.",
+  ].join("\n");
 
   return `${sys!.content}\n\n${usr!.content}\n\n${footer}`;
 }
@@ -406,8 +406,10 @@ export function buildPurpleMasteryMessages(
     "1. Keep the spotlight on the target Atom's concept, while applying it inside realistic multi-step automation scenarios alongside earlier concepts from this chapter.",
     "2. Zero future scope leakage: ONLY use concepts listed in the chapter topics below.",
     "3. Produce 2 to 3 challenging D2/D3 exercises (prefer fixed-output code/debug/trace with explicit ```text expected output blocks for instant local grading, plus 1 applied synthesis challenge).",
-    "4. NO HIDDEN RUBRIC REQUIREMENTS: every statement must explicitly list what the answer must produce or explain.",
-    "5. Reply with ONLY ONE valid JSON object (no markdown fences, no prose before or after).",
+    "4. STRICT STRUCTURAL DIVERSITY (NO CLONED TEMPLATES): NEVER reuse the same script skeleton, line pattern, or 'banner + 2 key-value lines + blank line + footer' template across the Worked Example and exercises! Every exercise MUST have a genuinely different automation domain, output shape, and code structure (for example: one exercise traces variable rebinding across pipeline stages, another debugs a real logic/quoting/ordering bug in a multi-line CSV or webhook log, another builds an interactive CLI confirmation or audit script with a different layout).",
+    "5. NO HIDDEN RUBRIC REQUIREMENTS: every statement must explicitly list what the answer must produce or explain.",
+    "6. CLEAR, CONGRUENT INSTRUCTIONS: Every numbered requirement in the statement must align 1-to-1 with the rubric. When an exercise uses `input()` or variables, always include a concrete **Sample Input** and **Sample Output** pair (and explicitly state to print variable values without quotes, never literal `<placeholder>` strings).",
+    "7. Reply with ONLY ONE valid JSON object (no markdown fences, no prose before or after).",
   ].join("\n\n");
 
   const user = [
@@ -453,19 +455,60 @@ export function buildPurpleMasteryPrompt(
   mode: "web" | "agent",
 ): string {
   const [sys, usr] = buildPurpleMasteryMessages(target);
-  const footer =
-    mode === "agent"
-      ? [
-          "---",
-          "AGENT HANDOFF INSTRUCTIONS:",
-          `Create the Level-2 Purple Mastery challenge inside "${target.atomFolder}/_mastery/" with \`atom.md\` and \`Ejercicios/<mode>/...\`, OR return ONLY the JSON object above so the learner can paste it into Nottece.`,
-        ].join("\n")
-      : [
-          "---",
-          "WEB AI INSTRUCTIONS:",
-          "Return ONLY the single JSON object above (no prose before or after) so I can paste it directly into Nottece to unlock Purple Mastery.",
-        ].join("\n");
+  if (mode === "agent") {
+    const agentSys = sys!.content.replace(
+      /7\. Reply with ONLY ONE valid JSON object.*$/m,
+      "7. Create the files directly in the vault using your file tools (do NOT reply with raw JSON).",
+    );
+    const footer = [
+      "---",
+      "AGENT HANDOFF INSTRUCTIONS (OVERRIDE: DO NOT OUTPUT RAW JSON):",
+      `Create the Level-2 Purple Mastery challenge directly on disk inside "${target.atomFolder}/_mastery/" with \`atom.md\` and short UNIQUE exercise IDs including the parent atom tag (e.g. \`ej_trc_a02_m_1.md\`, never reusing generic \`ej_trc_m_1\` across different atoms) under \`Ejercicios/<mode>/\` so every full Windows path stays under 235 characters.`,
+    ].join("\n");
+    return `${agentSys}\n\n${usr!.content}\n\n${footer}`;
+  }
+  const footer = [
+    "---",
+    "WEB AI INSTRUCTIONS:",
+    "Return ONLY the single JSON object above (no prose before or after) so I can paste it directly into Nottece to unlock Purple Mastery.",
+  ].join("\n");
   return `${sys!.content}\n\n${usr!.content}\n\n${footer}`;
+}
+
+function extractPrimaryCodeBlock(text: string): string {
+  const m = text.match(/```(?:python|py|javascript|js|typescript|ts|sql|bash|sh|json)?\s*\r?\n([\s\S]*?)```/i);
+  return m ? m[1]! : text;
+}
+
+/**
+ * Produces a normalized line-by-line structural skeleton of a code snippet by replacing
+ * string literals, numbers, and non-keyword identifiers with placeholders.
+ * Returns "" for short (< 4 non-empty lines) snippets so tiny single-line beginner drills
+ * (like a 1-line `print()`) are never false-positived.
+ */
+function structuralCodeSkeleton(raw: string): string {
+  const code = extractPrimaryCodeBlock(raw);
+  const lines = code
+    .split(/\r?\n/)
+    .map((line) => line.replace(/#.*$/, "").trim())
+    .filter(Boolean);
+  if (lines.length < 4) return "";
+  const KEEP = new Set([
+    "print", "input", "len", "int", "str", "float", "bool", "list", "dict", "set", "tuple",
+    "if", "elif", "else", "for", "while", "def", "return", "class", "import", "from", "as",
+    "try", "except", "finally", "with", "in", "not", "and", "or", "is", "None", "True", "False",
+    "const", "let", "var", "function", "async", "await", "SELECT", "FROM", "WHERE",
+  ]);
+  return lines
+    .map((line) =>
+      line
+        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '"S"')
+        .replace(/\b\d+(?:\.\d+)?\b/g, "0")
+        .replace(/\b[A-Za-z_][A-Za-z0-9_]*\b/g, (id) => (KEEP.has(id) ? id : "V"))
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .join("\n");
 }
 
 export function parseAtomicAutoReply(
@@ -537,6 +580,38 @@ export function parseAtomicAutoReply(
       return { ok: false, error: `Exercise #${i + 1} needs at least 2 rubric items.` };
     }
     exercises.push({ title, mode, difficulty, statement, hints, solution, rubric });
+  }
+
+  // Deterministic anti-clone guard: reject duplicate exercise titles or cloned multi-line code templates
+  const seenTitles = new Set<string>();
+  const seenSkeletons = new Map<string, string>();
+  const exampleSkel = structuralCodeSkeleton(exampleCode);
+  if (exampleSkel) seenSkeletons.set(exampleSkel, "Worked Example");
+
+  for (let i = 0; i < exercises.length; i++) {
+    const ex = exercises[i]!;
+    const titleKey = ex.title.toLowerCase().replace(/\s+/g, " ").trim();
+    if (seenTitles.has(titleKey)) {
+      return {
+        ok: false,
+        error: `Exercise #${i + 1} duplicates the title "${ex.title}". Give every exercise a distinct scenario and title.`,
+      };
+    }
+    seenTitles.add(titleKey);
+
+    // For trace exercises, the code lives in statement; for code exercises, check solution.
+    const codeSource = ex.mode === "trace" ? ex.statement : ex.solution;
+    const skel = structuralCodeSkeleton(codeSource);
+    if (skel) {
+      const prior = seenSkeletons.get(skel);
+      if (prior) {
+        return {
+          ok: false,
+          error: `Exercise #${i + 1} ("${ex.title}") clones the exact same code structure as ${prior}. Redesign it with a genuinely different automation scenario, layout, and code structure.`,
+        };
+      }
+      seenSkeletons.set(skel, `Exercise #${i + 1} ("${ex.title}")`);
+    }
   }
 
   return {
