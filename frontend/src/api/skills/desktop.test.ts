@@ -53,7 +53,7 @@ beforeEach(() => {
   folders = { daily: "", templates: "", template: "" };
   review.now = { enabled: true, hour: 9 };
   modules = [{ id: "finanzas", name: "Finanzas", status: "missing" }, { id: "metas", name: "Metas", status: "active" }, { id: "mentor", name: "Mentor", status: "included" }];
-  vi.spyOn(AppConfig, "get_chat_actions_file").mockReturnValue(join(dir, "..", `${dir.split("/").pop()}-journal.json`));
+  vi.spyOn(AppConfig, "get_chat_actions_file").mockReturnValue(`${dir}-journal.json`);
   vi.spyOn(AppConfig, "get_theme").mockImplementation(() => theme as never);
   vi.spyOn(AppConfig, "set_theme").mockImplementation((t) => void (theme = t));
   vi.spyOn(AppConfig, "get_rendering").mockImplementation(() => rendering);
