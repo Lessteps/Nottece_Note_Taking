@@ -8,6 +8,9 @@ import { GhostButton, PrimaryButton } from "./common/forms";
 const names = (ids: readonly OfficialModuleId[]): string =>
   new Intl.ListFormat("es", { type: "conjunction" }).format(ids.map(officialModuleName));
 
+/** What to choose from the first time. The voice dictation waits in the store: it is a much bigger download. */
+const CHOICES = OFFICIAL_MODULES.filter((m) => m.id !== "dictado");
+
 /**
  * What the user must not have to guess about their modules: an update is on the way, a module now installs separately
  * and their data is still there, or, the first time, that there are modules to choose from. It never blocks the app.
@@ -78,7 +81,7 @@ export function ModuleNotice() {
           <fieldset disabled={busy} className="min-w-0 flex-1 basis-96">
             <legend className="font-semibold">¿Qué quieres usar?</legend>
             <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
-              {OFFICIAL_MODULES.map(({ id, name }) => (
+              {CHOICES.map(({ id, name }) => (
                 <label key={id} className="flex cursor-pointer items-center gap-1.5">
                   <input type="checkbox" className="h-4 w-4 accent-[var(--nv-accent)]" checked={chosen.includes(id)}
                     onChange={(e) => setChosen((all) => (e.target.checked ? [...all, id] : all.filter((x) => x !== id)))} />
@@ -90,7 +93,7 @@ export function ModuleNotice() {
           </fieldset>
           <GhostButton disabled={busy} onClick={() => void skip()}>Ahora no</GhostButton>
           <PrimaryButton disabled={busy || !chosen.length}
-            onClick={() => void download(OFFICIAL_MODULES.map((m) => m.id).filter((id) => chosen.includes(id)), "missing")}>{busy ? "Instalando…" : "Instalar"}</PrimaryButton>
+            onClick={() => void download(CHOICES.map((m) => m.id).filter((id) => chosen.includes(id)), "missing")}>{busy ? "Instalando…" : "Instalar"}</PrimaryButton>
         </div>
       )}
       {suggested.length > 0 && (

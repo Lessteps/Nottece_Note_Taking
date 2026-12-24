@@ -12,6 +12,7 @@ import { switchVault } from "./closeGuard";
 import { isIpcAllowed } from "../src/core/urlPolicy.js";
 import { isCommunityId } from "../src/api/communityCatalog";
 import { closeCommunityGuests, community } from "./communityHost";
+import { prepareDictation, transcribe } from "./dictation";
 import { zoomPercent } from "../src/core/zoomLevel";
 import { appAbout, appUpdateState, checkAppUpdate, holdAppUpdate, installAppUpdate } from "./appUpdater";
 import { applyZoomAction, getCurrentZoomLevel } from "./zoom";
@@ -105,6 +106,10 @@ export function registerIpc(): void {
       case "browser_destroy":
         browserManager.destroy();
         return { ok: true };
+      case "dictation_prepare":
+        return await prepareDictation();
+      case "dictation_transcribe":
+        return await transcribe(args[0]);
       case "app_update_state":
         return appUpdateState();
       case "app_update_check":

@@ -35,7 +35,7 @@ it("nothing to ask about when there is no data, or only what the app writes by i
   new ExerciseManager(vault).exercises();
   new NutritionManager(vault).foods();
   new HabitManager(vault).habits();
-  for (const id of ["ejercicio", "finanzas", "alimentacion", "proyectos", "metas", "habits", "mentor", "player", "web"] as const) expect(moduleDataSummary(app, id)).toBeNull();
+  for (const id of ["ejercicio", "finanzas", "alimentacion", "proyectos", "metas", "habits", "mentor", "player", "web", "dictado"] as const) expect(moduleDataSummary(app, id)).toBeNull();
 });
 
 it.each([

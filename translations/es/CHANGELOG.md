@@ -35,6 +35,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - **Tienda**, en la barra derecha: todos los módulos con su descripción, tamaño y estado, un buscador y filtros, y botones para instalarlos, abrirlos, actualizarlos o desinstalarlos. Las descargas muestran su progreso y se pueden cancelar. Cada módulo tiene una ficha con capturas, qué hace y qué datos guarda.
 - **Módulos de la comunidad** en la Tienda: cualquiera puede proponer uno, y solo aparece después de revisarlo. Funcionan aislados, sin internet y solo con los permisos que aceptes. Mira [`community-modules/`](../../community-modules/README.es.md).
 - **Complementos** en la Tienda, un apartado para lo que sirve en toda la app. El **navegador web** ahora es uno de ellos: instálalo solo si lo usas. Tus marcadores, tu historial y tus límites siguen en tu bóveda, y sin él los enlaces se abren en tu navegador.
+- **Dictado por voz**, otro complemento: un micrófono en todos los chats de la app. Habla en español o en inglés, sin elegir el idioma, y tus palabras se escriben en el cuadro para que las revises antes de enviarlas. Funciona sin internet y tu voz no sale de tu equipo. Son 670 MB de descarga y usa hasta 1,5 GB de memoria mientras escribe.
 - Bienvenida: la primera vez, una franja arriba pregunta qué módulos quieres usar. No bloquea la app y se puede omitir.
 - **Actualizaciones de la app**: busca versiones nuevas, las descarga en segundo plano y las instala al cerrarla, o en el momento con **Reiniciar ahora**. El `.deb` pide antes tu contraseña, y la versión portátil solo avisa de que hay una nueva. Si vienes de la 0.1.0, instala esta versión a mano por última vez.
 - Módulos: los que instalaste ahora se actualizan solos al actualizar la app. Sin conexión, la app abre igual, el módulo queda como «Actualización pendiente» con tus datos intactos y se reintenta solo.
@@ -49,7 +50,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - Rendimiento: las pantallas se cargan solo cuando hacen falta, y hay menos trabas y menos uso de memoria en Mentor, Metas, Pomodoro y los paneles laterales.
 
 ### Eliminado
-- El botón de dictado por voz del asistente, que siempre estuvo desactivado.
+- El antiguo botón de dictado por voz del asistente, que siempre estuvo desactivado. El nuevo viene con el complemento Dictado por voz.
 - La herramienta de captura de pantalla: su botón en la tira derecha y el atajo `Ctrl+Alt+S`. Pegar una imagen en una nota sigue funcionando, y las capturas que hiciste siguen en tu bóveda.
 
 ### Seguridad

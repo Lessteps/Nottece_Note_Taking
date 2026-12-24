@@ -8,6 +8,7 @@ const [archive, modules] = process.argv.slice(2);
 if (!archive || !modules) throw new Error("Uso: verify-exercise-installer.mjs <app.asar> <directorio-de-módulos>");
 const names = new Set(listPackage(archive).map((file) => file.replaceAll("\\", "/").replace(/^\//, "")));
 const main = extractFile(archive, "dist-electron/main.js").toString("utf8");
+if (!names.has("dist-electron/dictationWorker.js")) throw new Error("Falta el proceso del dictado por voz.");
 for (const [stem, id, marker] of [
   ["exercise", "ejercicio", "ex_library_list"],
   ["finance", "finanzas", "fin_recurring_run"],

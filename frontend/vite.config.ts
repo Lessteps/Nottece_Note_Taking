@@ -37,7 +37,8 @@ export default defineConfig({
     stripLegacyKatexFonts(),
     electron({
       main: {
-        entry: "electron/main.ts",
+        // The second one is the process of the voice dictation.
+        entry: ["electron/main.ts", "electron/dictationWorker.ts"],
         vite: delivery ? {
           plugins: [publishHost()],
           resolve: { alias: [

@@ -73,6 +73,7 @@ export function dataFolders(app: AppState, id: ModuleDataId): string[] {
     // The library, and the transcripts and recordings, which are visible notes and files.
     case "player": return [path.relative(app.root, sourcesDir(app.root)).split(path.sep).join("/"), `${englishSpaceFolder(app) ?? "Inglés"}/Fuentes`];
     case "web": return [LAYOUT.web_dir];
+    case "dictado": return []; // what is said is not kept
   }
 }
 

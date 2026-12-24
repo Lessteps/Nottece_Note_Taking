@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedClipboardRead, isAllowedMediaCheck, isAllowedMediaRequest } from "../../electron/mediaPermission";
+import { isAllowedClipboardRead, isAllowedInSecondaryWindow, isAllowedMediaCheck, isAllowedMediaRequest } from "../../electron/mediaPermission";
 
 describe("mediaPermission (camera or microphone, main window only)", () => {
   it.each(["video", "audio"])("allows %s on the main window, and nowhere else", (kind) => {
@@ -21,6 +21,13 @@ describe("mediaPermission (camera or microphone, main window only)", () => {
     expect(isAllowedMediaCheck(true, "media", "unknown")).toBe(false);
     expect(isAllowedMediaCheck(true, "geolocation", "video")).toBe(false);
   });
+});
+
+it("the other windows of the app may use the microphone for the chat, and nothing else", () => {
+  expect(isAllowedInSecondaryWindow(true, "media", ["audio"])).toBe(true);
+  expect(isAllowedInSecondaryWindow(false, "media", ["audio"])).toBe(false);
+  for (const types of [["video"], ["audio", "video"], [], [undefined], undefined]) expect(isAllowedInSecondaryWindow(true, "media", types)).toBe(false);
+  expect(isAllowedInSecondaryWindow(true, "clipboard-read", ["audio"])).toBe(false);
 });
 
 describe("clipboard read (main window only)", () => {

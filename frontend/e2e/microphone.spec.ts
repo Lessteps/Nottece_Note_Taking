@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ask = (page: Page, what: { audio?: boolean; video?: boolean }) => page.evaluate((w) =>
   navigator.mediaDevices.getUserMedia(w).then((s) => { s.getTracks().forEach((t) => t.stop()); return "ok"; }, (e: Error) => e.name), what);
 
-test("NV-G-010 el panel de Grabaciones graba la voz y la guarda, y solo la ventana principal usa el micrófono", async () => {
+test("NV-G-010 el panel de Grabaciones graba la voz y la guarda, y nadie más que la app usa el micrófono", async () => {
   const env = sandboxEnv();
   const english = join(env.NV_E2E_HOME, "NoteVault", "Inglés");
   mkdirSync(english, { recursive: true });
@@ -65,7 +65,9 @@ test("NV-G-010 el panel de Grabaciones graba la voz y la guarda, y solo la venta
     await page.evaluate(() => (window as unknown as { nv: { invoke(m: string, a: unknown[]): Promise<unknown> } }).nv.invoke("window_open_new", [""]));
     const second = await next;
     await second.waitForLoadState("domcontentloaded");
-    expect(await ask(second, { audio: true })).toBe("NotAllowedError");
+    // It has the chat too, where the voice dictation uses the microphone.
+    expect(await ask(second, { audio: true })).toBe("ok");
+    expect(await ask(second, { video: true })).toBe("NotAllowedError");
   } finally {
     await app.close();
   }

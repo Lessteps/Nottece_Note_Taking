@@ -37,6 +37,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - **Store**, in the right-hand strip: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps.
 - **Community modules** in the Store: anyone can propose one, and it appears only after it is reviewed. They run isolated, without internet, and only with the permissions you accept. See [`community-modules/`](community-modules/README.md).
 - **Add-ons** in the Store, a section for what serves the whole app. The **web browser** is now one of them: install it only if you use it. Your bookmarks, history and limits stay in your vault, and without it links open in your own browser.
+- **Voice dictation**, another add-on: a microphone in every chat of the app. Speak in Spanish or English, without choosing the language, and your words are written in the box for you to check before sending. It works without internet and your voice never leaves your computer. It is a 670 MB download and uses up to 1.5 GB of memory while it writes.
 - Welcome: the first time, a bar at the top asks which modules you want to use. It does not block the app and you can skip it.
 - **App updates**: the app looks for new versions, downloads them in the background and installs them when you close it, or right away with **Restart now**. The `.deb` asks for your password first, and the portable version only tells you there is a new one. If you come from 0.1.0, install this version by hand one last time.
 - Modules: the ones you installed now update by themselves after an app update. Without connection the app opens anyway, the module shows as "Update pending" with your data intact, and it retries on its own.
@@ -51,7 +52,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.
 
 ### Removed
-- The dictation button of the assistant, which was always disabled.
+- The old dictation button of the assistant, which was always disabled. The new one comes with the voice dictation add-on.
 - The screenshot tool: its button in the right strip and the `Ctrl+Alt+S` shortcut. Pasting an image into a note still works, and the screenshots you took stay in your vault.
 
 ### Security

@@ -231,6 +231,12 @@ export function setRuntimeWeb(provider: WebProvider | null): void {
   updateLiveRegistry();
 }
 
+/** The dictation brings no methods of the vault: the interface only needs to know whether it can be used. */
+export function setRuntimeDictation(available: boolean): void {
+  if (!appState) throw new Error("AppState no inicializado.");
+  appState.dictation = available;
+}
+
 function updateLiveRegistry(): void {
   live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods, ...webMethods });
 }

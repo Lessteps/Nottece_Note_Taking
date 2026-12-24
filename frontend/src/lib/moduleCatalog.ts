@@ -12,6 +12,8 @@ export interface CatalogModule {
   source: ModuleSource;
   /** It adds something to the whole app instead of a place of its own: the store shows it apart. */
   addon?: boolean;
+  /** It works inside other screens and has none of its own to open. */
+  noScreen?: boolean;
 }
 
 export const OFFICIAL_MODULES = [
@@ -24,6 +26,7 @@ export const OFFICIAL_MODULES = [
   { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
   { id: "web", name: "Navegador Web", description: "Páginas de internet dentro de la app, con marcadores, historial y límites de uso.", source: "official", addon: true },
+  { id: "dictado", name: "Dictado por voz", description: "Habla en español o en inglés y tus palabras se escriben en el chat. Funciona sin internet.", source: "official", addon: true, noScreen: true },
 ] as const satisfies readonly CatalogModule[];
 
 /** The meeting template: official too, but published on its own and driven by its own API. */
@@ -38,6 +41,11 @@ export const STORE_MODULES: readonly CatalogModule[] = [...OFFICIAL_MODULES.filt
 export const DOWNLOAD_CANCELLED = "Descarga cancelada.";
 
 export type OfficialModuleId = (typeof OFFICIAL_MODULES)[number]["id"];
+
+/** The official modules that are a place of the app. */
+export type OfficialPlaceId = Exclude<OfficialModuleId, "dictado">;
+
+export const officialPlace = (id: OfficialModuleId): OfficialPlaceId | null => (id === "dictado" ? null : id);
 
 export const officialModuleName = (id: OfficialModuleId): string => OFFICIAL_MODULES.find((m) => m.id === id)!.name;
 

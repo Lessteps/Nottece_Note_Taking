@@ -20,6 +20,7 @@ import { useApp } from "../../store/app";
 import { useAssistant, type ChatContext, type ChatMessage } from "../../store/assistant";
 import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
+import { VoiceButton } from "../common/VoiceButton";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
@@ -573,6 +574,7 @@ function Composer() {
             <Layers size={14} className={cn(evaluating && "animate-pulse")} />
           </button>
           <span className="flex-1" />
+          <VoiceButton box={area} setText={setText} />
           {streamingId ? (
             <button
               type="button"

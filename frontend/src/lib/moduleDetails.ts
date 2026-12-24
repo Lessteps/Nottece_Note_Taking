@@ -138,4 +138,18 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
     ],
     screenshots: [],
   },
+  dictado: {
+    features: [
+      "Agrega un micrófono a todos los chats de la app: habla, pulsa otra vez y tus palabras se escriben en el cuadro.",
+      "Entiende español e inglés sin que elijas el idioma, y pone los signos de puntuación.",
+      "No envía nada por su cuenta: puedes corregir el texto antes de enviarlo.",
+      "Graba hasta dos minutos cada vez.",
+      "Usa entre 1 y 1,5 GB de memoria mientras escribe, y la libera a los dos minutos.",
+    ],
+    data: [
+      "Tu voz se convierte en texto en este equipo: no se sube a internet ni se guarda.",
+      "Descarga una sola vez el motor sherpa-onnx (Apache 2.0) y el modelo de voz Parakeet v3 de NVIDIA (CC BY 4.0). Se borran al desinstalarlo.",
+    ],
+    screenshots: [],
+  },
 };

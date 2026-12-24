@@ -10,6 +10,7 @@ import type { WebProvider } from "../src/api/webProvider";
 import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer, setRuntimeWeb } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
+import { dictationDelivery } from "./dictation";
 import { createModuleDelivery } from "./moduleDelivery";
 
 const rendererAsset = (key: string) => /^assets\/[A-Za-z0-9_-]+\.(?:js|css)$/.test(key);
@@ -93,4 +94,5 @@ export const officialDeliveries = {
   mentor: mentorDelivery,
   player: playerDelivery,
   web: webDelivery,
+  dictado: dictationDelivery,
 } satisfies Record<OfficialModuleId, unknown>;

@@ -15,6 +15,7 @@ import { useApp } from "../../store/app";
 import type { ModuleChatMessage, ModuleChatStore } from "../../store/moduleChat";
 import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
+import { VoiceButton } from "../common/VoiceButton";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { ActionCards, type CardsChat } from "./ActionCards";
@@ -72,6 +73,7 @@ export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }
   const renameConversation = useChat((s) => s.renameConversation);
   const deleteConversation = useChat((s) => s.deleteConversation);
   const badges = profile.useBadges();
+  const area = useRef<HTMLTextAreaElement>(null);
   const toast = useApp((s) => s.toast);
   const settingsOpen = useSettingsDialog((s) => s.open);
 
@@ -228,6 +230,7 @@ export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }
           <div className="flex-none p-2.5">
             <div className="rounded-xl border border-line bg-elevated px-2.5 py-2 focus-within:border-accent">
               <textarea
+                ref={area}
                 rows={2}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -251,6 +254,7 @@ export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }
                   {[providerLabel, model].filter(Boolean).join(" · ") || "Conectar una IA"}
                 </button>
                 <span className="flex-1" />
+                <VoiceButton box={area} setText={setInput} />
                 {busy ? (
                   <button type="button" title="Detener" onClick={() => void stop()} className="grid h-7 w-7 flex-none place-items-center rounded-full bg-hover text-text">
                     <Square size={12} fill="currentColor" />

@@ -15,14 +15,15 @@ import fs from "node:fs";
 import { AppConfig } from "../src/api/appConfig";
 import { readGpuStatus } from "../src/api/gpuStatus";
 import { browserManager } from "./browserManager";
-import { appIndexFileUrl, getPreloadPath } from "./windowFactory";
+import { appIndexFileUrl, getPreloadPath, isSecondaryWindow } from "./windowFactory";
 import { hardenWindow } from "./windowGuards";
 import { guardClose, mayDiscard, trackQuit } from "./closeGuard";
 import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { closeCommunityGuests, registerCommunityIpc, registerCommunityScheme } from "./communityHost";
 import { holdAppUpdate, startAppUpdates } from "./appUpdater";
 import { installZoom } from "./zoom";
-import { isAllowedClipboardRead, isAllowedMediaCheck, isAllowedMediaRequest } from "./mediaPermission";
+import { stopDictation } from "./dictation";
+import { isAllowedClipboardRead, isAllowedInSecondaryWindow, isAllowedMediaCheck, isAllowedMediaRequest } from "./mediaPermission";
 
 // The E2E vault is isolated by appConfig; Chromium storage, sessions and logs
 // must use the same sandbox rather than the user's real Electron profile.
@@ -234,16 +235,18 @@ if (!gotInstanceLock) {
 app.whenReady().then(async () => {
   if (!gotInstanceLock) return;
   // Deny browser permissions by default on the app session; allow ONLY the camera, the microphone and reading the
-  // clipboard, from the main application window's top-level frame (never geolocation, nor foreign views).
+  // clipboard, from the top-level frame of the app's own windows (never geolocation, nor foreign views).
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     const det = details as { mediaTypes?: readonly string[]; isMainFrame?: boolean } | undefined;
     const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
-    cb(isAllowedMediaRequest(isMain, permission, det?.mediaTypes) || isAllowedClipboardRead(isMain, permission));
+    const isSecondary = isSecondaryWindow(wc) && det?.isMainFrame !== false;
+    cb(isAllowedMediaRequest(isMain, permission, det?.mediaTypes) || isAllowedInSecondaryWindow(isSecondary, permission, det?.mediaTypes) || isAllowedClipboardRead(isMain, permission));
   });
   session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
     const det = details as { mediaType?: string; isMainFrame?: boolean } | undefined;
     const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
-    return isAllowedMediaCheck(isMain, permission, det?.mediaType) || isAllowedClipboardRead(isMain, permission);
+    const isSecondary = isSecondaryWindow(wc) && det?.isMainFrame !== false;
+    return isAllowedMediaCheck(isMain, permission, det?.mediaType) || isAllowedInSecondaryWindow(isSecondary, permission, [det?.mediaType]) || isAllowedClipboardRead(isMain, permission);
   });
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
@@ -290,5 +293,6 @@ app.on("will-quit", () => {
   shutdownAllMediaServers();
   stopAllCli();
   browserManager.destroy();
+  void stopDictation();
   fileWatcher?.stop();
 });

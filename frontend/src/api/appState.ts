@@ -148,6 +148,8 @@ export class AppState {
   private projects: ProjectsProvider | null = projectsProvider;
   playerProvider: PlayerProvider | null = playerProvider;
   webProvider: WebProvider | null = webProvider;
+  /** The voice dictation add-on is installed. */
+  dictation = false;
 
   constructor(vaultPath: string, { exerciseEnabled = true }: AppStateOptions = {}) {
     this.exercise = exerciseEnabled ? exerciseProvider : null;

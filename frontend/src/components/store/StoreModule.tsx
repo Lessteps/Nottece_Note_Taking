@@ -1,9 +1,9 @@
-import { Apple, ArrowLeft, Dumbbell, FileText, Globe, Headphones, Kanban, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Dumbbell, FileText, Globe, Headphones, Kanban, Mic, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CommunityList } from "../../lib/community";
 import { api, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
-import { DOWNLOAD_CANCELLED, isOfficialModuleId, STORE_MODULES, type CatalogModule, type ModuleDataSummary } from "../../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, isOfficialModuleId, officialPlace, STORE_MODULES, type CatalogModule, type ModuleDataSummary } from "../../lib/moduleCatalog";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { moduleMessage } from "../../lib/moduleMessage";
 import { useApp } from "../../store/app";
@@ -20,7 +20,7 @@ import { UninstallDialog } from "./UninstallDialog";
 type Model = OfficialPackageStatus | OptionalModuleStatus | { status: "included" };
 
 const ICONS: Record<string, LucideIcon> = {
-  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, web: Globe, "acta-reunion": FileText,
+  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, web: Globe, dictado: Mic, "acta-reunion": FileText,
 };
 
 const STATUS_LABEL: Record<Model["status"], string> = {
@@ -78,6 +78,7 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
   /** The data the user is being asked about before uninstalling. */
   const [asking, setAsking] = useState<ModuleDataSummary | null>(null);
   const official = isOfficialModuleId(id) ? id : null;
+  const place = official && officialPlace(official);
   const downloading = percent !== null;
   const installLabel = INSTALL_LABEL[model.status];
   const meeting = !official && "fileName" in model ? model as OptionalModuleStatus : null;
@@ -129,8 +130,8 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
       {meeting && !installLabel && <MeetingControls key={meeting.status} model={meeting} busy={busy} run={(action, done) => void run(action, done)} />}
 
       <div className="flex flex-wrap gap-2 empty:hidden">
-        {official && (model.status === "active" || model.status === "included") && (
-          <PrimaryButton onClick={() => useApp.getState().setModule(official)}>Abrir</PrimaryButton>
+        {place && (model.status === "active" || model.status === "included") && (
+          <PrimaryButton onClick={() => useApp.getState().setModule(place)}>Abrir</PrimaryButton>
         )}
         {downloading && official && <GhostButton onClick={() => void api.officialPackageCancel(official).catch(() => undefined)}>Cancelar</GhostButton>}
         {installLabel && !downloading && (
@@ -138,7 +139,7 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
             {installLabel}
           </PrimaryButton>
         )}
-        {installLabel && !downloading && official && (
+        {installLabel && !downloading && official && "fileName" in model && (
           <GhostButton disabled={busy} onClick={() => void run(() => api.officialPackageImport(official))}>Importar archivo oficial</GhostButton>
         )}
         {installLabel && meeting && <MeetingImport model={meeting} busy={busy} run={(action) => void run(action)} />}

@@ -29,6 +29,11 @@ export function getPreloadPath(): string {
   return fs.existsSync(mjs) ? mjs : path.join(here, "preload.js");
 }
 
+const secondary = new WeakSet<Electron.WebContents>();
+
+/** One of the windows opened below: the app itself, not a web page or a module. */
+export const isSecondaryWindow = (contents: Electron.WebContents | null): boolean => contents !== null && secondary.has(contents);
+
 /** A separate window on the same vault, opened at `noteRel` if given. */
 export function openSecondaryWindow(noteRel = ""): { ok: boolean } {
   const win = new BrowserWindow({
@@ -46,6 +51,7 @@ export function openSecondaryWindow(noteRel = ""): { ok: boolean } {
       webviewTag: true,
     },
   });
+  secondary.add(win.webContents);
   win.on("maximize", () => win.webContents.send("nv-window-state", { maximized: true }));
   win.on("unmaximize", () => win.webContents.send("nv-window-state", { maximized: false }));
   installZoom(win);
