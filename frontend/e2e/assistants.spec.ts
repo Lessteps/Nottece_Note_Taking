@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { installOfficial, sandboxEnv } from "./helpers";
+import { installOfficial, sandboxEnv, storeButton } from "./helpers";
 
 const modular = Boolean(process.env.NV_EXERCISE_DELIVERY_DIR);
 
@@ -117,7 +117,7 @@ test("quitar un módulo se lleva su asistente y el chat sigue", async () => {
     await expect(page.getByText("Coach de Entrenamiento", { exact: true })).toHaveCount(0); // never installed
     await page.getByText("Asesor Financiero", { exact: true }).click();
     await expect(who(page)).toHaveText("Asesor Financiero");
-    await goTo(page, "Tienda");
+    await storeButton(page).click();
     const card = page.getByRole("article", { name: "Finanzas", exact: true });
     await card.getByRole("button", { name: "Desinstalar", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: /^Desinstalar / });

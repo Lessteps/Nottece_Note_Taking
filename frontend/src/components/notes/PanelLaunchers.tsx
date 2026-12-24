@@ -8,7 +8,7 @@ import { usePracticeHistory } from "../../store/practiceHistory";
 // Los botones se pueden reordenar arrastrándolos con el ratón; el orden se recuerda
 // (ver lib/launcherOrder).
 
-import { History, Bug, Calendar, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles } from "lucide-react";
+import { History, Bug, Calendar, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles, Store } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toggleFace } from "../../lib/panelFaces";
 import { startScreenCapture } from "../../lib/screenCapture";
@@ -76,6 +76,16 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
         <button type="button" title="Calendario" aria-label="Calendario" aria-current={module === "calendario" ? "page" : undefined}
           onClick={() => useApp.getState().setModule("calendario")} className={cell(module === "calendario")}>
           <Calendar size={16} />
+        </button>
+      ),
+    },
+    {
+      // Opens the Store tab. Like the calendar, this is its only button in the bars.
+      id: "store", show: true,
+      node: (
+        <button type="button" title="Tienda: instalar y quitar módulos" aria-label="Tienda" aria-current={module === "tienda" ? "page" : undefined}
+          onClick={() => useApp.getState().setModule("tienda")} className={cell(module === "tienda")}>
+          <Store size={16} />
         </button>
       ),
     },
@@ -199,7 +209,10 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
       ),
     },
   ];
-  const ordered = applyLauncherOrder(items.filter((i) => i.show).map((i) => i.id), saved);
+  // The store is the eighth button in every area (the last one where there are fewer).
+  const shown = items.filter((i) => i.show && i.id !== "store").map((i) => i.id);
+  shown.splice(7, 0, "store");
+  const ordered = applyLauncherOrder(shown, saved);
 
   const drop = (target: string) => {
     if (!dragging) return;

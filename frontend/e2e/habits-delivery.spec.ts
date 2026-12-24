@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso, weekday } from "../src/core/dates";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
-import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -81,7 +81,7 @@ test("Hábitos se reinstala sin perder nada, y Vista General, Calendario, Metas 
     };
     await checkWith();
 
-    await open("Tienda");
+    await storeButton(page).click();
     await uninstallKeepingData(card("Hábitos"));
     await expect(card("Hábitos").getByText("No instalado", { exact: true })).toBeVisible();
     expect(existsSync(join(env.NV_E2E_HOME, ".notevault", "module-packages", "habits.pkg"))).toBe(false);

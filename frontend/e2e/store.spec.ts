@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { _electron as electron } from "playwright";
 import { rmSync } from "node:fs";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, storeButton } from "./helpers";
 
 test("la Tienda se abre desde la barra y desde Configuración, busca y abre los módulos", async () => {
   const env = sandboxEnv();
@@ -9,7 +9,7 @@ test("la Tienda se abre desde la barra y desde Configuración, busca y abre los 
   try {
     const page = await app.firstWindow();
     const rail = page.getByRole("navigation", { name: "Módulos", exact: true });
-    await rail.getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
     const store = page.getByRole("region", { name: "Tienda" });
     await expect(store.getByRole("article")).toHaveCount(9);
     await store.getByRole("searchbox", { name: "Buscar módulos" }).fill("alimentacion");

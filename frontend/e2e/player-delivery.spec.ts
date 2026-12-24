@@ -3,7 +3,7 @@ import { _electron as electron } from "playwright";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addSource } from "../src/core/english/sources";
-import { sandboxEnv, uninstallKeepingData } from "./helpers";
+import { sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -59,7 +59,7 @@ test("Reproductor se quita sin perder la biblioteca ni interrumpir el repaso", a
     await page.keyboard.press("Escape");
     const manifest = JSON.parse(readFileSync(join(delivery!, "dist-electron", "player-catalog.json"), "utf8"));
     const card = () => page.getByRole("article", { name: "Reproductor de inglés", exact: true });
-    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const manage = () => storeButton(page).click();
     const close = async () => {
       await rail.getByRole("button", { name: "Notas", exact: true }).click();
       await page.getByRole("treeitem", { name: "English fixture", exact: true }).click();

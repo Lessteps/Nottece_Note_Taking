@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { ProjectManager } from "../src/core/projectManager";
-import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -41,7 +41,7 @@ test("Proyectos se reinstala sin perder el tablero ni interrumpir Metas, Calenda
     const official = join(delivery!, "modules", manifest.assetName);
     const local = join(env.NV_E2E_HOME, ".notevault", "module-packages", "proyectos.pkg");
     const card = () => page.getByRole("article", { name: "Proyectos", exact: true });
-    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const manage = () => storeButton(page).click();
     const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     const install = async () => {
       await manage();

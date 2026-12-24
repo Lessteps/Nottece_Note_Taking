@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
-import { sandboxEnv, uninstallKeepingData } from "./helpers";
+import { sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -40,7 +40,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     await prompt.getByRole("textbox").fill("Nota sin módulos");
     await prompt.getByRole("button", { name: "Crear" }).click();
     await expect.poll(() => existsSync(note)).toBe(true);
-    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
     const module = page.getByRole("article", { name: "Ejercicio", exact: true });
     const closeManager = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     await expect(module.getByText("No instalado", { exact: true })).toBeVisible();
@@ -78,7 +78,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     const mark = workout.getByRole("button", { name: "Press de prueba" });
     await expect(mark).toBeVisible();
     await expect(workout.getByText("1/1 completados", { exact: false })).toBeVisible();
-    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
     await uninstallKeepingData(module);
     await expect(module.getByText("No instalado", { exact: true })).toBeVisible();
     expect(existsSync(local)).toBe(false);
@@ -89,7 +89,7 @@ test("el instalador base usa el paquete oficial de Ejercicio, sin perder la bóv
     await expect(workout).toHaveCount(0);
     await expect(page.getByTestId("toggle-agenda")).toBeVisible();
     await expect(rail.getByRole("button", { name: "Ejercicio", exact: true })).toHaveCount(0);
-    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
 
     const url = `https://github.com/Lessteps/Nottece_Note_Taking/releases/download/${manifest.releaseTag}/${manifest.assetName}`;
     await app.evaluate((_, { url, file }) => {

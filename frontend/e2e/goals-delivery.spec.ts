@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addDays, todayIso } from "../src/core/dates";
 import { GoalManager } from "../src/core/goalManager";
-import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -68,7 +68,7 @@ test("Metas se reinstala sin perder nada ni interrumpir Vista General, Calendari
     };
     await checkWith();
 
-    await open("Tienda");
+    await storeButton(page).click();
     await uninstallKeepingData(card);
     await expect(card.getByText("No instalado", { exact: true })).toBeVisible();
     expect(existsSync(join(env.NV_E2E_HOME, ".notevault", "module-packages", "metas.pkg"))).toBe(false);

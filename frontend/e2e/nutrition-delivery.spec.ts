@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { NutritionManager } from "../src/core/nutritionManager";
-import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -40,7 +40,7 @@ test("Alimentación vuelve a Vista General con los mismos registros, sin necesit
     bytes[0] = (bytes[0] ?? 0) ^ 1;
     writeFileSync(damaged, bytes);
     const card = page.getByRole("article", { name: "Alimentación", exact: true });
-    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const manage = () => storeButton(page).click();
     const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     const importPackage = async (file: string) => {
       await app.evaluate(({ dialog }, path) => {

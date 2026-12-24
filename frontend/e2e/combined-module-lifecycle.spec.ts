@@ -11,7 +11,7 @@ import { HabitManager } from "../src/core/habitManager";
 import { NutritionManager } from "../src/core/nutritionManager";
 import { ProjectManager } from "../src/core/projectManager";
 import { WEEKDAY_KEYS } from "../src/core/vaultFormat";
-import { sandboxEnv, uninstallKeepingData } from "./helpers";
+import { sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -64,7 +64,7 @@ test("los ocho módulos coexisten y sobreviven dos ciclos de reinstalación", as
       return nv.invoke(method, args);
     }, { method, args });
     const viewHome = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
-    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const manage = () => storeButton(page).click();
     const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     const card = (mod: typeof modules[number]) => page.getByRole("article", { name: mod.label, exact: true });
     const section = (mod: typeof modules[number]) => page.locator(`#${mod.id}-section`);

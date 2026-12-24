@@ -272,8 +272,9 @@ describe("IconRail", () => {
     for (const label of ["Notas", "Tareas", "Mentor"]) {
       expect(nav!.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
-    // The calendar opens from the right-hand strip, in every module.
+    // The calendar and the store open from the right-hand strip, in every module.
     expect(nav!.querySelector('button[aria-label="Calendario"]')).toBeNull();
+    expect(nav!.querySelector('button[aria-label="Tienda"]')).toBeNull();
   });
 
   it("leaves out a module that is not installed", () => {
