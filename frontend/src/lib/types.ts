@@ -309,6 +309,8 @@ export interface Project {
   columns: string[];
   done_column: string;
   in_calendar: boolean;
+  /** Weeks of each cycle; null = it does not work by cycles. */
+  cycle_weeks: number | null;
   description: string;
   days_left: number | null;
   overdue: boolean;
@@ -365,12 +367,35 @@ export interface Issue {
   overdue: boolean;
   linked_folder: string;
   linked_notes: string[];
+  /** The cycle it is planned in («» = backlog); a subtask has the one of its task. */
+  cycle: string;
+  /** How many times it passed to the next cycle unfinished. */
+  carried: number;
+  /** A task that is planned by itself: neither a subtask nor a submeta that only groups. */
+  card: boolean;
+}
+
+export interface ProjectCycle {
+  id: string;
+  number: number;
+  goal: string;
+  start: string;
+  end: string;
+  state: "actual" | "próximo" | "cerrado";
+  total: number;
+  finished: number;
+  estimate_min: number;
+  days_left: number;
 }
 
 export interface ProjectDetail {
   project: Project;
   progress: number;
   issues: Issue[];
+  /** Oldest first. */
+  cycles: ProjectCycle[];
+  /** Tasks usually finished in a cycle; null until one is closed. */
+  pace: number | null;
   stats: {
     summary: IssueSummary;
     by_status: Array<[string, number]>;

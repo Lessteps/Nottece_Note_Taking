@@ -163,4 +163,49 @@ describe("projectsApi", () => {
     const listAfter = api.projects_notes_list(p.id) as Array<Record<string, any>>;
     expect(listAfter.some((n) => n.path === createdNote.path)).toBe(false);
   });
+
+  it("a project can start from a template, with its columns, its first tasks and its cycles", () => {
+    const made = api.projects_create({ name: "Lanzamiento", template: "marketing", with_tasks: true, cycle_weeks: 1 }) as Record<string, any>;
+    expect(made.columns).toEqual(["Ideas", "En producción", "Por aprobar", "Programado", "Publicado"]);
+    expect([made.done_column, made.cycle_weeks]).toEqual(["Publicado", 1]);
+    const d = api.projects_get(made.id) as Record<string, any>;
+    expect(d.issues.map((i: any) => [i.title, i.status, i.cycle]).slice(0, 2)).toEqual([
+      ["Definir el objetivo y el público", "Ideas", ""], ["Escribir el mensaje principal", "Ideas", ""],
+    ]);
+    expect(d.cycles.map((c: any) => [c.number, c.state])).toEqual([[1, "actual"], [2, "próximo"]]);
+
+    const own = api.projects_create({ name: "A mi modo", template: "marketing", columns: ["Uno", "Dos"] }) as Record<string, any>;
+    expect(own.columns).toEqual(["Uno", "Dos"]);
+    expect((api.projects_get(own.id) as any).issues).toEqual([]);
+    expect(() => api.projects_create({ name: "X", template: "nada" })).toThrow(ApiError);
+    expect(() => api.projects_create({ name: "X", cycle_weeks: 3 })).toThrow(ApiError);
+    expect(api.projects_list()).toHaveLength(3);
+  });
+
+  it("plans tasks in the cycles of the project, and says how each one goes", () => {
+    const before = api.projects_get(p.id) as Record<string, any>;
+    expect([before.cycles, before.pace, before.project.cycle_weeks]).toEqual([[], null, null]);
+    api.projects_cycles_start(p.id, 2, null);
+    const [now, next] = (api.projects_get(p.id) as any).cycles;
+    const a = api.projects_issue_create(p.id, { title: "A", cycle: now.id, estimate_min: 60 }) as Record<string, any>;
+    const b = api.projects_issue_create(p.id, { title: "B" }) as Record<string, any>;
+    const sub = api.projects_issue_create(p.id, { title: "A1", type: "Subtarea", parent: a.id }) as Record<string, any>;
+    expect([a.cycle, b.cycle, sub.cycle]).toEqual([now.id, "", now.id]);
+    expect([a.card, sub.card]).toEqual([true, false]);
+    expect((api.projects_issue_update(p.id, b.id, { cycle: next.id }) as any).cycle).toBe(next.id);
+    api.projects_issue_move(p.id, a.id, "Hecho", 0);
+    api.projects_cycle_update(p.id, now.id, { goal: "Publicar la portada" });
+    const d = api.projects_get(p.id) as Record<string, any>;
+    expect(d.cycles[0]).toMatchObject({ total: 1, finished: 1, estimate_min: 60, goal: "Publicar la portada", days_left: 13 });
+    expect(d.cycles[1]).toMatchObject({ total: 1, finished: 0, goal: "" });
+
+    expect(() => api.projects_issue_update(p.id, b.id, { cycle: "c19990101" })).toThrow(ApiError);
+    expect(() => api.projects_issue_update(p.id, sub.id, { cycle: next.id })).toThrow(ApiError);
+    expect(() => api.projects_cycles_start(p.id, 3, null)).toThrow(ApiError);
+    expect(() => api.projects_cycle_update(p.id, "../x", { goal: "" })).toThrow(ApiError);
+
+    api.projects_cycles_stop(p.id);
+    const after = api.projects_get(p.id) as Record<string, any>;
+    expect([after.project.cycle_weeks, after.issues.find((i: any) => i.id === b.id).cycle]).toEqual([null, ""]);
+  });
 });

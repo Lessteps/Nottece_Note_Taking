@@ -14,6 +14,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
+import { joinCurrent } from "./projectCycles";
 import { Recurrence } from "./recurrence";
 import { Occurrence } from "./scheduleFormat";
 import {
@@ -128,6 +129,7 @@ export class Project {
   columns: string[];
   done_column: string;
   in_calendar: boolean;
+  cycle_weeks: number | null;
   description: string;
   extra: Record<string, any>;
 
@@ -161,6 +163,7 @@ export class Project {
       this.columns.push(this.done_column);
     }
     this.in_calendar = Boolean(values.in_calendar);
+    this.cycle_weeks = Number(values.cycle_weeks) || null;
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -228,9 +231,13 @@ export class Issue {
   done_at: Date | null;
   attachments: string[];
   updated: Date | null;
+  cycle: string;
+  carried: number | null;
   description: string;
   extra: Record<string, any>;
   children: Issue[] = [];
+  /** The task it is planned with: itself, or the one it is a subtask of. Null for a submeta that only groups. */
+  card: Issue | null = this;
   done_column = "";
   key_prefix = "";
 
@@ -285,6 +292,8 @@ export class Issue {
     this.attachments = atts;
 
     this.updated = values.updated ? parseIsoDatetime(values.updated) : null;
+    this.cycle = String(values.cycle || "");
+    this.carried = Number(values.carried) || null;
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -664,6 +673,9 @@ export class ProjectManager {
         if (a.order !== b.order) return a.order - b.order;
         return a.number - b.number;
       });
+      let card = i;
+      for (let up = byId.get(i.parent); up && up.type !== T_GOAL; up = byId.get(up.parent)) card = up;
+      i.card = card.type === T_GOAL && card.children.length ? null : card;
     }
   }
 
@@ -752,6 +764,7 @@ export class ProjectManager {
     issue.key_prefix = project.key;
     ProjectManager._applyIssue(issue, fields);
     ProjectManager._stampDone(issue, project.done_column);
+    if (!issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
     this.saveIssue(issue);
     return issue;
   }
@@ -808,6 +821,7 @@ export class ProjectManager {
     if (!issue || !project) return null;
 
     const wasDone = issue.is_done;
+    const was = issue.status;
     if ("reminder" in fields && fields.reminder !== issue.reminder) {
       issue.reminder_done = false;
     }
@@ -816,6 +830,8 @@ export class ProjectManager {
     if (!project.columns.includes(issue.status)) {
       issue.status = project.columns[0]!;
     }
+    if (fields.cycle === "") issue.carried = null;
+    if (issue.status !== was) joinCurrent(this, project, issue);
     ProjectManager._stampDone(issue, project.done_column);
     if (issue.is_done && !wasDone && issue.repeat) {
       ProjectManager._rollForward(issue, project);
@@ -846,6 +862,8 @@ export class ProjectManager {
     }
     issue.status = project.columns[0]!;
     issue.done_at = null;
+    issue.cycle = "";
+    issue.carried = null;
   }
 
   move(pid: string, xid: string, status: string, index: number): void {
@@ -883,7 +901,9 @@ export class ProjectManager {
       }
     }
     const wasDone = issue.is_done;
+    const was = issue.status;
     issue.status = status;
+    if (status !== was) joinCurrent(this, project, issue);
     issue.order = Number.isInteger(order) ? order : Math.round(order * 1e6) / 1e6;
     issue.updated = new Date();
     ProjectManager._stampDone(issue, project.done_column);

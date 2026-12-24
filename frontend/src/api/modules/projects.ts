@@ -14,9 +14,11 @@ import {
   type Project,
   ProjectStats,
 } from "../../core/projectManager.js";
+import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
 import { Recurrence } from "../../core/recurrence.js";
 import { toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
+import { projectKind } from "../../lib/projectKinds.js";
 import type { AppState } from "../appState.js";
 import {
   clampInt,
@@ -28,6 +30,11 @@ import {
   optTime,
 } from "../common.js";
 import { checkRef } from "./files.js";
+
+const todayDate = (): Date => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
 
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
@@ -73,6 +80,9 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     done_at: isoDate(i.done_at),
     attachments: [...(i.attachments || [])],
     updated: isoDt(i.updated),
+    cycle: i.card?.cycle ?? "",
+    carried: i.carried ?? 0,
+    card: i.card === i,
     description: i.description,
     children: (i.children || []).map((c) => c.id),
     done: i.is_done,
@@ -98,6 +108,7 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
     columns: [...p.columns],
     done_column: p.done_column,
     in_calendar: p.in_calendar,
+    cycle_weeks: p.cycle_weeks,
     description: p.description,
     days_left: p.days_left(today),
     overdue: p.is_overdue(today),
@@ -111,6 +122,25 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
       }))
       .filter((f) => f.id && f.path),
   };
+}
+
+function cycleDict(c: Cycle, issues: Issue[], today: string): Record<string, unknown> {
+  const cards = cardsOf(issues, c.id);
+  const [start, end] = [isoDate(c.start)!, isoDate(c.end)!];
+  return {
+    id: c.id, number: c.number, goal: c.goal, start, end,
+    state: c.closed ? "cerrado" : start > today ? "próximo" : "actual",
+    total: c.total ?? cards.length,
+    finished: c.finished ?? cards.filter((i) => i.is_done).length,
+    estimate_min: cards.reduce((n, i) => n + (i.estimate_min || 0), 0),
+    days_left: Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000),
+  };
+}
+
+function cycleWeeks(value: unknown): number {
+  const weeks = Number(value);
+  if (!(CYCLE_WEEKS as readonly number[]).includes(weeks)) throw new ApiError("Un ciclo dura 1, 2 o 4 semanas.");
+  return weeks;
 }
 
 function projectFields(fields: unknown): Record<string, any> {
@@ -363,6 +393,13 @@ export function projectsApi(app: AppState) {
       }
       out.attachments = refs.map((r: unknown) => checkRef(r)).slice(0, 50);
     }
+    if ("cycle" in f) {
+      const cid = String(f.cycle || "");
+      if (cid && !cyclesOf(pm(), p.id).some((c) => c.id === cid && !c.closed)) {
+        throw new ApiError("Ese ciclo ya terminó o no existe.");
+      }
+      out.cycle = cid;
+    }
     if ("linked_folder" in f || "linked_notes" in f) {
       const extra: Record<string, any> = {};
       if ("linked_folder" in f) {
@@ -406,6 +443,7 @@ export function projectsApi(app: AppState) {
       const today = new Date();
       const out: Array<Record<string, unknown>> = [];
       for (const p of mgr.projects()) {
+        rollCycles(mgr, p.id);
         const stats = new ProjectStats(mgr, p, today);
         const s = stats.summary();
         const nxt = stats.next_due();
@@ -422,6 +460,7 @@ export function projectsApi(app: AppState) {
       const mgr = pm();
       const p = needProject(pid);
       mgr.fixDuplicateNumbers(p.id);
+      rollCycles(mgr, p.id);
       const today = new Date();
       const stats = new ProjectStats(mgr, p, today);
       const [days, remaining, ideal] = stats.burndown();
@@ -429,11 +468,14 @@ export function projectsApi(app: AppState) {
         if (a.order !== b.order) return a.order - b.order;
         return a.number - b.number;
       });
+      const cycles = cyclesOf(mgr, p.id);
 
       return {
         project: projectDict(p, today),
         progress: mgr.progress(p),
         issues: sortedIssues.map((i) => issueDict(i, today)),
+        cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
+        pace: cyclePace(cycles),
         stats: {
           summary: stats.summary(),
           by_status: stats.by_status(),
@@ -461,12 +503,24 @@ export function projectsApi(app: AppState) {
       if (f.key && existingKeys.has(f.key)) {
         throw new ApiError("Esa clave ya la usa otro proyecto.");
       }
+      const kind = fields.template ? projectKind(fields.template) : undefined;
+      if (fields.template && !kind) {
+        throw new ApiError("Esa plantilla no existe.");
+      }
+      const weeks = fields.cycle_weeks ? cycleWeeks(fields.cycle_weeks) : 0;
       if (cols) {
         f.columns = cols[0];
         f.done_column = cols[1];
+      } else if (kind) {
+        f.columns = [...kind.columns];
+        f.done_column = kind.columns.at(-1);
       }
       const p = mgr.create(name, f);
-      return projectDict(p, new Date());
+      if (kind && fields.with_tasks) {
+        for (const t of kind.tasks) mgr.createIssue(p.id, t.title, { priority: t.priority ?? 2 });
+      }
+      if (weeks) startCycles(mgr, p.id, weeks, todayDate());
+      return projectDict(needProject(p.id), new Date());
     },
 
     projects_update(pid: string, fields: Record<string, unknown>) {
@@ -497,6 +551,26 @@ export function projectsApi(app: AppState) {
       return { ok: true };
     },
 
+    /** From today, unless told another day. With cycles already on, it only changes how long the next ones last. */
+    projects_cycles_start(pid: string, weeks: number, start?: string | null) {
+      const p = needProject(pid);
+      startCycles(pm(), p.id, cycleWeeks(weeks), optDate(start) ?? todayDate());
+      return { ok: true };
+    },
+
+    projects_cycles_stop(pid: string) {
+      stopCycles(pm(), needProject(pid).id);
+      return { ok: true };
+    },
+
+    projects_cycle_update(pid: string, cid: string, fields: Record<string, unknown>) {
+      const p = needProject(pid);
+      const cycle = cyclesOf(pm(), p.id).find((c) => c.id === cid);
+      if (!cycle) throw new ApiError("Ese ciclo ya no existe.");
+      saveCycle(pm(), p.id, { ...cycle, goal: oneLine(fields?.goal, 300) });
+      return { ok: true };
+    },
+
     projects_issue_create(pid: string, fields: Record<string, unknown>) {
       const p = needProject(pid);
       const f = issueFields(p, fields);
@@ -516,6 +590,9 @@ export function projectsApi(app: AppState) {
       const f = issueFields(p, fields);
       if (f.repeat && !(f.due ?? issue.due)) {
         throw new ApiError("Un issue que se repite necesita una fecha de vencimiento.");
+      }
+      if (f.cycle && issue.card !== issue) {
+        throw new ApiError("Una subtarea va en el ciclo de su tarea.");
       }
       const parent = "parent" in f ? f.parent : undefined;
       delete f.parent;

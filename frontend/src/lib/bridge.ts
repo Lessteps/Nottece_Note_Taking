@@ -341,6 +341,9 @@ export const api = {
   projectsCreate: (fields: Record<string, unknown>) => call<Project>("projects_create", fields),
   projectsUpdate: (pid: string, fields: Record<string, unknown>) => call<Project>("projects_update", pid, fields),
   projectsDelete: (pid: string) => call<{ ok: boolean }>("projects_delete", pid),
+  cyclesStart: (pid: string, weeks: number, start: string | null) => call<{ ok: boolean }>("projects_cycles_start", pid, weeks, start),
+  cyclesStop: (pid: string) => call<{ ok: boolean }>("projects_cycles_stop", pid),
+  cycleUpdate: (pid: string, cid: string, fields: { goal: string }) => call<{ ok: boolean }>("projects_cycle_update", pid, cid, fields),
   issueCreate: (pid: string, fields: Partial<Issue>) => call<Issue>("projects_issue_create", pid, fields),
   issueUpdate: (pid: string, xid: string, fields: Partial<Issue>) =>
     call<Issue>("projects_issue_update", pid, xid, fields),

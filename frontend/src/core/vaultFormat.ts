@@ -39,6 +39,7 @@ export const LAYOUT = {
   project: `${DATA_DIR}/proyectos/{id}/{id}.md`,
   project_issues_dir: `${DATA_DIR}/proyectos/{id}/issues`,
   issue: `${DATA_DIR}/proyectos/{project}/issues/{id}.md`,
+  project_cycles_dir: `${DATA_DIR}/proyectos/{id}/ciclos`,
   project_v3: `${DATA_DIR}/proyectos/{id}.md`,
   bookmarks: BOOKMARKS_FILE,
   trash_dir: `${DATA_DIR}/.papelera`,
@@ -201,6 +202,8 @@ export const PROJECT_FIELDS: readonly FieldDef[] = [
   ["area", "id"], ["colour", "str"], ["icon", "str"], ["created", "date"],
   ["start", "date"], ["deadline", "date"], ["columns", "list"],
   ["done_column", "str"], ["in_calendar", "bool"],
+  // Optional: weeks of each cycle.
+  ["cycle_weeks", "int"],
 ] as const;
 
 export const ISSUE_FIELDS: readonly FieldDef[] = [
@@ -211,6 +214,13 @@ export const ISSUE_FIELDS: readonly FieldDef[] = [
   ["repeat_until", "date"], ["in_calendar", "bool"], ["reminder", "datetime"],
   ["reminder_done", "bool"], ["done_at", "date"], ["attachments", "list"],
   ["updated", "datetime"],
+  // Optional: the cycle it is planned in, and how many times it passed to the next one.
+  ["cycle", "id"], ["carried", "int"],
+] as const;
+
+export const CYCLE_FIELDS: readonly FieldDef[] = [
+  ["id", "id"], ["number", "int"], ["name", "str"], ["start", "date"], ["end", "date"],
+  ["closed", "date"], ["total", "int"], ["finished", "int"],
 ] as const;
 
 export const MOVEMENT_TYPES = ["gasto", "ingreso", "ahorro", "retiro", "transferencia"] as const;
