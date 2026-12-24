@@ -130,8 +130,12 @@ export function IssuePeek() {
         assignee: f.assignee, blocked_by: f.blocked_by,
       };
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
-      if (Object.keys(changed).length) await api.issueUpdate(p.id, issue.id, changed);
-      read.current = { ...f };
+      if (Object.keys(changed).length) {
+        // The app may have moved it too: a repeated task goes to its next day, a started one joins the cycle.
+        const { status, cycle, start, due, reminder } = await api.issueUpdate(p.id, issue.id, changed);
+        read.current = { ...f, status, cycle, start, due, reminder };
+        set({ status, cycle, start, due, reminder });
+      }
       setHint("Guardado ✓");
       await reload();
       return true;

@@ -479,7 +479,7 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 | `reminder`, `reminder_done` | datetime, bool | Mismas reglas que los recordatorios de tareas (clave `issue:<id>`). |
 | `done_at` | date | Se pone al entrar en la columna de hecho y se borra al salir. |
 | `attachments` | list | Rutas relativas a `.notevault/` (`proyectos/adjuntos/AAAA/MM/<issue-id>-1.png`). |
-| `cycle` | id | Opcional. Ciclo en el que está planificada; vacío = backlog. Las subtareas van en el de su tarea. |
+| `cycle` | id | Opcional. Ciclo en el que está planificada; vacío = backlog. Las subtareas van en el de su tarea; lo que queda abierto de una tarea terminada se planifica por sí solo. |
 | `carried` | int | Opcional. Veces que pasó a otro ciclo sin terminar. |
 | `assignee` | id | Opcional. Persona responsable. |
 | `blocked_by` | list | Opcional. Ids de las tareas a las que espera. Las que ya no existen se ignoran. |
@@ -507,7 +507,7 @@ no avanzan. Dejar de usar ciclos devuelve esas tareas al backlog y conserva los 
 - **Historial**: una línea JSON por campo cambiado: `at`, `by`, `name`, `issue`, `field`, `from`, `to` y
   `auto` si lo hizo la aplicación. Solo se añade, en un archivo por equipo y mes. Los valores se guardan
   como se leen («Ana», «Ciclo 3», «WEB-2»); de la descripción solo se anota que cambió. El nombre del
-  equipo es un código al azar.
+  equipo es un código al azar. `created` y `repeated` anotan que se creó y cada vez que se terminó una tarea que se repite.
 
 ### Estadísticas (se calculan, no se guardan)
 

@@ -781,7 +781,7 @@ export const tasksProvider: BriefProvider = {
     }));
     for (const p of shownProjects) {
       lines.push({
-        text: `Proyecto "${clip(p.name, 40)}" avance ${p.progressPct}%, ${plural(p.openIssues, "issue abierto", "issues abiertos")}${p.deadline ? `, plazo ${p.deadline} (${dueText(p.daysLeft)})` : ""}`,
+        text: `Proyecto "${clip(p.name, 40)}" avance ${p.progressPct}%, ${plural(p.openIssues, "tarea abierta", "tareas abiertas")}${p.deadline ? `, plazo ${p.deadline} (${dueText(p.daysLeft)})` : ""}`,
         weight: Math.max(20, urgency(p.daysLeft) - 10),
       });
       for (const i of p.dueSoon) {

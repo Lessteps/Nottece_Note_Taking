@@ -227,14 +227,15 @@ describe("projectsApi", () => {
     expect([a.cycle, b.cycle, sub.cycle]).toEqual([now.id, "", now.id]);
     expect([a.card, sub.card]).toEqual([true, false]);
     expect((api.projects_issue_update(p.id, b.id, { cycle: next.id }) as any).cycle).toBe(next.id);
+    expect(() => api.projects_issue_update(p.id, sub.id, { cycle: next.id })).toThrow(ApiError);
     api.projects_issue_move(p.id, a.id, "Hecho", 0);
     api.projects_cycle_update(p.id, now.id, { goal: "Publicar la portada" });
     const d = api.projects_get(p.id) as Record<string, any>;
-    expect(d.cycles[0]).toMatchObject({ total: 1, finished: 1, estimate_min: 60, goal: "Publicar la portada", days_left: 13 });
+    // The subtask that is left of A counts by itself.
+    expect(d.cycles[0]).toMatchObject({ total: 2, finished: 1, estimate_min: 60, goal: "Publicar la portada", days_left: 13 });
     expect(d.cycles[1]).toMatchObject({ total: 1, finished: 0, goal: "" });
 
     expect(() => api.projects_issue_update(p.id, b.id, { cycle: "c19990101" })).toThrow(ApiError);
-    expect(() => api.projects_issue_update(p.id, sub.id, { cycle: next.id })).toThrow(ApiError);
     expect(() => api.projects_cycles_start(p.id, 3, null)).toThrow(ApiError);
     expect(() => api.projects_cycle_update(p.id, "../x", { goal: "" })).toThrow(ApiError);
 

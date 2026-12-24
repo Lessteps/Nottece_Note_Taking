@@ -114,7 +114,7 @@ export function ProjectDetail({ month, data, link, onLink, onClose }: { month: C
     try {
       const r = await api.mentorPlanProjectCreate({ planId: plan.id, monthId: month.id });
       onLink(r.link);
-      toast("info", r.created ? `Proyecto «${r.link.name}» creado en el módulo Proyectos, con ${r.link.issues.total} issues.` : "Ese proyecto ya existe en el módulo Proyectos.");
+      toast("info", r.created ? `Proyecto «${r.link.name}» creado en el módulo Proyectos, con ${r.link.issues.total} tareas.` : "Ese proyecto ya existe en el módulo Proyectos.");
     } catch (e) {
       toast("error", (e as Error).message);
     } finally {

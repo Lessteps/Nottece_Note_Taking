@@ -69,9 +69,12 @@ export function saveCycle(pm: ProjectManager, pid: string, c: Cycle): void {
 }
 
 function newCycle(pm: ProjectManager, pid: string, start: Date, weeks: number, number: number): Cycle {
+  const before = cyclesOf(pm, pid).find((c) => c.id === cycleId(start));
   const cycle: Cycle = {
     id: cycleId(start), number, name: "", start, end: addDays(start, weeks * 7 - 1),
     closed: null, total: null, finished: null, goal: "", extra: {},
+    // Started again the same day: it goes on, with its goal.
+    ...(before && { number: before.number, name: before.name, goal: before.goal, extra: before.extra }),
   };
   saveCycle(pm, pid, cycle);
   return cycle;
@@ -92,13 +95,11 @@ function close(pm: ProjectManager, pid: string, cycle: Cycle, day: Date): void {
 }
 
 /** Tasks that are open inside a cycle that is over go to `to` («» is the backlog). */
-function carry(pm: ProjectManager, pid: string, to: string): void {
+function carry(pm: ProjectManager, pid: string, to: string, auto = true): void {
   const over = new Set(cyclesOf(pm, pid).filter((c) => c.closed).map((c) => c.id));
   for (const i of pm.issues(pid)) {
     if (i.card !== i || i.is_done || !over.has(i.cycle)) continue;
-    i.cycle = to;
-    i.carried = to ? (i.carried ?? 0) + 1 : null;
-    pm.saveIssue(i, true);
+    pm.savePlan(i, to, to ? (i.carried ?? 0) + 1 : null, auto);
   }
 }
 
@@ -120,7 +121,7 @@ export function rollCycles(pm: ProjectManager, pid: string, day: Date = today0()
   }
   if (last.start <= day) newCycle(pm, pid, addDays(last.end, 1), p.cycle_weeks, last.number + 1);
   const cycles = cyclesOf(pm, pid);
-  const to = cycles.find((c) => covers(c, day)) ?? cycles.find((c) => c.start > day);
+  const to = cycles.find((c) => covers(c, day)) ?? cycles.find((c) => !c.closed && c.start > day);
   if (to) carry(pm, pid, to.id);
 }
 
@@ -135,8 +136,7 @@ export function startCycles(pm: ProjectManager, pid: string, weeks: number, star
     const next = open.find((c) => c.start > day);
     if (next) saveCycle(pm, pid, { ...next, end: addDays(next.start, weeks * 7 - 1) });
   } else {
-    const same = before.find((c) => c.id === cycleId(start));
-    newCycle(pm, pid, start, weeks, same?.number ?? (before.at(-1)?.number ?? 0) + 1);
+    newCycle(pm, pid, start, weeks, (before.at(-1)?.number ?? 0) + 1);
   }
   rollCycles(pm, pid, day);
 }
@@ -147,7 +147,7 @@ export function stopCycles(pm: ProjectManager, pid: string, day: Date = today0()
     if (c.closed) continue;
     close(pm, pid, { ...c, end: c.end < day ? c.end : day }, day);
   }
-  carry(pm, pid, "");
+  carry(pm, pid, "", false);
   // One that never had anything done tells nothing.
   const issues = pm.issues(pid);
   for (const c of cyclesOf(pm, pid)) if (c.start >= day && !cardsOf(issues, c.id).length) toTrash(pm.vaultRoot, cyclePath(pm, pid, c.id), `proyectos/${pid}`);

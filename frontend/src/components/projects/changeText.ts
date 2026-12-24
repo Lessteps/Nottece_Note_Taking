@@ -7,7 +7,7 @@ import type { TaskChange } from "../../lib/types";
 const NAMES: Record<string, string> = {
   title: "el título", type: "el tipo", status: "el estado", priority: "la prioridad", blocked_by: "a qué espera", assignee: "el responsable",
   cycle: "el ciclo", parent: "el padre", start: "el inicio", due: "el vencimiento", due_time: "la hora", repeat: "la repetición",
-  repeat_until: "el fin de la repetición", reminder: "el recordatorio", estimate_min: "la estimación", labels: "las etiquetas", attachments: "los adjuntos",
+  repeat_until: "el fin de la repetición", reminder: "el recordatorio", estimate_min: "la estimación", labels: "las etiquetas", linked_folder: "la carpeta vinculada", linked_notes: "las notas vinculadas", attachments: "los adjuntos",
 };
 
 function value(field: string, v: string): string {
@@ -19,6 +19,7 @@ function value(field: string, v: string): string {
 
 export function changeText({ field, from, to, auto }: TaskChange): string {
   if (field === "created") return "creó la tarea";
+  if (field === "repeated") return to ? `la terminó (era para el ${shortDate(to)})` : "la terminó";
   if (field === "description") return "cambió la descripción";
   if (field === "in_calendar") return to ? "la puso en el calendario" : "la quitó del calendario";
   if (field === "attachments" || field === "repeat") return `cambió ${NAMES[field]}`;

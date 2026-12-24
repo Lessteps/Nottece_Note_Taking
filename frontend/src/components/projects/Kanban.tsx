@@ -20,7 +20,7 @@ export function Kanban() {
   const setCreating = useProjects((s) => s.setCreating);
   const goal = useProjects((s) => s.goalFilter);
   const setGoal = useProjects((s) => s.setGoalFilter);
-  const cycleView = useProjects((s) => s.cycleView);
+  const chosenView = useProjects((s) => s.cycleView);
   const setCycleView = useProjects((s) => s.setCycleView);
   const [q, setQ] = useState("");
   const [person, setPerson] = useState("");
@@ -31,6 +31,9 @@ export function Kanban() {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ col: string; index: number } | null>(null);
   const p = detail.project;
+  // Until the first cycle starts there is no current one to show.
+  const started = detail.cycles.some((c) => c.state === "actual");
+  const cycleView = chosenView === "actual" && !started ? "todas" : chosenView;
   const inView = useMemo(() => inCycle(p.cycle_weeks ? cycleView : "todas", detail.cycles), [detail, cycleView, p.cycle_weeks]);
   const viewed = p.cycle_weeks ? detail.cycles.find((c) => c.state === cycleView)?.id : undefined;
 
@@ -60,7 +63,7 @@ export function Kanban() {
         <input className={cn(sel, "w-48")} placeholder="Buscar tareas…" value={q} onChange={(e) => setQ(e.target.value)} />
         {p.cycle_weeks && (
           <select aria-label="Ciclo" className={sel} value={cycleView} onChange={(e) => setCycleView(e.target.value as CycleView)}>
-            <option value="actual">Ciclo actual</option>
+            {started && <option value="actual">Ciclo actual</option>}
             <option value="próximo">Próximo ciclo</option>
             <option value="backlog">Backlog</option>
             <option value="todas">Todas las tareas</option>

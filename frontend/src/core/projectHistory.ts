@@ -31,7 +31,7 @@ export interface HistoryEntry {
 /** In the order they are told. */
 const FIELDS = [
   "title", "type", "status", "priority", "blocked_by", "assignee", "cycle", "parent", "start", "due", "due_time",
-  "repeat", "repeat_until", "reminder", "estimate_min", "labels", "attachments", "in_calendar", "description",
+  "repeat", "repeat_until", "reminder", "estimate_min", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
 ] as const;
 
 export type Snapshot = Record<(typeof FIELDS)[number], string>;
@@ -43,7 +43,7 @@ const text = (v: unknown): string => {
 };
 
 export function snapshot(issue: Issue): Snapshot {
-  const out = Object.fromEntries(FIELDS.map((f) => [f, text(issue[f])])) as Snapshot;
+  const out = Object.fromEntries(FIELDS.map((f) => [f, text(f === "linked_folder" || f === "linked_notes" ? issue.extra[f] : issue[f])])) as Snapshot;
   if (issue.reminder) out.reminder = formatIsoDatetime(issue.reminder);
   return out;
 }
@@ -72,6 +72,15 @@ export function record(pm: ProjectManager, issue: Issue, before: Snapshot | unde
   const changed: Array<[string, string, string]> = before
     ? FIELDS.filter((f) => now[f] !== before[f]).map((f) => [f, shown(pm, issue.project, f, before[f]), shown(pm, issue.project, f, now[f])])
     : [["created", "", ""]];
+  append(pm, issue, changed, auto);
+}
+
+/** A repeated task never stays finished: each time is told, with the day it was for. */
+export function recordRepeat(pm: ProjectManager, issue: Issue, due: Date | null): void {
+  append(pm, issue, [["repeated", "", text(due)]], false);
+}
+
+function append(pm: ProjectManager, issue: Issue, changed: Array<[string, string, string]>, auto: boolean): void {
   if (!changed.length) return;
   try {
     const who = auto ? null : me(pm);

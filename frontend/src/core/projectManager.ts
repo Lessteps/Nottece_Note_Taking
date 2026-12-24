@@ -16,7 +16,7 @@ import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
 import { commentsDir } from "./projectComments";
 import { joinCurrent } from "./projectCycles";
-import { record, type Snapshot, snapshot } from "./projectHistory";
+import { record, recordRepeat, type Snapshot, snapshot } from "./projectHistory";
 import { Recurrence } from "./recurrence";
 import { Occurrence } from "./scheduleFormat";
 import {
@@ -246,7 +246,10 @@ export class Issue {
   children: Issue[] = [];
   /** The tasks it waits for that are still there. */
   blockers: Issue[] = [];
-  /** The task it is planned with: itself, or the one it is a subtask of. Null for a submeta that only groups. */
+  /**
+   * The task it is planned with: itself, or the one it is a subtask of. What is left of a finished task is
+   * planned by itself. Null for a submeta that only groups.
+   */
   card: Issue | null = this;
   done_column = "";
   key_prefix = "";
@@ -697,8 +700,10 @@ export class ProjectManager {
         if (a.order !== b.order) return a.order - b.order;
         return a.number - b.number;
       });
-      let card = i;
-      for (let up = byId.get(i.parent); up && up.type !== T_GOAL; up = byId.get(up.parent)) card = up;
+      const line = [i];
+      for (let up = byId.get(i.parent); up && up.type !== T_GOAL; up = byId.get(up.parent)) line.push(up);
+      let card = line.at(-1)!;
+      if (card.is_done) card = (i.is_done ? line.find((x) => x.cycle) : [...line].reverse().find((x) => !x.is_done)) ?? card;
       i.card = card.type === T_GOAL && card.children.length ? null : card;
       i.blockers = i.blocked_by.map((id) => byId.get(id)).filter((b): b is Issue => b !== undefined && b !== i);
     }
@@ -766,6 +771,31 @@ export class ProjectManager {
     this._seen.set(issue.id, snapshot(issue));
     this._issues.delete(issue.project);
     record(this, issue, before, auto);
+  }
+
+  /**
+   * Changes only where a task is planned. The app does this by itself, so the rest stays as it is in the file:
+   * what it does not understand may be on its way from another device.
+   */
+  savePlan(issue: Issue, cycle: string, carried: number | null, auto = true): void {
+    const file = this.issuePath(issue.project, issue.id);
+    const doc = readDoc(file, ISSUE_FIELDS);
+    if (!doc) return;
+    const [values, extra, body] = doc;
+    writeText(file, dumpDoc(ISSUE_FIELDS, { ...values, cycle, carried }, extra, body));
+    const before = this._seen.get(issue.id);
+    issue.cycle = cycle;
+    issue.carried = carried;
+    this._seen.set(issue.id, snapshot(issue));
+    this._issues.delete(issue.project);
+    record(this, issue, before, auto);
+  }
+
+  /** What is left of a task that was finished stays in its cycle, planned by itself. */
+  private _planLeft(pid: string, xid: string): void {
+    const issue = this.getIssue(pid, xid);
+    if (!issue?.cycle) return;
+    for (const i of this.descendants(issue)) if (!i.is_done && i.card === i && i.cycle !== issue.cycle) this.savePlan(i, issue.cycle, null);
   }
   save_issue(issue: Issue): void {
     this.saveIssue(issue);
@@ -876,10 +906,14 @@ export class ProjectManager {
     if (fields.cycle === "") issue.carried = null;
     if (issue.status !== was) joinCurrent(this, project, issue);
     ProjectManager._stampDone(issue, project.done_column);
-    if (issue.is_done && !wasDone && issue.repeat) {
+    const finished = issue.is_done && !wasDone;
+    const due = issue.due;
+    if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
     this.saveIssue(issue);
+    if (finished && !issue.is_done) recordRepeat(this, issue, due);
+    if (issue.is_done && !wasDone) this._planLeft(pid, xid);
     return issue;
   }
   update_issue(
@@ -950,10 +984,14 @@ export class ProjectManager {
     issue.order = Number.isInteger(order) ? order : Math.round(order * 1e6) / 1e6;
     issue.updated = new Date();
     ProjectManager._stampDone(issue, project.done_column);
-    if (issue.is_done && !wasDone && issue.repeat) {
+    const finished = issue.is_done && !wasDone;
+    const due = issue.due;
+    if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
     this.saveIssue(issue);
+    if (finished && !issue.is_done) recordRepeat(this, issue, due);
+    if (issue.is_done && !wasDone) this._planLeft(pid, xid);
   }
 
   setIssueStatus(pid: string, xid: string, status: string): void {
