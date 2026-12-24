@@ -1,6 +1,6 @@
 import { WebContentsView, BrowserWindow, net, shell, type Session, type WebContents } from "electron";
 import { lookup } from "node:dns/promises";
-import { blockedPageHtml, hostOf, normalizeUrl, UsageMeter, WebStore } from "../src/core/webStore.js";
+import { blockedPageHtml, hostOf, normalizeUrl, WebStore } from "../src/core/webStore.js";
 import { AppConfig } from "../src/api/appConfig.js";
 import { getAppState } from "../src/api/registry.js";
 import { googleSignInDataUrl, isGoogleSignIn } from "../src/core/webAuth.js";
@@ -25,6 +25,11 @@ const APART_CHARS = 20_000;
 /** With less text than this, a page that is still loading is waited for, this long at most. */
 const LITTLE_TEXT = 200;
 const MORE_TEXT_MS = 3000;
+
+/** How long after opening a page its title is written in the history. */
+const TITLE_MS = 15_000;
+/** The same address but for the part after the #. */
+const samePlace = (a: string, b: string): boolean => a.split("#")[0] === b.split("#")[0];
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 
@@ -130,22 +135,26 @@ export class BrowserManager {
   private isLoading = false;
   private currentFavicon = "";
   private meterTimer: NodeJS.Timeout | null = null;
-  private usageRoot: string | null = null;
-  private usageMeter: UsageMeter | null = null;
+  /** The last visit written in the history: its address, its place in the page's own history, and when. */
+  private visit = { url: "", index: -1, at: 0 };
   private lastBounds: BrowserBounds | null = null;
 
-  private getUsageMeter(root: string): UsageMeter {
-    if (this.usageMeter && this.usageRoot === root) return this.usageMeter;
-    if (this.usageMeter) {
-      try {
-        this.usageMeter.flush();
-      } catch {
-        /* best effort */
-      }
-    }
-    this.usageRoot = root;
-    this.usageMeter = new UsageMeter(new WebStore(root));
-    return this.usageMeter;
+  /** What the person's rules say about an address, with the time spent today up to this second. */
+  private check(url: string): [boolean, string] {
+    const state = getAppState();
+    return state ? new WebStore(state.root).restrictions().check(url, state.webMeter.today()) : [true, ""];
+  }
+
+  /** Puts the notice in place of a page the rules do not allow. Returns whether it did. */
+  private block(wc: WebContents, url: string): boolean {
+    const [allowed, reason] = this.check(url);
+    if (allowed) return false;
+    void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(blockedPageHtml(url, reason))}`).catch(() => undefined);
+    return true;
+  }
+
+  private onScreen(): boolean {
+    return this.attached && Boolean(this.win && !this.win.isDestroyed() && this.win.isVisible() && !this.win.isMinimized());
   }
 
   setWindow(win: BrowserWindow) {
@@ -170,6 +179,9 @@ export class BrowserManager {
   attachGuest(wc: WebContents): void {
     this.guestWc = wc;
     this.attached = true;
+    // It brings its own page: announcing the one before would send the interface back to it.
+    this.currentUrl = "";
+    this.currentTitle = "";
 
     // Ensure no legacy native WebContentsView overlay stays attached
     if (this.win && !this.win.isDestroyed() && this.view) {
@@ -296,6 +308,7 @@ export class BrowserManager {
 
     wc.on("did-stop-loading", () => {
       this.isLoading = false;
+      this.titleVisit(wc.getURL(), wc.getTitle());
       this.notifyState();
     });
 
@@ -304,20 +317,25 @@ export class BrowserManager {
       if (!url.startsWith("data:text/html")) {
         this.currentUrl = url;
         this.currentTitle = wc.getTitle();
-        this.recordHistory(url, this.currentTitle);
+        // What the interface opens by itself does not go through `will-navigate`.
+        if (!this.block(wc, url)) this.recordVisit(wc, url, false);
       }
       this.notifyState();
     });
 
-    wc.on("did-navigate-in-page", (_e, url) => {
+    // Sites like YouTube change the address without loading another document.
+    wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
+      if (!isMainFrame) return;
       if (!url.startsWith("data:text/html")) {
         this.currentUrl = url;
+        if (!this.block(wc, url)) this.recordVisit(wc, url, true);
       }
       this.notifyState();
     });
 
     wc.on("page-title-updated", (_e, title) => {
       this.currentTitle = title;
+      this.titleVisit(wc.getURL(), title);
       this.notifyState();
     });
 
@@ -343,15 +361,7 @@ export class BrowserManager {
         void shell.openExternal(url);
         return { action: "deny" };
       }
-      const state = getAppState();
-      if (state) {
-        const store = new WebStore(state.root);
-        const meter = new UsageMeter(store);
-        const [allowed] = store.restrictions().check(url, meter.today());
-        if (!allowed) {
-          return { action: "deny" };
-        }
-      }
+      if (!this.check(url)[0]) return { action: "deny" };
       if (/^https?:/i.test(url)) {
         try {
           const currentHost = hostOf(this.currentUrl || wc.getURL());
@@ -380,15 +390,7 @@ export class BrowserManager {
         void wc.loadURL(googleSignInDataUrl()).catch(() => undefined);
         return;
       }
-      const state = getAppState();
-      if (!state) return;
-      const store = new WebStore(state.root);
-      const meter = new UsageMeter(store);
-      const [allowed, reason] = store.restrictions().check(url, meter.today());
-      if (!allowed) {
-        e.preventDefault();
-        void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(blockedPageHtml(url, reason))}`).catch(() => undefined);
-      }
+      if (this.block(wc, url)) e.preventDefault();
     };
 
     wc.on("will-navigate", (e, url) => checkNavigation(e, url));
@@ -397,24 +399,17 @@ export class BrowserManager {
     // restrictions. A blocked frame is only stopped; the blocked-page notice is for the whole tab.
     wc.on("will-frame-navigate", (details) => {
       if (details.isMainFrame || !isSafeHttpUrl(details.url)) return;
-      const state = getAppState();
-      if (!state) return;
-      const store = new WebStore(state.root);
-      const [allowed] = store.restrictions().check(details.url, new UsageMeter(store).today());
-      if (!allowed) details.preventDefault();
+      if (!this.check(details.url)[0]) details.preventDefault();
     });
 
     if (!this.meterTimer) {
       this.meterTimer = setInterval(() => {
-        const active = this.activeWebContents();
-        if (!this.attached || !active || active.isDestroyed()) return;
-        const url = active.getURL();
-        if (url.startsWith("http://") || url.startsWith("https://")) {
-          const state = getAppState();
-          if (state) {
-            this.getUsageMeter(state.root).tick(hostOf(url), 1);
-          }
-        }
+        const page = this.webPage();
+        if (!page || !this.onScreen()) return;
+        const url = page.getURL();
+        getAppState()?.webMeter.tick(hostOf(url), 1);
+        // The time can run out, or the rules change, with the page open.
+        this.block(page, url);
       }, 1000);
     }
   }
@@ -453,6 +448,21 @@ export class BrowserManager {
     if (!state) return;
     const store = new WebStore(state.root);
     store.addHistory(url, title);
+  }
+
+  /** Writes a visit. Inside the same document, a change in the same place or of the part after the # is the same visit. */
+  private recordVisit(wc: WebContents, url: string, inPage: boolean): void {
+    const index = wc.navigationHistory.getActiveIndex();
+    if (inPage && (index === this.visit.index || samePlace(url, this.visit.url))) return;
+    this.visit = { url, index, at: Date.now() };
+    // Of a document that has just arrived, the title is not known yet.
+    this.recordHistory(url, inPage ? wc.getTitle() : "");
+  }
+
+  /** Some pages change their title all the time: only the first moments count. */
+  private titleVisit(url: string, title: string): void {
+    const state = getAppState();
+    if (state && samePlace(url, this.visit.url) && Date.now() - this.visit.at < TITLE_MS) new WebStore(state.root).titleHistory(this.visit.url, title);
   }
 
   /** The web page that is open, or null: the app's own notices are not one. */
@@ -526,10 +536,7 @@ export class BrowserManager {
       const check = (to: string): string => {
         if (!isSafeHttpUrl(to) || (new URL(to).hostname !== guarded.host && !isPublicHttpUrl(to))) return LEADS_HOME;
         if (isGoogleSignIn(to)) return "Pide iniciar sesión.";
-        const root = getAppState()?.root;
-        if (!root) return "";
-        const store = new WebStore(root);
-        const [allowed, reason] = store.restrictions().check(to, new UsageMeter(store).today());
+        const [allowed, reason] = this.check(to);
         return allowed ? "" : reason;
       };
       const guard = (e: { preventDefault(): void }, to: string, mainFrame: boolean): void => {
@@ -770,7 +777,7 @@ export class BrowserManager {
     }
     this.attached = false;
     try {
-      this.usageMeter?.flush();
+      getAppState()?.webMeter.flush();
     } catch {
       /* best effort */
     }
@@ -797,16 +804,7 @@ export class BrowserManager {
       return this.getState();
     }
 
-    const state = getAppState();
-    if (state) {
-      const store = new WebStore(state.root);
-      const meter = new UsageMeter(store);
-      const [allowed, reason] = store.restrictions().check(url, meter.today());
-      if (!allowed) {
-        await wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(blockedPageHtml(url, reason))}`).catch(() => undefined);
-        return this.getState();
-      }
-    }
+    if (this.block(wc, url)) return this.getState();
     await wc.loadURL(url).catch((err: any) => {
       if (err?.errno === -3 || String(err?.message || "").includes("ERR_ABORTED")) return;
       console.warn("[browserManager] loadURL warning:", err?.message || err);
@@ -834,12 +832,10 @@ export class BrowserManager {
     }
     this.detach();
     try {
-      this.usageMeter?.flush();
+      getAppState()?.webMeter.flush();
     } catch {
       /* best effort */
     }
-    this.usageMeter = null;
-    this.usageRoot = null;
     this.guestWc = null;
     if (this.view) {
       try {

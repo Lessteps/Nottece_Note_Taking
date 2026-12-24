@@ -113,15 +113,7 @@ function openInShell(url: string): boolean {
 
 export function webApi(app: AppState) {
   const web = (): WebStore => new WebStore(app.root);
-  let meterObj: UsageMeter | null = null;
-
-  const meter = (): UsageMeter => {
-    if (meterObj === null || meterObj.store === null || meterObj.store.root !== app.root) {
-      if (meterObj !== null) meterObj.flush();
-      meterObj = new UsageMeter(web());
-    }
-    return meterObj;
-  };
+  const meter = (): UsageMeter => app.webMeter;
 
   return {
     web_overview(day = ""): Record<string, unknown> {

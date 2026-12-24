@@ -61,6 +61,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - La clave de IA también se cifra en escritorios Linux que no son GNOME ni KDE.
 
 ### Corregido
+- Navegador web: **el límite diario de un sitio cierra la página cuando se acaba el tiempo**, no solo al abrir otra, y cuenta solo mientras la página está a la vista. Los marcadores, las visitas y el tiempo nuevos aparecen al momento; el historial guarda el título de cada página y los videos o secciones por los que pasas dentro de un sitio, y las reglas también los bloquean. Abrir un marcador ya no te devuelve a la página anterior.
 - IA: tus propias instrucciones de una materia no llegaban a la IA cuando escribía notas, planes de práctica o ejercicios, y las de práctica largas se cortaban tras las primeras líneas. Ahora siempre se siguen.
 - IA: los modelos nuevos de Claude y OpenAI rechazaban todos los mensajes por ajustes que ya no aceptan. Los modelos ofrecidos vuelven a ser los actuales (OpenAI retira `gpt-4o` el 14 de enero de 2027), Claude muestra los modelos de tu cuenta, y una clave incorrecta, un modelo retirado o una respuesta cortada ahora dicen qué hacer.
 - Ejercicio: asignar la hora de un ejercicio en el calendario ya no borra las de los demás.

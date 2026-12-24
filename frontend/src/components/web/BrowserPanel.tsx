@@ -127,7 +127,8 @@ export function BrowserPanel({
 
     const unsubState = api.onBrowserState((newState) => {
       setState(newState);
-      onPageStateRef.current?.(newState);
+      // Until its first page arrives there is nothing to keep.
+      if (newState.url) onPageStateRef.current?.(newState);
       if (newState.url && newState.url !== "about:blank") {
         setInputUrl(newState.url);
       }

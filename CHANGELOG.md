@@ -63,6 +63,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - The AI key is also encrypted on Linux desktops other than GNOME and KDE.
 
 ### Fixed
+- Web browser: **the daily limit of a site closes the page when the time runs out**, not only when you open another one, and it only counts while the page is on screen. New bookmarks, visits and time show at once; the history keeps the title of each page and the videos or sections you move through inside a site, and rules block them too. Opening a bookmark no longer sends you back to the page before.
 - AI: your own instructions for a subject never reached the AI when it wrote notes, practice plans or exercises, and long practice instructions were cut after the first lines. Now they are always followed.
 - AI: the newer Claude and OpenAI models rejected every message because of settings they no longer accept. The models offered by default are current again (OpenAI retires `gpt-4o` on January 14, 2027), Claude lists the models of your account, and a wrong key, a retired model or an answer cut short now say what to do.
 - Exercise: setting the calendar time of one exercise no longer deletes the times of the others.

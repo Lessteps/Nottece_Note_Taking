@@ -17,6 +17,7 @@ import { kindFor } from "../core/fileKinds.js";
 import { dumpFrontmatter } from "../core/frontmatter.js";
 import { NotesService } from "../core/notesService.js";
 import { VaultManager } from "../core/vaultManager.js";
+import { UsageMeter, WebStore } from "../core/webStore.js";
 import { Managers } from "./context.js";
 import { exerciseProvider, type ExerciseProvider } from "./exerciseProvider.js";
 import { financeProvider, type FinanceProvider } from "./financeProvider.js";
@@ -148,12 +149,22 @@ export class AppState {
   private projects: ProjectsProvider | null = projectsProvider;
   playerProvider: PlayerProvider | null = playerProvider;
   webProvider: WebProvider | null = webProvider;
+  private meter: UsageMeter | null = null;
   /** The voice dictation add-on is installed. */
   dictation = false;
 
   constructor(vaultPath: string, { exerciseEnabled = true }: AppStateOptions = {}) {
     this.exercise = exerciseEnabled ? exerciseProvider : null;
     this.open(vaultPath);
+  }
+
+  /** The time per site of the browser. A single one: what it has not written yet counts for everybody who asks. */
+  get webMeter(): UsageMeter {
+    if (this.meter?.store?.root !== this.root) {
+      this.meter?.flush();
+      this.meter = new UsageMeter(new WebStore(this.root));
+    }
+    return this.meter!;
   }
 
   get exerciseProvider(): ExerciseProvider | null {
