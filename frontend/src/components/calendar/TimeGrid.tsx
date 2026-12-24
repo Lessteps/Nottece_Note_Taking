@@ -186,7 +186,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                 </span>
               </button>
               <div
-                className="mt-1 space-y-0.5"
+                className="mt-1 max-h-[82px] space-y-0.5 overflow-y-auto pr-0.5"
                 onContextMenu={(e) => {
                   if (e.target !== e.currentTarget && (e.target as HTMLElement).closest("[data-occ]")) return;
                   openSlotContextMenu(d, null, e, settings?.default_duration_min ?? 60);
