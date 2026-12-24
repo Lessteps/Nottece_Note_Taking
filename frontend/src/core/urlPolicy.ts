@@ -42,7 +42,10 @@ export function isPublicAddress(ip: string): boolean {
 export function isPublicHttpUrl(raw: string): boolean {
   if (!isSafeHttpUrl(raw)) return false;
   try {
-    const host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$|\.$/g, "");
+    // Names without a dot, and the endings routers give to what is at home, are not of the internet.
+    if (!host.includes(".") && !host.includes(":")) return false;
+    if (/\.(local|lan|home|internal|intranet|corp|localdomain|home\.arpa)$/.test(host)) return false;
     if (
       !host ||
       host === "localhost" ||

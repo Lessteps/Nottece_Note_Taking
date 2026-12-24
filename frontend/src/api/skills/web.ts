@@ -6,7 +6,7 @@
 // has read. Addresses it makes up, buttons, forms and links that may do something still need their own card.
 
 import { ApiError } from "../../core/errors.js";
-import { block, lines, listed, numberOf, objectOf, pick, requiredText, says, textOf, unknownAction, type AssistantSkill, type Proposal } from "../../core/assistantSkill.js";
+import { block, lines, listed, numberOf, objectOf, pick, plain, requiredText, says, textOf, unknownAction, type AssistantSkill, type Proposal } from "../../core/assistantSkill.js";
 import { hostOf, normalizeUrl, searchUrl, WebStore } from "../../core/webStore.js";
 import { isPublicHttpUrl } from "../../core/urlPolicy.js";
 import { LAYOUT } from "../../core/vaultFormat.js";
@@ -35,9 +35,30 @@ const MOVES: Record<string, PageMove> = {
 };
 /** Pressing these does something, besides showing another page. */
 const SERIOUS = /compr|pag(ar|o)\b|pedido|reserv|suscri|borr|elimin|quitar|envi|public|confirm|transfer|acept|firm|\b(buy|pay|order|checkout|book|subscribe|delete|remove|send|post|submit|confirm|agree|accept|sign)\b/i;
-/** Following these links may do something. By their address, wherever they lead; by their name, only in their own site. */
-const DOES = /(^|[/?&=_.-])(log-?out|sign-?out|log-?off|salir|unsubscribe|desuscribir\w*|delete|remove|eliminar|borrar|add-?to-?cart|checkout|purchase|buy|pay|pagar|comprar|confirm|activate|cancel|vote|like)([/?&=_.-]|$)/i;
-const DOES_NAME = /cerrar sesi|^salir$|log ?out|sign ?out|darse de baja|unsubscribe|elimin|borrar|quitar|delete|remove|añadir al carrito|add to cart|compr|pagar|suscrib|confirm|cancel/i;
+/** Following a link may do something. Said in a few words it is an order («delete-account»); in many, the title of a text («how-to-remove-old-stains»), unless it starts by the order. */
+const ORDER = /\b(log ?(out|off)|sign ?(out|off)|salir|cerrar sesion|unsubscribe|opt ?out|desuscrib\w*|(dar(se|me)?|de) baja|delete|remove|elimin\w+|borrar|quitar|add to (cart|bag|basket)|checkout|purchase|buy|pay|pagar|comprar|confirm\w*|(de)?activate|cancel\w*|revoke|approve|reject|reset|reboot|restart|reiniciar|shutdown|apagar|vote|votar|like|me gusta|(de)?suscri\w+|subscribe|follow)\b/;
+/** The ones that count wherever they lead, as in the messages of a mail. */
+const LEAVE = /\b(log ?(out|off)|sign ?(out|off)|cerrar sesion|unsubscribe|opt ?out|desuscrib\w*|(dar(se|me)?|de) baja|(delete|close|eliminar|borrar|cerrar) (my |your |mi |tu |la |the )?(account|cuenta))\b/;
+const QUESTION = /^(como|que|cual|cuando|por que|how|what|why|when|which|can|is)\b/;
+const wordsOf = (s: string): string => plain(s.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").replace(/[^\p{L}\p{N}]+/gu, " "));
+const decoded = (s: string): string => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+const isOrder = (said: string, max: number, of = ORDER): boolean => {
+  const words = wordsOf(said);
+  return words.split(" ").length <= max && !QUESTION.test(words) && of.test(words);
+};
+/** A part of an address: the ones that leave or delete an account count wherever they are. */
+const isOrderPath = (part: string): boolean => {
+  const words = wordsOf(part);
+  return isOrder(part, 3) || LEAVE.test(words) || words.search(ORDER) === 0;
+};
+const doesSomething = (url: URL, label: string, own: boolean): boolean =>
+  [url.pathname, url.search, url.hash].flatMap((part) => decoded(part).split(/[/?&=#]+/)).some(isOrderPath) || isOrder(label, 6, own ? ORDER : LEAVE);
 /** They are not seen in the card. */
 const UNSEEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u200B\u200C\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\u{E0000}-\u{E007F}]/gu;
 
@@ -119,7 +140,7 @@ export function webSkill(app: AppState): AssistantSkill {
     if (item.kind !== "link" || !item.url) throw new ApiError(`${nameOf(item)} no es un enlace.`);
     const url = new URL(item.url);
     const own = url.hostname === new URL(page.url).hostname;
-    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.href.length > 4000 || DOES.test(url.pathname + url.search) || (own && DOES_NAME.test(item.label)) || (!own && !isPublicHttpUrl(url.href))) {
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.href.length > 4000 || doesSomething(url, item.label, own) || (!own && !isPublicHttpUrl(url.href))) {
       throw new ApiError(`${nameOf(item)} no se abre sin preguntar: propónlo con una tarjeta «click».`);
     }
     const [allowed, reason] = store().restrictions().check(url.href, store().usage(new Date()));
@@ -128,6 +149,7 @@ export function webSkill(app: AppState): AssistantSkill {
   };
 
   const engine = () => (Date.now() < (app.web.noGoogleUntil ?? 0) ? "duckduckgo" : AppConfig.get_search_engine());
+  const seenText = (value: unknown): string => textOf(value, 200).replace(UNSEEN, "").trim();
   const searchFor = (text: string): string => addressOf(searchUrl(text, engine()));
 
   /** When Google wants to know whether it is a robot, what the chat was searching goes on in the other one. */
@@ -214,7 +236,7 @@ export function webSkill(app: AppState): AssistantSkill {
         if (!alone) return "No tienes permiso para navegar solo. Propón la tarjeta «browse», o una sola página con «open_page», «search» o «click».";
         if (!app.host) throw new ApiError("El navegador solo está en la app de escritorio.");
         if (q.enter !== undefined) return enter(q);
-        app.web.search = requiredText(q.search, "Falta qué buscar.", 200);
+        app.web.search = requiredText(seenText(q.search), "Falta qué buscar.", 200);
         return shown(await pastGoogle(await app.host.open(searchFor(app.web.search))), q.part, false);
       }
       if (q.page === undefined && q.move === undefined) return listed("Marcadores", store().bookmarks().filter((b) => says(q.bookmarks, b.title, b.url, b.folder)).map((b) => `${b.title}: ${b.url}`)) || "No hay marcadores así.";
@@ -250,7 +272,7 @@ export function webSkill(app: AppState): AssistantSkill {
           return { title: "Buscar en internet", lines: lines(["Buscar", text], ["En", whereOf(url)]), open: { url }, run: () => void (app.web.search = text) };
         }
         case "browse": {
-          const text = textOf(p.search, 200);
+          const text = seenText(p.search);
           const page = text || p.url ? null : app.host?.seen();
           if (!text && !p.url && !page) throw new ApiError("Falta qué buscar o por dónde empezar.");
           const url = page ? page.url : text ? searchFor(text) : addressOf(p.url);

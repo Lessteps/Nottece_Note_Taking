@@ -79,7 +79,7 @@ describe("ModuleAssistant", () => {
     await act(async () => button("¿Cómo voy?")!.click());
     h.clip = '```finance-consulta\n{"from":"2026-03-01","to":"2026-03-31"}\n```';
     await act(async () => button("Pegar respuesta")!.click());
-    expect(h.lookup).toHaveBeenCalledWith(h.clip, "finanzas");
+    expect(h.lookup).toHaveBeenCalledWith(h.clip, "finanzas", [h.clip]);
     expect(vi.mocked(copyText)).toHaveBeenLastCalledWith("RESULTADO");
     expect(host.textContent).toContain("ya están copiados");
     expect(host.querySelector("[data-testid=lookups]")!.textContent).toBe("Finanzas · 2026-03-01 · 2026-03-31");

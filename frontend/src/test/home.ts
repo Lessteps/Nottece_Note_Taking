@@ -8,5 +8,6 @@ import { afterAll } from "vitest";
 const home = mkdtempSync(join(tmpdir(), "nv-test-home-"));
 process.env.HOME = home;
 process.env.USERPROFILE = home;
+delete process.env.NV_E2E_HOME;
 
 afterAll(() => rmSync(home, { recursive: true, force: true }));

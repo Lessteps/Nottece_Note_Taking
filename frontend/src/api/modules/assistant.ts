@@ -33,6 +33,7 @@ import { CUT_MSG } from "../../core/aiRequest.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { chatWithLookups } from "../chatLookups.js";
+import { endTask } from "../webTask.js";
 import { chatSkillsPrompt } from "../chatSkillsPrompt.js";
 import { oneLine } from "../common.js";
 import { ChangeStore } from "../../core/mentor/planChange.js";
@@ -454,6 +455,7 @@ export function assistantApi(app: AppState) {
       const messages = chatMessages(history, question, noteRel, selection, mode, Array.isArray(folders) ? folders.map(String) : [], Array.isArray(files) ? files.map(String) : [], true);
       const cfg = configFor(mode);
       if (cfg.is_bridge) {
+        endTask(app);
         return {
           bridge: true,
           prompt: buildBridgePrompt(messages),

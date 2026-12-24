@@ -89,7 +89,8 @@ Browsing alone: the card `browse` accepts one task (`src/api/webTask.ts`). Until
 `search` (a text, up to 200 characters) and `enter` (numbers of links of the last reading). One link opens in front of
 the person; several are read at once in hidden pages (`readApart` in `electron/browserManager.ts`) that download
 nothing, open no windows and are closed afterwards. The task is tied to the conversation with that card, is only in
-memory, lasts 10 minutes without an answer from the person, and ends with the answer, a new question or «Detener».
+memory, lasts 10 minutes without an answer from the person, and ends with the answer, a new question or «Detener». The
+permission is asked before each step, so ending it also ends what an answer was doing.
 
 It searches with the engine of Settings → General. When Google asks for a robot test, that search goes on in
 DuckDuckGo, and Google is left alone for an hour.
@@ -108,7 +109,8 @@ It does not see what is inside frames of other sites, nor closed web components.
   what the model says about it, and shows whole every value to be written.
 - Alone, the chat only searches and follows links of the page it has read. Buttons, forms, addresses the model writes,
   links that look like they do something (log out, delete, buy, unsubscribe) and links from the web to the local network
-  still need their own card.
+  still need their own card. `browserManager` also stops, before it leaves, any document of the local network, whether a
+  redirect or the address of a name leads there.
 - Passwords, card data, one-time codes and files are only typed by the person; the page code refuses them too.
 - No web page opens without its card, and the card shows the whole address: an address can carry data out.
 - Applying a card twice does it once: `~/.notevault/chat_actions.json` remembers what each card did in each vault.

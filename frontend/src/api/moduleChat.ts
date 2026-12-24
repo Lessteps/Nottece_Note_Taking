@@ -7,6 +7,7 @@ import { ApiError } from "../core/errors.js";
 import { AppConfig } from "./appConfig.js";
 import type { AppState } from "./appState.js";
 import { chatWithLookups } from "./chatLookups.js";
+import { endTask } from "./webTask.js";
 import { chatSkillsPrompt } from "./chatSkillsPrompt.js";
 
 const MAX_HISTORY = 40;
@@ -127,6 +128,7 @@ export function moduleChat<P extends string>(app: AppState, spec: ModuleChatSpec
 
       const cfg = aiCfg();
       if (cfg.is_bridge) {
+        endTask(app);
         return { bridge: true, prompt: buildBridgePrompt(messages), url: BRIDGE_URLS[cfg.provider] ?? "", label: cfg.info.label };
       }
 

@@ -352,6 +352,39 @@ describe("the browser", () => {
       expect(said).toMatch(why);
       expect(app.host!.open).not.toHaveBeenCalled();
     });
+    it.each([
+      "https://a.com/users/sign_out", "https://a.com/log_out", "https://a.com/#/logout", "https://a.com/deleteAccount", "https://a.com/x?action=delete",
+      "https://a.com/unsubscribe-from-all-emails", "https://a.com/delete-my-account-now", "https://a.com/remove-item-12-from-the-cart", "https://a.com/please-log-out-of-this-session", "https://a.com/post/1/like", "https://a.com/subscribe",
+      "http://localhost./admin", "http://router.lan/reboot", "http://router/x", "http://nas.local/x",
+    ])("does not enter %s", async (url) => {
+      vi.mocked(app.host!.seen).mockReturnValue({ ...RESULTS, items: [{ n: 1, kind: "link", label: "x", url }] });
+      await expect(alone({ view: "v1", enter: [1] })).rejects.toThrow(/tarjeta/);
+      expect(app.host!.open).not.toHaveBeenCalled();
+    });
+    it.each([["Unsubscribe", false], ["Darse de baja", false], ["Click here to unsubscribe", false], ["Cómo darse de baja de una web", true], ["How to remove stains", true]])("«%s» of another site: %s", async (label, enters) => {
+      vi.mocked(app.host!.seen).mockReturnValue({ ...RESULTS, items: [{ n: 1, kind: "link", label, url: "https://correo.com/how-to-remove-old-stains/8f3a" }] });
+      vi.mocked(app.host!.open).mockResolvedValue(RESULTS);
+      await Promise.resolve(alone({ view: "v1", enter: [1] })).catch(() => undefined);
+      expect(vi.mocked(app.host!.open).mock.calls).toHaveLength(enters ? 1 : 0);
+    });
+    it("does not press what subscribes in its own site", async () => {
+      vi.mocked(app.host!.seen).mockReturnValue({ ...RESULTS, items: [{ n: 1, kind: "link", label: "Suscribirme", url: "https://www.google.com/a1" }] });
+      await expect(alone({ view: "v1", enter: [1] })).rejects.toThrow(/tarjeta/);
+    });
+    it("shows the whole text it searches, without what is not seen", () => {
+      expect(look(card("web", { action: "browse", search: "pan\u202E\u200B casero" })).lines).toContainEqual(["Buscar", "pan casero"]);
+    });
+    it("also works by copy and paste, in the conversation that has the card", async () => {
+      vi.spyOn(AppConfig, "get_chat_access").mockReturnValue({ web: true });
+      vi.mocked(app.host!.open).mockResolvedValue(RESULTS);
+      const body = { action: "browse", search: "pan" };
+      const asks = '```web-consulta\n{"search":"pan de centeno"}\n```';
+      const talk = [`Lo busco.\n\n\`\`\`web-action\n${JSON.stringify(body)}\n\`\`\``];
+      expect((await r.chat_lookup!(asks, undefined, talk)).text).toMatch(/permiso/);
+      r.chat_action_apply!(card("web", body));
+      expect((await r.chat_lookup!(asks, undefined, ["Otra charla."])).text).toMatch(/permiso/);
+      expect((await r.chat_lookup!(asks, undefined, talk)).text).toContain("Pan de campo");
+    });
     it("respects what the person blocked, and does not trust another page", async () => {
       const store = new WebStore(dir);
       const rules = store.restrictions();

@@ -134,6 +134,23 @@ describe("chatWithLookups", () => {
       await chatWithLookups(app, undefined, history, async () => { stop.abort(); return "```web-action\n{}\n```"; }, { signal: stop.signal, onDelta: () => undefined });
       expect(app.web.task).toBeUndefined();
     });
+    it("loses it at once when the person says something else meanwhile", async () => {
+      startTask(app, START);
+      const history = [{ role: "user", content: "busca pan" }, { role: "assistant", content: card }, { role: "user", content: GO_ON }] as never;
+      const quiet = { signal: new AbortController().signal, onDelta: () => undefined };
+      let n = 0;
+      await chatWithLookups(app, undefined, history, async () => {
+        if (n++) return "Fin.";
+        await chatWithLookups(app, undefined, [{ role: "user", content: "otra cosa" }], async () => "Bien.", quiet);
+        return block("web", { search: "después" });
+      }, quiet);
+      expect(free).toEqual([true, false]);
+    });
+    it("does not wait for a card that leads to no page", async () => {
+      startTask(app, START);
+      await go(["Lo guardo.\n\n```web-action\n{\"action\":\"add_bookmark\"}\n```"]);
+      expect(app.web.task).toBeUndefined();
+    });
     it("has more turns, but not endless", async () => {
       startTask(app, START);
       expect(await go([block("web", { move: "abajo" })])).toMatch(/No pude terminar/);

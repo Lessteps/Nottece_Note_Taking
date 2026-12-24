@@ -112,6 +112,12 @@ describe("ActionCards", () => {
     expect(host.textContent).toContain("Permitido");
     expect(host.textContent).not.toContain("Abrir otra vez");
   });
+  it("does not give a permission together with other changes", async () => {
+    h.accept.solo = "Permitir";
+    await act(async () => root.render(<ActionCards cards={refs("solo", "a", "b")} />));
+    await click("Aplicar todo (2)");
+    expect(h.applied).toEqual(["a", "b"]);
+  });
   it("lets a long value be read whole before accepting it", async () => {
     const long = `Uno ${"dos ".repeat(80)}tres`;
     await act(async () => root.render(<ActionCards cards={refs(long, "corto")} />));

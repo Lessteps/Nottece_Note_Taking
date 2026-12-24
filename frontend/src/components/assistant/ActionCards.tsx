@@ -118,7 +118,9 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
   const refOf = (key: string) => cards.find((c) => c.key === key)!;
   const shown = views.filter((v) => cards.some((c) => c.key === v.key));
   const pending = shown.filter((v) => v.state === "ready" || v.state === "blocked");
-  const canApplyAll = pending.length > 1 && pending.some((v) => v.state === "ready");
+  // A permission is given on its own.
+  const together = pending.filter((v) => !v.accept);
+  const canApplyAll = together.length > 1 && together.some((v) => v.state === "ready");
 
   return (
     <div className="mt-2 space-y-2" data-testid="action-cards">
@@ -189,8 +191,8 @@ export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: Card
         );
       })}
       {canApplyAll && (
-        <button type="button" disabled={Boolean(busy)} onClick={() => void run(pending.map((v) => refOf(v.key)), api.chatActionApply)} className={cn(primary, "w-full justify-center py-1.5")}>
-          {busy ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />} Aplicar todo ({pending.length})
+        <button type="button" disabled={Boolean(busy)} onClick={() => void run(together.map((v) => refOf(v.key)), api.chatActionApply)} className={cn(primary, "w-full justify-center py-1.5")}>
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />} Aplicar todo ({together.length})
         </button>
       )}
     </div>

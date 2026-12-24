@@ -9,6 +9,7 @@ import { ApiError } from "../../core/errors.js";
 import type { ChatCard, ChatCardRef, ChatSkill } from "../../lib/chatActions.js";
 import { AppConfig } from "../appConfig.js";
 import { answerLookups } from "../chatLookups.js";
+import { taskIn } from "../webTask.js";
 import type { AppState } from "../appState.js";
 
 const MAX_CARDS = 60;
@@ -103,9 +104,10 @@ export function chatActionsApi(app: AppState) {
       return { ok: true };
     },
 
-    /** What an answer brought by hand asks for, ready to be taken back to its chat. */
-    async chat_lookup(reply: unknown, own?: unknown): Promise<{ text: string }> {
-      return { text: (await answerLookups(app, typeof own === "string" ? own : undefined, String(reply ?? "").slice(0, 60_000)))?.text ?? "" };
+    /** What an answer brought by hand asks for, ready to be taken back to its chat. `talk`: the other answers of the conversation. */
+    async chat_lookup(reply: unknown, own?: unknown, talk?: unknown): Promise<{ text: string }> {
+      const task = taskIn(app, Array.isArray(talk) ? talk.filter((t): t is string => typeof t === "string").slice(-50) : []);
+      return { text: (await answerLookups(app, typeof own === "string" ? own : undefined, String(reply ?? "").slice(0, 60_000), { task }))?.text ?? "" };
     },
 
     chat_actions_preview(refs: unknown): ChatCard[] {

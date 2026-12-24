@@ -5,7 +5,7 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { api, type AiStreamEvent } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
 import { GO_ON } from "../lib/chatActions";
-import { lookupByHand, pageByHand } from "../lib/lookupsByHand";
+import { answersOf, lookupByHand, pageByHand } from "../lib/lookupsByHand";
 import type { Conversation, ConversationMeta } from "../lib/types";
 
 export interface ModuleChatMessage {
@@ -169,7 +169,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         const here = (): boolean => mine === visit && !get().busy && get().messages.at(-1)?.id === last;
         return async () => {
           if (!here()) return;
-          const notice = await pageByHand(wire.module).catch(() => null);
+          const notice = await pageByHand(answersOf(get().messages), wire.module).catch(() => null);
           if (!here()) return;
           if (!notice) return get().ask(GO_ON, true);
           set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
@@ -249,7 +249,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         set((s) => ({ awaitingPaste: false, messages: [...s.messages, { id: uid(), role: "assistant", content, at: Date.now() }] }));
         void persist();
         const mine = visit;
-        void lookupByHand(content, wire.module).then((notice) => {
+        void lookupByHand(content, answersOf(get().messages), wire.module).then((notice) => {
           if (!notice || mine !== visit) return;
           set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
           void persist();

@@ -136,6 +136,26 @@ describe("panel", () => {
     expect(apiMock.aiChatStream.mock.calls).toHaveLength(calls);
   });
 
+  it.each(["openConversation", "newConversation"] as const)("%s stops the answer that was on its way, and keeps the new one", async (leave) => {
+    let end = (_: unknown): void => undefined;
+    apiMock.aiChatStream.mockReturnValueOnce(new Promise((ok) => { end = ok; }) as never);
+    const asking = state().ask("busca pan");
+    await vi.waitFor(() => expect(apiMock.aiChatStream).toHaveBeenCalled());
+    const old = state().streamingId;
+    apiMock.conversationGet.mockResolvedValue({ id: "otra", title: "Otra", messages: [] } as never);
+    await (state()[leave] as (id: string) => unknown)("otra");
+    expect(apiMock.aiChatCancel).toHaveBeenCalledWith(old);
+    expect(state()).toMatchObject({ busy: false, streamingId: null, messages: [] });
+    // Another one starts, and the end of the first does not touch it.
+    apiMock.aiChatStream.mockReturnValueOnce(new Promise(() => undefined) as never);
+    void state().ask("hola");
+    end({ reply: "tarde", stopped: true });
+    await asking;
+    expect(state().busy).toBe(true);
+    expect(state().messages.map((m) => m.content)).not.toContain("tarde");
+    useAssistant.setState({ busy: false, streamingId: null });
+  });
+
   it("abrir y cerrar se recuerda entre sesiones", () => {
     state().setOpen(true);
     expect(localStorage.getItem("nv.assistant.open")).toBe("1");

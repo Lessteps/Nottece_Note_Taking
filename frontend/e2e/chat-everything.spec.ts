@@ -37,18 +37,21 @@ let links: number[] = [];
 function compare(found: string): string {
   const view = /view: (\w+)/.exec(found)?.[1];
   const look = (enter: number[]): string => block("web-consulta", { view, enter });
-  if (/ · https:\/\/duckduckgo\.com/.test(found)) return look((links = [numberOf(found, /enlace «Pan uno»/), numberOf(found, /enlace «Pan dos»/)]));
-  if (found.includes("Tarda 24 horas") && found.includes("Tarda 3 horas")) return look([links[1]!]);
-  if (found.includes("Tarda 3 horas")) return "Gana el segundo: 3 horas.";
+  if (/ · https:\/\/duckduckgo\.com/.test(found)) return look((links = ["Pan uno", "Pan dos", "Pan tres", "Pan cuatro"].map((name) => numberOf(found, new RegExp(`enlace «${name}»`)))));
+  // The last two lead to the person's own network, one by its name and the other once it is open.
+  if (found.includes("Tarda 24 horas") && found.includes("Tarda 3 horas")) return found.match(/no se abre sola/g)?.length === 2 ? look([links[1]!]) : "Entró en la red de casa.";
+  if (found.includes("Tarda 3 horas")) return look([numberOf(found, /enlace «Más»/)]);
+  if (found.includes("no se abre sola")) return "Gana el segundo: 3 horas.";
   return "No veo los resultados.";
 }
 /** The internet of the test: Google asks whether it is a robot, and a picture of each page never arrives. */
 const WEB = {
   "www.google.com/search": `<title>Un momento</title><script>location.href = "https://www.google.com/sorry/index?continue=" + encodeURIComponent(location.href)</script>`,
   "www.google.com/sorry/index": "<title>Robot</title><p>Demuestra que no eres un robot</p>",
-  "duckduckgo.com/": `<title>Pato</title><p>${"Recetas de pan en casa. ".repeat(12)}</p><a href="https://pan-uno.com/receta">Pan uno</a><a href="https://pan-dos.com/receta">Pan dos</a><img src="https://pan-uno.com/nunca">`,
+  "duckduckgo.com/": `<title>Pato</title><p>${"Recetas de pan en casa. ".repeat(12)}</p><a href="https://pan-uno.com/receta">Pan uno</a><a href="https://pan-dos.com/receta">Pan dos</a><a href="http://casa.com:PUERTO/router">Pan tres</a><a href="https://pan-cuatro.com/receta">Pan cuatro</a><img src="https://pan-uno.com/nunca">`,
   "pan-uno.com/receta": '<title>Pan uno</title><nav>Menú</nav><main>Tarda 24 horas</main><script>alert("hola"); window.open("https://pan-dos.com/receta")</script>',
-  "pan-dos.com/receta": '<title>Pan dos</title><p>Tarda 3 horas</p><img src="https://pan-uno.com/nunca">',
+  "pan-cuatro.com/receta": '<title>Pan cuatro</title><script>location.href = "http://127.0.0.1:PUERTO/router"</script>',
+  "pan-dos.com/receta": '<title>Pan dos</title><p>Tarda 3 horas</p><a href="https://pan-cuatro.com/receta">Más</a><img src="https://pan-uno.com/nunca">',
 };
 const SITE: Record<string, (q: URLSearchParams) => string> = {
   "/buscar": () => '<title>Buscador</title><form action="/resultados"><input name="q" placeholder="Qué buscas"></form>',
@@ -61,10 +64,12 @@ const SITE: Record<string, (q: URLSearchParams) => string> = {
   "/gracias": (q) => `<title>Gracias</title><p>Gracias, ${q.get("n")} de ${q.get("p")}${q.get("a") ? " con avisos" : ""}</p>`,
   "/entrar": () => '<title>Entrar</title><form action="/gracias"><input type="password" name="clave" placeholder="Contraseña"><button>Entrar</button></form>',
   "/otra": () => "<title>Otra</title>",
+  "/router": () => "<title>Router</title>",
 };
 
 let server: Server;
 let origin = "";
+const visited: string[] = [];
 /** What each question gets; the second one is the answer to what it looked up. */
 const says: Record<string, (found: string) => string> = {
   "¿Cuánto gasté en marzo de 2025?": (found) => (found ? `Gastaste ${/gastos ([$\d., ]+\d)/.exec(found)?.[1]} en marzo.` : `Lo miro.\n\n${block("finance-consulta", { from: "2025-03-01", to: "2025-03-31" })}`),
@@ -73,7 +78,7 @@ const says: Record<string, (found: string) => string> = {
   "Instala Finanzas": () => block("app-action", { action: "install_module", module: "finanzas" }),
   "Quita Finanzas": () => block("app-action", { action: "uninstall_module", module: "finanzas" }),
   "Busca una receta": () => block("web-action", { action: "open_page", url: `${origin}/buscar` }),
-  "Listo, ya está en el navegador": (found) => (/duckduckgo|pan-uno|pan-dos/.test(found) ? compare(found) : browse(found)),
+  "Listo, ya está en el navegador": (found) => (/duckduckgo|pan-uno|pan-dos|no se abre sola/.test(found) ? compare(found) : browse(found)),
   "Compara dos recetas": () => `Lo miro.\n\n${block("web-action", { action: "browse", search: "receta de pan" })}`,
   "Busca otra sin permiso": (found) => (found ? (/No tienes permiso para navegar solo/.test(found) ? "Necesito permiso." : "Busqué igual.") : block("web-consulta", { search: "otra" })),
   // Scrolling shows only what is on screen.
@@ -89,6 +94,7 @@ test.beforeAll(async () => {
     q.on("data", (c) => (body += c));
     q.on("end", () => {
       const at = new URL(q.url!, origin);
+      visited.push(at.pathname);
       const html = SITE[at.pathname];
       if (html) {
         r.setHeader("content-type", "text/html; charset=utf-8");
@@ -267,7 +273,9 @@ test("navega solo con un permiso: busca, lee dos resultados a la vez, entra y co
   mkdirSync(join(env.NV_E2E_HOME, ".notevault"), { recursive: true });
   writeFileSync(join(env.NV_E2E_HOME, ".notevault", "settings.json"), JSON.stringify({ ai: { provider: "ollama", base_url: `${origin}/v1`, model: "falso" }, chat_access: { web: true } }));
   const app = await electron.launch({
-    args: [...(delivery ? ["-r", resolve("e2e/fake-releases.cjs"), delivery] : ["."]), "--no-sandbox", "--disable-gpu"],
+    args: [...(delivery ? ["-r", resolve("e2e/fake-releases.cjs"), delivery] : ["."]), "--no-sandbox", "--disable-gpu",
+      // One name of the internet leads home; the rest of them do not exist.
+      "--host-resolver-rules=MAP casa.com 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
     env: { ...env, ...(delivery ? { NV_E2E_RELEASES: resolve(delivery, "modules") } : {}) },
   });
   try {
@@ -282,7 +290,7 @@ test("navega solo con un permiso: busca, lee dos resultados a la vez, entra y co
         const html = web[host + pathname];
         return new Response(html ?? "", { status: html ? 200 : 404, headers: { "content-type": "text/html; charset=utf-8" } });
       });
-    }, WEB);
+    }, Object.fromEntries(Object.entries(WEB).map(([at, html]) => [at, html.replaceAll("PUERTO", new URL(origin).port)])));
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tareas", exact: true }).click();
     await page.getByRole("button", { name: "Asistente IA", exact: true }).click();
@@ -301,8 +309,8 @@ test("navega solo con un permiso: busca, lee dos resultados a la vez, entra y co
     // Waiting for the pictures would take 15 s a page.
     await expect(chat.getByText("Gana el segundo: 3 horas.")).toBeVisible({ timeout: 25_000 });
     await expect(card).toHaveCount(1);
-    await expect(chat.getByText("lee 2 resultados")).toBeVisible();
-    expect(((await invoke(page, "browser_state")) as { title: string }).title).toBe("Pan dos");
+    await expect(chat.getByText("lee 4 resultados")).toBeVisible();
+    expect(visited).not.toContain("/router");
     await page.screenshot({ path: test.info().outputPath("alone-done.png") });
     const asked = await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked);
     expect(asked).toContain("https://www.google.com/search?q=receta+de+pan");

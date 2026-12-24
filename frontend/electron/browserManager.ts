@@ -1,4 +1,4 @@
-import { WebContentsView, BrowserWindow, net, shell, type WebContents } from "electron";
+import { WebContentsView, BrowserWindow, net, shell, type Session, type WebContents } from "electron";
 import { lookup } from "node:dns/promises";
 import { blockedPageHtml, hostOf, normalizeUrl, UsageMeter, WebStore } from "../src/core/webStore.js";
 import { AppConfig } from "../src/api/appConfig.js";
@@ -27,6 +27,17 @@ const LITTLE_TEXT = 200;
 const MORE_TEXT_MS = 3000;
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+
+const LEADS_HOME = "Lleva a una dirección que no se abre sola.";
+/** Does an address of the web lead to the person's own network? By its name, or by where that name takes. */
+async function leadsHome(ses: Session, raw: string, from: string): Promise<boolean> {
+  const { hostname, protocol } = new URL(raw);
+  if (!/^https?:$/.test(protocol) || hostname === from) return false;
+  if (!isPublicHttpUrl(raw)) return true;
+  // A name that is not found cannot be opened either.
+  const found = await Promise.race([ses.resolveHost(hostname).catch(() => null), pause(3000).then(() => null)]);
+  return (found?.endpoints ?? []).some((e) => !isPublicAddress(e.address));
+}
 
 /** Reads a page whose document is complete, again if it is still writing its text. */
 async function readWhenWritten<T extends { text: string }>(wc: WebContents, read: () => Promise<T | null>): Promise<T | null> {
@@ -109,6 +120,8 @@ export class BrowserManager {
   /** The last address the interface asked for. */
   /** Pages whose document is complete, though their pictures may still be coming. */
   private readable = new WeakSet<WebContents>();
+  /** Pages the chat opens by itself, with the site it comes from: from there it does not reach the person's own network. */
+  private guarded = new Map<WebContents, { host: string; why: string }>();
   /** Pages being read apart. Their views are kept here: one that nobody holds is destroyed while it loads. */
   private apart = new Map<WebContents, WebContentsView>();
   private asked = { url: "", at: 0 };
@@ -222,6 +235,16 @@ export class BrowserManager {
     this.headersConfigured = true;
     wc.session.on("will-download", (event, _item, from) => {
       if (this.apart.has(from)) event.preventDefault();
+    });
+    // Before each document leaves, redirects included.
+    const ses = wc.session;
+    ses.webRequest.onBeforeRequest({ urls: ["<all_urls>"], types: ["mainFrame", "subFrame"] }, (details, callback) => {
+      const guard = details.webContents && this.guarded.get(details.webContents);
+      if (!guard) return callback({});
+      void leadsHome(ses, details.url, guard.host).then((home) => {
+        if (home && details.resourceType === "mainFrame") guard.why = LEADS_HOME;
+        callback({ cancel: home });
+      });
     });
     // Páginas web de terceros: sin cámara, micrófono, ubicación, notificaciones ni nada más salvo lo imprescindible
     const ALLOWED = new Set(["fullscreen", "clipboard-sanitized-write"]);
@@ -458,10 +481,26 @@ export class BrowserManager {
 
   /** Goes to an address in the open browser, for the chat, and reads it. */
   async openPage(url: string): Promise<HostPage | null> {
-    if (!this.activeWebContents()) return null;
-    void this.navigate(url);
-    await this.settle();
-    return this.readReady();
+    const wc = this.activeWebContents();
+    if (!wc) return null;
+    const guard = { host: this.openHost(), why: "" };
+    this.guarded.set(wc, guard);
+    try {
+      void this.navigate(url);
+      await this.settle();
+      // Still without a document: what it was waiting for could lead anywhere once nobody watches.
+      if (!wc.isDestroyed() && wc.isLoadingMainFrame() && !this.readable.has(wc)) wc.stop();
+      if (guard.why) throw new ApiError(guard.why);
+      return await this.readReady();
+    } finally {
+      if (this.guarded.get(wc) === guard) this.guarded.delete(wc);
+    }
+  }
+
+  /** The site that is open. */
+  private openHost(): string {
+    const url = this.webPage()?.getURL();
+    return url ? new URL(url).hostname : "";
   }
 
   /** Reads several addresses at once, behind the open page. */
@@ -474,7 +513,9 @@ export class BrowserManager {
       webPreferences: { partition: "persist:nvweb", contextIsolation: true, nodeIntegration: false, sandbox: true, disableDialogs: true, backgroundThrottling: false },
     });
     const wc = view.webContents;
+    const guarded = { host: this.openHost(), why: "" };
     this.apart.set(wc, view);
+    this.guarded.set(wc, guarded);
     try {
       this.configureSession(wc);
       wc.setUserAgent(cleanUserAgent(wc.getUserAgent()));
@@ -482,10 +523,8 @@ export class BrowserManager {
       wc.setWindowOpenHandler(() => ({ action: "deny" }));
       view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
       let failed = "";
-      const host = new URL(url).hostname;
       const check = (to: string): string => {
-        // An address of the web cannot lead to the devices of the person's own network.
-        if (!isSafeHttpUrl(to) || (new URL(to).hostname !== host && !isPublicHttpUrl(to))) return "Lleva a una dirección que no se abre sola.";
+        if (!isSafeHttpUrl(to) || (new URL(to).hostname !== guarded.host && !isPublicHttpUrl(to))) return LEADS_HOME;
         if (isGoogleSignIn(to)) return "Pide iniciar sesión.";
         const root = getAppState()?.root;
         if (!root) return "";
@@ -503,7 +542,7 @@ export class BrowserManager {
       wc.on("will-redirect", (e) => guard(e, e.url, e.isMainFrame));
       this.watchDocument(wc);
       wc.on("did-fail-load", (_e, code, _text, _url, mainFrame) => {
-        if (mainFrame && code !== -3) failed ||= "No se pudo cargar.";
+        if (mainFrame && code !== -3) failed ||= guarded.why || "No se pudo cargar.";
       });
       failed = check(url);
       if (failed) return { url, error: failed };
@@ -525,6 +564,7 @@ export class BrowserManager {
       return { url, error: e instanceof ApiError ? e.message : "No se pudo leer." };
     } finally {
       this.apart.delete(wc);
+      this.guarded.delete(wc);
       if (!wc.isDestroyed()) wc.close();
     }
   }
