@@ -1,5 +1,5 @@
 // Settings: one window for the whole app. Each section is its own file; this one has the list, the search and the frame.
-import { Bell, Bot, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, ScrollText, ShieldCheck, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { Bell, Bot, ChevronRight, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, ScrollText, ShieldCheck, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { isModuleAvailable, useApp, type ModuleId } from "../../store/app";
 import { useSettingsDialog, type SettingsSection } from "../../store/panelToggles";
@@ -27,8 +27,8 @@ interface Section {
   settings: string[];
   /** Other words the user may look for the whole section with. */
   words?: string;
-  /** Shown as a part of the section above it. */
-  nested?: boolean;
+  /** Section it is a part of: the list shows it only when that one is unfolded. */
+  parent?: SettingsSection;
   /** Only with this module. */
   module?: ModuleId;
 }
@@ -41,9 +41,9 @@ export const SECTIONS: Section[] = [
     settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
   { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,
     settings: ["En tu equipo", "Conexión"], words: "ia proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens" },
-  { id: "permissions", label: "Permisos", hint: "Qué puede ver y proponer el chat, y qué te pregunta siempre.", Icon: ShieldCheck, View: PermissionsSection, nested: true,
+  { id: "permissions", label: "Permisos", hint: "Qué puede ver y proponer el chat, y qué te pregunta siempre.", Icon: ShieldCheck, View: PermissionsSection, parent: "ai",
     settings: ["Qué puede hacer el chat", "Navegar solo", "Enviar la nota abierta", "Siempre te pregunta", "Nunca puede"], words: "ia privacidad seguridad módulos navegador contexto" },
-  { id: "instructions", label: "Instrucciones", hint: "Lo que sigue la IA al crear tu material de estudio. Cada materia tiene las suyas.", Icon: ScrollText, View: InstructionsSection, nested: true,
+  { id: "instructions", label: "Instrucciones", hint: "Lo que sigue la IA al crear tu material de estudio. Cada materia tiene las suyas.", Icon: ScrollText, View: InstructionsSection, parent: "ai",
     settings: ["Tus instrucciones", "Textos de la materia", "Pedir un cambio", "Versiones anteriores"], words: "ia skills prompt notas mapas práctica ejercicios temario" },
   { id: "reminders", label: "Avisos", hint: "Qué te recuerda la app y cuándo.", Icon: Bell, View: RemindersSection,
     settings: ["Repasos pendientes", "Avisar a partir de las", "Probar los avisos"], words: "notificaciones recordatorios" },
@@ -86,8 +86,16 @@ function SettingsWindow() {
   // What is being written in the AI form is not lost by looking at another section.
   const [aiOpened, setAiOpened] = useState(false);
   if (current.id === "ai" && !aiOpened) setAiOpened(true);
+  const [unfolded, setUnfolded] = useState<SettingsSection | null>(null);
+  if (current.parent && unfolded !== current.parent) setUnfolded(current.parent);
   const close = () => set(false);
   const go = (id: SettingsSection, setting: string | null = null) => { show(id); setFound(setting); setQuery(""); };
+
+  /** Pressing a section with parts opens and unfolds it; pressing it again folds it. */
+  const press = (id: SettingsSection, hasParts: boolean) => {
+    if (hasParts) setUnfolded(id === current.id && unfolded === id ? null : id);
+    go(id);
+  };
 
   useEffect(() => {
     const box = page.current;
@@ -137,13 +145,17 @@ function SettingsWindow() {
                   {setting && <span className="block text-[11.5px] text-dim">{section.label}</span>}
                 </button>
               ))
-              : sections.map(({ id, label, Icon, nested }) => (
-                <button key={id} type="button" aria-current={id === current.id ? "page" : undefined} onClick={() => go(id)}
-                  className={cn("flex min-h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors",
-                    id === "performance" && "sm:mt-3", nested && "sm:ml-5", id === current.id ? "bg-accent-soft text-accent-text" : "text-dim hover:bg-hover hover:text-text")}>
-                  <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="flex-none" />{label}
-                </button>
-              ))}
+              : sections.filter((s) => !s.parent || s.parent === unfolded).map(({ id, label, Icon, parent }) => {
+                const hasParts = sections.some((s) => s.parent === id);
+                return (
+                  <button key={id} type="button" aria-current={id === current.id ? "page" : undefined} aria-expanded={hasParts ? unfolded === id : undefined} onClick={() => press(id, hasParts)}
+                    className={cn("flex min-h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors",
+                      id === "performance" && "sm:mt-3", parent && "sm:ml-5", id === current.id ? "bg-accent-soft text-accent-text" : "text-dim hover:bg-hover hover:text-text")}>
+                    <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="flex-none" />{label}
+                    {hasParts && <ChevronRight size={14} aria-hidden="true" className={cn("ml-auto flex-none transition-transform", unfolded === id && "rotate-90")} />}
+                  </button>
+                );
+              })}
             {results?.length === 0 && <p className="px-2.5 py-2 text-[12.5px] text-dim">Nada coincide con «{query.trim()}».</p>}
           </nav>
         </div>
