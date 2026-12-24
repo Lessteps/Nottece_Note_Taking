@@ -89,7 +89,7 @@ export function RecordingsPanel() {
       setPending(null);
       timer.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch {
-      toast("error", "No se pudo usar el micrófono. Revisa el permiso en Windows (Privacidad › Micrófono).");
+      toast("error", "No se pudo usar el micrófono. Revisa que esté conectado y que tu sistema permita usarlo.");
     }
   };
 

@@ -1,24 +1,14 @@
-// Scoped Electron camera permission guard: allow ONLY video-only "media" requests
-// originating from the main application window. Audio/mic, geolocation, notifications,
-// and embedded/secondary webContents remain denied by default.
+// What the app's own main window may use of the browser: the camera (receipt scanner), the microphone (English
+// recordings) and reading the clipboard. Geolocation, notifications and the rest stay denied, and so does everything
+// for the web pages, the modules and the frames inside a page.
 
-export function isAllowedCameraRequest(
-  isMainWindow: boolean,
-  permission: string,
-  mediaTypes?: readonly string[],
-): boolean {
-  if (!isMainWindow || permission !== "media") return false;
-  if (!Array.isArray(mediaTypes) || mediaTypes.length === 0) return false;
-  return mediaTypes.every((t) => t === "video");
+/** One device at a time: nothing in the app records picture and sound together. */
+export function isAllowedMediaRequest(isMainWindow: boolean, permission: string, mediaTypes?: readonly string[]): boolean {
+  return Array.isArray(mediaTypes) && mediaTypes.length === 1 && isAllowedMediaCheck(isMainWindow, permission, mediaTypes[0]);
 }
 
-export function isAllowedCameraCheck(
-  isMainWindow: boolean,
-  permission: string,
-  mediaType?: string,
-): boolean {
-  if (!isMainWindow || permission !== "media") return false;
-  return mediaType === "video";
+export function isAllowedMediaCheck(isMainWindow: boolean, permission: string, mediaType?: string): boolean {
+  return isMainWindow && permission === "media" && (mediaType === "video" || mediaType === "audio");
 }
 
 /** «Pegar respuesta» and the like read the clipboard from the app's own window; web pages and modules never may. */

@@ -22,7 +22,7 @@ import { installCrashLog, watchWindowHealth } from "./crashLog";
 import { closeCommunityGuests, registerCommunityIpc, registerCommunityScheme } from "./communityHost";
 import { holdAppUpdate, startAppUpdates } from "./appUpdater";
 import { installZoom } from "./zoom";
-import { isAllowedCameraCheck, isAllowedCameraRequest, isAllowedClipboardRead } from "./mediaPermission";
+import { isAllowedClipboardRead, isAllowedMediaCheck, isAllowedMediaRequest } from "./mediaPermission";
 
 // The E2E vault is isolated by appConfig; Chromium storage, sessions and logs
 // must use the same sandbox rather than the user's real Electron profile.
@@ -233,17 +233,17 @@ if (!gotInstanceLock) {
 
 app.whenReady().then(async () => {
   if (!gotInstanceLock) return;
-  // Deny browser permissions by default on the app session; allow ONLY video-only camera requests and
-  // reading the clipboard, from the main application window's top-level frame (never audio/mic, geolocation, or foreign views).
+  // Deny browser permissions by default on the app session; allow ONLY the camera, the microphone and reading the
+  // clipboard, from the main application window's top-level frame (never geolocation, nor foreign views).
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     const det = details as { mediaTypes?: readonly string[]; isMainFrame?: boolean } | undefined;
     const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
-    cb(isAllowedCameraRequest(isMain, permission, det?.mediaTypes) || isAllowedClipboardRead(isMain, permission));
+    cb(isAllowedMediaRequest(isMain, permission, det?.mediaTypes) || isAllowedClipboardRead(isMain, permission));
   });
   session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
     const det = details as { mediaType?: string; isMainFrame?: boolean } | undefined;
     const isMain = Boolean(win && !win.isDestroyed() && wc === win.webContents && det?.isMainFrame !== false);
-    return isAllowedCameraCheck(isMain, permission, det?.mediaType) || isAllowedClipboardRead(isMain, permission);
+    return isAllowedMediaCheck(isMain, permission, det?.mediaType) || isAllowedClipboardRead(isMain, permission);
   });
   // The app has its own custom top bar; drop Electron's native File/Edit/View menu.
   Menu.setApplicationMenu(null);
