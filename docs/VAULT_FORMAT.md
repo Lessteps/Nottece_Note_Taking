@@ -458,6 +458,9 @@ Frontmatter tipado, en este orden:
 | `cycle_weeks` | int | Opcional. Semanas de cada ciclo: 1, 2 o 4. Sin ella, el proyecto no usa ciclos. |
 | `kind` | str | Opcional. `software`: usa épicas, historias, puntos y gravedad. Sin ella, es un proyecto como cualquier otro. |
 | `limits` | JSON | Opcional. Máximo de tareas de cada columna: `{"En curso": 3}`. Al pasarse, el tablero avisa; no impide nada. |
+| `types` | JSON | Opcional. Tipos de tarea propios: `[{"name": "Diseño", "icon": "🎨", "colour": "#ff9632"}]`. Cuentan como una `Tarea`. |
+| `fields` | JSON | Opcional. Campos propios: `[{"id": "fYYYYMMDD-xxxxxx", "name": "Canal", "kind": "list", "options": ["Web"], "card": true}]`. `kind`: `text` · `number` · `date` · `list` · `check`; `card`: se ve en el tablero. |
+| `filters` | JSON | Opcional. Filtros guardados: `[{"id": "qYYYYMMDD-xxxxxx", "name": "Urgentes", "filter": {"priority": 4}}]`. Solo se escribe lo que filtra. |
 
 El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 
@@ -467,7 +470,7 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 |---|---|---|
 | `id` | id | `xYYYYMMDD-xxxxxx` |
 | `number` | int | Máximo existente + 1. Si dos dispositivos repiten número, el más reciente (por `created`, luego `id`) se renumbera. |
-| `type` | str | `Submeta` · `Tarea` · `Subtarea` · `Error` · `Mejora` · `Historia`. En un proyecto de software, `Submeta` se muestra como «Épica». |
+| `type` | str | `Submeta` · `Tarea` · `Subtarea` · `Error` · `Mejora` · `Historia`. En un proyecto de software, `Submeta` se muestra como «Épica». También uno de los `types` del proyecto. |
 | `parent` | id | Padre; vacío = raíz. Un padre inexistente o un ciclo se muestran en la raíz. |
 | `title` | str | |
 | `status` | str | Una de las columnas; un valor desconocido se muestra en la primera. |
@@ -491,6 +494,7 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 | `colour` | str | Opcional. Color de una épica. |
 | `criteria` | JSON | Opcional. Criterios de aceptación, como una lista de textos `"[x] Acepta Visa"`. Al repetirse la tarea, se desmarcan. |
 | `version` | id | Opcional. Versión en la que sale. |
+| `fields` | JSON | Opcional. Los valores de los campos propios, por su id: `{"fYYYYMMDD-xxxxxx": "Web"}`. Si se quita un campo del proyecto, sus valores se conservan sin mostrarse. |
 
 El cuerpo es la descripción (markdown, con checklist `- [ ]`).
 
