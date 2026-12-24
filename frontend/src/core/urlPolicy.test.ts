@@ -21,18 +21,18 @@ describe("urlPolicy", () => {
 
   it("serves local files only from inside the allowed roots", () => {
     const dist = path.resolve("/opt/notevault/resources/app.asar/dist");
-    const capture = path.resolve("/tmp/nv-capture-abc");
-    const roots = [dist, capture];
+    const other = path.resolve("/opt/notevault/other");
+    const roots = [dist, other];
     expect(isFileInside(path.join(dist, "index.html"), roots)).toBe(true);
     expect(isFileInside(path.join(dist, "assets", "index-x1.js"), roots)).toBe(true);
-    expect(isFileInside(path.join(capture, "shot.png"), roots)).toBe(true);
+    expect(isFileInside(path.join(other, "shot.png"), roots)).toBe(true);
     expect(isFileInside(dist, roots)).toBe(true);
     for (const bad of [
       path.resolve("/home/user/.ssh/id_rsa"),
       path.join(dist, "..", "app.asar.unpacked", "secret"),
       path.join(dist, "..", "..", "..", "etc", "passwd"),
       path.resolve("/opt/notevault/resources/app.asar/dist-other/x.js"),
-      path.resolve("/tmp/nv-capture-other/shot.png"),
+      path.resolve("/tmp/shot.png"),
     ]) {
       expect(isFileInside(bad, roots), bad).toBe(false);
     }
@@ -108,7 +108,7 @@ describe("isIpcAllowed", () => {
   const index = "file:///app/dist/index.html";
   const packaged = { devUrl: undefined, indexFileUrl: index };
   const dev = { devUrl: "http://localhost:5173", indexFileUrl: index };
-  const call = (over: Partial<Parameters<typeof isIpcAllowed>[0]>) => ({ frameUrl: index, isTopFrame: true, isOverlay: false, method: "notes_list", ...over });
+  const call = (over: Partial<Parameters<typeof isIpcAllowed>[0]>) => ({ frameUrl: index, isTopFrame: true, ...over });
 
   it("accepts the app's own top frame, with or without a query", () => {
     expect(isIpcAllowed(call({}), packaged)).toBe(true);
@@ -126,12 +126,8 @@ describe("isIpcAllowed", () => {
     expect(isIpcAllowed(call({ frameUrl: "" }), packaged)).toBe(false);
   });
 
-  it("lets the capture overlay call only its two capture methods", () => {
-    const overlay = { frameUrl: "file:///tmp/nv-capture-x/overlay.html", isOverlay: true };
-    expect(isIpcAllowed(call({ ...overlay, method: "capture_commit" }), packaged)).toBe(true);
-    expect(isIpcAllowed(call({ ...overlay, method: "capture_cancel" }), packaged)).toBe(true);
-    expect(isIpcAllowed(call({ ...overlay, method: "notes_list" }), packaged)).toBe(false);
-    expect(isIpcAllowed(call({ ...overlay, method: "window_close" }), packaged)).toBe(false);
+  it("has no page of its own in the temporary folder that may call it", () => {
+    expect(isIpcAllowed(call({ frameUrl: "file:///tmp/nv-capture-x/overlay.html" }), packaged)).toBe(false);
   });
 });
 

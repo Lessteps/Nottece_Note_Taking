@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
-import { optionalString, parseBounds, parseBrowserAction, parseCaptureChoice } from "../src/api/ipcGuards";
+import { optionalString, parseBounds, parseBrowserAction } from "../src/api/ipcGuards";
 import { declinedModules, declineModules, skipWelcome, welcomeSkipped } from "../src/api/moduleSuggestions";
 import { isSameData, moduleDataSummary, modulesWithData, trashModuleData } from "../src/api/moduleData";
 import { deleteTrashed, emptyTrash, readTrash, restoreTrashed } from "../src/api/moduleTrash";
@@ -10,7 +10,6 @@ import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { switchVault } from "./closeGuard";
 import { isIpcAllowed } from "../src/core/urlPolicy.js";
-import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 import { isCommunityId } from "../src/api/communityCatalog";
 import { closeCommunityGuests, community } from "./communityHost";
 import { zoomPercent } from "../src/core/zoomLevel";
@@ -62,8 +61,6 @@ export function registerIpc(): void {
       {
         frameUrl: e.senderFrame?.url ?? "",
         isTopFrame: !!e.senderFrame && e.senderFrame === e.sender.mainFrame,
-        isOverlay: isCaptureOverlay(e.sender),
-        method: String(method),
       },
       { devUrl: process.env.VITE_DEV_SERVER_URL, indexFileUrl: appIndexFileUrl() },
     );
@@ -89,12 +86,6 @@ export function registerIpc(): void {
         return openSecondaryWindow(String(args[0] ?? ""));
       case "window_state":
         return { maximized: appWindow()?.isMaximized() ?? false };
-      case "capture_start":
-        return await startCapture(e.sender, String(args[0] ?? ""));
-      case "capture_commit":
-        return await commitCapture(parseCaptureChoice(args[0]));
-      case "capture_cancel":
-        return cancelCapture();
       case "browser_attach":
         return browserManager.attach(parseBounds(args[0]), optionalString(args[1]));
       case "browser_detach":

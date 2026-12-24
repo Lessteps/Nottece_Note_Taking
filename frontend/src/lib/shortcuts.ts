@@ -7,7 +7,6 @@ export const SHORTCUTS: Array<{ group: string; keys: Array<[keys: string, label:
     ["Ctrl+Shift+D", "Nota diaria"],
     ["Ctrl+W", "Cerrar pestaña"],
     ["F2", "Renombrar el archivo abierto"],
-    ["Ctrl+Alt+S", "Capturar la pantalla"],
   ] },
   { group: "Paneles y tamaño", keys: [
     ["Ctrl+\\", "Mostrar u ocultar la barra de módulos"],

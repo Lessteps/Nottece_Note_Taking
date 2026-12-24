@@ -8,7 +8,6 @@ import { moduleAssets as served } from "../src/api/moduleAssets";
 import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
 import { MAX_PACKAGE_CONTENT, ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
 import { ApiError } from "../src/core/errors";
-import { captureDir } from "./screenCapture";
 import { isFileInside } from "../src/core/urlPolicy.js";
 import { appIndexFileUrl } from "./windowFactory";
 
@@ -26,8 +25,7 @@ function installAssetProtocol() {
     const url = new URL(request.url);
     // file: serves the app itself, never the rest of the disk: a page that ran injected
     // script could otherwise read ~/.ssh or the settings file through it.
-    const capture = captureDir();
-    if (url.host || !isFileInside(fileURLToPath(url), capture ? [base, capture] : [base])) {
+    if (url.host || !isFileInside(fileURLToPath(url), [base])) {
       return new Response("", { status: 403 });
     }
     if (!url.search && request.method === "GET") {

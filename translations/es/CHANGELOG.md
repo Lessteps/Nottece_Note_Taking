@@ -47,6 +47,9 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - Metas: un diseño más simple, al estilo de Proyectos.
 - Rendimiento: las pantallas se cargan solo cuando hacen falta, y hay menos trabas y menos uso de memoria en Mentor, Metas, Pomodoro y los paneles laterales.
 
+### Eliminado
+- La herramienta de captura de pantalla: su botón en la tira derecha y el atajo `Ctrl+Alt+S`. Pegar una imagen en una nota sigue funcionando, y las capturas que hiciste siguen en tu bóveda.
+
 ### Seguridad
 - Todas las ventanas con acceso a las funciones de la app corren aisladas, y de cada petición se comprueba el origen y el contenido.
 - Los ejercicios de lógica de Skill Gym corren aislados del resto del equipo.

@@ -8,10 +8,9 @@ import { usePracticeHistory } from "../../store/practiceHistory";
 // Los botones se pueden reordenar arrastrándolos con el ratón; el orden se recuerda
 // (ver lib/launcherOrder).
 
-import { History, Bug, Calendar, CalendarClock, ClipboardList, Crop, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles, Store } from "lucide-react";
+import { History, Bug, Calendar, CalendarClock, ClipboardList, Globe, GraduationCap, Headphones, ListTree, Mic, Map as MapIcon, PenTool, Sparkles, Store } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toggleFace } from "../../lib/panelFaces";
-import { startScreenCapture } from "../../lib/screenCapture";
 import { applyLauncherOrder, loadLauncherOrder, moveLauncher, saveLauncherOrder } from "../../lib/launcherOrder";
 import { subjectUsesLatex, useActiveSubject } from "../../lib/useActiveSubject";
 import { useRecordingsPanel, useReviewPanel, useSourcesPanel } from "../../store/panelToggles";
@@ -132,16 +131,6 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
               {pages}
             </span>
           )}
-        </button>
-      ),
-    },
-    {
-      // Screenshot (also Ctrl+Alt+S): rectangle, stroke, window or full screen, saved in the attachments folder.
-      id: "capture", show: true,
-      node: (
-        <button type="button" title="Captura de pantalla (Ctrl+Alt+S): rectángulo, trazo, ventana o pantalla completa" aria-label="Captura de pantalla"
-          onClick={() => void startScreenCapture()} className={cell(false)}>
-          <Crop size={16} />
         </button>
       ),
     },

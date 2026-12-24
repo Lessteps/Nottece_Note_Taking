@@ -8,12 +8,9 @@ export interface Bounds {
   height: number;
 }
 
-export type CaptureChoice = { kind: "image"; dataUrl: string } | { kind: "full" } | { kind: "window"; id: string };
-
 export type BrowserActionName = "back" | "forward" | "reload" | "stop";
 
 const MAX_COORD = 100_000;
-const MAX_DATA_URL = 64 * 1024 * 1024;
 
 /** Only the app's own pages (the dev server or a local file) may call the API. */
 export function isTrustedSender(url: unknown, devUrl?: string): boolean {
@@ -37,15 +34,6 @@ export function parseBounds(value: unknown): Bounds {
     out[k] = n;
   }
   return out as unknown as Bounds;
-}
-
-export function parseCaptureChoice(value: unknown): CaptureChoice {
-  const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== "object") throw new Error("Captura inválida.");
-  if (v.kind === "full") return { kind: "full" };
-  if (v.kind === "window" && typeof v.id === "string" && v.id.length > 0 && v.id.length < 256) return { kind: "window", id: v.id };
-  if (v.kind === "image" && typeof v.dataUrl === "string" && v.dataUrl.length < MAX_DATA_URL) return { kind: "image", dataUrl: v.dataUrl };
-  throw new Error("Captura inválida.");
 }
 
 export function parseBrowserAction(value: unknown): BrowserActionName {

@@ -49,6 +49,9 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - Goals: a simpler design, in the style of Projects.
 - Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.
 
+### Removed
+- The screenshot tool: its button in the right strip and the `Ctrl+Alt+S` shortcut. Pasting an image into a note still works, and the screenshots you took stay in your vault.
+
 ### Security
 - Every window that can reach the app's functions runs sandboxed, and each request is checked for its origin and content.
 - Skill Gym logic exercises run isolated from the rest of the computer.

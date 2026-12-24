@@ -157,11 +157,7 @@ describe("PanelLaunchers: Tienda", () => {
     expect(useApp.getState().activeTabId).toBe("module:tienda");
   });
 
-  it("is the eighth in Notas and in Ejercicio, and stays where the person drags it", () => {
-    for (const module of ["notas", "ejercicio"]) {
-      mount(module);
-      expect(container.querySelectorAll("aside button")[7]?.getAttribute("aria-label")).toBe("Tienda");
-    }
+  it("stays where the person drags it", () => {
     localStorage.setItem("nv.launcherOrder", JSON.stringify(["store", "assistant"]));
     mount();
     expect(container.querySelector("aside button")?.getAttribute("aria-label")).toBe("Tienda");
@@ -183,5 +179,15 @@ describe("PanelLaunchers: Mentor", () => {
     expect(useApp.getState().module).toBe("mentor");
     // no es una cara del panel: no abre ni cierra el asistente
     expect(useAssistant.getState().open).toBe(false);
+  });
+});
+
+describe("PanelLaunchers: what is not here", () => {
+  it.each(["notas", "home", "mentor"])("has no screenshot button in %s, not even in an order saved with it", (module) => {
+    localStorage.setItem("nv.launcherOrder", JSON.stringify(["capture", "assistant"]));
+    mount(module);
+    const labels = [...container.querySelectorAll("aside button")].map((b) => b.getAttribute("aria-label"));
+    expect(labels[0]).toBe("Asistente IA");
+    expect(labels).not.toContain("Captura de pantalla");
   });
 });

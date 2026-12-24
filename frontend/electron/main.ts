@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, Menu, session } from "electron";
+import { app, BrowserWindow, Menu, session } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
@@ -266,10 +266,6 @@ app.whenReady().then(async () => {
   startAppUpdates();
   // After an app update the installed modules need the package of the new version.
   void keepModulesUpdated(Object.values(officialDeliveries));
-  // Works from any app, so a shot can be taken of whatever is in front.
-  globalShortcut.register("CommandOrControl+Alt+S", () => {
-    if (win && !win.isDestroyed()) win.webContents.send("nv-capture-request");
-  });
   // The first study view of a cold process used to wait ~30 s for the whole vault
   // to be read (measured over 2 107 notes). Warming it here, in the background and
   // in batches, takes that off the click; nothing is waiting for the result.
@@ -289,7 +285,6 @@ app.on("window-all-closed", () => {
 
 // Not in "before-quit": the user can still cancel the quit while a window has unsaved edits.
 app.on("will-quit", () => {
-  globalShortcut.unregisterAll();
   killAllChecks();
   shutdownModuleBackgroundTasks();
   shutdownAllMediaServers();
