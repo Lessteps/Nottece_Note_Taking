@@ -26,7 +26,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const MODULES = ["alimentacion", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "player", "proyectos", "tareas", "vocabulario"];
+const MODULES = ["alimentacion", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario"];
 
 describe("every module", () => {
   it.each(MODULES)("%s answers what its guide teaches, also with nothing saved", async (id) => {
@@ -190,5 +190,43 @@ describe("the other modules", () => {
     expect(text).toMatch(/400 movimientos/);
     expect(text).toMatch(/se muestran/);
     expect(text.length).toBeLessThan(16_000);
+  });
+});
+
+describe("Notas", () => {
+  beforeEach(() => {
+    r.create_folder!("Cocina");
+    r.create_folder!("Viajes");
+    r.write_note!(r.create_note!("Pan casero", "Cocina").path, "---\ntags: [receta]\n---\n# Pan\n\nHarina y agua.\nDejar reposar la masa: 12 horas.\n");
+    r.write_note!(r.create_note!("Japón 2027", "Viajes").path, "Vuelos en abril.\n");
+    r.write_note!(r.create_note!("Diario").path, "Hoy hice PIZZA con la massa de ayer.\n");
+  });
+  it("finds in every note, without minding accents or capitals", async () => {
+    expect(await ask("notas", { text: "japon" })).toMatch(/Viajes\/Japón 2027\.md/);
+    const text = await ask("notas", { text: "REPOSAR masa" });
+    expect(text).toMatch(/Cocina\/Pan casero\.md.*12 horas/s);
+    expect(text).not.toContain("Diario");
+    expect(await ask("notas", { text: "submarino" })).toMatch(/No hay notas/);
+    expect(await ask("notas", { text: "tag:receta" })).toMatch(/Pan casero/);
+  });
+  it("reads one, by its path or its title, and a long one in parts", async () => {
+    expect(await ask("notas", { note: "Cocina/Pan casero.md" })).toMatch(/Harina y agua/);
+    expect(await ask("notas", { note: "japón 2027" })).toMatch(/Vuelos en abril/);
+    r.write_note!("Diario.md", `${"a ".repeat(9_000)}EL FINAL`);
+    const first = await ask("notas", { note: "Diario" });
+    expect(first).toMatch(/parte 1 de 2/);
+    expect(first).not.toContain("EL FINAL");
+    expect(await ask("notas", { note: "Diario", part: 2 })).toMatch(/EL FINAL/);
+  });
+  it("lists a folder, and what changed last", async () => {
+    expect(await ask("notas", { folder: "Cocina" })).toMatch(/Cocina\/Pan casero\.md/);
+    expect(await ask("notas", { folder: "Cocina" })).not.toContain("Diario");
+    expect(await ask("notas", {})).toMatch(/Diario\.md/);
+  });
+  it("never leaves the vault nor looks at what the app keeps", async () => {
+    mkdirSync(join(dir, ".notevault/finanzas"), { recursive: true });
+    writeFileSync(join(dir, ".notevault/finanzas/x.md"), "secreto del banco");
+    for (const note of ["../x.md", "/etc/passwd", ".notevault/finanzas/x.md"]) await expect((async () => ask("notas", { note }))()).rejects.toThrow();
+    expect(await ask("notas", { text: "secreto del banco" })).toMatch(/No hay notas/);
   });
 });

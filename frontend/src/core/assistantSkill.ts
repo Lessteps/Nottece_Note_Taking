@@ -106,7 +106,7 @@ export function skillsPrompt(skills: AssistantSkill[], { own, hidden = [], now =
 
 // ── Reading a proposal ─────────────────────────────────────────────────────
 
-const plain = (s: unknown): string =>
+export const plain = (s: unknown): string =>
   String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function textOf(value: unknown, max = 200): string {

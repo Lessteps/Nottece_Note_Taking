@@ -339,6 +339,35 @@ describe("Inglés y notas", () => {
   });
 });
 
+describe("Notas: changing what there is", () => {
+  it("corrects a text, moves, renames and deletes, always back to how it was", () => {
+    r.create_folder!("Viajes");
+    r.write_note!(r.create_note!("Diario").path, "Uno dos tres\n");
+    const at = (f: string) => readFileSync(join(dir, f), "utf8");
+    roundTrip("notas", { action: "edit_note", path: "Diario.md", find: "dos", replace: "2" }, () => expect(at("Diario.md")).toBe("Uno 2 tres\n"));
+    roundTrip("notas", { action: "move_note", path: "Diario.md", folder: "Viajes" }, () => expect(at("Viajes/Diario.md")).toBe("Uno dos tres\n"));
+    roundTrip("notas", { action: "rename_note", path: "Diario.md", title: "Bitácora" }, () => expect(at("Bitácora.md")).toBe("Uno dos tres\n"));
+    roundTrip("notas", { action: "delete_note", path: "Diario.md" }, () => expect(() => at("Diario.md")).toThrow());
+  });
+  it("does not guess, and does not take away a folder", () => {
+    r.create_folder!("Viajes");
+    r.write_note!(r.create_note!("Diario").path, "uno uno\n");
+    const error = (body: unknown) => r.chat_actions_preview!([card("notas", body)])[0].error;
+    expect(error({ action: "edit_note", path: "Diario.md", find: "cinco", replace: "5" })).toMatch(/no está/);
+    expect(error({ action: "edit_note", path: "Diario.md", find: "uno", replace: "1" })).toMatch(/varias veces/);
+    expect(error({ action: "delete_note", path: "Viajes" })).toMatch(/nota/);
+    expect(error({ action: "delete_note", path: ".notevault" })).toBeTruthy();
+  });
+  it("does not bring a note back over another", () => {
+    r.write_note!(r.create_note!("Diario").path, "viejo\n");
+    const ref = card("notas", { action: "delete_note", path: "Diario.md" });
+    r.chat_action_apply!(ref);
+    r.write_note!(r.create_note!("Diario").path, "nuevo\n");
+    expect(() => r.chat_action_undo!(ref)).toThrow();
+    expect(readFileSync(join(dir, "Diario.md"), "utf8")).toBe("nuevo\n");
+  });
+});
+
 describe("deleting big things", () => {
   it("a goal with its steps, or one step", () => {
     const g = r.goals_create!({ name: "Correr 10 km" }, ["Correr 3 km", "Correr 5 km"]);

@@ -256,11 +256,11 @@ export function notesApi(app: AppState) {
       return { path: app.rel(target) };
     },
 
-    delete(rel: string): { ok: boolean } {
+    delete(rel: string): { ok: boolean; trash: string } {
       const p = app.resolve(rel);
-      app.service.deletePath(p);
+      const trash = app.rel(app.service.deletePath(p));
       invalidateVaultCaches(app.root);
-      return { ok: true };
+      return { ok: true, trash };
     },
 
     move(rel: string, dest_folder_rel: string): { path: string } {
