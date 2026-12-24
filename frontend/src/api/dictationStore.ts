@@ -205,7 +205,7 @@ export class DictationStore {
     if (have < part.size) {
       const stalled = new AbortController();
       let timer = setTimeout(() => stalled.abort(), this.stall);
-      const handle = await fs.promises.open(file, "a");
+      let handle: fs.promises.FileHandle | undefined;
       try {
         const res = await fetch(part.url, {
           headers: have ? { Range: `bytes=${have}-` } : {},
@@ -216,10 +216,11 @@ export class DictationStore {
           throw new Error(`${part.name}: HTTP ${res.status}`);
         }
         if (have && res.status !== 206) { // it sends the whole file again
-          await handle.truncate(0);
           have = 0;
           hash = createHash("sha256");
         }
+        // Emptied by opening it: Windows does not let a file opened to append be truncated.
+        handle = await fs.promises.open(file, have ? "a" : "w");
         for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
           clearTimeout(timer);
           timer = setTimeout(() => stalled.abort(), this.stall);
@@ -232,7 +233,7 @@ export class DictationStore {
         await handle.sync();
       } finally {
         clearTimeout(timer);
-        await handle.close();
+        await handle?.close();
       }
       if (have < part.size) throw new Error(`${part.name}: ${have} of ${part.size} bytes`);
     }

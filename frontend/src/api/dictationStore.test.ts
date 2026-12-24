@@ -240,7 +240,9 @@ it("every voice has its files, all pinned to an exact version, and tells the eng
       expect(part.url).toMatch(/^https:\/\/huggingface\.co\/csukuangfj\/[\w.-]+\/resolve\/[a-f0-9]{40}\/[\w.-]+$/);
       expect(part.sha256).toMatch(/^[a-f0-9]{64}$/);
     }
-    const used = [...JSON.stringify(voiceModel(id, "/v")).matchAll(/"\/v\/([^"]+)"/g)].map((m) => m[1]).sort();
+    const inside = path.join("voices", "x"); // the separator is the one of the system
+    const texts = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(texts) : []);
+    const used = texts(voiceModel(id, inside)).filter((v) => path.dirname(v) === inside).map((v) => path.basename(v)).sort();
     expect(used).toEqual(list.map((p) => p.name).sort());
   }
 });
