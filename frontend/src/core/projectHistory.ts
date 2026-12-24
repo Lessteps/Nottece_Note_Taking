@@ -11,6 +11,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { formatIsoDatetime, todayIso } from "./dates";
+import { criteriaDone, dumpCriteria, parseCriteria } from "../lib/projectSoftware";
 import { cyclesOf } from "./projectCycles";
 import type { Issue, ProjectManager } from "./projectManager";
 import { me, peopleOf } from "./projectPeople";
@@ -31,7 +32,7 @@ export interface HistoryEntry {
 /** In the order they are told. */
 const FIELDS = [
   "title", "type", "status", "priority", "blocked_by", "assignee", "cycle", "parent", "start", "due", "due_time",
-  "repeat", "repeat_until", "reminder", "estimate_min", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
+  "repeat", "repeat_until", "reminder", "estimate_min", "points", "severity", "criteria", "colour", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
 ] as const;
 
 export type Snapshot = Record<(typeof FIELDS)[number], string>;
@@ -43,7 +44,10 @@ const text = (v: unknown): string => {
 };
 
 export function snapshot(issue: Issue): Snapshot {
-  const out = Object.fromEntries(FIELDS.map((f) => [f, text(f === "linked_folder" || f === "linked_notes" ? issue.extra[f] : issue[f])])) as Snapshot;
+  const out = Object.fromEntries(FIELDS.map((f) => [f, text(f === "linked_folder" || f === "linked_notes" ? issue.extra[f] : f === "criteria" ? "" : issue[f])])) as Snapshot;
+  // Whole, to notice any change; the history only tells how many are done.
+  const criteria = parseCriteria(issue.extra.criteria);
+  if (criteria.length) out.criteria = JSON.stringify(dumpCriteria(criteria));
   if (issue.reminder) out.reminder = formatIsoDatetime(issue.reminder);
   return out;
 }
@@ -62,6 +66,7 @@ function shown(pm: ProjectManager, pid: string, field: string, value: string): s
     const issues = pm.issues(pid);
     return value.split(", ").map((id) => issues.find((i) => i.id === id)?.key).filter(Boolean).join(", ");
   }
+  if (field === "criteria") return criteriaDone(parseCriteria(JSON.parse(value)));
   // The long text is not copied: what it says is in the task.
   return field === "description" ? "" : value;
 }

@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
 import { commentsDir } from "./projectComments";
 import { joinCurrent } from "./projectCycles";
+import { dumpCriteria, parseCriteria, SOFTWARE, typesOf } from "../lib/projectSoftware";
 import { record, recordRepeat, type Snapshot, snapshot } from "./projectHistory";
 import { Recurrence } from "./recurrence";
 import { Occurrence } from "./scheduleFormat";
@@ -63,13 +64,14 @@ export const PALETTE = [
   "#fb7185",
 ];
 
-export const [T_GOAL, T_TASK, T_SUBTASK, T_BUG, T_IMPROVEMENT] = ISSUE_TYPES;
+export const [T_GOAL, T_TASK, T_SUBTASK, T_BUG, T_IMPROVEMENT, T_STORY] = ISSUE_TYPES;
 export const TYPE_ICONS: Record<string, string> = {
   [T_GOAL]: "◆",
   [T_TASK]: "☑",
   [T_SUBTASK]: "↳",
   [T_BUG]: "🐞",
   [T_IMPROVEMENT]: "⬆",
+  [T_STORY]: "📗",
 };
 export const TYPE_COLOURS: Record<string, string> = {
   [T_GOAL]: "#a78bfa",
@@ -77,6 +79,7 @@ export const TYPE_COLOURS: Record<string, string> = {
   [T_SUBTASK]: "#38bdf8",
   [T_BUG]: "#f2555a",
   [T_IMPROVEMENT]: "#4ade80",
+  [T_STORY]: "#22c55e",
 };
 
 export const TASKS_HEADING = "## Tareas";
@@ -136,6 +139,7 @@ export class Project {
   done_column: string;
   in_calendar: boolean;
   cycle_weeks: number | null;
+  kind: string;
   description: string;
   extra: Record<string, any>;
 
@@ -170,6 +174,7 @@ export class Project {
     }
     this.in_calendar = Boolean(values.in_calendar);
     this.cycle_weeks = Number(values.cycle_weeks) || null;
+    this.kind = String(values.kind || "");
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -241,6 +246,9 @@ export class Issue {
   carried: number | null;
   assignee: string;
   blocked_by: string[];
+  points: number | null;
+  severity: string;
+  colour: string;
   description: string;
   extra: Record<string, any>;
   children: Issue[] = [];
@@ -248,7 +256,7 @@ export class Issue {
   blockers: Issue[] = [];
   /**
    * The task it is planned with: itself, or the one it is a subtask of. What is left of a finished task is
-   * planned by itself. Null for a submeta that only groups.
+   * planned by itself. Null for a submeta that only groups, which an epic always does.
    */
   card: Issue | null = this;
   done_column = "";
@@ -309,6 +317,9 @@ export class Issue {
     this.carried = Number(values.carried) || null;
     this.assignee = String(values.assignee || "");
     this.blocked_by = splitList(values.blocked_by);
+    this.points = Number(values.points) || null;
+    this.severity = String(values.severity || "");
+    this.colour = String(values.colour || "");
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -382,7 +393,7 @@ export class ProjectManager {
   projectsDir: string;
   private _cache: Project[] | null = null;
   private _stamp: string | null = null;
-  private _issues: Map<string, [string, Issue[], [string, string, string[]]]> = new Map();
+  private _issues: Map<string, [string, Issue[], [string, string, string[], string]]> = new Map();
   private _migrated = false;
   /** Each task as it was last read or written, to tell in its history what changes. */
   private _seen: Map<string, Snapshot> = new Map();
@@ -636,7 +647,8 @@ export class ProjectManager {
       hitConfig[0] === project.key &&
       hitConfig[1] === project.done_column &&
       hitConfig[2].length === project.columns.length &&
-      hitConfig[2].every((c, idx) => c === project.columns[idx]);
+      hitConfig[2].every((c, idx) => c === project.columns[idx]) &&
+      hitConfig[3] === project.kind;
 
     if (!hit || hit[0] !== stamp || !configMatches) {
       const out: Issue[] = [];
@@ -658,19 +670,19 @@ export class ProjectManager {
           out.push(issue);
         }
       }
-      ProjectManager._link(out);
+      ProjectManager._link(out, project.kind === SOFTWARE);
       for (const i of out) this._seen.set(i.id, snapshot(i));
       this._issues.set(pid, [
         stamp,
         out,
-        [project.key, project.done_column, [...project.columns]],
+        [project.key, project.done_column, [...project.columns], project.kind],
       ]);
       return [...out];
     }
     return [...hit[1]];
   }
 
-  static _link(issues: Issue[]): void {
+  static _link(issues: Issue[], epics = false): void {
     const byId = new Map<string, Issue>();
     for (const i of issues) {
       byId.set(i.id, i);
@@ -704,7 +716,7 @@ export class ProjectManager {
       for (let up = byId.get(i.parent); up && up.type !== T_GOAL; up = byId.get(up.parent)) line.push(up);
       let card = line.at(-1)!;
       if (card.is_done) card = (i.is_done ? line.find((x) => x.cycle) : [...line].reverse().find((x) => !x.is_done)) ?? card;
-      i.card = card.type === T_GOAL && card.children.length ? null : card;
+      i.card = card.type === T_GOAL && (epics || card.children.length) ? null : card;
       i.blockers = i.blocked_by.map((id) => byId.get(id)).filter((b): b is Issue => b !== undefined && b !== i);
     }
   }
@@ -837,7 +849,8 @@ export class ProjectManager {
     issue.key_prefix = project.key;
     ProjectManager._applyIssue(issue, fields);
     ProjectManager._stampDone(issue, project.done_column);
-    if (!issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
+    const groups = issue.type === T_GOAL && project.kind === SOFTWARE;
+    if (!groups && !issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
     this.saveIssue(issue);
     return issue;
   }
@@ -941,6 +954,9 @@ export class ProjectManager {
     issue.done_at = null;
     issue.cycle = "";
     issue.carried = null;
+    // The next time everything has to be checked again.
+    const criteria = parseCriteria(issue.extra.criteria);
+    if (criteria.length) issue.extra.criteria = dumpCriteria(criteria.map((c) => ({ ...c, done: false })));
   }
 
   move(pid: string, xid: string, status: string, index: number): void {
@@ -1175,7 +1191,8 @@ export class ProjectStats {
   }
 
   byType(): [string, number][] {
-    return ISSUE_TYPES.map((t) => [t, this.issues.filter((i) => i.type === t).length]);
+    const own = this.issues.some((i) => i.type === T_STORY) ? T_STORY : undefined;
+    return typesOf(ISSUE_TYPES, this.project, own).map((t) => [t, this.issues.filter((i) => i.type === t).length]);
   }
   by_type(): [string, number][] {
     return this.byType();

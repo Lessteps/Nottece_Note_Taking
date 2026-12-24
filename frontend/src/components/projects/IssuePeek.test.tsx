@@ -17,7 +17,7 @@ const issue = {
   id: "x1", project: "p1", number: 1, key: "WEB-1", type: "Tarea", icon: "", type_colour: "#888888", parent: "", title: "Portada", status: "Por hacer",
   priority: 2, order: 1, estimate_min: 30, labels: [], created: null, start: null, due: null, due_time: "", repeat: "", repeat_until: null, in_calendar: false,
   reminder: null, done_at: null, attachments: [], updated: null, description: "Texto", children: [], done: false, overdue: false, linked_folder: "", linked_notes: [],
-  cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false,
+  cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [],
 } as unknown as Issue;
 
 let host: HTMLDivElement;
