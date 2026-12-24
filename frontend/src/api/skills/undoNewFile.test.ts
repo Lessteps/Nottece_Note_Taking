@@ -77,6 +77,23 @@ describe("undo of the card that created a file", () => {
     expect(profile).toContain('"goal":"salud"');
     expect(profile).toContain('"reminders":true');
   });
+  it("takes a meal back after the water of that day was changed by hand", () => {
+    const meal = card("nutrition", { action: "add_meal_item", meal: "cena", item: { name: "Pan", calories: 100 } });
+    api.chat_action_apply(meal);
+    api.nutri_water_set(today, 700);
+    api.chat_action_undo(meal);
+    expect(app.mgrs().nutrition.daySummary(today).totals).toMatchObject({ calories: 0, water_ml: 700 });
+  });
+  it("takes a weight back after the rest of the profile was written", () => {
+    const weight = card("coach", { action: "record_weight", weight: 76, date: today });
+    api.chat_action_apply(weight);
+    api.ex_profile_save({ goal: "fuerza", health_limitations: "rodilla" });
+    api.chat_action_undo(weight);
+    const profile = JSON.stringify(api.ex_profile());
+    expect(profile).toContain("rodilla");
+    expect(profile).toContain('"goal":"fuerza"');
+    expect(profile).not.toContain("76");
+  });
   it("refuses to undo the first of two budgets", () => {
     const first = card("finance", { action: "set_budget", budget: 100 });
     const second = card("finance", { action: "set_budget", budget: 200 });

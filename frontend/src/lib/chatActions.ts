@@ -51,7 +51,7 @@ function endOf(content: string, from: number, writing: boolean): number {
   }
   const whole = marks.find((i) => /[}\]]\s*$/.test(content.slice(Math.max(from, i - 20), i)) && isJson(content.slice(from, i)));
   // Broken: up to a mark in a line of its own, because inside a JSON text there are no real line breaks.
-  return whole ?? marks.find((i) => content[i - 1] === "\n") ?? (writing ? undefined : marks.at(-1)) ?? -1;
+  return whole ?? marks.find((i) => content[i - 1] === "\n") ?? (writing ? undefined : marks[0]) ?? -1;
 }
 
 /** The fence itself may still be arriving. */

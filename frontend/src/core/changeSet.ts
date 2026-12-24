@@ -110,10 +110,10 @@ function revertOp(rootValue: unknown, op: JsonOp): unknown {
   return rootValue;
 }
 
-/** What says which file it is, and is not a change by itself. */
-const IDENTITY = /^(id|slug|date|version)$/;
-
-/** What a new JSON file was before its first records: its empty lists and sections. Every value is a change. */
+/**
+ * What a new JSON file was before its first records: its empty lists and sections, and the settings it is born
+ * with. Those are not a change of the action, so the person may write them later. A number is one: a budget.
+ */
 function withoutRecords(file: unknown): unknown {
   const empty = (value: unknown): unknown => {
     if (Array.isArray(value)) return [];
@@ -128,7 +128,7 @@ function withoutRecords(file: unknown): unknown {
     );
   if (Array.isArray(file)) return [];
   if (!isRecord(file)) return file;
-  return { ...Object.fromEntries(Object.entries(file).filter(([k]) => IDENTITY.test(k))), ...sections(file) };
+  return { ...Object.fromEntries(Object.entries(file).filter(([, v]) => v === null || v === 0 || typeof v === "string" || typeof v === "boolean")), ...sections(file) };
 }
 
 const parse = (text: string | null): unknown => {
@@ -207,7 +207,7 @@ export function revertChanges(root: string, changes: FileChange[]): void {
     const whole = !c.ops || c.before === null;
     if (whole && now === c.after) {
       next.push({ abs, scope, text: c.before });
-    } else if (c.ops && now !== null) {
+    } else if (c.ops?.length && now !== null) {
       let value = parse(now);
       if (value === undefined) throw new ApiError(CHANGED_LATER);
       for (const op of [...c.ops].reverse()) value = revertOp(value, op);

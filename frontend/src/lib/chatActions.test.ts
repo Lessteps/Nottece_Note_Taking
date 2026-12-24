@@ -34,6 +34,7 @@ describe("splitChatActions", () => {
   it("shows a broken proposal as a card even when its end is not in a line of its own", () => {
     const { text, cards } = splitChatActions('Va:\n```tareas-action\n{"action":"x",}```', 1);
     expect([text, cards.map((c) => c.body)]).toEqual(["Va:", ['{"action":"x",}']]);
+    expect(splitChatActions("```tareas-action {oops``` y después ```js``` más", 1).text).toBe("y después ```js``` más");
   });
   it("does not let a broken proposal take the next one with it", () => {
     const { cards } = splitChatActions('```notas-action\n{"action": "create_note", \n```\n```tareas-action\n{"action":"x"}\n```', 1);
