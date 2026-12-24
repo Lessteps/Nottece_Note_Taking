@@ -311,6 +311,8 @@ export interface Project {
   in_calendar: boolean;
   /** Weeks of each cycle; null = it does not work by cycles. */
   cycle_weeks: number | null;
+  /** The most tasks each column should have. */
+  limits: Record<string, number>;
   /** «software» has epics, stories and points; «» is any other project. */
   kind: string;
   description: string;
@@ -388,6 +390,8 @@ export interface Issue {
   colour: string;
   /** What has to be true to call it finished. */
   criteria: Criterion[];
+  /** Id of the version it goes out in. */
+  version: string;
 }
 
 export interface Criterion { text: string; done: boolean }
@@ -428,7 +432,23 @@ export interface ProjectCycle {
   points_done: number;
   estimate_min: number;
   days_left: number;
+  /** What was learnt, written once it is over. */
+  retro: CycleRetro;
 }
+
+export interface CycleRetro { well: string; wrong: string; change: string }
+
+/** What of a software project goes out together. */
+export interface ProjectVersion {
+  id: string;
+  name: string;
+  date: string | null;
+  released: string | null;
+  description: string;
+}
+
+/** Days from the start of a task to its end. */
+export interface TaskTime { id: string; key: string; title: string; done_at: string; days: number }
 
 export interface ProjectDetail {
   project: Project;
@@ -438,6 +458,9 @@ export interface ProjectDetail {
   cycles: ProjectCycle[];
   /** Tasks usually finished in a cycle; null until one is closed. */
   pace: number | null;
+  /** The same in points, of the cycles that had them. */
+  pace_points: number | null;
+  versions: ProjectVersion[];
   people: ProjectPerson[];
   /** Who uses this vault; null until the name is given. */
   me: { id: string; name: string } | null;

@@ -16,8 +16,9 @@ import {
   ProjectStats,
 } from "../../core/projectManager.js";
 import { commentsOf, removeComment, saveComment } from "../../core/projectComments.js";
-import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, pointsOf, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
-import { historyOf } from "../../core/projectHistory.js";
+import { releaseVersion, removeVersion, saveVersion, type Version, versionsOf } from "../../core/projectVersions.js";
+import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, pointsOf, pointsPace, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
+import { historyOf, startsOf } from "../../core/projectHistory.js";
 import { me, peopleOf, removePerson, saveMe, savePerson } from "../../core/projectPeople.js";
 import { workOf } from "../../core/projectWork.js";
 import { Recurrence } from "../../core/recurrence.js";
@@ -25,7 +26,7 @@ import { toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
 import { projectKind } from "../../lib/projectKinds.js";
 import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES } from "../../lib/projectSoftware.js";
-import type { Criterion } from "../../lib/types.js";
+import type { Criterion, CycleRetro } from "../../lib/types.js";
 import type { AppState } from "../appState.js";
 import {
   clampInt,
@@ -98,6 +99,7 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     severity: i.severity,
     colour: i.colour,
     criteria: parseCriteria(extra.criteria),
+    version: i.version,
     description: i.description,
     children: (i.children || []).map((c) => c.id),
     done: i.is_done,
@@ -125,6 +127,7 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
     in_calendar: p.in_calendar,
     cycle_weeks: p.cycle_weeks,
     kind: p.kind,
+    limits: { ...(p.extra.limits ?? {}) },
     description: p.description,
     days_left: p.days_left(today),
     overdue: p.is_overdue(today),
@@ -140,6 +143,28 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
   };
 }
 
+function retroOf(raw: unknown): CycleRetro {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown): string => (typeof v === "string" ? v.trim().slice(0, 5000) : "");
+  return { well: text(r.well), wrong: text(r.wrong), change: text(r.change) };
+}
+
+function versionDict(v: Version): Record<string, unknown> {
+  return { id: v.id, name: v.name, date: isoDate(v.date), released: isoDate(v.released), description: v.description };
+}
+
+/** Only of columns that exist; without any, nothing is stored. */
+function limitsOf(raw: unknown, columns: string[]): Record<string, number> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ApiError("Límites inválidos.");
+  const out: Record<string, number> = {};
+  for (const [column, value] of Object.entries(raw)) {
+    const n = Number(value || 0);
+    if (!Number.isInteger(n) || n < 0 || n > 999) throw new ApiError("El límite de una columna es un número de tareas.");
+    if (n && columns.includes(column)) out[column] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function cycleDict(c: Cycle, issues: Issue[], today: string): Record<string, unknown> {
   const cards = cardsOf(issues, c.id);
   const [start, end] = [isoDate(c.start)!, isoDate(c.end)!];
@@ -152,6 +177,7 @@ function cycleDict(c: Cycle, issues: Issue[], today: string): Record<string, unk
     points_done: c.points_done ?? (c.closed ? 0 : pointsOf(cards.filter((i) => i.is_done))),
     estimate_min: cards.reduce((n, i) => n + (i.estimate_min || 0), 0),
     days_left: Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000),
+    retro: retroOf(c.extra.retro),
   };
 }
 
@@ -350,6 +376,12 @@ export function projectsApi(app: AppState) {
     return comment.id;
   }
 
+  function needVersion(pid: string, id: unknown): Version {
+    const version = versionsOf(pm(), pid).find((v) => v.id === id);
+    if (!version) throw new ApiError("Esa versión ya no existe.");
+    return version;
+  }
+
   function issueFields(p: Project, fields: unknown): Record<string, any> {
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
       throw new ApiError("Datos de la tarea inválidos.");
@@ -430,6 +462,10 @@ export function projectsApi(app: AppState) {
         throw new ApiError("Ese ciclo ya terminó o no existe.");
       }
       out.cycle = cid;
+    }
+    if ("version" in f) {
+      if (f.version && needVersion(p.id, f.version).released) throw new ApiError("Esa versión ya está publicada.");
+      out.version = f.version || "";
     }
     if ("assignee" in f) {
       const who = String(f.assignee || "");
@@ -538,6 +574,8 @@ export function projectsApi(app: AppState) {
         issues: sortedIssues.map((i) => issueDict(i, today)),
         cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
         pace: cyclePace(cycles),
+        pace_points: pointsPace(cycles),
+        versions: versionsOf(mgr, p.id).map(versionDict),
         people: peopleOf(mgr, p.id),
         me: me(mgr),
         stats: {
@@ -610,6 +648,9 @@ export function projectsApi(app: AppState) {
           mgr.setColumns(p.id, cleanCols, doneCol, renames);
         }
       }
+      if ("limits" in fields) {
+        mgr.update(p.id, { extra: { limits: limitsOf(fields.limits, (mgr.get(p.id) ?? p).columns) } });
+      }
       const updated = mgr.get(p.id) || p;
       return projectDict(updated, new Date());
     },
@@ -636,8 +677,54 @@ export function projectsApi(app: AppState) {
       const p = needProject(pid);
       const cycle = cyclesOf(pm(), p.id).find((c) => c.id === cid);
       if (!cycle) throw new ApiError("Ese ciclo ya no existe.");
-      saveCycle(pm(), p.id, { ...cycle, goal: oneLine(fields?.goal, 300) });
+      const extra = { ...cycle.extra };
+      if ("retro" in fields) {
+        const retro = retroOf(fields.retro);
+        extra.retro = Object.values(retro).some(Boolean) ? retro : null;
+      }
+      saveCycle(pm(), p.id, { ...cycle, ...("goal" in fields && { goal: oneLine(fields.goal, 300) }), extra });
       return { ok: true };
+    },
+
+    /** Creates a version (without an id) or changes it; `released: null` opens it again. */
+    projects_version_save(pid: string, id: string, fields: Record<string, unknown>) {
+      const p = needProject(pid);
+      const old = id ? needVersion(p.id, id) : null;
+      const name = "name" in fields || !old ? oneLine(fields.name, 60) : old.name;
+      if (!name) throw new ApiError("La versión necesita un nombre.");
+      if (versionsOf(pm(), p.id).some((v) => v.id !== id && v.name === name)) throw new ApiError(`Ya hay una versión ${name}.`);
+      return versionDict(saveVersion(pm(), p.id, {
+        id: old?.id, name, date: "date" in fields ? optDate(fields.date) : old?.date ?? null,
+        released: fields.released === null ? null : old?.released ?? null,
+        description: "description" in fields ? String(fields.description ?? "").trim().slice(0, 20_000) : old?.description ?? "",
+      }));
+    },
+
+    projects_version_release(pid: string, id: string, to: string) {
+      const p = needProject(pid);
+      const version = needVersion(p.id, id);
+      if (version.released || (to && needVersion(p.id, to).released)) throw new ApiError("Esa versión ya está publicada.");
+      releaseVersion(pm(), p.id, version, todayDate(), to === id ? "" : to || "");
+      return { ok: true };
+    },
+
+    projects_version_remove(pid: string, id: string) {
+      const p = needProject(pid);
+      removeVersion(pm(), p.id, needVersion(p.id, id).id);
+      return { ok: true };
+    },
+
+    /** Of the tasks that are finished, the oldest first. Without a history, since they were created. */
+    projects_times(pid: string) {
+      const p = needProject(pid);
+      const starts = startsOf(pm(), p.id, p.columns[0]!);
+      const day = (d: Date): number => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+      return pm().issues(p.id).filter((i) => i.done_at && i.card === i)
+        .sort((a, b) => a.done_at!.getTime() - b.done_at!.getTime() || a.number - b.number)
+        .map((i) => ({
+          id: i.id, key: i.key, title: i.title, done_at: isoDate(i.done_at),
+          days: Math.max(0, Math.round((day(i.done_at!) - day(starts.get(i.id) ?? i.created ?? i.done_at!)) / 86_400_000)),
+        }));
     },
 
     projects_issue_create(pid: string, fields: Record<string, unknown>) {

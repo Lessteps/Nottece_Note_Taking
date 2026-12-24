@@ -11,7 +11,7 @@ import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
 import type {
-  AiConfig, AiProvider, MyWork, ProjectPerson, TaskActivity, TaskComment, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
+  AiConfig, AiProvider, MyWork, ProjectPerson, CycleRetro, ProjectVersion, TaskTime, TaskActivity, TaskComment, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
@@ -343,7 +343,11 @@ export const api = {
   projectsDelete: (pid: string) => call<{ ok: boolean }>("projects_delete", pid),
   cyclesStart: (pid: string, weeks: number, start: string | null) => call<{ ok: boolean }>("projects_cycles_start", pid, weeks, start),
   cyclesStop: (pid: string) => call<{ ok: boolean }>("projects_cycles_stop", pid),
-  cycleUpdate: (pid: string, cid: string, fields: { goal: string }) => call<{ ok: boolean }>("projects_cycle_update", pid, cid, fields),
+  cycleUpdate: (pid: string, cid: string, fields: { goal: string } | { retro: CycleRetro }) => call<{ ok: boolean }>("projects_cycle_update", pid, cid, fields),
+  versionSave: (pid: string, id: string, fields: Partial<ProjectVersion>) => call<ProjectVersion>("projects_version_save", pid, id, fields),
+  versionRelease: (pid: string, id: string, to: string) => call<{ ok: boolean }>("projects_version_release", pid, id, to),
+  versionRemove: (pid: string, id: string) => call<{ ok: boolean }>("projects_version_remove", pid, id),
+  projectTimes: (pid: string) => call<TaskTime[]>("projects_times", pid),
   issueCreate: (pid: string, fields: Partial<Issue>) => call<Issue>("projects_issue_create", pid, fields),
   issueUpdate: (pid: string, xid: string, fields: Partial<Issue>) =>
     call<Issue>("projects_issue_update", pid, xid, fields),

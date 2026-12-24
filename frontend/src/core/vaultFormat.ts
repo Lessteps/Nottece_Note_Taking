@@ -40,6 +40,7 @@ export const LAYOUT = {
   project_issues_dir: `${DATA_DIR}/proyectos/{id}/issues`,
   issue: `${DATA_DIR}/proyectos/{project}/issues/{id}.md`,
   project_cycles_dir: `${DATA_DIR}/proyectos/{id}/ciclos`,
+  project_versions_dir: `${DATA_DIR}/proyectos/{id}/versiones`,
   project_people_dir: `${DATA_DIR}/proyectos/{id}/personas`,
   project_comments_dir: `${DATA_DIR}/proyectos/{id}/comentarios`,
   project_history_dir: `${DATA_DIR}/proyectos/{id}/historial`,
@@ -225,8 +226,10 @@ export const ISSUE_FIELDS: readonly FieldDef[] = [
   // Optional: who does it, and the tasks it waits for.
   ["assignee", "id"], ["blocked_by", "list"],
   // Optional, of software projects. The criteria go in `criteria`, as JSON: their texts have commas.
-  ["points", "int"], ["severity", "str"], ["colour", "str"],
+  ["points", "int"], ["severity", "str"], ["colour", "str"], ["version", "id"],
 ] as const;
+
+export const VERSION_FIELDS: readonly FieldDef[] = [["id", "id"], ["name", "str"], ["date", "date"], ["released", "date"]] as const;
 
 export const PERSON_FIELDS: readonly FieldDef[] = [["id", "id"], ["name", "str"], ["colour", "str"]] as const;
 
