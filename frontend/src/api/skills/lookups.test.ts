@@ -17,6 +17,7 @@ const plus = (d: number) => todayIso(new Date(Date.now() + d * 86_400_000));
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "nv-ask-"));
+  vi.spyOn(AppConfig, "get_chat_access").mockReturnValue(new Proxy({}, { get: () => true })); // everything is allowed
   vi.spyOn(AppConfig, "get_mentor_testing_mode").mockReturnValue(false);
   app = new AppState(dir);
   r = buildRegistry(app) as typeof r;

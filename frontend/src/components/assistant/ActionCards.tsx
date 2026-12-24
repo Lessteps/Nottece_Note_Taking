@@ -43,7 +43,9 @@ export interface CardsChat {
   goOn?: () => () => Promise<void>;
 }
 
-export function ActionCards({ cards, chat }: { cards: ChatCardRef[]; chat?: CardsChat }) {
+export function ActionCards({ cards: written, chat }: { cards: ChatCardRef[]; chat?: CardsChat }) {
+  // A module's own assistant needs no permission for its module.
+  const cards = chat && chat.id !== "general" ? written.map((c) => ({ ...c, own: chat.id })) : written;
   const [views, setViews] = useState<ChatCard[]>([]);
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");

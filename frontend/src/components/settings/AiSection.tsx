@@ -4,7 +4,6 @@ import type { AiConfig, AiProvider, AiSaved, DetectedAi } from "../../lib/types"
 import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
 import { Field, GhostButton, input, PrimaryButton } from "../common/forms";
-import { ChatAccessGroup } from "../assistant/ChatAccess";
 import { AiOnThisComputer } from "./AiOnThisComputer";
 import { Group } from "./parts";
 
@@ -44,7 +43,8 @@ export function AiSection() {
   const info = providers.find((p) => p.key === cfg.provider);
   const claudeCode = cfg.provider === "claude_code";
   const tool = Boolean(info?.cli);
-  const apply = async (fields: Fields) => {
+  // The open note is chosen in Permisos: what this form read of it may be old.
+  const apply = async ({ include_note: _note, ...fields }: Fields) => {
     const now = await api.aiSettingsSave(fields);
     setCfg(now);
     setActive(now);
@@ -224,14 +224,6 @@ export function AiSection() {
           )}
         </>
       )}
-      <label className="flex items-center gap-2 text-[12.5px] text-dim">
-        <input
-          type="checkbox"
-          checked={cfg.include_note}
-          onChange={(e) => setCfg({ ...cfg, include_note: e.target.checked })}
-        />{" "}
-        Enviar la nota abierta como contexto
-      </label>
       </div>
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
         <span role="status" className="min-w-0 flex-1 basis-40 break-words text-[12px] text-dim">{status}</span>
@@ -239,7 +231,6 @@ export function AiSection() {
         <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
       </div>
     </Group>
-    <ChatAccessGroup reloadOn={active} />
     </>
   );
 }

@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
 import { ChangeStore } from "../../core/mentor/planChange.js";
 import { assistantApi } from "./assistant.js";
@@ -30,9 +31,13 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_chatguard_"));
   fs.mkdirSync(path.join(dir, "Mat"), { recursive: true });
   fs.writeFileSync(path.join(dir, "Mat", "Derivadas.md"), "# Derivadas\n\nvieja\n", "utf-8");
+  vi.spyOn(AppConfig, "get_chat_access").mockReturnValue({ notas: true });
   api = assistantApi(new AppState(dir));
 });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 describe("acciones del chat frente al turno de generación y al plan", () => {
   it("generationBusy refleja un turno en curso y en cola", async () => {

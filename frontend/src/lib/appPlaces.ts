@@ -21,6 +21,7 @@ export const SETTINGS_SECTIONS: Record<string, string> = {
   general: "General",
   appearance: "Apariencia",
   ai: "Inteligencia artificial",
+  permissions: "Permisos",
   instructions: "Instrucciones",
   reminders: "Avisos",
   shortcuts: "Atajos de teclado",

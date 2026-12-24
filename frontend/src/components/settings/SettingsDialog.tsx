@@ -1,5 +1,5 @@
 // Settings: one window for the whole app. Each section is its own file; this one has the list, the search and the frame.
-import { Bell, Bot, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, ScrollText, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { Bell, Bot, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, ScrollText, ShieldCheck, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { isModuleAvailable, useApp, type ModuleId } from "../../store/app";
 import { useSettingsDialog, type SettingsSection } from "../../store/panelToggles";
@@ -13,6 +13,7 @@ import { InstructionsSection } from "./InstructionsSection";
 import { MentorSection } from "./MentorSection";
 import { ModulesSection } from "./ModulesSection";
 import { PerformanceSection } from "./PerformanceSection";
+import { PermissionsSection } from "./PermissionsSection";
 import { RemindersSection } from "./RemindersSection";
 import { ShortcutsSection } from "./ShortcutsSection";
 
@@ -39,7 +40,9 @@ export const SECTIONS: Section[] = [
   { id: "appearance", label: "Apariencia", hint: "Cómo se ve la app.", Icon: Palette, View: AppearanceSection,
     settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
   { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,
-    settings: ["En tu equipo", "Conexión", "Qué puede ver el chat"], words: "ia permisos privacidad módulos proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens" },
+    settings: ["En tu equipo", "Conexión"], words: "ia proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens" },
+  { id: "permissions", label: "Permisos", hint: "Qué puede ver y proponer el chat, y qué te pregunta siempre.", Icon: ShieldCheck, View: PermissionsSection, nested: true,
+    settings: ["Qué puede hacer el chat", "Navegar solo", "Enviar la nota abierta", "Siempre te pregunta", "Nunca puede"], words: "ia privacidad seguridad módulos navegador contexto" },
   { id: "instructions", label: "Instrucciones", hint: "Lo que sigue la IA al crear tu material de estudio. Cada materia tiene las suyas.", Icon: ScrollText, View: InstructionsSection, nested: true,
     settings: ["Tus instrucciones", "Textos de la materia", "Pedir un cambio", "Versiones anteriores"], words: "ia skills prompt notas mapas práctica ejercicios temario" },
   { id: "reminders", label: "Avisos", hint: "Qué te recuerda la app y cuándo.", Icon: Bell, View: RemindersSection,

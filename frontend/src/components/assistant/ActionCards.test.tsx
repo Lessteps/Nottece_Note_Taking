@@ -41,7 +41,7 @@ vi.mock("../../lib/bridge", () => {
 
 import { onDataChange } from "../../lib/dataChanged";
 import { ActionCards } from "./ActionCards";
-import { ChatAccessGroup, ChatAccessStrip } from "./ChatAccess";
+import { ChatAccessStrip } from "./ChatAccess";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -247,12 +247,4 @@ describe("permission of the chat", () => {
     expect(h.saved).toHaveBeenCalledWith({ finanzas: false });
   });
 
-  it("is changed in Settings", async () => {
-    h.skills.skills = [skill("tareas", true), skill("notas", false)];
-    await act(async () => root.render(<ChatAccessGroup />));
-    const [tasks, notes] = [...host.querySelectorAll<HTMLElement>("[role=switch]")];
-    expect([tasks!.getAttribute("aria-checked"), notes!.getAttribute("aria-checked")]).toEqual(["true", "false"]);
-    await act(async () => notes!.click());
-    expect(h.saved).toHaveBeenCalledWith({ notas: true });
-  });
 });

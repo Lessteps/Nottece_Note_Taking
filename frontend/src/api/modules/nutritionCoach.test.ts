@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
   convDir: "",
+  access: {} as Record<string, boolean | "see">,
   aiCfg: {} as Record<string, unknown>,
 }));
 
 vi.mock("../appConfig.js", () => ({
   AppConfig: {
-    get_chat_access: () => ({}),
+    get_chat_access: () => hoisted.access,
     get_ai_config: () => hoisted.aiCfg,
     get_nutrition_coach_conversations_dir: () => hoisted.convDir,
   },
@@ -45,6 +46,17 @@ describe("nutritionCoachApi", () => {
     expect(ctx.targetCalories).toBeGreaterThan(1500);
     expect(ctx.consumedCalories).toBe(0);
     expect(ctx.goal).toBeDefined();
+  });
+
+  it("only takes the profile of Ejercicio when the person lets the chat see it", async () => {
+    hoisted.aiCfg = { provider: "bridge_claude" };
+    vi.spyOn(app.mgrs().exerciseIntegration!, "getProfile").mockReturnValue({ goal: "fuerza", goal_note: "Competir", weight_history: [{ date: "2026-12-01", weight: 81 }], gender: "hombre", age: 33 } as never);
+    const asked = async () => ((await api.nutri_coach_chat_stream("s", [], "¿Qué ceno?")) as { prompt: string }).prompt;
+    for (const [level, sent] of [[undefined, false], [false, false], ["see", true], [true, true]] as const) {
+      hoisted.access = level === undefined ? {} : { ejercicio: level };
+      expect((await asked()).includes("33 años"), String(level)).toBe(sent);
+    }
+    hoisted.access = {};
   });
 
   it("un proveedor sin clave también pone el título", async () => {

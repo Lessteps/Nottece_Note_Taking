@@ -5,7 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
-import type { ChatCard, ChatCardRef, ChatSkill } from "./chatActions";
+import type { ChatCard, ChatCardRef, ChatPermission, ChatSkill } from "./chatActions";
 import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
@@ -962,7 +962,9 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<{ skill: string; enabled: boolean; entries: number }>("study_learning_set", folder, skill, enabled),
   /** The modules the chat can work with, what the person allows and where it is sent. */
   chatSkills: () => call<{ skills: ChatSkill[]; local: boolean; provider: string }>("chat_skills"),
-  chatSkillsSave: (access: Record<string, boolean>) => call<{ ok: boolean }>("chat_skills_save", access),
+  chatSkillsSave: (access: Record<string, ChatPermission>) => call<{ ok: boolean }>("chat_skills_save", access),
+  /** May the chat ask to browse a whole task alone? With a value, it changes it. */
+  chatBrowseAlone: (may?: boolean) => call<boolean>("chat_browse_alone", ...(may === undefined ? [] : [may])),
   /** What an answer brought by hand asks for. `own`: the module of the assistant that asks. */
   chatLookup: (reply: string, own?: string, talk?: string[]) => call<{ text: string }>("chat_lookup", reply, own, talk),
   chatActionsPreview: (cards: ChatCardRef[]) => call<ChatCard[]>("chat_actions_preview", cards),

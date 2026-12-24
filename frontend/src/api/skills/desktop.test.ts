@@ -46,6 +46,7 @@ const PAGE: HostPage = {
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "nv-desk-"));
+  vi.spyOn(AppConfig, "get_chat_access").mockReturnValue(new Proxy({}, { get: () => true })); // everything is allowed
   level = 0;
   theme = "dark";
   rendering = { mode: "auto", angle: "default", liteEffects: false, reduceMotion: false };

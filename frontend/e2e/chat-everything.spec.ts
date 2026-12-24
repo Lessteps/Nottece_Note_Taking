@@ -198,6 +198,24 @@ test("busca en cualquier fecha y en las notas, cambia ajustes, instala un módul
     await expect(card()).toHaveAttribute("data-state", "undone");
     expect(JSON.stringify(await invoke(page, "read_note", "Pan.md"))).toContain("centeno");
 
+    // A permission taken away stops the card that was waiting, and giving it back wakes it up.
+    await say("Pon el tema claro");
+    await expect(card()).toHaveAttribute("data-state", "ready");
+    const allow = async (level: string) => {
+      await page.keyboard.press("Control+,");
+      const settings = page.getByRole("dialog", { name: "Configuración", exact: true });
+      await settings.getByRole("button", { name: "Permisos", exact: true }).click();
+      await settings.getByRole("group", { name: "Ajustes y módulos", exact: true }).getByRole("button", { name: level, exact: true }).click();
+      await expect(settings.getByRole("group", { name: "Ajustes y módulos", exact: true }).locator('[aria-pressed="true"]')).toHaveText(level);
+      await page.keyboard.press("Escape");
+      await expect(settings).toHaveCount(0);
+    };
+    await allow("Solo ver");
+    await expect(card()).toHaveAttribute("data-state", "blocked");
+    await expect(card()).toContainText("no tiene permiso para proponer cambios en Ajustes y módulos");
+    await allow("Ver y proponer");
+    await card().getByRole("button", { name: "Aplicar", exact: true }).click();
+    await expect(root).toHaveAttribute("data-theme", "light");
   } finally {
     await app.close();
   }

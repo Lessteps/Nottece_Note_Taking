@@ -101,8 +101,15 @@ It does not see what is inside frames of other sites, nor closed web components.
 
 - An answer only proposes: nothing is saved until the person accepts the card.
 - Nothing of a module is sent to the AI before the person allows it. The general chat asks once per module, and
-  Settings → Inteligencia artificial → «Qué puede ver el chat» changes the answer. A module's own assistant
-  always knows its own module.
+  Settings → Inteligencia artificial → Permisos changes the answer. A module's own assistant always knows its own
+  module, and needs no permission for it.
+- There are three levels (`chat_access` in the settings): nothing (`false`, or no answer yet), only see (`"see"`: data
+  and lookups, no actions in the prompt) and also propose (`true`). The level is checked again when a card is shown and
+  when it is applied, so a card of another day does not outlive its permission. Undoing needs none.
+- Choosing a file lets the chat read it. Writing in it, and the modes that create files, need Notas in the third level.
+- An assistant takes data of another module only with that module's permission (`nutritionCoach.ts` and Ejercicio).
+- Browsing alone can be turned off there (`chat_browse_alone`); that also ends the task in progress. There is no
+  "always allow": a page could try to give orders, and the permission per task is what limits them.
 - Looking something up needs the same permission as the summary, and never writes. Only going back or
   scrolling in the open page may load something, from that same site.
 - Nothing is pressed, written or sent in a page without its card. The card says what the app read in the page, not

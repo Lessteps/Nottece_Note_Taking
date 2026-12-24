@@ -5,6 +5,8 @@ export interface ChatCardRef {
   key: string;
   fence: string;
   body: string;
+  /** The module whose own assistant wrote it. The app says it, never the model. */
+  own?: string;
 }
 
 /** Something the model asks the app before answering. The app has already answered it. */
@@ -35,6 +37,12 @@ export interface ChatCard {
   error?: string;
 }
 
+/** What the chat may do with a module: nothing, only see it, or also propose changes. */
+export type ChatPermission = boolean | "see";
+
+/** Where the person changes it. */
+export const PERMISSIONS_PLACE = "Configuración › Inteligencia artificial › Permisos";
+
 /** A module the chat can work with. `allowed` is null until the person decides. */
 export interface ChatSkill {
   id: string;
@@ -43,7 +51,7 @@ export interface ChatSkill {
   sees?: string;
   /** Language of what it asks: `finance-consulta`. */
   asks: string;
-  allowed: boolean | null;
+  allowed: ChatPermission | null;
 }
 
 /** What the app says for the person when a page is ready, so that the assistant goes on by itself. */

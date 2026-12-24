@@ -1,17 +1,19 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { skillsPrompt } from "../../core/assistantSkill.js";
 import { AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
+import { chatSkillsPrompt } from "../chatSkillsPrompt.js";
+import { startTask } from "../webTask.js";
 import { exerciseProvider } from "../exerciseProvider.js";
 import { financeProvider } from "../financeProvider.js";
 import { getRegistry, initRegistry, setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimePlayer, setRuntimeProjects } from "../registry.js";
 
 let dir = "";
 let journal = "";
-let access: Record<string, boolean> = {};
+let access: Record<string, boolean | "see"> = {};
 let app: AppState;
 const call = (name: string, ...args: unknown[]): any => (getRegistry()[name] as (...a: unknown[]) => unknown)(...args);
 const ref = (key: string, fence: string, body: unknown) => ({ key, fence, body: typeof body === "string" ? body : JSON.stringify(body) });
@@ -22,7 +24,7 @@ const ALWAYS = ["tareas", "calendario", "app", "web", "notas", "vocabulario"];
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "nv-chat-actions-"));
   journal = join(dir, ".journal", "chat_actions.json");
-  access = {};
+  access = Object.fromEntries([...ALWAYS, "finanzas", "ejercicio"].map((id) => [id, true]));
   vi.spyOn(AppConfig, "get_chat_actions_file").mockImplementation(() => journal);
   vi.spyOn(AppConfig, "get_chat_access").mockImplementation(() => access);
   vi.spyOn(AppConfig, "set_chat_access").mockImplementation((a) => { access = a; });
@@ -128,12 +130,80 @@ describe("a card", () => {
 
 describe("permission", () => {
   it("is asked for each module and remembered", () => {
+    access = {};
     expect(call("chat_skills").skills.every((s: { allowed: unknown }) => s.allowed === null)).toBe(true);
-    call("chat_skills_save", { tareas: true, notas: false, inventado: true, calendario: "si" });
-    expect(access).toEqual({ tareas: true, notas: false });
+    call("chat_skills_save", { tareas: true, notas: false, web: "see", inventado: true, calendario: "si" });
+    expect(access).toEqual({ tareas: true, notas: false, web: "see" });
     setRuntimeFinance(financeProvider);
     const { skills } = call("chat_skills");
-    expect(Object.fromEntries(skills.map((s: { id: string; allowed: unknown }) => [s.id, s.allowed]))).toEqual({ tareas: true, calendario: null, app: null, web: null, notas: false, vocabulario: null, finanzas: null });
+    expect(Object.fromEntries(skills.map((s: { id: string; allowed: unknown }) => [s.id, s.allowed]))).toEqual({ tareas: true, calendario: null, app: null, web: "see", notas: false, vocabulario: null, finanzas: null });
+  });
+  it.each([[undefined], [false], ["see"]] as const)("with %j, a card changes nothing; taking back what was done still works", (level) => {
+    call("chat_action_apply", task("antes"));
+    if (level === undefined) delete access.tareas;
+    else access.tareas = level;
+    expect(call("chat_actions_preview", [task("a"), task("antes")])).toMatchObject([{ state: "blocked", error: expect.stringContaining("Permisos") }, { state: "applied" }]);
+    expect(() => call("chat_action_apply", task("a"))).toThrow(/Permisos/);
+    expect(call("tasks_list")).toHaveLength(1);
+    call("chat_action_undo", task("antes"));
+    expect(call("tasks_list")).toEqual([]);
+  });
+  it("is not needed by the own assistant of a module, and only there", () => {
+    access = {};
+    setRuntimeFinance(financeProvider);
+    const own = (ref: object) => ({ ...ref, own: "finanzas" });
+    expect(call("chat_actions_preview", [own(expense("a")), own(task("b"))])).toMatchObject([{ state: "ready" }, { state: "blocked" }]);
+    expect(call("chat_action_apply", own(expense("a")))).toMatchObject({ state: "applied" });
+  });
+  it("to only see gives the data and the lookups, and tells the model to propose nothing there", async () => {
+    access = { tareas: "see", notas: true };
+    call("chat_action_apply", ref("n", "notas-action", { action: "create_note", title: "Una", content: "x" }));
+    const said = chatSkillsPrompt(app);
+    expect(said).toContain("tareas-consulta");
+    expect(said).not.toContain("tareas-action");
+    expect(said).toContain("notas-action");
+    expect(said).toMatch(/Solo puedes ver: Tareas\b.*Permisos/);
+    expect((await call("chat_lookup", '```tareas-consulta\n{"text":"luz"}\n```')).text).not.toContain("permiso");
+    access = { tareas: "see" };
+    expect(chatSkillsPrompt(app)).not.toContain("propón cada cambio");
+  });
+  it.each([[false], ["see"], [undefined]] as const)("with Notas in %j, the chosen files are only read, and nothing writes a file", async (level) => {
+    writeFileSync(join(dir, "Pan.md"), "# Pan\n\nHarina de centeno.\n");
+    vi.spyOn(AppConfig, "get_ai_config").mockReturnValue({ provider: "bridge_claude" } as never);
+    const asked = async (mode = "") => (await call("ai_chat_stream", "s", [], "¿Qué lleva?", "", "", mode, [], ["Pan.md"])).prompt as string;
+    const edit = { action: "edit_file", args: { path: "Pan.md", edits: [{ find: "centeno", replace: "trigo" }] } };
+    expect(await asked()).toContain("edit_file");
+    expect(call("assistant_action_preview", edit).ops).toHaveLength(1);
+    if (level === undefined) delete access.notas;
+    else access.notas = level;
+    expect(await asked()).toContain("Harina de centeno");
+    expect(await asked()).not.toContain("edit_file");
+    await expect(asked("canvas")).rejects.toThrow(/Permisos/);
+    expect(() => call("assistant_action_preview", edit)).toThrow(/Permisos/);
+    expect(() => call("assistant_action_apply", edit)).toThrow(/Permisos/);
+    expect(readFileSync(join(dir, "Pan.md"), "utf8")).toContain("centeno");
+  });
+  it("to only see the browser does not offer what needs a card", () => {
+    access = { web: "see" };
+    expect(chatSkillsPrompt(app)).toContain("web-consulta");
+    expect(chatSkillsPrompt(app)).not.toContain("browse");
+  });
+  it("to browse alone can be taken away, also in the middle of a task", () => {
+    expect(call("chat_browse_alone")).toBe(true);
+    startTask(app, { action: "browse" });
+    expect(call("chat_browse_alone", false)).toBe(false);
+    expect(app.web.task).toBeUndefined();
+    startTask(app, { action: "browse" });
+    call("chat_skills_save", { web: "see" });
+    expect(app.web.task).toBeUndefined();
+    call("chat_skills_save", { web: true });
+    const solo = ref("s", "web-action", { action: "browse", search: "pan" });
+    expect(call("chat_actions_preview", [solo])).toMatchObject([{ state: "blocked", error: expect.stringContaining("Permisos") }]);
+    expect(chatSkillsPrompt(app)).not.toMatch(/browse|avegar solo/);
+    expect(call("chat_actions_preview", [ref("t", "web-action", { action: "search", text: "pan" })])).toMatchObject([{ state: "ready" }]);
+    expect(() => call("chat_browse_alone", "si")).toThrow();
+    call("chat_browse_alone", true);
+    expect(call("chat_actions_preview", [solo])).toMatchObject([{ state: "ready" }]);
   });
   it.each([
     [{ provider: "lmstudio", base_url: "http://localhost:1234/v1" }, true], [{ provider: "ollama", base_url: "http://127.0.0.1:11434" }, true],
@@ -151,6 +221,7 @@ describe("the general chat", () => {
     return (await call("ai_chat_stream", "s1", [], "hola", "", "", mode)).prompt as string;
   };
   it("sends nothing of a module until it is allowed", async () => {
+    access = {};
     call("tasks_create", { name: "Secreto" });
     expect(await prompt()).not.toContain("Secreto");
     access = { tareas: true };
@@ -159,7 +230,7 @@ describe("the general chat", () => {
     expect(await prompt()).not.toContain("Secreto");
   });
   it("leaves out the modes that write files, and the questions that are not a conversation", async () => {
-    access = { tareas: true };
+    access = { tareas: true, notas: true };
     expect(await prompt("canvas")).not.toContain("tareas-action");
     expect((await call("ai_chat", [], "hola")).prompt).not.toContain("tareas-action");
   });

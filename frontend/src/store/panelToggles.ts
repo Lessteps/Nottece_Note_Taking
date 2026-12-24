@@ -20,7 +20,7 @@ export const useReviewCalendar = create<{ open: boolean; set: (v: boolean) => vo
   set: (open) => set({ open }),
 }));
 
-export type SettingsSection = "general" | "appearance" | "ai" | "instructions" | "reminders" | "shortcuts" | "modules" | "mentor" | "performance" | "about";
+export type SettingsSection = "general" | "appearance" | "ai" | "permissions" | "instructions" | "reminders" | "shortcuts" | "modules" | "mentor" | "performance" | "about";
 
 export const useSettingsDialog = create<{
   open: boolean; section: SettingsSection;

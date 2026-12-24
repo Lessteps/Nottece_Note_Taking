@@ -6,10 +6,11 @@ import { AIConfig, LM_STUDIO, OLLAMA } from "../../core/aiClient.js";
 import { askFence, type AssistantSkill, type Proposal } from "../../core/assistantSkill.js";
 import { recordChanges, revertChanges } from "../../core/changeSet.js";
 import { ApiError } from "../../core/errors.js";
-import type { ChatCard, ChatCardRef, ChatSkill } from "../../lib/chatActions.js";
+import type { ChatCard, ChatCardRef, ChatPermission, ChatSkill } from "../../lib/chatActions.js";
 import { AppConfig } from "../appConfig.js";
 import { answerLookups } from "../chatLookups.js";
-import { taskIn } from "../webTask.js";
+import { mustMayPropose } from "../chatSkillsPrompt.js";
+import { endTask, taskIn } from "../webTask.js";
 import type { AppState } from "../appState.js";
 
 const MAX_CARDS = 60;
@@ -39,7 +40,7 @@ export function chatActionsApi(app: AppState) {
     const r = (raw && typeof raw === "object" ? raw : {}) as Partial<ChatCardRef>;
     const key = String(r.key ?? "");
     if (!key || key.length > 200) throw new ApiError("Tarjeta inválida.");
-    return { key, fence: String(r.fence ?? ""), body: String(r.body ?? "").slice(0, 60_000) };
+    return { key, fence: String(r.fence ?? ""), body: String(r.body ?? "").slice(0, 60_000), ...(typeof r.own === "string" ? { own: r.own } : {}) };
   };
 
   const skillFor = (fence: string): AssistantSkill => {
@@ -48,7 +49,9 @@ export function chatActionsApi(app: AppState) {
     return skill;
   };
 
-  const prepare = (skill: AssistantSkill, body: string) => {
+  /** What a card would do. Only what the person lets the chat change; what is already done can always be taken back. */
+  const prepare = (skill: AssistantSkill, { body, own }: ChatCardRef) => {
+    mustMayPropose(skill, own);
     let proposal: unknown;
     try {
       proposal = JSON.parse(body);
@@ -67,7 +70,7 @@ export function chatActionsApi(app: AppState) {
       return { key: ref.key, ...module, state: done.state, title: done.title, lines: done.lines, undoable: undoable && !done.open && !done.page, ...(done.open ? { open: done.open } : {}), ...(done.page ? { page: true as const } : {}), ...(done.accept ? { accept: done.accept } : {}) };
     }
     try {
-      const { title, lines, danger, open, page, accept } = prepare(skillFor(ref.fence), ref.body);
+      const { title, lines, danger, open, page, accept } = prepare(skillFor(ref.fence), ref);
       return { key: ref.key, ...module, state: "ready", title, lines, ...(danger ? { danger } : {}), ...(open ? { open } : {}), ...(page ? { page } : {}), ...(accept ? { accept } : {}) };
     } catch (e) {
       return { key: ref.key, ...module, state: "blocked", title: "No se puede aplicar", lines: [], error: isApiError(e) ? e.message : "No se entendió la propuesta." };
@@ -99,9 +102,20 @@ export function chatActionsApi(app: AppState) {
     chat_skills_save(access: unknown): { ok: boolean } {
       if (!access || typeof access !== "object" || Array.isArray(access)) throw new ApiError("Datos inválidos.");
       const known = new Set(app.skills().map((s) => s.id));
-      const next = Object.entries(access).filter(([id, v]) => known.has(id) && typeof v === "boolean") as Array<[string, boolean]>;
-      AppConfig.set_chat_access({ ...AppConfig.get_chat_access(), ...Object.fromEntries(next) });
+      const next = Object.entries(access).filter(([id, v]) => known.has(id) && (typeof v === "boolean" || v === "see")) as Array<[string, ChatPermission]>;
+      const all = { ...AppConfig.get_chat_access(), ...Object.fromEntries(next) };
+      AppConfig.set_chat_access(all);
+      if (all.web !== true) endTask(app);
       return { ok: true };
+    },
+
+    /** May the chat ask to browse a whole task alone? With a value, it changes it. */
+    chat_browse_alone(may?: unknown): boolean {
+      if (may === undefined) return AppConfig.get_browse_alone();
+      if (typeof may !== "boolean") throw new ApiError("Datos inválidos.");
+      AppConfig.set_browse_alone(may);
+      if (!may) endTask(app);
+      return may;
     },
 
     /** What an answer brought by hand asks for, ready to be taken back to its chat. `talk`: the other answers of the conversation. */
@@ -124,7 +138,7 @@ export function chatActionsApi(app: AppState) {
       const done = log.of(app.root).get(ref.key);
       if (done?.state === "applied") return cardOf(ref, done);
       const skill = skillFor(ref.fence);
-      const action = prepare(skill, ref.body);
+      const action = prepare(skill, ref);
       const vault = app.root;
       const { result, changes } = recordChanges(vault, skill.writes, () => action.run?.());
       return then(result, (data) => {

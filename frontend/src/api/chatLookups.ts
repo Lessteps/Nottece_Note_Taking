@@ -21,7 +21,7 @@ async function answerOne(app: AppState, own: string | undefined, { fence, body }
   const skill = app.skills().find((s) => askFence(s) === fence);
   if (!skill?.ask) return { name: fence, text: "Eso no está instalado o no admite consultas." };
   const { name } = skill;
-  if (skill.id !== own && AppConfig.get_chat_access()[skill.id] !== true) return { name, text: "El usuario no te ha dado permiso para verlo." };
+  if (skill.id !== own && !AppConfig.get_chat_access()[skill.id]) return { name, text: "El usuario no te ha dado permiso para verlo." };
   let query: unknown = null;
   try {
     query = JSON.parse(body);

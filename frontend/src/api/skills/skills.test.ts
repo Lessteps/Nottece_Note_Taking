@@ -51,6 +51,7 @@ function roundTrip(fence: string, body: unknown, seen: () => void): void {
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "nv-skills-"));
+  vi.spyOn(AppConfig, "get_chat_access").mockReturnValue(new Proxy({}, { get: () => true })); // everything is allowed
   vi.spyOn(AppConfig, "get_chat_actions_file").mockReturnValue(join(mkdtempSync(join(tmpdir(), "nv-journal-")), "chat_actions.json"));
   vi.spyOn(AppConfig, "get_mentor_testing_mode").mockReturnValue(false);
   app = new AppState(dir);

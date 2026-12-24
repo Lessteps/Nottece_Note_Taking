@@ -61,8 +61,11 @@ test("el asistente cambia con el módulo, se puede elegir otro, y copiar y pegar
     await chat.getByRole("button", { name: "Pegar respuesta" }).click();
     await expect(chat.getByText("Muy bien.")).toBeVisible();
     // The module, wherever it was installed from, says what is wrong with a proposal.
-    const [wrong] = (await invoke(page, "chat_actions_preview", [{ key: "x", fence: "nutrition-action", body: '{"action":"add_meal_item","item":{"name":"Pan"}}' }])) as { error: string }[];
+    const ref = { key: "x", fence: "nutrition-action", body: '{"action":"add_meal_item","item":{"name":"Pan"}}' };
+    const [wrong, general] = (await invoke(page, "chat_actions_preview", [{ ...ref, own: "alimentacion" }, ref])) as { error: string }[];
     expect(wrong!.error).toBe("Falta decir en qué comida.");
+    // Its own assistant needs no permission; the general chat does.
+    expect(general!.error).toContain("no tiene permiso para proponer cambios en Alimentación");
     const water = () => page.evaluate(() =>
       (window as unknown as { nv: { invoke(m: string, a: unknown[]): Promise<{ consumedWater: number }> } }).nv.invoke("nutri_coach_context", []).then((c) => c.consumedWater));
     expect(await water()).toBe(0); // nothing is saved until the person accepts it
@@ -179,9 +182,11 @@ test("un mensaje con varios cambios: permiso, aplicar todo, deshacer y seguir as
       await cards.nth(1).getByRole("button", { name: "Aplicar" }).click();
       await cards.nth(2).getByRole("button", { name: "Aplicar" }).click();
       await installOfficial(app, page, "Finanzas", "finance");
-      // Now it can, and the chat asks about the new module only.
-      await expect(cards.nth(0)).toHaveAttribute("data-state", "ready");
+      // The chat asks about the new module only, and its card waits for the answer.
       await expect(chat.getByTestId("chat-access")).toContainText("cambios en Finanzas?");
+      await expect(cards.nth(0)).toContainText("no tiene permiso para proponer cambios en Finanzas");
+      await chat.getByTestId("chat-access").getByRole("button", { name: "Permitir", exact: true }).click();
+      await expect(cards.nth(0)).toHaveAttribute("data-state", "ready");
       await cards.nth(0).getByRole("button", { name: "Aplicar" }).click();
       await goTo(page, "Tareas");
     } else await chat.getByRole("button", { name: "Aplicar todo (3)" }).click();

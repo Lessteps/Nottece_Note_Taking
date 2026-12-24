@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { writeText } from "../core/store.js";
+import type { ChatPermission } from "../lib/chatActions.js";
 import type { SearchEngine } from "../core/webStore.js";
 
 // NV_E2E_HOME redirige el home solo en tests E2E Playwright (aisla
@@ -381,12 +382,21 @@ export const AppConfig = {
   },
 
   /** Which modules the chat may see and change. What is missing has not been decided. */
-  get_chat_access(): Record<string, boolean> {
-    return Object.fromEntries(Object.entries(plainObject(read().chat_access)).filter((e): e is [string, boolean] => typeof e[1] === "boolean"));
+  get_chat_access(): Record<string, ChatPermission> {
+    return Object.fromEntries(Object.entries(plainObject(read().chat_access)).filter((e): e is [string, ChatPermission] => typeof e[1] === "boolean" || e[1] === "see"));
   },
-  set_chat_access(access: Record<string, boolean>): void {
+  set_chat_access(access: Record<string, ChatPermission>): void {
     const s = read();
     s.chat_access = access;
+    write(s);
+  },
+  /** May the chat ask to browse a whole task alone? Without it, each page has its own card. */
+  get_browse_alone(): boolean {
+    return read().chat_browse_alone !== false;
+  },
+  set_browse_alone(may: boolean): void {
+    const s = read();
+    s.chat_browse_alone = may;
     write(s);
   },
   get_search_engine(): SearchEngine {

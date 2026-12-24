@@ -17,6 +17,7 @@ const card = (fence: string, body: unknown) => ({ key: `r${n++}`, fence: `${fenc
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "nv-undo-new-"));
+  vi.spyOn(AppConfig, "get_chat_access").mockReturnValue(new Proxy({}, { get: () => true })); // everything is allowed
   vi.spyOn(AppConfig, "get_chat_actions_file").mockReturnValue(join(dir, ".journal", "j.json"));
   app = new AppState(dir);
   api = buildRegistry(app);
