@@ -13,6 +13,7 @@ describe("the history of a task in words", () => {
     expect(said("repeated", "", "2026-12-24")).toMatch(/^la terminó \(era para el 24 dic/);
     expect(said("description")).toBe("cambió la descripción");
     expect(said("cycle", "Ciclo 1", "Ciclo 2", true)).toBe("pasó sin terminar al Ciclo 2");
+    expect(said("cycle", "", "Ciclo 1", true)).toBe("quedó en el Ciclo 1");
     expect(said("cycle", "Ciclo 1")).toBe("la devolvió al backlog");
     // A person or a task that is gone has no name.
     expect(said("assignee")).toBe("cambió el responsable");

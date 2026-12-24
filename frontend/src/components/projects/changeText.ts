@@ -23,7 +23,7 @@ export function changeText({ field, from, to, auto }: TaskChange): string {
   if (field === "description") return "cambió la descripción";
   if (field === "in_calendar") return to ? "la puso en el calendario" : "la quitó del calendario";
   if (field === "attachments" || field === "repeat") return `cambió ${NAMES[field]}`;
-  if (field === "cycle" && auto) return to ? `pasó sin terminar al ${to}` : "volvió al backlog";
+  if (field === "cycle" && auto) return !to ? "volvió al backlog" : from ? `pasó sin terminar al ${to}` : `quedó en el ${to}`;
   if (field === "cycle" && !to) return "la devolvió al backlog";
   const what = NAMES[field] ?? field;
   if (from && to) return `cambió ${what}: ${value(field, from)} → ${value(field, to)}`;
