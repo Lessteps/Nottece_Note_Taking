@@ -106,6 +106,20 @@ function reset() {
 beforeEach(reset);
 
 describe("panel", () => {
+  it("writes the answer once when its pieces arrive after the end", async () => {
+    let id = "";
+    apiMock.aiChatStream.mockImplementation((async (given: string) => { id = given; return { reply: "Hola." }; }) as never);
+    await state().ask("saluda");
+    emit({ id, type: "delta", text: "Hola." });
+    expect(last().content).toBe("Hola.");
+  });
+
+  it("does not lose the end of an answer that arrived in part", async () => {
+    apiMock.aiChatStream.mockImplementation((async (given: string) => { emit({ id: given, type: "delta", text: "Ho" }); return { reply: "Hola." }; }) as never);
+    await state().ask("saluda");
+    expect(last().content).toBe("Hola.");
+  });
+
   it("goes on by itself after a page the person accepted", async () => {
     apiMock.aiSettings.mockResolvedValue({ config: { is_bridge: false } } as never);
     apiMock.aiChatStream.mockResolvedValue({ reply: "Sigo." } as never);

@@ -219,7 +219,8 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
               : "No se pudo copiar la consulta al portapapeles. Vuelve a enviarla.";
             set({ awaitingPaste: copied });
           } else {
-            patch(answerId, (m) => ({ content: m.content || (r.reply ?? ""), stopped: r.stopped === true, ms: Date.now() - started }));
+            // The last pieces may not have arrived yet: the whole answer is the one that counts.
+            patch(answerId, (m) => ({ content: r.reply || m.content, stopped: r.stopped === true, ms: Date.now() - started }));
           }
         } catch (e) {
           if (mine !== visit) return;

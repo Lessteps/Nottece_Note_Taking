@@ -68,7 +68,7 @@ describe.each([
     finish(null);
     await asked;
     expect(s().busy).toBe(false);
-    expect(wire("ConversationSave").mock.calls.at(-1)![1].map((m: { content: string }) => m.content)).toEqual(["q1", "par"]);
+    expect(wire("ConversationSave").mock.calls.at(-1)![1].map((m: { content: string }) => m.content)).toEqual(["q1", "parcial y final"]);
   });
 
   it("goes on by itself after a page, and by hand it leaves the page copied", async () => {

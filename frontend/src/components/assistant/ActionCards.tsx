@@ -26,7 +26,7 @@ const readable = (value: string): string =>
 /** A long value can always be read whole before accepting it. */
 function Value({ value, whole }: { value: string; whole: boolean }) {
   const [all, setAll] = useState(false);
-  const long = !whole && (value.length > 180 || value.split("\n").length > 4);
+  const long = !whole && (value.length > 110 || value.split("\n").length > 3);
   return (
     <dd className="min-w-0 text-text">
       <span className={cn("block [overflow-wrap:anywhere]", whole || all ? "whitespace-pre-wrap" : "line-clamp-4")}>{value}</span>

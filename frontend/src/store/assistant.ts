@@ -375,7 +375,8 @@ function applyStreamEvent(set: Setter, get: Getter, ev: { id: string; type: stri
   const patch = (fn: (m: ChatMessage) => ChatMessage): void =>
     set((s) => ({ messages: s.messages.map((m) => (m.id === ev.id ? fn(m) : m)) }));
   if (ev.type === "delta" && ev.text) {
-    patch((m) => ({ ...m, content: m.content + ev.text }));
+    // Its pieces may arrive after the whole answer: by then they are already in it.
+    patch((m) => (m.streaming ? { ...m, content: m.content + ev.text } : m));
   } else if (ev.type === "thinking" && ev.text) {
     patch((m) => ({ ...m, thinking: (m.thinking ?? "") + ev.text }));
   } else if (ev.type === "error" && ev.message) {
@@ -390,7 +391,7 @@ function finishAnswer(set: Setter, id: string, reply: string, stopped: boolean, 
       m.id === id
         ? error
           ? { ...m, streaming: false, error: true, ms, content: m.content || `⚠ ${error}` }
-          : { ...m, streaming: false, stopped, ms, content: m.content || reply }
+          : { ...m, streaming: false, stopped, ms, content: reply || m.content }
         : m,
     ),
   }));
