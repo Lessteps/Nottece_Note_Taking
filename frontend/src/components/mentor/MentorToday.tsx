@@ -17,7 +17,7 @@ import type {
   MentorSessionObjective,
   MentorSessionRecord,
 } from "../../lib/types";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useMentor } from "../../store/mentor";
 import { Chip, GhostButton, input, Label, PrimaryButton } from "../common/forms";
 import { Panel } from "../common/StatTile";
@@ -482,10 +482,11 @@ export function MentorToday() {
 /** Opciones reales: metas que se cumplen a diario/semanalmente, "Estudiar <materia>" y los atajos fijos. */
 function ObjectiveSelector({ options, spec, onPick }: { options?: MentorObjectiveOptions; spec: MentorSessionObjective | null; onPick: (o: MentorSessionObjective) => void }) {
   const none: MentorSessionObjective = { type: "none" };
+  const tasksAvailable = useApp((s) => isModuleAvailable("tareas", s.info));
   const active = (o: MentorSessionObjective) => (o.type === "none" ? spec === null : sameObjective(spec, o));
   const fixed: Array<{ o: MentorSessionObjective; label: string; title?: string }> = [
     { o: none, label: "Sin objetivo (que el Mentor decida)" },
-    { o: { type: "tasks" }, label: "Terminar todas mis tareas pendientes", title: options ? `${options.tasksPending} pendientes` : undefined },
+    ...(tasksAvailable ? [{ o: { type: "tasks" } as MentorSessionObjective, label: "Terminar todas mis tareas pendientes", title: options ? `${options.tasksPending} pendientes` : undefined }] : []),
     ...(options?.plan ? [{ o: { type: "plan" } as MentorSessionObjective, label: `Lo que toca de mis planes (${options.plan.items})` }] : []),
     ...(options?.programmingPractice ? [{ o: { type: "programming_practice" } as MentorSessionObjective, label: "Programming practice (kata + proyecto)", title: `${options.programmingPractice.items} de hoy` }] : []),
     { o: { type: "review" }, label: "Repasar lo vencido (SRS y errores)" },

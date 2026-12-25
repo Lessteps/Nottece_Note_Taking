@@ -80,6 +80,22 @@ it("uninstalling it keeps the open notes and closes only its section", async () 
   expect(useApp.getState().openTabs).toHaveLength(1);
 });
 
+it("a session saved with its tab opens without it", async () => {
+  const { init, setModule } = useApp.getState();
+  ANSWERS.app_info = { vault_name: "v", vault_path: "/v", theme: "dark", rendering: {}, notes_available: true };
+  await act(init);
+  act(() => { setModule("calendario"); setModule("notas"); });
+  const reopen = async () => {
+    act(() => { useApp.setState({ openTabs: [], activeTabId: null }); });
+    await act(init);
+    return useApp.getState().openTabs.map((t) => t.tabId);
+  };
+  expect(await reopen()).toContain("module:notas");
+  (ANSWERS.app_info as { notes_available: boolean }).notes_available = false;
+  expect(await reopen()).toEqual(["module:home", "module:calendario"]);
+  expect(useApp.getState().module).toBe("calendario");
+});
+
 it("a folder opens in the explorer of the system", async () => {
   await withNotes(false);
   await act(async () => { useApp.getState().showFolder("A"); });

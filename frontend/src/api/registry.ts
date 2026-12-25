@@ -254,8 +254,7 @@ export function setRuntimeDictation(available: boolean): void {
 }
 
 function updateLiveRegistry(): void {
-  // The tasks and the notes go first: it is the order in which the chat offers what it can do.
-  live = wrapRegistryForMentorTesting({ ...tasksMethods, ...notesMethods, ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods, ...webMethods });
+  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...tasksMethods, ...notesMethods, ...playerMethods, ...webMethods });
 }
 
 /** Own methods only: `constructor`, `toString`, `__proto__`… must never resolve to inherited functions. */

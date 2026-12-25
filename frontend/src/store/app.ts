@@ -506,7 +506,7 @@ export const useApp = create<State>((setState, get) => {
       if (get().openTabs.length === 0) {
         const saved = loadSessionTabs(vaultKey);
         if (saved && saved.openTabs.length > 0) {
-          const moduleTabs = saved.openTabs.filter((t) => t.kind === "module");
+          const moduleTabs = saved.openTabs.filter((t) => t.kind === "module" && (t.id !== "notas" || isModuleAvailable("notas", info)));
           const fileTabs = saved.openTabs.filter((t): t is Extract<AppTab, { path: string }> => t.kind === "note" || t.kind === "canvas");
           if (moduleTabs.length > 0) {
             const activeModuleTab = moduleTabs.find((t) => t.tabId === saved.activeTabId);

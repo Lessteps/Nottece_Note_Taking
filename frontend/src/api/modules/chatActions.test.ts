@@ -20,7 +20,7 @@ const call = (name: string, ...args: unknown[]): any => (getRegistry()[name] as 
 const ref = (key: string, fence: string, body: unknown) => ({ key, fence, body: typeof body === "string" ? body : JSON.stringify(body) });
 const task = (key: string, name = "Pagar la luz") => ref(key, "tareas-action", { action: "create_task", name });
 const expense = (key: string) => ref(key, "finance-action", { action: "add_movement", movement: { amount: 15000, what: "Súper", date: `${new Date().getFullYear()}-12-15` } });
-const ALWAYS = ["tareas", "notas", "calendario", "app", "vocabulario"];
+const ALWAYS = ["tareas", "calendario", "app", "notas", "vocabulario"];
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "nv-chat-actions-"));

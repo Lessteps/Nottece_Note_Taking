@@ -63,8 +63,15 @@ export const askFence = (skill: { fence: string }): string => skill.fence.replac
 /** Name under which a module's methods map gives its skill. The underscore keeps it off the interface. */
 export const SKILL_METHOD = "_assistant_skill_";
 
+/** The first ones, in the order the chat offers them; the rest follow as they were added. */
+const FIRST = ["tareas", "calendario", "app", "notas"];
+
 export function collectSkills(registry: Record<string, (...args: any[]) => unknown>): AssistantSkill[] {
-  return Object.keys(registry).filter((k) => k.startsWith(SKILL_METHOD)).map((k) => registry[k]!() as AssistantSkill);
+  const place = (method: string): number => {
+    const at = FIRST.indexOf(method.slice(SKILL_METHOD.length));
+    return at < 0 ? FIRST.length : at;
+  };
+  return Object.keys(registry).filter((k) => k.startsWith(SKILL_METHOD)).sort((a, b) => place(a) - place(b)).map((k) => registry[k]!() as AssistantSkill);
 }
 
 /** One block of an answer, in the words of a guide. */

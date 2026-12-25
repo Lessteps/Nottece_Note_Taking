@@ -101,7 +101,8 @@ export class OptionalModulePackages {
       const stored = this.read(id);
       if (stored || removed) return stored;
     } catch (error) {
-      if (!(error instanceof ModulePackageIntegrityError)) throw error;
+      // One that cannot be read does not leave the user without the module either.
+      if (removed && !(error instanceof ModulePackageIntegrityError)) throw error;
     }
     this.validate(id, included);
     try {
