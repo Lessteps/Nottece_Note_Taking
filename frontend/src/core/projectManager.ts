@@ -249,6 +249,7 @@ export class Issue {
   points: number | null;
   severity: string;
   colour: string;
+  version: string;
   description: string;
   extra: Record<string, any>;
   children: Issue[] = [];
@@ -320,6 +321,7 @@ export class Issue {
     this.points = Number(values.points) || null;
     this.severity = String(values.severity || "");
     this.colour = String(values.colour || "");
+    this.version = String(values.version || "");
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -624,6 +626,10 @@ export class ProjectManager {
     }
     project.columns = cleanColumns;
     project.done_column = targetDone;
+    if (project.extra.limits) {
+      const limits = Object.entries(project.extra.limits).map(([c, n]) => [renames[c] || c, n] as const).filter(([c]) => cleanColumns.includes(c));
+      project.extra.limits = limits.length ? Object.fromEntries(limits) : null;
+    }
     this.save(project);
   }
   set_columns(

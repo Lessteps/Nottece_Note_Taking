@@ -3,7 +3,7 @@
 // keeps its own statistics page. Opening one from the list shows its properties in
 // the issue peek.
 
-import { ChevronLeft, Pencil, Plus } from "lucide-react";
+import { ChevronLeft, Pencil, Plus, Route } from "lucide-react";
 import { useMemo, useState } from "react";
 import { epicColour, groupWords, isSoftware, noGroups } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
@@ -17,26 +17,10 @@ import {
 } from "../common/SubmetaTable";
 import { cn } from "../ui";
 import { ink } from "../../lib/ink";
+import { RoadMap } from "./RoadMap";
+import { submetaNumbers } from "./submetaNumbers";
 
 const STATUS_COLOURS = ["#8b8b96", "#2383e2", "#a78bfa", "#ff9632", "#38bdf8", "#facc15"];
-
-/** Stats of one submeta, worked out from its own tasks. */
-export function submetaNumbers(issues: Issue[], now = Date.now()) {
-  const done = issues.filter((i) => i.done).length;
-  const week = issues.filter((i) => i.done_at && now - new Date(i.done_at).getTime() <= 7 * 864e5).length;
-  return {
-    total: issues.length,
-    done,
-    open: issues.length - done,
-    overdue: issues.filter((i) => i.overdue && !i.done).length,
-    progress: issues.length ? done / issues.length : 0,
-    doneThisWeek: week,
-    estimate: issues.reduce((n, i) => n + (i.estimate_min ?? 0), 0),
-    points: issues.reduce((n, i) => n + (i.points ?? 0), 0),
-    pointsDone: issues.filter((i) => i.done).reduce((n, i) => n + (i.points ?? 0), 0),
-    estimateDone: issues.filter((i) => i.done).reduce((n, i) => n + (i.estimate_min ?? 0), 0),
-  };
-}
 
 function tasksOf(detail: NonNullable<ReturnType<typeof useProjects.getState>["detail"]>, id: string): Issue[] {
   return [...descendants(detail, id)].map((x) => issueById(detail, x)).filter((x): x is Issue => Boolean(x));
@@ -145,6 +129,7 @@ export function SubmetasPanel() {
   const moveIssue = useProjects((s) => s.moveIssue);
   const updateIssue = useProjects((s) => s.updateIssue);
   const [view, setView] = useState<SubmetaView>("lista");
+  const [road, setRoad] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [hideDone, setHideDone] = useState(false);
@@ -181,10 +166,11 @@ export function SubmetasPanel() {
       <SubmetaFilters query={query} onQuery={setQuery} status={status} onStatus={setStatus} statuses={p.columns}
         hideDone={hideDone} onHideDone={setHideDone} many={words.many}>
         <span className="flex-1" />
-        <ViewToggle value={view} onChange={setView} />
+        {isSoftware(p) && <GhostButton aria-pressed={road} onClick={() => setRoad(!road)} className={cn(road && "border-accent text-accent-text")}><Route size={13} /> Hoja de ruta</GhostButton>}
+        {!road && <ViewToggle value={view} onChange={setView} />}
         <PrimaryButton onClick={() => setCreating({ type: "Submeta" })}><Plus size={14} /> Nueva {words.one}</PrimaryButton>
       </SubmetaFilters>
-      {view === "lista" ? (
+      {road && isSoftware(p) ? <RoadMap ids={new Set(rows.map((r) => r.id))} /> : view === "lista" ? (
         <div className="overflow-x-auto">
           <SubmetaTable rows={rows} selectedId={issueId} onOpen={openIssue} onDetail={openSubmeta} empty={empty}
             edits={{

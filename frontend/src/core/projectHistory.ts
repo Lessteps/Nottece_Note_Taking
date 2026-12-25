@@ -15,6 +15,7 @@ import { criteriaDone, dumpCriteria, parseCriteria } from "../lib/projectSoftwar
 import { cyclesOf } from "./projectCycles";
 import type { Issue, ProjectManager } from "./projectManager";
 import { me, peopleOf } from "./projectPeople";
+import { versionsOf } from "./projectVersions";
 import { formatLayout, LAYOUT } from "./vaultFormat";
 
 export interface HistoryEntry {
@@ -31,7 +32,7 @@ export interface HistoryEntry {
 
 /** In the order they are told. */
 const FIELDS = [
-  "title", "type", "status", "priority", "blocked_by", "assignee", "cycle", "parent", "start", "due", "due_time",
+  "title", "type", "status", "priority", "blocked_by", "assignee", "cycle", "version", "parent", "start", "due", "due_time",
   "repeat", "repeat_until", "reminder", "estimate_min", "points", "severity", "criteria", "colour", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
 ] as const;
 
@@ -62,6 +63,7 @@ function shown(pm: ProjectManager, pid: string, field: string, value: string): s
     const cycle = cyclesOf(pm, pid).find((c) => c.id === value);
     return cycle ? `Ciclo ${cycle.number}` : "";
   }
+  if (field === "version") return versionsOf(pm, pid).find((v) => v.id === value)?.name ?? "";
   if (field === "parent" || field === "blocked_by") {
     const issues = pm.issues(pid);
     return value.split(", ").map((id) => issues.find((i) => i.id === id)?.key).filter(Boolean).join(", ");
@@ -101,20 +103,31 @@ function append(pm: ProjectManager, issue: Issue, changed: Array<[string, string
   }
 }
 
-/** Of one task, oldest first. */
-export function historyOf(pm: ProjectManager, pid: string, xid: string): HistoryEntry[] {
+/** The lines that hold `text`, oldest first. */
+function read(pm: ProjectManager, pid: string, text: string): Array<HistoryEntry & { issue: string }> {
   const dir = dirOf(pm, pid);
   if (!fs.existsSync(dir)) return [];
-  const out: HistoryEntry[] = [];
+  const out: Array<HistoryEntry & { issue: string }> = [];
   for (const file of fs.readdirSync(dir)) {
     if (!file.endsWith(".jsonl")) continue;
     for (const line of fs.readFileSync(path.join(dir, file), "utf-8").split("\n")) {
-      if (!line.includes(xid)) continue;
+      if (!line.includes(text)) continue;
       try {
-        const { issue, ...entry } = JSON.parse(line) as HistoryEntry & { issue: string };
-        if (issue === xid) out.push(entry);
+        out.push(JSON.parse(line));
       } catch { /* A line cut short when the device went off. */ }
     }
   }
   return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** Of one task, oldest first. */
+export function historyOf(pm: ProjectManager, pid: string, xid: string): HistoryEntry[] {
+  return read(pm, pid, xid).filter((h) => h.issue === xid).map(({ issue: _, ...entry }) => entry);
+}
+
+/** When each task first left the column where the work waits. */
+export function startsOf(pm: ProjectManager, pid: string, firstColumn: string): Map<string, Date> {
+  const out = new Map<string, Date>();
+  for (const h of read(pm, pid, '"status"')) if (h.field === "status" && h.to !== firstColumn && !out.has(h.issue)) out.set(h.issue, new Date(h.at));
+  return out;
 }

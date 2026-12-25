@@ -7,6 +7,7 @@ import { BarList, BlockProgress, Columns, Donut, LineChart } from "../common/cha
 import { GhostButton, PRIORITY_COLOURS, PRIORITY_NAMES } from "../common/forms";
 import { Panel, StatTile } from "../common/StatTile";
 import { ink } from "../../lib/ink";
+import { CycleCharts } from "./CycleCharts";
 
 const STATUS_COLOURS = ["#8b8b96", "#2383e2", "#a78bfa", "#ff9632", "#38bdf8", "#facc15"];
 
@@ -56,6 +57,8 @@ export function Resumen() {
           })}
         </div>
       </Panel>
+
+      {isSoftware(p) && <CycleCharts />}
 
       <div className="grid grid-cols-2 gap-4">
         <Panel title="Por estado">

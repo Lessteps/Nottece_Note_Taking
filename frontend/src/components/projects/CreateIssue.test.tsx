@@ -17,6 +17,7 @@ const TYPES = ["Submeta", "Tarea", "Subtarea", "Error", "Mejora", "Historia"];
 const epic = { id: "e", type: "Submeta", key: "WEB-1", title: "Pagos", icon: "", criteria: [], children: [] } as unknown as Issue;
 const detail = (kind: string) => ({
   project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null, kind }, issues: [epic], cycles: [], people: [], me: null,
+  versions: [{ id: "v1", name: "1.0", released: "2026-12-01" }, { id: "v2", name: "1.1", released: null }],
 }) as unknown as ProjectDetail;
 
 let host: HTMLDivElement;
@@ -47,12 +48,15 @@ it("writes a story with its form, points and criteria", async () => {
   await write("Como", "clienta");
   await write("Quiero", "pagar con tarjeta");
   await write("Puntos", "5");
+  // Only to a version that is not out yet.
+  expect([...field("Versión")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Sin versión", "1.1"]);
+  await write("Versión", "v2");
   await write("Criterios", "Acepta Visa\nAvisa si falla");
   // Something else changed meanwhile: what is written here stays.
   await act(async () => useProjects.setState({ detail: detail("software") }));
   await create();
   expect(issueCreate.mock.calls[0]![1]).toMatchObject({
-    type: "Historia", parent: "e", points: 5, description: "**Como** clienta\n**quiero** pagar con tarjeta",
+    type: "Historia", parent: "e", points: 5, version: "v2", description: "**Como** clienta\n**quiero** pagar con tarjeta",
     criteria: [{ text: "Acepta Visa", done: false }, { text: "Avisa si falla", done: false }],
   });
 });
@@ -72,7 +76,7 @@ it("writes a bug with its severity, and an epic with its colour and nothing else
 it("any other project asks and sends what it always did", async () => {
   await open("", { parent: "e" });
   expect([...field("Tipo")!.querySelectorAll("option")].map((o) => o.value)).toEqual(TYPES.slice(0, 5));
-  expect([field("Puntos"), field("Criterios"), field("Como")]).toEqual([null, null, null]);
+  expect([field("Puntos"), field("Criterios"), field("Como"), field("Versión")]).toEqual([null, null, null, null]);
   await create();
   expect(issueCreate.mock.calls[0]![1]).toEqual({ title: "Nueva tarea", type: "Tarea", status: "Por hacer", parent: "e", priority: 2 });
 });

@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { addDays, weekStart } from "../../lib/habits";
+import { limitOf } from "../../lib/projectMeasure";
 import { columnIndex, inCycle, type CycleView } from "../../lib/projectPlan";
 import { capital, epicsOf, groupWords, isSoftware, pointsText, typeName } from "../../lib/projectSoftware";
 import { todayIso } from "../../lib/tasks";
@@ -45,9 +46,10 @@ export function Kanban() {
   const inGoal = useMemo(() => (goal ? descendants(detail, goal) : null), [detail, goal]);
   const weekEnd = addDays(weekStart(todayIso()), 6);
 
+  // A sub-goal with children groups work, and an epic always does: it is not a card itself.
+  const isCard = (i: Issue) => !(i.type === "Submeta" && (software || i.children.length));
   const shown = (i: Issue) => {
-    // A sub-goal with children groups work, and an epic always does: it is not a card itself.
-    if (i.type === "Submeta" && (software || i.children.length)) return false;
+    if (!isCard(i)) return false;
     if (q && !`${i.key} ${i.title} ${i.labels.join(" ")} ${i.description}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (prio && i.priority !== prio) return false;
     if (label && !i.labels.includes(label)) return false;
@@ -99,11 +101,14 @@ export function Kanban() {
           const column = detail.issues.filter((i) => i.status === col).sort((a, b) => a.order - b.order || a.number - b.number);
           const cards = column.filter(shown);
           const points = cards.reduce((n, i) => n + (i.points ?? 0), 0);
+          // The filters hide tasks, but they are still there.
+          const held = column.filter((i) => isCard(i) && inView(i)).length;
+          const limit = software ? limitOf(p.limits, col, held) : null;
           return (
             <section
               key={col}
               data-column={col}
-              className={cn("flex w-[280px] flex-none flex-col rounded-xl border bg-panel", over?.col === col ? "border-accent" : "border-line")}
+              className={cn("flex w-[280px] flex-none flex-col rounded-xl border bg-panel", over?.col === col ? "border-accent" : limit?.over ? "border-warn" : "border-line")}
               onDragOver={(e) => {
                 if (!drag) return;
                 e.preventDefault();
@@ -127,6 +132,11 @@ export function Kanban() {
                 {col === p.done_column && <span className="text-mint">✓</span>}
                 <span className="font-mono text-[11px] text-faint">{cards.length}</span>
                 {points > 0 && <span className="text-[11px] text-faint">{pointsText(points)}</span>}
+                {limit && (
+                  <span title={limit.over ? `Hay ${held} y el máximo es ${limit.limit}: termina algo antes de empezar otra cosa.` : `Hay ${held} de un máximo de ${limit.limit}`}>
+                    <Chip colour={limit.over ? "var(--nv-warn)" : undefined}>{limit.over ? "⚠ " : ""}máx. {limit.limit}</Chip>
+                  </span>
+                )}
                 <IconButton title={`Crear en ${col}`} className="ml-auto" onClick={() => setCreating({ status: col, ...(viewed && { cycle: viewed }) })}><Plus size={14} /></IconButton>
               </header>
               <div className="min-h-[40px] flex-1 space-y-2 overflow-y-auto px-2 pb-2">

@@ -3,7 +3,7 @@
 import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import { api } from "../../lib/bridge";
-import { capital, groupWords } from "../../lib/projectSoftware";
+import { capital, groupWords, isSoftware } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useProjects, type ProjectTab } from "../../store/projects";
@@ -23,14 +23,15 @@ import { ProjectNotes } from "./ProjectNotes";
 import { ProjectToday } from "./ProjectToday";
 import { Resumen } from "./Resumen";
 import { SubmetasPanel } from "./SubmetasPanel";
+import { Versions } from "./Versions";
 
 const TABS: Array<[ProjectTab, string]> = [
-  ["resumen", "Resumen"], ["hoy", "Hoy"], ["planificar", "Planificar"], ["submetas", "Submetas"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
+  ["resumen", "Resumen"], ["hoy", "Hoy"], ["planificar", "Planificar"], ["submetas", "Submetas"], ["versiones", "Versiones"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
 ];
 
 export function ProjectView() {
   const detail = useProjects((s) => s.detail);
-  const tab = useProjects((s) => s.tab);
+  const chosen = useProjects((s) => s.tab);
   const setTab = useProjects((s) => s.setTab);
   const open = useProjects((s) => s.open);
   const setEditing = useProjects((s) => s.setEditing);
@@ -54,6 +55,9 @@ export function ProjectView() {
   if (!detail) return <div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando proyecto…</div>;
   const p = detail.project;
   const area = areas.find((a) => a.id === p.area);
+  const software = isSoftware(p);
+  // The project may stop being of software while its versions are being looked at.
+  const tab = chosen === "versiones" && !software ? "resumen" : chosen;
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -94,7 +98,7 @@ export function ProjectView() {
             <PrimaryButton onClick={() => setCreating({})}><Plus size={14} /> Crear tarea</PrimaryButton>
           </div>
           <nav className="mt-3 flex gap-1 border-b border-line" role="tablist">
-            {TABS.map(([k, l]) => (
+            {TABS.filter(([k]) => k !== "versiones" || software).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                 className={cn("-mb-px border-b-2 px-3.5 py-2 text-[13px]", tab === k ? "border-accent font-semibold text-text" : "border-transparent text-dim hover:text-text")}>
                 {k === "submetas" ? capital(groupWords(p).many) : l}
@@ -102,7 +106,7 @@ export function ProjectView() {
             ))}
           </nav>
         </div>
-        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "planificar" ? <Planning key={p.id} /> : tab === "submetas" ? <SubmetasPanel /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
+        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "planificar" ? <Planning key={p.id} /> : tab === "submetas" ? <SubmetasPanel /> : tab === "versiones" ? <Versions key={p.id} /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
           : tab === "calendario" ? <ProjectCalendar /> : <ProjectNotes />}
       </div>
       {/* <IssueDetail /> — the old right panel, replaced by the centred peek. */}

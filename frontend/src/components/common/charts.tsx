@@ -111,16 +111,17 @@ export function BarList({ rows, max }: {
 }
 
 /** Vertical bars (e.g. a value per week or month). */
-export function Columns({ values, labels, colour, height = 120, format }: {
-  values: number[]; labels: string[]; colour?: string; height?: number; format?: (v: number) => string;
+export function Columns({ values, labels, colour, height = 120, format, showValues = false }: {
+  values: number[]; labels: string[]; colour?: string; height?: number; format?: (v: number) => string; showValues?: boolean;
 }) {
   const max = Math.max(1, ...values.map((v) => Math.abs(v)));
   return (
     <div className="flex items-end gap-1.5" style={{ height }}>
       {values.map((v, i) => (
-        <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${labels[i]}: ${format ? format(v) : v}`}>
+        <div key={i} className={cn("flex min-w-0 flex-1 flex-col items-center gap-1", showValues && "max-w-10")} title={`${labels[i]}: ${format ? format(v) : v}`}>
+          {showValues && <span className="font-mono text-[10.5px] text-dim">{format ? format(v) : v}</span>}
           <span className="w-full rounded-t-md" style={{
-            height: Math.max(2, (Math.abs(v) / max) * (height - 22)),
+            height: Math.max(2, (Math.abs(v) / max) * (height - (showValues ? 42 : 22))),
             background: v < 0 ? "var(--nv-danger)" : colour ?? "var(--nv-accent)",
             opacity: v === 0 ? 0.25 : 1,
           }} />
@@ -132,13 +133,16 @@ export function Columns({ values, labels, colour, height = 120, format }: {
 }
 
 /** Line chart; null values leave a gap. Several series share one scale. */
-export function LineChart({ series, labels, height = 160, format }: {
+export function LineChart({ series, labels, height = 160, width = 600, format, detailed = false }: {
   series: Array<{ values: Array<number | null>; colour: string; dashed?: boolean; name: string }>;
   labels: string[];
   height?: number;
+  /** Close to the one it will have on screen, so that its texts are not shrunk. */
+  width?: number;
+  /** Marks where each line has got to and tells the values of what is under the pointer. */
+  detailed?: boolean;
   format?: (v: number) => string;
 }) {
-  const width = 600;
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const max = Math.max(1, ...all);
   const n = Math.max(1, labels.length - 1);
@@ -167,11 +171,20 @@ export function LineChart({ series, labels, height = 160, format }: {
         <path key={s.name} d={path(s.values)} fill="none" stroke={s.colour} strokeWidth={2}
           strokeDasharray={s.dashed ? "5 4" : undefined} strokeLinejoin="round" />
       ))}
+      {detailed && series.map((s) => {
+        const at = s.values.reduce<number>((last, v, i) => (v === null ? last : i), -1);
+        return !s.dashed && at >= 0 && at < n && <circle key={s.name} cx={x(at)} cy={y(s.values[at]!)} r={4} fill={s.colour} stroke="var(--nv-card)" strokeWidth={2} />;
+      })}
       {ticks.map((i) => (
         <text key={i} x={x(i)} y={height - 3} fontSize={10} fill="var(--nv-faint)"
           textAnchor={i === 0 ? "start" : i === n ? "end" : "middle"}>{labels[i]}</text>
       ))}
       <text x={4} y={12} fontSize={10} fill="var(--nv-faint)">{format ? format(max) : Math.round(max)}</text>
+      {detailed && labels.map((l, i) => (
+        <rect key={i} x={x(i) - (width - 10) / n / 2} y={0} width={(width - 10) / n} height={height} fill="transparent">
+          <title>{[l, ...series.filter((s) => s.values[i] != null).map((s) => `${s.name}: ${format ? format(s.values[i]!) : s.values[i]}`)].join("\n")}</title>
+        </rect>
+      ))}
     </svg>
   );
 }

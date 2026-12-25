@@ -8,7 +8,7 @@ import type { CycleView } from "../lib/projectPlan";
 import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta } from "../lib/types";
 import { useApp } from "./app";
 
-export type ProjectTab = "resumen" | "hoy" | "planificar" | "submetas" | "tablero" | "lista" | "calendario" | "notas";
+export type ProjectTab = "resumen" | "hoy" | "planificar" | "submetas" | "versiones" | "tablero" | "lista" | "calendario" | "notas";
 
 interface ProjectsState {
   cards: ProjectCard[];

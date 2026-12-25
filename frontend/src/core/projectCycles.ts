@@ -174,8 +174,13 @@ export function joinCurrent(pm: ProjectManager, p: Project, issue: Issue): void 
   if (now && (!own || own.start > day)) issue.cycle = now.id;
 }
 
+const average = (list: number[]): number | null => (list.length ? Math.round(list.reduce((n, v) => n + v, 0) / list.length) : null);
+
+/** Points finished per cycle lately, of the ones that were estimated. */
+export const pointsPace = (cycles: Cycle[]): number | null =>
+  average(cycles.filter((c) => c.closed && c.points).slice(-PACE_CYCLES).map((c) => c.points_done ?? 0));
+
 /** Tasks finished per cycle lately, to know when too much is planned. */
 export function cyclePace(cycles: Cycle[]): number | null {
-  const ended = cycles.filter((c) => c.closed && c.total).slice(-PACE_CYCLES);
-  return ended.length ? Math.round(ended.reduce((n, c) => n + (c.finished ?? 0), 0) / ended.length) : null;
+  return average(cycles.filter((c) => c.closed && c.total).slice(-PACE_CYCLES).map((c) => c.finished ?? 0));
 }
