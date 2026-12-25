@@ -28,6 +28,7 @@ test("los módulos instalados llegan al escritorio: avisos, selector de archivos
     await app.evaluate(({ Notification, dialog, shell }, photo) => {
       const seen = { notes: [] as Electron.Notification[], links: [] as string[] };
       (globalThis as unknown as { seen: typeof seen }).seen = seen;
+      Notification.isSupported = () => true; // A Linux without libnotify, like the one of the CI, says no.
       Notification.prototype.show = function (this: Electron.Notification) { seen.notes.push(this); };
       dialog.showOpenDialogSync = (() => [photo]) as typeof dialog.showOpenDialogSync;
       shell.trashItem = async () => { throw new Error("no trash"); };
