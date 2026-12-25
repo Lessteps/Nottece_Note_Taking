@@ -31,7 +31,8 @@ export function changeText({ field, from, to, auto }: TaskChange, kind = ""): st
   if (field === "attachments" || field === "repeat") return `cambió ${NAMES[field]}`;
   if (field === "cycle" && auto) return !to ? "volvió al backlog" : from ? `pasó sin terminar al ${to}` : `quedó en el ${to}`;
   if (field === "cycle" && !to) return "la devolvió al backlog";
-  const what = NAMES[field] ?? field;
+  // A field of the project, by its name.
+  const what = field.startsWith("own:") ? `«${field.slice(4)}»` : NAMES[field] ?? field;
   if (from && to) return `cambió ${what}: ${value(field, from)} → ${value(field, to)}`;
   return to ? `puso ${what}: ${value(field, to)}` : from ? `quitó ${what} (${value(field, from)})` : `cambió ${what}`;
 }

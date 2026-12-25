@@ -1,4 +1,5 @@
 import { criteriaDone, epicColour, pointsText, SEVERITY_COLOURS } from "../../lib/projectSoftware";
+import { valueText } from "../../lib/projectOwn";
 import type { Issue } from "../../lib/types";
 import { shortDate } from "../../lib/tasks";
 import { Chip, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
@@ -24,6 +25,15 @@ export function SoftwareChips({ task, epic }: { task: Issue; epic?: Issue }) {
       {task.points !== null && <span className="grid h-[18px] min-w-[18px] flex-none place-items-center rounded-full bg-elevated px-1 font-mono text-[10.5px] text-dim" title={pointsText(task.points)}>{task.points}</span>}
     </>
   );
+}
+
+/** The fields of the project that are asked to be seen in the board. */
+export function OwnChips({ task }: { task: Issue }) {
+  const fields = useProjects((s) => s.detail?.project.fields);
+  return fields?.filter((f) => f.card && task.fields[f.id] !== undefined).map((f) => {
+    const text = f.kind === "check" ? f.name : f.kind === "date" ? shortDate(String(task.fields[f.id])) : valueText(task.fields[f.id]);
+    return <span key={f.id} className="max-w-36 truncate" title={`${f.name}: ${valueText(task.fields[f.id])}`}><Chip>{text}</Chip></span>;
+  });
 }
 
 /** Tells what a task waits for: by the keys, or by the task itself when its project is open. */

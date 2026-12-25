@@ -4,12 +4,13 @@
 
 import {
   Bell, Calendar, CalendarCheck, CalendarDays, ChevronLeft, CircleDot, Clock, FileText, Flag, Folder,
-  Gauge, GitBranch, Lock, Maximize2, Minimize2, Package, Palette, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, TriangleAlert, User, X,
+  Gauge, GitBranch, Lock, Maximize2, Minimize2, Package, Palette, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, TriangleAlert, User, X, SquarePen,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
-import { criteriaDone, descriptionTemplate, epicColour, isSoftware, pendingNotice, POINTS, pointsText, SEVERITIES, SEVERITY_COLOURS, typeName, typesOf } from "../../lib/projectSoftware";
-import type { Issue } from "../../lib/types";
+import { criteriaDone, descriptionTemplate, epicColour, isSoftware, pendingNotice, POINTS, pointsText, SEVERITIES, SEVERITY_COLOURS, typeIcon, typeName, typesOf } from "../../lib/projectSoftware";
+import { valueText } from "../../lib/projectOwn";
+import type { Issue, OwnField, OwnValue } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { descendants, issueById, useProjects } from "../../store/projects";
 import { Attachments } from "../common/Attachments";
@@ -24,6 +25,17 @@ import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 import { parentOptions } from "./ProjectDialogs";
 import { TaskActivity } from "./TaskActivity";
 import { RubricDialog, type RubricResult } from "./RubricDialog";
+
+/** The value of a field of the project; the API tells when what is written is not one. */
+function OwnInput({ field, value, onChange }: { field: OwnField; value: OwnValue | undefined; onChange: (v: OwnValue) => void }) {
+  if (field.kind === "check") return <PeekCheck ariaLabel={field.name} checked={value === true} onChange={onChange} />;
+  const text = valueText(value);
+  if (field.kind === "date") return <PeekDate ariaLabel={field.name} value={text} onChange={onChange} />;
+  if (field.kind !== "list") return <PeekText ariaLabel={field.name} placeholder="Vacío" value={text} onChange={onChange} />;
+  // An option that is no longer in the list is still what the task says.
+  const options = text && !field.options.includes(text) ? [...field.options, text] : field.options;
+  return <PeekMenu ariaLabel={field.name} value={text} placeholder="Vacío" options={[{ value: "", label: "Vacío" }, ...options.map((o) => ({ value: o, label: o }))]} onChange={onChange} />;
+}
 
 /** A checklist tick, restyled: the same checkbox, no native widget look. */
 function Tick({ checked, ariaLabel, onChange }: { checked: boolean; ariaLabel: string; onChange: (v: boolean) => void }) {
@@ -135,13 +147,15 @@ export function IssuePeek() {
         description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes, cycle: f.cycle,
         assignee: f.assignee, blocked_by: f.blocked_by, points: f.points ?? null, severity: f.severity, colour: f.colour, criteria: f.criteria, version: f.version,
       };
-      const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
+      const changed: Record<string, unknown> = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
+      const own = Object.entries(f.fields ?? {}).filter(([id, v]) => v !== (read.current.fields?.[id] ?? ""));
+      if (own.length) changed.fields = Object.fromEntries(own);
       if (Object.keys(changed).length) {
         // The app may have moved it too: a repeated task goes to its next day, a started one joins the cycle.
         const saved = await api.issueUpdate(p.id, issue.id, changed);
-        const { status, cycle, start, due, reminder, criteria } = saved;
-        read.current = { ...f, status, cycle, start, due, reminder, criteria };
-        set({ status, cycle, start, due, reminder, criteria });
+        const { status, cycle, start, due, reminder, criteria, fields } = saved;
+        read.current = { ...f, status, cycle, start, due, reminder, criteria, fields };
+        set({ status, cycle, start, due, reminder, criteria, fields });
         const notice = saved.done && !issue.done ? pendingNotice(saved) : "";
         if (notice) toast("info", notice);
       }
@@ -217,7 +231,7 @@ export function IssuePeek() {
     }
   };
 
-  const typeOptions: PeekOption[] = typesOf(meta?.types ?? [], p, issue.type).map((t) => ({ value: t, label: `${meta?.type_icons[t] ?? ""} ${typeName(t, p)}`.trim() }));
+  const typeOptions: PeekOption[] = typesOf(meta?.types ?? [], p, issue.type).map((t) => ({ value: t, label: `${typeIcon(t, meta, p)} ${typeName(t, p)}`.trim() }));
   const pointOptions: PeekOption[] = [{ value: "", label: "Sin estimar" },
     ...[...new Set([...POINTS, ...(f.points ? [f.points] : [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: pointsText(n) }))];
   const severityOptions: PeekOption[] = [{ value: "", label: "Sin indicar" }, ...SEVERITIES.map((s) => ({ value: s, label: s, colour: SEVERITY_COLOURS[s] }))];
@@ -393,6 +407,11 @@ export function IssuePeek() {
                   <span className="truncate px-1.5 text-[13px]">{waiting.map((i) => `${i.key} ${i.title}`).join(" · ")}</span>
                 </PeekRow>
               )}
+              {p.fields.map((x) => (
+                <PeekRow key={x.id} icon={<SquarePen />} label={x.name}>
+                  <OwnInput field={x} value={f.fields?.[x.id]} onChange={(v) => set({ fields: { ...f.fields, [x.id]: v } })} />
+                </PeekRow>
+              ))}
               <PeekRow icon={<Tags />} label="Etiquetas" wide>
                 <PeekTags ariaLabel="Etiquetas" value={f.labels ?? []} onChange={(labels) => set({ labels })} />
               </PeekRow>

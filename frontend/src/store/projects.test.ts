@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_FILTER } from "../lib/projectFilter";
 import type { Issue, ProjectCard, ProjectDetail, ProjectsMeta } from "../lib/types";
 
 const { apiMock } = vi.hoisted(() => ({
@@ -21,7 +22,7 @@ function card(over: Partial<ProjectCard> = {}): ProjectCard {
   return {
     id: "p1", key: "PW", name: "Proyecto", status: "En curso", status_colour: "",
     area: "", colour: "#fff", icon: "", created: null, start: null, deadline: null,
-    columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false, cycle_weeks: null, kind: "", limits: {},
+    columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false, cycle_weeks: null, kind: "", limits: {}, types: [], fields: [], filters: [],
     description: "", days_left: null, overdue: false, folders: [],
     summary: { total: 1, done: 0, open: 1, overdue: 0, progress: 0, estimate_min: 0, estimate_done_min: 0 },
     throughput: [], next_due: null, ...over,
@@ -36,7 +37,7 @@ function issue(over: Partial<Issue> = {}): Issue {
     due_time: "", repeat: "", repeat_until: null, in_calendar: false,
     reminder: null, done_at: null, attachments: [], updated: null,
     description: "", children: [], done: false, overdue: false,
-    linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [], version: "", ...over,
+    linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [], version: "", fields: {}, ...over,
   };
 }
 
@@ -67,7 +68,7 @@ function reset() {
   useProjects.setState({
     cards: [], meta: null, areas: [], loaded: false, openId: null,
     detail: null, tab: "resumen", issueId: null, editing: null,
-    creating: null, goalFilter: "",
+    creating: null, filter: EMPTY_FILTER,
   });
   useApp.setState({ toasts: [] });
 }
@@ -104,13 +105,13 @@ describe("open/reload", () => {
   it("open(pid) resets the panel and loads the detail", async () => {
     apiMock.projectsGet.mockResolvedValue(detail());
     apiMock.projectsList.mockResolvedValue([card()]);
-    useProjects.setState({ tab: "tablero", issueId: "viejo", goalFilter: "g" });
+    useProjects.setState({ tab: "tablero", issueId: "viejo", filter: { ...EMPTY_FILTER, goal: "g" } });
     await useProjects.getState().open("p1");
     const s = useProjects.getState();
     expect(s.openId).toBe("p1");
     expect(s.tab).toBe("resumen");
     expect(s.issueId).toBeNull();
-    expect(s.goalFilter).toBe("");
+    expect(s.filter).toEqual(EMPTY_FILTER);
     expect(s.detail?.project.id).toBe("p1");
   });
   it("open(null) closes and refreshes the board", async () => {
@@ -199,7 +200,7 @@ describe("sync setters", () => {
     s().setGoalFilter("g1");
     expect(useProjects.getState()).toMatchObject({
       tab: "tablero", issueId: "x1", editing: "",
-      creating: { status: "Por hacer" }, goalFilter: "g1",
+      creating: { status: "Por hacer" }, filter: { ...EMPTY_FILTER, goal: "g1" },
     });
   });
 });

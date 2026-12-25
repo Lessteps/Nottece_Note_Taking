@@ -1,6 +1,6 @@
 // What a software project has that others do not: its words, its scales and the form of its stories and bugs. Pure.
 
-import type { Criterion, Issue, Project } from "./types";
+import type { Criterion, Issue, OwnType, Project } from "./types";
 
 export const SOFTWARE = "software";
 export const PROJECT_MODES = ["", SOFTWARE] as const;
@@ -25,9 +25,13 @@ export const noGroups = (p: Kind): string => (isSoftware(p)
 
 export const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** The types to choose from, with the one a task already has. */
-export function typesOf(types: readonly string[], p: Kind, own?: string): string[] {
-  const rest = types.filter((t) => t !== STORY);
+export const typeIcon = (type: string, meta: { type_icons: Record<string, string> } | null, p: { types: OwnType[] }): string =>
+  meta?.type_icons[type] ?? p.types.find((t) => t.name === type)?.icon ?? "";
+
+/** The types to choose from, with the ones of the project and the one a task already has. */
+export function typesOf(types: readonly string[], p: Kind & { types: OwnType[] }, own?: string): string[] {
+  const rest = [...types.filter((t) => t !== STORY), ...p.types.map((t) => t.name)];
+  if (own && own !== STORY && !rest.includes(own)) rest.push(own);
   return isSoftware(p) || own === STORY ? [rest[0]!, STORY, ...rest.slice(1)] : rest;
 }
 

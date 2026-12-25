@@ -4,8 +4,9 @@ import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import { pendingNotice } from "../lib/projectSoftware";
+import { EMPTY_FILTER } from "../lib/projectFilter";
 import type { CycleView } from "../lib/projectPlan";
-import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta } from "../lib/types";
+import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta, TaskFilter } from "../lib/types";
 import { useApp } from "./app";
 
 export type ProjectTab = "resumen" | "hoy" | "planificar" | "submetas" | "versiones" | "tablero" | "lista" | "calendario" | "notas";
@@ -26,7 +27,8 @@ interface ProjectsState {
   /** Dialogs: project editor ("" = new) and the create-issue form. */
   editing: string | null;
   creating: { status?: string; parent?: string; type?: string; cycle?: string } | null;
-  goalFilter: string;
+  /** What the board and the list show of the open project. */
+  filter: TaskFilter;
   /** What the board shows of a project that works by cycles. */
   cycleView: CycleView;
 
@@ -39,6 +41,8 @@ interface ProjectsState {
   openSubmeta: (xid: string | null) => void;
   setEditing: (pid: string | null) => void;
   setCreating: (c: ProjectsState["creating"]) => void;
+  setFilter: (f: TaskFilter) => void;
+  /** Only what hangs from a submeta. */
   setGoalFilter: (id: string) => void;
   setCycleView: (v: CycleView) => void;
   updateIssue: (xid: string, fields: Partial<Issue>) => Promise<boolean>;
@@ -62,7 +66,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   submetaId: null,
   editing: null,
   creating: null,
-  goalFilter: "",
+  filter: EMPTY_FILTER,
   cycleView: "actual",
 
   loadAll: async () => {
@@ -81,7 +85,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
       void get().loadAll();
       return;
     }
-    if (pid !== get().openId) set({ tab: "resumen", issueId: null, submetaId: null, goalFilter: "", cycleView: "actual", detail: null });
+    if (pid !== get().openId) set({ tab: "resumen", issueId: null, submetaId: null, filter: EMPTY_FILTER, cycleView: "actual", detail: null });
     set({ openId: pid });
     await get().reload();
   },
@@ -112,7 +116,8 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   openSubmeta: (submetaId) => set({ submetaId, tab: "submetas" }),
   setEditing: (editing) => set({ editing }),
   setCreating: (creating) => set({ creating }),
-  setGoalFilter: (goalFilter) => set({ goalFilter }),
+  setFilter: (filter) => set({ filter }),
+  setGoalFilter: (goal) => set({ filter: { ...EMPTY_FILTER, goal } }),
   setCycleView: (cycleView) => set({ cycleView }),
 
   updateIssue: async (xid, fields) => {

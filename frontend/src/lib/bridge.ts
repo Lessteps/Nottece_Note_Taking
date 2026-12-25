@@ -351,6 +351,8 @@ export const api = {
   issueCreate: (pid: string, fields: Partial<Issue>) => call<Issue>("projects_issue_create", pid, fields),
   issueUpdate: (pid: string, xid: string, fields: Partial<Issue>) =>
     call<Issue>("projects_issue_update", pid, xid, fields),
+  issuesUpdate: (pid: string, ids: string[], fields: Record<string, unknown>) => call<{ changed: number; skipped: number }>("projects_issues_update", pid, ids, fields),
+  issuesDelete: (pid: string, ids: string[]) => call<{ changed: number }>("projects_issues_delete", pid, ids),
   issueMove: (pid: string, xid: string, status: string, index: number) =>
     call<{ ok: boolean }>("projects_issue_move", pid, xid, status, index),
   issueDelete: (pid: string, xid: string) => call<{ ok: boolean }>("projects_issue_delete", pid, xid),

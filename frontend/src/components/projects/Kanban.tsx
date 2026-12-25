@@ -2,16 +2,17 @@
 
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { addDays, weekStart } from "../../lib/habits";
+import { matcher } from "../../lib/projectFilter";
 import { limitOf } from "../../lib/projectMeasure";
 import { columnIndex, inCycle, type CycleView } from "../../lib/projectPlan";
-import { capital, epicsOf, groupWords, isSoftware, pointsText, typeName } from "../../lib/projectSoftware";
+import { epicsOf, isSoftware, pointsText, typeName } from "../../lib/projectSoftware";
 import { todayIso } from "../../lib/tasks";
 import type { Issue } from "../../lib/types";
-import { descendants, useProjects } from "../../store/projects";
-import { Chip, inputBase, PRIORITY_NAMES } from "../common/forms";
+import { useProjects } from "../../store/projects";
+import { Chip, inputBase } from "../common/forms";
 import { cn, IconButton } from "../ui";
-import { DueChip, PriorityMark, SoftwareChips, WaitsChip } from "./IssueBits";
+import { FilterBar } from "./FilterBar";
+import { DueChip, OwnChips, PriorityMark, SoftwareChips, WaitsChip } from "./IssueBits";
 import { PersonMark } from "./People";
 import { ink } from "../../lib/ink";
 
@@ -20,16 +21,9 @@ export function Kanban() {
   const openIssue = useProjects((s) => s.openIssue);
   const moveIssue = useProjects((s) => s.moveIssue);
   const setCreating = useProjects((s) => s.setCreating);
-  const goal = useProjects((s) => s.goalFilter);
-  const setGoal = useProjects((s) => s.setGoalFilter);
+  const filter = useProjects((s) => s.filter);
   const chosenView = useProjects((s) => s.cycleView);
   const setCycleView = useProjects((s) => s.setCycleView);
-  const [q, setQ] = useState("");
-  const [person, setPerson] = useState("");
-  const [prio, setPrio] = useState(0);
-  const [label, setLabel] = useState("");
-  const [overdue, setOverdue] = useState(false);
-  const [week, setWeek] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ col: string; index: number } | null>(null);
   const p = detail.project;
@@ -39,33 +33,18 @@ export function Kanban() {
   const inView = useMemo(() => inCycle(p.cycle_weeks ? cycleView : "todas", detail.cycles), [detail, cycleView, p.cycle_weeks]);
   const viewed = p.cycle_weeks ? detail.cycles.find((c) => c.state === cycleView)?.id : undefined;
 
-  const labels = useMemo(() => [...new Set(detail.issues.flatMap((i) => i.labels))].sort(), [detail]);
   const software = isSoftware(p);
   const epics = useMemo(() => (software ? epicsOf(detail.issues) : null), [detail, software]);
-  const goals = detail.issues.filter((i) => i.type === "Submeta");
-  const inGoal = useMemo(() => (goal ? descendants(detail, goal) : null), [detail, goal]);
-  const weekEnd = addDays(weekStart(todayIso()), 6);
+  const passes = useMemo(() => matcher(filter, detail, todayIso()), [filter, detail]);
 
   // A sub-goal with children groups work, and an epic always does: it is not a card itself.
   const isCard = (i: Issue) => !(i.type === "Submeta" && (software || i.children.length));
-  const shown = (i: Issue) => {
-    if (!isCard(i)) return false;
-    if (q && !`${i.key} ${i.title} ${i.labels.join(" ")} ${i.description}`.toLowerCase().includes(q.toLowerCase())) return false;
-    if (prio && i.priority !== prio) return false;
-    if (label && !i.labels.includes(label)) return false;
-    if (inGoal && !inGoal.has(i.id)) return false;
-    if (!inView(i)) return false;
-    if (person && i.assignee !== (person === "nadie" ? "" : person)) return false;
-    if (overdue && !i.overdue) return false;
-    if (week && !(i.due && !i.done && i.due <= weekEnd)) return false;
-    return true;
-  };
+  const shown = (i: Issue) => isCard(i) && inView(i) && passes(i);
 
   const sel = cn(inputBase, "py-1 text-[12px]");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-none flex-wrap items-center gap-2 px-5 py-2.5">
-        <input className={cn(sel, "w-48")} placeholder="Buscar tareas…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <FilterBar>
         {p.cycle_weeks && (
           <select aria-label="Ciclo" className={sel} value={cycleView} onChange={(e) => setCycleView(e.target.value as CycleView)}>
             {started && <option value="actual">Ciclo actual</option>}
@@ -74,28 +53,7 @@ export function Kanban() {
             <option value="todas">Todas las tareas</option>
           </select>
         )}
-        {detail.people.length > 0 && (
-          <select aria-label="Responsable" className={sel} value={person} onChange={(e) => setPerson(e.target.value)}>
-            <option value="">Responsable: todos</option>
-            {detail.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            <option value="nadie">Sin responsable</option>
-          </select>
-        )}
-        <select className={sel} value={prio} onChange={(e) => setPrio(Number(e.target.value))}>
-          <option value={0}>Prioridad: todas</option>
-          {[4, 3, 2, 1].map((n) => <option key={n} value={n}>{PRIORITY_NAMES[n]}</option>)}
-        </select>
-        <select className={sel} value={label} onChange={(e) => setLabel(e.target.value)}>
-          <option value="">Etiqueta: todas</option>
-          {labels.map((l) => <option key={l}>{l}</option>)}
-        </select>
-        <select aria-label={capital(groupWords(p).one)} className={sel} value={goal} onChange={(e) => setGoal(e.target.value)}>
-          <option value="">{capital(groupWords(p).one)}: todas</option>
-          {goals.map((g) => <option key={g.id} value={g.id}>{g.key} {g.title}</option>)}
-        </select>
-        <label className="flex items-center gap-1.5 text-[12px] text-dim"><input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} /> Vencidas</label>
-        <label className="flex items-center gap-1.5 text-[12px] text-dim"><input type="checkbox" checked={week} onChange={(e) => setWeek(e.target.checked)} /> Vencen esta semana</label>
-      </div>
+      </FilterBar>
       <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-5 pb-4">
         {p.columns.map((col) => {
           const column = detail.issues.filter((i) => i.status === col).sort((a, b) => a.order - b.order || a.number - b.number);
@@ -168,6 +126,7 @@ export function Kanban() {
                         <WaitsChip task={i} />
                         <DueChip issue={i} />
                         {i.card && i.carried > 1 && !i.done && <span title={`Pasó ${i.carried} veces al ciclo siguiente sin terminar`}><Chip colour="var(--nv-warn)">↻ {i.carried}</Chip></span>}
+                        <OwnChips task={i} />
                         {i.labels.slice(0, 3).map((l) => <Chip key={l}>{l}</Chip>)}
                         <span className="ml-auto flex items-center gap-1.5">
                           {i.children.length > 0 && <span className="font-mono text-[10.5px] text-faint">↳ {i.children.length}</span>}

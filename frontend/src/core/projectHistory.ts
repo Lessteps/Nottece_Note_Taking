@@ -12,6 +12,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { formatIsoDatetime, todayIso } from "./dates";
 import { criteriaDone, dumpCriteria, parseCriteria } from "../lib/projectSoftware";
+import { parseFields, parseValues, valueText } from "../lib/projectOwn";
 import { cyclesOf } from "./projectCycles";
 import type { Issue, ProjectManager } from "./projectManager";
 import { me, peopleOf } from "./projectPeople";
@@ -33,7 +34,7 @@ export interface HistoryEntry {
 /** In the order they are told. */
 const FIELDS = [
   "title", "type", "status", "priority", "blocked_by", "assignee", "cycle", "version", "parent", "start", "due", "due_time",
-  "repeat", "repeat_until", "reminder", "estimate_min", "points", "severity", "criteria", "colour", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
+  "repeat", "repeat_until", "reminder", "estimate_min", "points", "severity", "criteria", "colour", "fields", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
 ] as const;
 
 export type Snapshot = Record<(typeof FIELDS)[number], string>;
@@ -45,10 +46,12 @@ const text = (v: unknown): string => {
 };
 
 export function snapshot(issue: Issue): Snapshot {
-  const out = Object.fromEntries(FIELDS.map((f) => [f, text(f === "linked_folder" || f === "linked_notes" ? issue.extra[f] : f === "criteria" ? "" : issue[f])])) as Snapshot;
+  const out = Object.fromEntries(FIELDS.map((f) => [f, text(f === "linked_folder" || f === "linked_notes" ? issue.extra[f] : f === "criteria" || f === "fields" ? "" : issue[f])])) as Snapshot;
   // Whole, to notice any change; the history only tells how many are done.
   const criteria = parseCriteria(issue.extra.criteria);
   if (criteria.length) out.criteria = JSON.stringify(dumpCriteria(criteria));
+  const own = parseValues(issue.extra.fields);
+  if (Object.keys(own).length) out.fields = JSON.stringify(Object.fromEntries(Object.entries(own).sort()));
   if (issue.reminder) out.reminder = formatIsoDatetime(issue.reminder);
   return out;
 }
@@ -73,11 +76,18 @@ function shown(pm: ProjectManager, pid: string, field: string, value: string): s
   return field === "description" ? "" : value;
 }
 
+/** Each field of the project is told by its name, as «own:Cliente». */
+function ownChanges(pm: ProjectManager, pid: string, before: string, now: string): Array<[string, string, string]> {
+  const [from, to] = [before, now].map((v) => parseValues(v ? JSON.parse(v) : null)) as [Record<string, never>, Record<string, never>];
+  return parseFields(pm.get(pid)?.extra.fields).filter((f) => from[f.id] !== to[f.id]).map((f) => [`own:${f.name}`, valueText(from[f.id]), valueText(to[f.id])]);
+}
+
 /** Tells what changed since `before`, or that the task is new. A history that cannot be written never stops the work. */
 export function record(pm: ProjectManager, issue: Issue, before: Snapshot | undefined, auto: boolean): void {
   const now = snapshot(issue);
   const changed: Array<[string, string, string]> = before
-    ? FIELDS.filter((f) => now[f] !== before[f]).map((f) => [f, shown(pm, issue.project, f, before[f]), shown(pm, issue.project, f, now[f])])
+    ? FIELDS.filter((f) => now[f] !== before[f]).flatMap((f): Array<[string, string, string]> => (f === "fields" ? ownChanges(pm, issue.project, before[f], now[f])
+      : [[f, shown(pm, issue.project, f, before[f]), shown(pm, issue.project, f, now[f])]]))
     : [["created", "", ""]];
   append(pm, issue, changed, auto);
 }

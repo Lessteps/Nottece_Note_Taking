@@ -18,7 +18,7 @@ const issue = {
   id: "x1", project: "p1", number: 1, key: "WEB-1", type: "Tarea", icon: "", type_colour: "#888888", parent: "", title: "Portada", status: "Por hacer",
   priority: 2, order: 1, estimate_min: 30, labels: [], created: null, start: null, due: null, due_time: "", repeat: "", repeat_until: null, in_calendar: false,
   reminder: null, done_at: null, attachments: [], updated: null, description: "Texto", children: [], done: false, overdue: false, linked_folder: "", linked_notes: [],
-  cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [],
+  cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, points: null, severity: "", colour: "", criteria: [], fields: {},
 } as unknown as Issue;
 
 let host: HTMLDivElement;
@@ -36,7 +36,7 @@ beforeEach(async () => {
   issueUpdate.mockReset().mockImplementation(async (_p: string, _x: string, fields: object) => ({ ...issue, ...fields }));
   useProjects.setState({
     openId: "p1", issueId: "x1", reload: async () => undefined,
-    detail: { project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null }, issues: [issue], cycles: [], people: [], versions: [], me: null } as unknown as ProjectDetail,
+    detail: { project: { id: "p1", key: "WEB", columns: ["Por hacer", "Hecho"], done_column: "Hecho", cycle_weeks: null, types: [], fields: [] }, issues: [issue], cycles: [], people: [], versions: [], me: null } as unknown as ProjectDetail,
   });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);

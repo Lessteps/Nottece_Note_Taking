@@ -316,6 +316,10 @@ export interface Project {
   cycle_weeks: number | null;
   /** The most tasks each column should have. */
   limits: Record<string, number>;
+  /** The types and fields it adds to the ones every project has. */
+  types: OwnType[];
+  fields: OwnField[];
+  filters: SavedFilter[];
   /** «software» has epics, stories and points; «» is any other project. */
   kind: string;
   description: string;
@@ -324,6 +328,37 @@ export interface Project {
   /** Windows folders the project works in (the Notas tab). */
   folders: ProjectFolder[];
 }
+
+export interface OwnType { name: string; icon: string; colour: string }
+
+export interface OwnField {
+  id: string;
+  name: string;
+  kind: "text" | "number" | "date" | "list" | "check";
+  /** Of a list. */
+  options: string[];
+  /** Shown in the cards of the board. */
+  card: boolean;
+}
+
+export type OwnValue = string | number | boolean;
+
+/** Empty, or 0, or false: it does not filter. */
+export interface TaskFilter {
+  q: string;
+  type: string;
+  priority: number;
+  person: string;
+  label: string;
+  goal: string;
+  version: string;
+  overdue: boolean;
+  week: boolean;
+  /** By the id of the field, its text as it is read. */
+  own: Record<string, string>;
+}
+
+export interface SavedFilter { id: string; name: string; filter: TaskFilter }
 
 export interface IssueSummary {
   total: number;
@@ -395,6 +430,8 @@ export interface Issue {
   criteria: Criterion[];
   /** Id of the version it goes out in. */
   version: string;
+  /** What it has in the fields of its project, by their id. */
+  fields: Record<string, OwnValue>;
 }
 
 export interface Criterion { text: string; done: boolean }

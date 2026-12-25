@@ -17,6 +17,8 @@ import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./da
 import { commentsDir } from "./projectComments";
 import { joinCurrent } from "./projectCycles";
 import { dumpCriteria, parseCriteria, SOFTWARE, typesOf } from "../lib/projectSoftware";
+import { parseTypes } from "../lib/projectOwn";
+import type { OwnType } from "../lib/types";
 import { record, recordRepeat, type Snapshot, snapshot } from "./projectHistory";
 import { Recurrence } from "./recurrence";
 import { Occurrence } from "./scheduleFormat";
@@ -181,6 +183,11 @@ export class Project {
 
   get color(): string {
     return this.colour;
+  }
+
+  /** Its own ones, besides the types every project has. */
+  get types(): OwnType[] {
+    return parseTypes(this.extra.types);
   }
 
   get is_done(): boolean {
