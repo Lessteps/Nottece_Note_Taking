@@ -11,6 +11,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
   - Uninstalling Notes never touches your notes, and the other modules still open the ones they use. Its explorer, tags, graph, daily note and templates leave with it.
   - Your tasks stay in the vault unless you choose to move them to its trash.
 
+### Fixed
+- Home: creating a task or unticking one failed with "Estado inválido.". The tasks of today also stay in the list once they are done, so a tick by mistake can be undone.
+- The count of Tasks in the sidebar has only the ones due today that are not done.
+
 ## [0.2.0] - 2026-12-22
 
 Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Mentor and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.

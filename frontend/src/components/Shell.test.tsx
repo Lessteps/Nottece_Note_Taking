@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MenuHost } from "./ui";
+import { todayIso } from "../lib/tasks";
 import { IconRail, isBrowserTab, StatusBar, TopBar } from "./Shell";
 import { useVaultDialog } from "./VaultDialog";
 import { useApp } from "../store/app";
@@ -347,4 +348,19 @@ describe("IconRail", () => {
     });
     expect(container.textContent).toContain("M\u00f3dulos del Sistema");
   });
+});
+
+it("the sidebar counts the tasks of today only once it has read them", async () => {
+  const { useTasks } = await import("../store/tasks");
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  useApp.setState({ railOpen: true });
+  Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
+  await act(async () => { root.render(<IconRail />); });
+  expect(host.textContent).not.toContain(" hoy");
+  const due = todayIso();
+  await act(async () => { useTasks.setState({ loaded: true, tasks: [{ due, done: false }, { due, done: true }] as never }); });
+  expect(host.textContent).toContain("1 hoy");
+  await act(async () => { root.unmount(); useTasks.setState({ loaded: false, tasks: [] }); });
+  host.remove();
 });

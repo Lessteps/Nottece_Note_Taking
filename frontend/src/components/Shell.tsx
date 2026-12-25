@@ -9,7 +9,7 @@ import {
 import type { ComponentType } from "react";
 import { lazy, memo, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { habitsTodayBadge } from "../lib/habitBadge";
-import { todayIso } from "../lib/tasks";
+import { tasksTodayBadge, todayIso } from "../lib/tasks";
 import { useVaultEmojis } from "../lib/vaultEmoji";
 import { useHabits } from "../store/habits";
 import { useExercise } from "../store/exercise";
@@ -460,9 +460,8 @@ export const IconRail = memo(function IconRail() {
   const goalCards = useGoals((s) => s.cards);
 
   const tasks = useTasks((s) => s.tasks);
-  const todayPendingTasks = useMemo(() => {
-    return tasks.filter((t) => t.status !== "done" && t.status !== "cancelada").length;
-  }, [tasks]);
+  const tasksLoaded = useTasks((s) => s.loaded);
+  const tasksBadge = useMemo(() => (tasksLoaded ? tasksTodayBadge(tasks, todayIso()) : null), [tasksLoaded, tasks]);
 
   const habitsBadge = useMemo(() => habitsTodayBadge(habitsLog, todayIso()), [habitsLog]);
 
@@ -480,7 +479,7 @@ export const IconRail = memo(function IconRail() {
         return `${goalCards.length || 0} OKR`;
 
       case "tareas":
-        return `${todayPendingTasks} hoy`;
+        return tasksBadge ?? defaultBadge ?? "";
       case "notas":
         return "Vault";
       case "mentor":

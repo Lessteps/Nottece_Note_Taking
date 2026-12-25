@@ -106,7 +106,7 @@ export function VaultSearchModal({
 
     if (data) {
       // 2. Tasks
-      for (const t of showTasks ? data.tasks.today : []) {
+      for (const t of showTasks ? data.tasks.today.filter((t) => !t.done) : []) {
         list.push({
           id: `task-${t.id}`,
           category: "tasks",

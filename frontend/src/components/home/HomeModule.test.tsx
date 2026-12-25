@@ -8,6 +8,8 @@ import { createRoot } from "react-dom/client";
 import { HomeModule } from "./HomeModule";
 import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
+import { useTasks } from "../../store/tasks";
+import { STATUS_DONE, STATUS_TODO } from "../../core/taskConstants";
 
 describe("HomeModule", () => {
   let container: HTMLDivElement;
@@ -35,7 +37,7 @@ describe("HomeModule", () => {
         ],
       },
       tasks: {
-        today: [{ id: "t1", name: "Revisar arquitectura", status: "Por hacer", subject: "Review", priority: 1, due: "2026-09-26", done: false }],
+        today: [{ id: "t1", name: "Revisar arquitectura", status: "Sin empezar", subject: "Review", priority: 1, due: "2026-09-26", done: false }],
         overdue: [],
       },
       projects: {
@@ -210,6 +212,47 @@ describe("HomeModule", () => {
     });
   });
 
+  it("marks, unmarks and creates tasks with statuses the engine accepts", async () => {
+    const real = await api.homeOverview();
+    const [task] = real.tasks.today;
+    vi.spyOn(api, "homeOverview").mockResolvedValue({ ...real, tasks: { today: [task!, { ...task!, id: "t2", name: "Ya hecha", status: "Completado", done: true }], overdue: [] } });
+    const update = vi.spyOn(api, "tasksUpdate").mockResolvedValue({} as never);
+    const create = vi.spyOn(api, "tasksCreate").mockResolvedValue({} as never);
+    const reload = vi.fn(async () => {});
+    useTasks.setState({ loaded: true, load: reload });
+    const root = await mountHome();
+    const section = container.querySelector("#tareas-section")!;
+    expect(section.textContent).toContain("1 activas");
+    const box = (name: string) => section.querySelector<HTMLInputElement>(`input[type=checkbox][aria-label="${name}"]`)!;
+    await act(async () => { box("Revisar arquitectura").click(); });
+    await act(async () => { box("Ya hecha").click(); });
+    expect(update.mock.calls).toEqual([["t1", { status: STATUS_DONE }], ["t2", { status: STATUS_TODO }]]);
+    expect(reload, "the count of the sidebar follows").toHaveBeenCalledTimes(2);
+
+    const input = section.querySelector<HTMLInputElement>("input[type=text]")!;
+    const write = (text: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const enter = () => act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    await write("Comprar pan");
+    await enter();
+    expect(create).toHaveBeenLastCalledWith({ name: "Comprar pan", due: "2026-09-26", status: STATUS_TODO });
+    expect(input.value).toBe("");
+    expect(reload).toHaveBeenCalledTimes(3);
+
+    await write("Llamar al banco");
+    await act(async () => { [...section.querySelectorAll("button")].find((b) => b.textContent === "Añadir")!.click(); });
+    expect(create).toHaveBeenLastCalledWith({ name: "Llamar al banco", due: "2026-09-26", status: STATUS_TODO });
+
+    create.mockRejectedValueOnce(new Error("Sin espacio en disco."));
+    await write("No se pierde");
+    await enter();
+    expect(input.value).toBe("No se pierde");
+    useTasks.setState(useTasks.getInitialState());
+    act(() => { root.unmount(); });
+  });
+
   it("toggles exercise completion optimistically (A2)", async () => {
     const exMarkSpy = vi.spyOn(api, "exMark").mockResolvedValue({ ok: true, pct: 100, record: null });
     const root = await mountHome();
@@ -330,6 +373,26 @@ describe("HomeModule", () => {
     act(() => {
       root.unmount();
     });
+  });
+
+  it("the card and the search leave out the tasks of today that are done", async () => {
+    const real = await api.homeOverview();
+    const [task] = real.tasks.today;
+    vi.spyOn(api, "homeOverview").mockResolvedValue({ ...real, tasks: { today: [{ ...task!, name: "Revisión pendiente" }, { ...task!, id: "t2", name: "Revisión hecha", done: true }], overdue: [] } });
+    const root = await mountHome();
+    const card = [...container.querySelectorAll("span")].find((e) => e.textContent === "TAREAS PARA HOY")!.closest("div.relative")!;
+    expect(card.querySelector(".text-2xl")!.textContent).toBe("1");
+
+    await act(async () => { [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Buscar") || b.getAttribute("aria-label") === "Buscar en Vault")!.click(); });
+    const search = container.querySelector('[aria-label="Buscar en la bóveda"]')!;
+    const input = search.querySelector<HTMLInputElement>("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "revisión");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(search.textContent).toContain("Revisión pendiente");
+    expect(search.textContent).not.toContain("Revisión hecha");
+    act(() => { root.unmount(); });
   });
 
   it("opens food search modal and displays presets", async () => {
