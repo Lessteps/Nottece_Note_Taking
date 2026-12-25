@@ -148,9 +148,10 @@ export function tasksApi(app: AppState) {
       const tid = oneLine(taskId, 80);
       const m = mgr();
       const task = m.get(tid);
+      const pending = task !== null && !task.reminder_done; // every window asks: only the first one notifies
       m.mark_reminder_shown(tid);
-      if (task !== null && app.window !== null) {
-        notify("🔔 Recordatorio de NoteVault", task.name);
+      if (pending && app.window !== null) {
+        notify("🔔 Recordatorio de NoteVault", task.name, "tareas");
       }
       return { ok: true };
     },

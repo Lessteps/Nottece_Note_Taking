@@ -1,18 +1,23 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STATUS_DONE, STATUS_TODO, TaskManager } from "../../core/taskManager.js";
 import { ApiError } from "../../core/errors.js";
 import { AppState } from "../appState.js";
+import { notify } from "../notify.js";
 import { tasksApi } from "./tasks.js";
 
+vi.mock("../notify.js", () => ({ notify: vi.fn(() => true) }));
+
 let dir: string;
+let app: AppState;
 let api: ReturnType<typeof tasksApi>;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_tasks_"));
-  api = tasksApi(new AppState(dir));
+  app = new AppState(dir);
+  api = tasksApi(app);
 });
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -88,8 +93,11 @@ describe("tasks api", () => {
     >;
     const due = api.tasks_due_reminders() as Record<string, unknown>[];
     expect(due.map((x) => x.id)).toEqual([t.id]);
+    app.window = {};
     api.tasks_mark_reminder_shown(t.id as string);
     expect(api.tasks_due_reminders()).toEqual([]);
+    api.tasks_mark_reminder_shown(t.id as string); // another window that had also read it
+    expect(vi.mocked(notify).mock.calls).toEqual([["🔔 Recordatorio de NoteVault", "Aviso", "tareas"]]);
   });
 
   it("newlines cannot inject frontmatter", () => {

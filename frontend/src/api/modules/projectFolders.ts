@@ -214,20 +214,23 @@ export function projectFoldersApi(app: AppState) {
   }
 
   function trash(abs: string): void {
-    // Windows' recycle bin when we run inside Electron; otherwise a soft delete
-    // inside the vault, so nothing is ever destroyed outright.
+    // Windows' recycle bin when we run inside Electron; otherwise, or when the
+    // system refuses, a soft delete inside the vault: nothing is ever destroyed outright.
+    const toVault = () => {
+      const bin = path.join(app.root, ".notevault", ".papelera", "vinculadas");
+      fs.mkdirSync(bin, { recursive: true });
+      fs.renameSync(abs, path.join(bin, `${Date.now()}-${path.basename(abs)}`));
+    };
     try {
       const electron = require("electron") as { shell?: { trashItem(p: string): Promise<void> } };
       if (electron?.shell?.trashItem) {
-        void electron.shell.trashItem(abs);
+        electron.shell.trashItem(abs).catch(toVault).catch((e: unknown) => console.warn("linked file not trashed:", e));
         return;
       }
     } catch {
       // Outside the app: fall through to the local bin.
     }
-    const bin = path.join(app.root, ".notevault", ".papelera", "vinculadas");
-    fs.mkdirSync(bin, { recursive: true });
-    fs.renameSync(abs, path.join(bin, `${Date.now()}-${path.basename(abs)}`));
+    toVault();
   }
 
   return {

@@ -11,7 +11,7 @@ function when(iso: string): string {
 
 export function pendingReminders(tasks: ReturnType<typeof useTasks.getState>["tasks"]) {
   return tasks
-    .filter((t) => t.reminder && !t.reminder_done)
+    .filter((t) => t.reminder && !t.reminder_done && !t.done)
     .sort((a, b) => (a.reminder! < b.reminder! ? -1 : 1));
 }
 

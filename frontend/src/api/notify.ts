@@ -13,21 +13,45 @@ function clean(text: string, limit: number): string {
     .slice(0, limit);
 }
 
+interface AppWindow {
+  isMinimized(): boolean;
+  restore(): void;
+  show(): void;
+  focus(): void;
+  webContents: { send(channel: string, module: string): void };
+}
+
+/** The ones on screen: without a reference they may be collected, and then a click does nothing. */
+const shown = new Set<unknown>();
+
 /** Show a notification; false when there is no way to (no Electron runtime,
- * or the OS reports notifications are unsupported). */
-export function notify(title: string, body: string): boolean {
+ * or the OS reports notifications are unsupported). Clicking it opens `module`. */
+export function notify(title: string, body: string, module: string): boolean {
   const t = clean(title, 120) || "NoteVault";
   const b = clean(body, 400);
   try {
     const electron = require("electron") as {
       Notification?: {
         isSupported(): boolean;
-        new (opts: { title: string; body: string }): { show(): void };
+        new (opts: { title: string; body: string }): { show(): void; on(event: "click" | "close", run: () => void): void };
       };
+      BrowserWindow: { getAllWindows(): AppWindow[] };
     };
     const N = electron?.Notification;
     if (!N || !N.isSupported()) return false;
-    new N({ title: t, body: b }).show();
+    const note = new N({ title: t, body: b });
+    shown.add(note);
+    note.on("close", () => shown.delete(note));
+    note.on("click", () => {
+      shown.delete(note);
+      const win = electron.BrowserWindow.getAllWindows()[0];
+      if (!win) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+      win.webContents.send("nv-open-module", module);
+    });
+    note.show();
     return true;
   } catch {
     return false;

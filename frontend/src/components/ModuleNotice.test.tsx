@@ -55,6 +55,14 @@ it("the first time it asks what to use, and installs only what was chosen", asyn
   expect(container.innerHTML).toBe("");
 });
 
+it("names as installed only what still is", async () => {
+  await mount({ outdated: [], suggested: [], welcome: true });
+  const text = (without: object) => { act(() => useApp.setState((s) => ({ info: { ...s.info!, ...without } }))); return container.textContent; };
+  expect(text({})).toContain("Las notas, las tareas y el calendario ya vienen instalados.");
+  expect(text({ tasks_available: false })).toContain("Las notas y el calendario ya vienen instalados.");
+  expect(text({ notes_available: false })).toContain("El calendario ya viene instalado.");
+});
+
 it("does not install a module that was removed while another one was downloading", async () => {
   await mount({ outdated: [], suggested: [], welcome: true });
   const options = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];

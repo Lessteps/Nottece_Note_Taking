@@ -321,8 +321,11 @@ export function App() {
   useVaultContentListener();
   // Clicking a review notification opens the Repaso calendar.
   useEffect(() => api.onOpenReview(() => useReviewCalendar.getState().set(true)), []);
-  // Clicking a finance alert opens Finanzas.
-  useEffect(() => api.onOpenModule((m) => { if (m === "finanzas") useApp.getState().setModule("finanzas"); }), []);
+  // Clicking the notification of a module opens it.
+  useEffect(() => api.onOpenModule((m) => {
+    const { info, setModule } = useApp.getState();
+    if (m in MODULES && isModuleAvailable(m as ModuleId, info)) setModule(m as ModuleId);
+  }), []);
   useWindowNoteParam();
   useEffect(() => {
     void init();

@@ -75,6 +75,9 @@ for (const name of ["Vista General", "Calendario", "Hábitos", "Ejercicio", "Ali
       await app.evaluate(({ dialog, shell }) => {
         dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as typeof dialog.showOpenDialog;
         dialog.showSaveDialog = (async () => ({ canceled: true, filePath: "" })) as typeof dialog.showSaveDialog;
+        // These two stop the whole app until someone answers.
+        dialog.showOpenDialogSync = (() => undefined) as typeof dialog.showOpenDialogSync;
+        dialog.showSaveDialogSync = (() => "") as typeof dialog.showSaveDialogSync;
         shell.openExternal = async () => undefined;
         shell.openPath = async () => "";
         shell.showItemInFolder = () => undefined;
