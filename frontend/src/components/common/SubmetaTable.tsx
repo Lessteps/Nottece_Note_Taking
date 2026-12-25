@@ -57,17 +57,19 @@ export function ViewToggle({ value, onChange }: { value: SubmetaView; onChange: 
 }
 
 /** Search box + status filter, the same strip the task table opens with. */
-export function SubmetaFilters({ query, onQuery, status, onStatus, statuses, hideDone, onHideDone, children }: {
+export function SubmetaFilters({ query, onQuery, status, onStatus, statuses, hideDone, onHideDone, many = "submetas", children }: {
   query: string; onQuery: (v: string) => void;
   status: string; onStatus: (v: string) => void; statuses: string[];
   hideDone: boolean; onHideDone: (v: boolean) => void;
+  /** What they are called here. */
+  many?: string;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label className="flex h-8 w-60 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
         <Search size={13} className="text-faint" />
-        <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Buscar submetas…"
+        <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder={`Buscar ${many}…`}
           className="min-w-0 flex-1 bg-transparent text-[12.5px] text-text outline-none placeholder:text-faint" />
       </label>
       <select aria-label="Estado" className={cn(inputBase, "h-8 py-0 text-[12px] text-dim")} value={status} onChange={(e) => onStatus(e.target.value)}>

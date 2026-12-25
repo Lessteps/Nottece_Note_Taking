@@ -199,7 +199,7 @@ export const GOAL_ITEM_FIELDS: readonly FieldDef[] = [
 
 export const PROJECT_V4_STATUSES = PROJECT_STATUSES;
 export const DEFAULT_COLUMNS = ["Por hacer", "En curso", "En revisión", "Hecho"] as const;
-export const ISSUE_TYPES = ["Submeta", "Tarea", "Subtarea", "Error", "Mejora"] as const;
+export const ISSUE_TYPES = ["Submeta", "Tarea", "Subtarea", "Error", "Mejora", "Historia"] as const;
 
 export const PROJECT_FIELDS: readonly FieldDef[] = [
   ["id", "id"], ["key", "id"], ["name", "str"], ["status", "str"],
@@ -208,6 +208,8 @@ export const PROJECT_FIELDS: readonly FieldDef[] = [
   ["done_column", "str"], ["in_calendar", "bool"],
   // Optional: weeks of each cycle.
   ["cycle_weeks", "int"],
+  // Optional: «software» works with epics, stories and points.
+  ["kind", "str"],
 ] as const;
 
 export const ISSUE_FIELDS: readonly FieldDef[] = [
@@ -222,6 +224,8 @@ export const ISSUE_FIELDS: readonly FieldDef[] = [
   ["cycle", "id"], ["carried", "int"],
   // Optional: who does it, and the tasks it waits for.
   ["assignee", "id"], ["blocked_by", "list"],
+  // Optional, of software projects. The criteria go in `criteria`, as JSON: their texts have commas.
+  ["points", "int"], ["severity", "str"], ["colour", "str"],
 ] as const;
 
 export const PERSON_FIELDS: readonly FieldDef[] = [["id", "id"], ["name", "str"], ["colour", "str"]] as const;
@@ -234,6 +238,7 @@ export const COMMENT_FIELDS: readonly FieldDef[] = [
 export const CYCLE_FIELDS: readonly FieldDef[] = [
   ["id", "id"], ["number", "int"], ["name", "str"], ["start", "date"], ["end", "date"],
   ["closed", "date"], ["total", "int"], ["finished", "int"],
+  ["points", "int"], ["points_done", "int"],
 ] as const;
 
 export const MOVEMENT_TYPES = ["gasto", "ingreso", "ahorro", "retiro", "transferencia"] as const;

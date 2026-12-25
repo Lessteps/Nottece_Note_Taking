@@ -97,7 +97,7 @@ export function TaskActivity({ pid, xid }: { pid: string; xid: string }) {
             {[...history].reverse().map((h, n) => (
               <li key={`${h.at}-${n}`} className="flex gap-3 text-[12.5px]">
                 <span className="w-28 flex-none text-faint">{when(h.at)}</span>
-                <span className="min-w-0 break-words text-dim">{capital(`${h.name ? `${h.name} ` : ""}${changeText(h)}`)}</span>
+                <span className="min-w-0 break-words text-dim">{capital(`${h.name ? `${h.name} ` : ""}${changeText(h, detail?.project.kind)}`)}</span>
               </li>
             ))}
           </ul>

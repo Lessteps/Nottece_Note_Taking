@@ -455,6 +455,7 @@ Frontmatter tipado, en este orden:
 | `done_column` | str | La columna que cuenta como hecho. |
 | `in_calendar` | bool | Sus tareas con fecha aparecen en el calendario general. |
 | `cycle_weeks` | int | Opcional. Semanas de cada ciclo: 1, 2 o 4. Sin ella, el proyecto no usa ciclos. |
+| `kind` | str | Opcional. `software`: usa épicas, historias, puntos y gravedad. Sin ella, es un proyecto como cualquier otro. |
 
 El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 
@@ -464,7 +465,7 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 |---|---|---|
 | `id` | id | `xYYYYMMDD-xxxxxx` |
 | `number` | int | Máximo existente + 1. Si dos dispositivos repiten número, el más reciente (por `created`, luego `id`) se renumbera. |
-| `type` | str | `Submeta` · `Tarea` · `Subtarea` · `Error` · `Mejora` |
+| `type` | str | `Submeta` · `Tarea` · `Subtarea` · `Error` · `Mejora` · `Historia`. En un proyecto de software, `Submeta` se muestra como «Épica». |
 | `parent` | id | Padre; vacío = raíz. Un padre inexistente o un ciclo se muestran en la raíz. |
 | `title` | str | |
 | `status` | str | Una de las columnas; un valor desconocido se muestra en la primera. |
@@ -483,18 +484,23 @@ El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 | `carried` | int | Opcional. Veces que pasó a otro ciclo sin terminar. |
 | `assignee` | id | Opcional. Persona responsable. |
 | `blocked_by` | list | Opcional. Ids de las tareas a las que espera. Las que ya no existen se ignoran. |
+| `points` | int | Opcional. Puntos de esfuerzo, de 1 a 100. |
+| `severity` | str | Opcional. Gravedad de un error: `Baja` · `Media` · `Alta` · `Crítica` |
+| `colour` | str | Opcional. Color de una épica. |
+| `criteria` | JSON | Opcional. Criterios de aceptación, como una lista de textos `"[x] Acepta Visa"`. Al repetirse la tarea, se desmarcan. |
 
 El cuerpo es la descripción (markdown, con checklist `- [ ]`).
 
 Una `Submeta` con hijas agrupa trabajo: no cuenta como issue en el
-progreso ni en las estadísticas; sus estadísticas son las de sus descendientes.
+progreso ni en las estadísticas; sus estadísticas son las de sus descendientes. En un proyecto
+de software, tampoco sin hijas: una épica no está en el tablero ni en un ciclo.
 
 ### Ciclos — `CYCLE_FIELDS`
 
-Claves: `id`, `number`, `name`, `start`, `end`, `closed`, `total`, `finished`. El cuerpo es el objetivo.
+Claves: `id`, `number`, `name`, `start`, `end`, `closed`, `total`, `finished`, `points`, `points_done`. El cuerpo es el objetivo.
 El `id` es su primer día (`c20261228`): dos equipos que avanzan de ciclo escriben el mismo archivo.
 
-Al abrir Proyectos, un ciclo cuyo `end` ya pasó se cierra (`closed`, `total` y `finished`), se crea el
+Al abrir Proyectos, un ciclo cuyo `end` ya pasó se cierra (`closed`, `total` y `finished`, y `points` y `points_done` si había puntos), se crea el
 siguiente y sus tareas sin terminar pasan a él, con `carried` + 1. Los proyectos `Pausado` y `Terminado`
 no avanzan. Dejar de usar ciclos devuelve esas tareas al backlog y conserva los ciclos cerrados.
 

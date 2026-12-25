@@ -3,6 +3,7 @@
 import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import { api } from "../../lib/bridge";
+import { capital, groupWords } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
 import { useApp } from "../../store/app";
 import { useProjects, type ProjectTab } from "../../store/projects";
@@ -89,14 +90,14 @@ export function ProjectView() {
             </div>
             <span className="flex-1" />
             <BlockProgress value={detail.progress} colour={p.colour} blocks={20} className="max-xl:hidden" />
-            <GhostButton onClick={() => setCreating({ type: "Submeta" })} className="text-[#a78bfa]"><Plus size={13} /> Submeta</GhostButton>
+            <GhostButton onClick={() => setCreating({ type: "Submeta" })} className="text-[#a78bfa]"><Plus size={13} /> {capital(groupWords(p).one)}</GhostButton>
             <PrimaryButton onClick={() => setCreating({})}><Plus size={14} /> Crear tarea</PrimaryButton>
           </div>
           <nav className="mt-3 flex gap-1 border-b border-line" role="tablist">
             {TABS.map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                 className={cn("-mb-px border-b-2 px-3.5 py-2 text-[13px]", tab === k ? "border-accent font-semibold text-text" : "border-transparent text-dim hover:text-text")}>
-                {l}
+                {k === "submetas" ? capital(groupWords(p).many) : l}
               </button>
             ))}
           </nav>

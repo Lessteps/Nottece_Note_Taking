@@ -9,6 +9,7 @@ import { useProjects } from "../../store/projects";
 import { Chip } from "../common/forms";
 import { StatusSelect } from "../tasks/controls";
 import { cn } from "../ui";
+import { isSoftware } from "../../lib/projectSoftware";
 import { PriorityMark } from "./IssueBits";
 
 const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -35,7 +36,7 @@ export function ProjectToday() {
   const [day, setDay] = useState(todayIso());
   const p = detail.project;
   const today = todayIso();
-  const plan = planForDay(detail.issues, day, today, p.columns[0]!);
+  const plan = planForDay(isSoftware(p) ? detail.issues.filter((i) => i.type !== "Submeta") : detail.issues, day, today, p.columns[0]!);
   const pending = plan.overdue.length + plan.due.length + plan.underway.length;
   const total = pending + plan.doneOnDay.length;
   const d = new Date(`${day}T12:00:00`);

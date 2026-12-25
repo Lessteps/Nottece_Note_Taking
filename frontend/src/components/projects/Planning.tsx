@@ -1,10 +1,11 @@
 // Planificar: the backlog and the cycles. Tasks go from one to the other by dragging them or with their selector.
 
 import { Repeat } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { api } from "../../lib/bridge";
 import { addDays, weekStart } from "../../lib/habits";
 import { planOf } from "../../lib/projectPlan";
+import { epicsOf, isSoftware, pointsText } from "../../lib/projectSoftware";
 import { shortDate, todayIso } from "../../lib/tasks";
 import { minutesText } from "../../lib/timeLog";
 import type { Issue, ProjectCycle } from "../../lib/types";
@@ -13,7 +14,7 @@ import { BlockProgress } from "../common/charts";
 import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn, confirmAction } from "../ui";
 import { ink } from "../../lib/ink";
-import { DueChip, PriorityMark, WaitsChip } from "./IssueBits";
+import { DueChip, PriorityMark, SoftwareChips, WaitsChip } from "./IssueBits";
 import { PersonMark } from "./People";
 import { useRun } from "./useRun";
 
@@ -44,7 +45,7 @@ function StartCycles({ pid }: { pid: string }) {
   );
 }
 
-function TaskRow({ task, cycles }: { task: Issue; cycles: ProjectCycle[] }) {
+function TaskRow({ task, cycles, epics }: { task: Issue; cycles: ProjectCycle[]; epics: Map<string, Issue> | null }) {
   const openIssue = useProjects((s) => s.openIssue);
   const updateIssue = useProjects((s) => s.updateIssue);
   const open = cycles.filter((c) => c.state !== "cerrado");
@@ -60,6 +61,7 @@ function TaskRow({ task, cycles }: { task: Issue; cycles: ProjectCycle[] }) {
           <Chip colour={task.carried > 1 ? "var(--nv-warn)" : undefined}>↻ {task.carried}</Chip>
         </span>
       )}
+      {epics && <SoftwareChips task={task} epic={epics.get(task.id)} />}
       <WaitsChip task={task} />
       <PriorityMark p={task.priority} />
       <DueChip issue={task} />
@@ -78,8 +80,8 @@ function TaskRow({ task, cycles }: { task: Issue; cycles: ProjectCycle[] }) {
 }
 
 /** A list of tasks that others can be dropped on, with a line to write new ones. */
-function TaskList({ label, cycle, tasks, cycles, empty, children }: {
-  label: string; cycle: string; tasks: Issue[]; cycles: ProjectCycle[]; empty: string; children: ReactNode;
+function TaskList({ label, cycle, tasks, cycles, epics, empty, children }: {
+  label: string; cycle: string; tasks: Issue[]; cycles: ProjectCycle[]; epics: Map<string, Issue> | null; empty: string; children: ReactNode;
 }) {
   const pid = useProjects((s) => s.openId)!;
   const updateIssue = useProjects((s) => s.updateIssue);
@@ -100,7 +102,7 @@ function TaskList({ label, cycle, tasks, cycles, empty, children }: {
         if (id && !tasks.some((t) => t.id === id)) void updateIssue(id, { cycle });
       }}>
       <header className="space-y-2 border-b border-line px-4 py-3">{children}</header>
-      {tasks.length ? <ul className="divide-y divide-line">{tasks.map((t) => <TaskRow key={t.id} task={t} cycles={cycles} />)}</ul>
+      {tasks.length ? <ul className="divide-y divide-line">{tasks.map((t) => <TaskRow key={t.id} task={t} cycles={cycles} epics={epics} />)}</ul>
         : <p className="px-4 py-3 text-[12.5px] text-faint">{empty}</p>}
       <div className="border-t border-line px-3 py-2">
         <input aria-label={`Añadir tarea a ${label}`} placeholder="+ Añadir tarea y pulsar Intro" value={title} onChange={(e) => setTitle(e.target.value)}
@@ -124,6 +126,7 @@ function CycleHeader({ cycle, pid, pace, colour }: { cycle: ProjectCycle; pid: s
         <span className="text-[12px] text-dim">{shortDate(cycle.start)} – {shortDate(cycle.end)}{when}</span>
         <span className="flex-1" />
         {cycle.estimate_min > 0 && <span className="text-[12px] text-dim">{minutesText(cycle.estimate_min)} estimados</span>}
+        {cycle.points > 0 && <span className="text-[12px] text-dim">{cycle.points_done}/{pointsText(cycle.points)}</span>}
         <span className="text-[12px] text-dim">{cycle.finished}/{cycle.total} terminadas</span>
         <BlockProgress value={cycle.total ? cycle.finished / cycle.total : 0} colour={colour} />
       </div>
@@ -141,6 +144,7 @@ export function Planning() {
   const run = useRun();
   const { project: p, cycles, pace } = detail;
   const plan = planOf(detail);
+  const epics = useMemo(() => (isSoftware(p) ? epicsOf(detail.issues) : null), [detail, p]);
   const paused = p.status === "Pausado" || p.status === "Terminado";
 
   const stop = async () => {
@@ -160,13 +164,13 @@ export function Planning() {
       ) : <StartCycles pid={p.id} />}
 
       {plan.open.map(({ cycle, tasks }) => (
-        <TaskList key={cycle.id} label={`Ciclo ${cycle.number}`} cycle={cycle.id} tasks={tasks} cycles={cycles}
+        <TaskList key={cycle.id} label={`Ciclo ${cycle.number}`} cycle={cycle.id} tasks={tasks} cycles={cycles} epics={epics}
           empty={cycle.state === "actual" ? "Arrastra aquí lo que harás en este ciclo, o elígelo en el selector de cada tarea." : "Lo que ya sabes que toca después."}>
           <CycleHeader cycle={cycle} pid={p.id} pace={pace} colour={p.colour} />
         </TaskList>
       ))}
 
-      <TaskList label="Backlog" cycle="" tasks={plan.backlog} cycles={cycles} empty="No queda nada sin planificar.">
+      <TaskList label="Backlog" cycle="" tasks={plan.backlog} cycles={cycles} epics={epics} empty="No queda nada sin planificar.">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 className="text-[14px] font-semibold text-text">Backlog <span className="font-normal text-faint">{plan.backlog.length}</span></h2>
           <span className="text-[12px] text-dim">Lo que queda por hacer y todavía no tiene fecha de trabajo. Primero, lo más urgente.</span>
@@ -182,6 +186,7 @@ export function Planning() {
                 <span className="font-semibold text-text">Ciclo {c.number}</span>
                 <span className="text-dim">{shortDate(c.start)} – {shortDate(c.end)}</span>
                 <span className="min-w-0 flex-1 truncate text-faint">{c.goal}</span>
+                {c.points > 0 && <span className="text-dim">{c.points_done}/{pointsText(c.points)}</span>}
                 <span className="text-dim">{c.finished}/{c.total} terminadas</span>
               </li>
             ))}

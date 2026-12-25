@@ -1,3 +1,4 @@
+import { criteriaDone, epicColour, pointsText, SEVERITY_COLOURS } from "../../lib/projectSoftware";
 import type { Issue } from "../../lib/types";
 import { shortDate } from "../../lib/tasks";
 import { Chip, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
@@ -11,6 +12,18 @@ export function PriorityMark({ p }: { p: number }) {
 export function DueChip({ issue }: { issue: Issue }) {
   if (!issue.due) return null;
   return <Chip colour={issue.overdue ? "var(--nv-danger)" : "var(--nv-dim)"}>⏰ {shortDate(issue.due)}{issue.due_time ? ` ${issue.due_time}` : ""}{issue.repeat ? " ↻" : ""}</Chip>;
+}
+
+/** What only the tasks of software projects have. Nothing is drawn for what a task does not have. */
+export function SoftwareChips({ task, epic }: { task: Issue; epic?: Issue }) {
+  return (
+    <>
+      {epic && <span className="max-w-36 truncate" title={`Épica: ${epic.title}`}><Chip colour={epicColour(epic)}>{epic.title}</Chip></span>}
+      {task.type === "Error" && task.severity && <span title={`Gravedad: ${task.severity}`}><Chip colour={SEVERITY_COLOURS[task.severity]}>{task.severity}</Chip></span>}
+      {task.criteria.length > 0 && <span className="font-mono text-[10.5px] text-faint" title="Criterios de aceptación cumplidos">☑ {criteriaDone(task.criteria)}</span>}
+      {task.points !== null && <span className="grid h-[18px] min-w-[18px] flex-none place-items-center rounded-full bg-elevated px-1 font-mono text-[10.5px] text-dim" title={pointsText(task.points)}>{task.points}</span>}
+    </>
+  );
 }
 
 /** Tells what a task waits for: by the keys, or by the task itself when its project is open. */

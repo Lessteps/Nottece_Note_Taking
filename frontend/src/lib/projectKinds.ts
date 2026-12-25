@@ -9,7 +9,10 @@ export interface ProjectKind {
   columns: string[];
   /** Weeks of each cycle; 0 = without cycles. */
   cycleWeeks: 0 | 1 | 2 | 4;
-  tasks: Array<{ title: string; priority?: 1 | 2 | 3 | 4 }>;
+  /** What it works with; without it, as any project. */
+  mode?: "software";
+  /** `within` is the place in this list of the one that holds it. */
+  tasks: Array<{ title: string; priority?: 1 | 2 | 3 | 4; type?: "Submeta" | "Historia"; within?: number }>;
 }
 
 export const PROJECT_KINDS: readonly ProjectKind[] = [
@@ -19,13 +22,14 @@ export const PROJECT_KINDS: readonly ProjectKind[] = [
   },
   {
     id: "software", name: "Software", icon: "💻", hint: "Construir y mejorar un producto por ciclos.",
-    columns: ["Por hacer", "En curso", "En revisión", "Hecho"], cycleWeeks: 2,
+    columns: ["Por hacer", "En curso", "En revisión", "Hecho"], cycleWeeks: 2, mode: "software",
     tasks: [
-      { title: "Describir qué problema resuelve y para quién", priority: 3 },
-      { title: "Elegir lo mínimo que tendrá la primera versión", priority: 3 },
-      { title: "Preparar el entorno de trabajo" },
-      { title: "Construir la primera función completa" },
-      { title: "Probarla con alguien y anotar lo que falla" },
+      { title: "Primera versión", type: "Submeta", priority: 3 },
+      { title: "Describir qué problema resuelve y para quién", priority: 3, within: 0 },
+      { title: "Preparar el entorno de trabajo", within: 0 },
+      { title: "La función principal, de principio a fin", type: "Historia", priority: 3, within: 0 },
+      { title: "Entrar por primera vez y entender qué hacer", type: "Historia", within: 0 },
+      { title: "Probarla con alguien y anotar lo que falla", within: 0 },
     ],
   },
   {

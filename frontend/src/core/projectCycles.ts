@@ -30,6 +30,9 @@ export interface Cycle {
   /** How it ended; only once closed. */
   total: number | null;
   finished: number | null;
+  /** The points it had and the ones that were done; only once closed, and if anything was estimated. */
+  points: number | null;
+  points_done: number | null;
   goal: string;
   extra: Record<string, unknown>;
 }
@@ -58,7 +61,8 @@ export function cyclesOf(pm: ProjectManager, pid: string): Cycle[] {
     const count = (n: unknown): number | null => (typeof n === "number" ? n : null);
     out.push({
       id: path.parse(file).name, number: count(v.number) ?? 0, name: String(v.name ?? ""), start, end,
-      closed: parseIsoDate(v.closed), total: count(v.total), finished: count(v.finished), goal, extra,
+      closed: parseIsoDate(v.closed), total: count(v.total), finished: count(v.finished),
+      points: count(v.points), points_done: count(v.points_done), goal, extra,
     });
   }
   return out.sort((a, b) => a.start.getTime() - b.start.getTime());
@@ -72,7 +76,7 @@ function newCycle(pm: ProjectManager, pid: string, start: Date, weeks: number, n
   const before = cyclesOf(pm, pid).find((c) => c.id === cycleId(start));
   const cycle: Cycle = {
     id: cycleId(start), number, name: "", start, end: addDays(start, weeks * 7 - 1),
-    closed: null, total: null, finished: null, goal: "", extra: {},
+    closed: null, total: null, finished: null, points: null, points_done: null, goal: "", extra: {},
     // Started again the same day: it goes on, with its goal.
     ...(before && { number: before.number, name: before.name, goal: before.goal, extra: before.extra }),
   };
@@ -89,9 +93,15 @@ export function currentCycle(pm: ProjectManager, pid: string, day: Date = today0
 /** The tasks a cycle holds; their subtasks go with them. */
 export const cardsOf = (issues: Issue[], cid: string): Issue[] => issues.filter((i) => i.card === i && i.cycle === cid);
 
+export const pointsOf = (issues: Issue[]): number => issues.reduce((n, i) => n + (i.points ?? 0), 0);
+
 function close(pm: ProjectManager, pid: string, cycle: Cycle, day: Date): void {
   const cards = cardsOf(pm.issues(pid), cycle.id);
-  saveCycle(pm, pid, { ...cycle, closed: day, total: cards.length, finished: cards.filter((i) => i.is_done).length });
+  const points = pointsOf(cards);
+  saveCycle(pm, pid, {
+    ...cycle, closed: day, total: cards.length, finished: cards.filter((i) => i.is_done).length,
+    points: points || null, points_done: points ? pointsOf(cards.filter((i) => i.is_done)) : null,
+  });
 }
 
 /** Tasks that are open inside a cycle that is over go to `to` («» is the backlog). */

@@ -8,6 +8,7 @@ import {
   PALETTE,
   PROJECT_STATUS_COLORS,
   PROJECT_STATUSES,
+  T_STORY,
   TYPE_COLOURS,
   TYPE_ICONS,
   type Issue,
@@ -15,7 +16,7 @@ import {
   ProjectStats,
 } from "../../core/projectManager.js";
 import { commentsOf, removeComment, saveComment } from "../../core/projectComments.js";
-import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
+import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, pointsOf, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
 import { historyOf } from "../../core/projectHistory.js";
 import { me, peopleOf, removePerson, saveMe, savePerson } from "../../core/projectPeople.js";
 import { workOf } from "../../core/projectWork.js";
@@ -23,6 +24,8 @@ import { Recurrence } from "../../core/recurrence.js";
 import { toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
 import { projectKind } from "../../lib/projectKinds.js";
+import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES } from "../../lib/projectSoftware.js";
+import type { Criterion } from "../../lib/types.js";
 import type { AppState } from "../appState.js";
 import {
   clampInt,
@@ -91,6 +94,10 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     assignee: i.assignee,
     blocked: i.is_blocked,
     blocked_by: i.blockers.map((b) => b.id),
+    points: i.points,
+    severity: i.severity,
+    colour: i.colour,
+    criteria: parseCriteria(extra.criteria),
     description: i.description,
     children: (i.children || []).map((c) => c.id),
     done: i.is_done,
@@ -117,6 +124,7 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
     done_column: p.done_column,
     in_calendar: p.in_calendar,
     cycle_weeks: p.cycle_weeks,
+    kind: p.kind,
     description: p.description,
     days_left: p.days_left(today),
     overdue: p.is_overdue(today),
@@ -140,6 +148,8 @@ function cycleDict(c: Cycle, issues: Issue[], today: string): Record<string, unk
     state: c.closed ? "cerrado" : start > today ? "próximo" : "actual",
     total: c.total ?? cards.length,
     finished: c.finished ?? cards.filter((i) => i.is_done).length,
+    points: c.points ?? (c.closed ? 0 : pointsOf(cards)),
+    points_done: c.points_done ?? (c.closed ? 0 : pointsOf(cards.filter((i) => i.is_done))),
     estimate_min: cards.reduce((n, i) => n + (i.estimate_min || 0), 0),
     days_left: Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000),
   };
@@ -169,6 +179,10 @@ function projectFields(fields: unknown): Record<string, any> {
     if (key) {
       out.key = key;
     }
+  }
+  if ("kind" in f) {
+    if (!(PROJECT_MODES as readonly unknown[]).includes(f.kind)) throw new ApiError("Tipo de proyecto inválido.");
+    out.kind = f.kind;
   }
   if ("icon" in f) {
     out.icon = oneLine(f.icon, 8);
@@ -350,6 +364,7 @@ export function projectsApi(app: AppState) {
       if (!ISSUE_TYPES.includes(f.type)) {
         throw new ApiError("Tipo inválido.");
       }
+      if (f.type === T_STORY && !isSoftware(p)) throw new ApiError("Las historias son de los proyectos de software.");
       out.type = f.type;
     }
     if ("status" in f) {
@@ -430,8 +445,25 @@ export function projectsApi(app: AppState) {
       const known = new Set(pm().issues(p.id).map((i) => i.id));
       out.blocked_by = [...new Set(f.blocked_by.map(String))].filter((id) => known.has(id));
     }
-    if ("linked_folder" in f || "linked_notes" in f) {
+    if ("points" in f) {
+      const points = f.points === null || f.points === "" ? 0 : Number(f.points);
+      if (!Number.isInteger(points) || points < 0 || points > MAX_POINTS) throw new ApiError(`Los puntos van de 1 a ${MAX_POINTS}.`);
+      out.points = points || null;
+    }
+    if ("severity" in f) {
+      if (f.severity && !(SEVERITIES as readonly unknown[]).includes(f.severity)) throw new ApiError("Gravedad inválida.");
+      out.severity = f.severity || "";
+    }
+    if ("colour" in f) {
+      if (f.colour && !_HEX_RE.test(String(f.colour))) throw new ApiError("Color inválido.");
+      out.colour = f.colour || "";
+    }
+    if ("linked_folder" in f || "linked_notes" in f || "criteria" in f) {
       const extra: Record<string, any> = {};
+      if ("criteria" in f) {
+        if (!Array.isArray(f.criteria)) throw new ApiError("Criterios inválidos.");
+        extra.criteria = dumpCriteria(f.criteria.map((c: any) => ({ text: oneLine(c?.text, 300), done: Boolean(c?.done) })).filter((c: Criterion) => c.text).slice(0, 50));
+      }
       if ("linked_folder" in f) {
         extra.linked_folder = oneLine(f.linked_folder, 400);
       }
@@ -547,9 +579,14 @@ export function projectsApi(app: AppState) {
         f.columns = [...kind.columns];
         f.done_column = kind.columns.at(-1);
       }
+      if (kind?.mode && !("kind" in f)) f.kind = kind.mode;
       const p = mgr.create(name, f);
       if (kind && fields.with_tasks) {
-        for (const t of kind.tasks) mgr.createIssue(p.id, t.title, { priority: t.priority ?? 2 });
+        const made: string[] = [];
+        for (const t of kind.tasks) {
+          const parent = t.within === undefined ? undefined : made[t.within];
+          made.push(mgr.createIssue(p.id, t.title, { priority: t.priority ?? 2, ...(t.type && { type: t.type }), ...(parent && { parent }) })!.id);
+        }
       }
       if (weeks) startCycles(mgr, p.id, weeks, todayDate());
       return projectDict(needProject(p.id), new Date());

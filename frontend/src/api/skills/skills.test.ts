@@ -209,9 +209,18 @@ describe("Proyectos", () => {
       expect(r.projects_get!(p.id).issues.map((i: any) => i.title).sort()).toEqual(["Menú", "Portada"]);
     });
   });
+  it("writes epics and stories in a software project", () => {
+    const p = r.projects_create!({ name: "Tienda", kind: "software" });
+    const types = () => r.projects_get!(p.id).issues.map((i: any) => i.type);
+    roundTrip("proyectos", { action: "create_issue", project: "Tienda", title: "Pagos", type: "Épica" }, () => expect(types()).toEqual(["Submeta"]));
+    roundTrip("proyectos", { action: "create_issue", project: "Tienda", title: "Con tarjeta", type: "Historia" }, () => expect(types()).toEqual(["Historia"]));
+    const [seen] = r.chat_actions_preview!([card("proyectos", { action: "create_issue", project: "Tienda", title: "Pagos", type: "Submeta" })]);
+    expect(JSON.stringify(seen)).toContain("Épica");
+  });
   it("creates, changes, moves and deletes an issue", () => {
     const p = r.projects_create!({ name: "Página web" });
     const issues = () => r.projects_get!(p.id).issues;
+    expect(() => apply("proyectos", { action: "create_issue", project: "Página web", title: "Pagar", type: "Historia" })).toThrow(/no es un proyecto de software/);
     roundTrip("proyectos", { action: "create_issue", project: "Página web", title: "Corregir menú", type: "Error", priority: 4 }, () => {
       expect(issues()).toMatchObject([{ title: "Corregir menú", type: "Error", priority: 4 }]);
     });

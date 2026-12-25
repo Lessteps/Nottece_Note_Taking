@@ -4,12 +4,13 @@ import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { addDays, weekStart } from "../../lib/habits";
 import { columnIndex, inCycle, type CycleView } from "../../lib/projectPlan";
+import { capital, epicsOf, groupWords, isSoftware, pointsText, typeName } from "../../lib/projectSoftware";
 import { todayIso } from "../../lib/tasks";
 import type { Issue } from "../../lib/types";
 import { descendants, useProjects } from "../../store/projects";
 import { Chip, inputBase, PRIORITY_NAMES } from "../common/forms";
 import { cn, IconButton } from "../ui";
-import { DueChip, PriorityMark, WaitsChip } from "./IssueBits";
+import { DueChip, PriorityMark, SoftwareChips, WaitsChip } from "./IssueBits";
 import { PersonMark } from "./People";
 import { ink } from "../../lib/ink";
 
@@ -38,13 +39,15 @@ export function Kanban() {
   const viewed = p.cycle_weeks ? detail.cycles.find((c) => c.state === cycleView)?.id : undefined;
 
   const labels = useMemo(() => [...new Set(detail.issues.flatMap((i) => i.labels))].sort(), [detail]);
+  const software = isSoftware(p);
+  const epics = useMemo(() => (software ? epicsOf(detail.issues) : null), [detail, software]);
   const goals = detail.issues.filter((i) => i.type === "Submeta");
   const inGoal = useMemo(() => (goal ? descendants(detail, goal) : null), [detail, goal]);
   const weekEnd = addDays(weekStart(todayIso()), 6);
 
   const shown = (i: Issue) => {
-    // A sub-goal with children groups work; it is not a card itself.
-    if (i.type === "Submeta" && i.children.length) return false;
+    // A sub-goal with children groups work, and an epic always does: it is not a card itself.
+    if (i.type === "Submeta" && (software || i.children.length)) return false;
     if (q && !`${i.key} ${i.title} ${i.labels.join(" ")} ${i.description}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (prio && i.priority !== prio) return false;
     if (label && !i.labels.includes(label)) return false;
@@ -84,8 +87,8 @@ export function Kanban() {
           <option value="">Etiqueta: todas</option>
           {labels.map((l) => <option key={l}>{l}</option>)}
         </select>
-        <select className={sel} value={goal} onChange={(e) => setGoal(e.target.value)}>
-          <option value="">Submeta: todas</option>
+        <select aria-label={capital(groupWords(p).one)} className={sel} value={goal} onChange={(e) => setGoal(e.target.value)}>
+          <option value="">{capital(groupWords(p).one)}: todas</option>
           {goals.map((g) => <option key={g.id} value={g.id}>{g.key} {g.title}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-[12px] text-dim"><input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} /> Vencidas</label>
@@ -95,6 +98,7 @@ export function Kanban() {
         {p.columns.map((col) => {
           const column = detail.issues.filter((i) => i.status === col).sort((a, b) => a.order - b.order || a.number - b.number);
           const cards = column.filter(shown);
+          const points = cards.reduce((n, i) => n + (i.points ?? 0), 0);
           return (
             <section
               key={col}
@@ -122,6 +126,7 @@ export function Kanban() {
                 <span className="text-[12px] font-semibold uppercase tracking-wide text-dim">{col}</span>
                 {col === p.done_column && <span className="text-mint">✓</span>}
                 <span className="font-mono text-[11px] text-faint">{cards.length}</span>
+                {points > 0 && <span className="text-[11px] text-faint">{pointsText(points)}</span>}
                 <IconButton title={`Crear en ${col}`} className="ml-auto" onClick={() => setCreating({ status: col, ...(viewed && { cycle: viewed }) })}><Plus size={14} /></IconButton>
               </header>
               <div className="min-h-[40px] flex-1 space-y-2 overflow-y-auto px-2 pb-2">
@@ -146,9 +151,10 @@ export function Kanban() {
                     >
                       <div className={cn("text-[13px] leading-snug", i.done ? "text-faint line-through" : "text-text")}>{i.title}</div>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={i.type}>{i.icon}</span>
+                        <span className="text-[12px]" style={{ color: ink(i.type_colour) }} title={typeName(i.type, p)}>{i.icon}</span>
                         <span className="font-mono text-[11px] text-faint">{i.key}</span>
                         <PriorityMark p={i.priority} />
+                        {software && <SoftwareChips task={i} epic={epics?.get(i.id)} />}
                         <WaitsChip task={i} />
                         <DueChip issue={i} />
                         {i.card && i.carried > 1 && !i.done && <span title={`Pasó ${i.carried} veces al ciclo siguiente sin terminar`}><Chip colour="var(--nv-warn)">↻ {i.carried}</Chip></span>}

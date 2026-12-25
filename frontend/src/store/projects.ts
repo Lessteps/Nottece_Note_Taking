@@ -3,6 +3,7 @@
 import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
+import { pendingNotice } from "../lib/projectSoftware";
 import type { CycleView } from "../lib/projectPlan";
 import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta } from "../lib/types";
 import { useApp } from "./app";
@@ -138,6 +139,9 @@ export const useProjects = create<ProjectsState>((set, get) => ({
     set({ detail: { ...d, issues: d.issues.map((i) => (i.id === xid ? { ...i, status, done } : i)) } });
     try {
       await api.issueMove(pid, xid, status, index);
+      const moved = issueById(d, xid);
+      const notice = done && moved && !moved.done ? pendingNotice(moved) : "";
+      if (notice) useApp.getState().toast("info", notice);
       await get().reload();
     } catch (e) {
       set({ detail: d });

@@ -1,7 +1,7 @@
 /** What to work on, from every project at once. Each task is told once, in the first group it belongs to. */
 
 import { currentCycle } from "./projectCycles";
-import { type Issue, P_DONE, P_PAUSED, type Project, type ProjectManager, T_GOAL } from "./projectManager";
+import { type Issue, P_DONE, P_PAUSED, type Project, type ProjectManager, onlyGroups } from "./projectManager";
 import { me, peopleOf } from "./projectPeople";
 
 export type WorkGroup = "Vencidas" | "Para hoy" | "Bloqueadas" | "En curso" | "En este ciclo";
@@ -17,7 +17,7 @@ export function workOf(pm: ProjectManager, all = false): Array<[WorkGroup, Array
     const people = new Set(peopleOf(pm, p.id).map((x) => x.id));
     const cycle = p.cycle_weeks ? currentCycle(pm, p.id)?.id : undefined;
     for (const i of pm.issues(p.id)) {
-      if (i.is_done || (i.type === T_GOAL && i.children.length)) continue;
+      if (i.is_done || onlyGroups(i, p)) continue;
       if (!all && people.has(i.assignee) && i.assignee !== mine) continue;
       const group: WorkGroup | null = i.is_overdue(today) ? "Vencidas"
         : i.occursOn(today) ? "Para hoy"

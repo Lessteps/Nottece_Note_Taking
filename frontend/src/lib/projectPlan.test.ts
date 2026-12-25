@@ -3,7 +3,7 @@ import type { Issue, ProjectCycle } from "./types";
 import { columnIndex, inCycle, planOf } from "./projectPlan";
 
 const cycle = (id: string, state: ProjectCycle["state"]): ProjectCycle => ({
-  id, number: 1, goal: "", start: "2026-12-01", end: "2026-12-07", state, total: 0, finished: 0, estimate_min: 0, days_left: 0,
+  id, number: 1, goal: "", start: "2026-12-01", end: "2026-12-07", state, total: 0, finished: 0, points: 0, points_done: 0, estimate_min: 0, days_left: 0,
 });
 const task = (o: Partial<Issue>): Issue => ({ id: "x", number: 1, order: 0, priority: 2, cycle: "", card: true, done: false, ...o }) as Issue;
 

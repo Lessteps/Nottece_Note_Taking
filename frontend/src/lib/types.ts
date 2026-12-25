@@ -314,6 +314,8 @@ export interface Project {
   in_calendar: boolean;
   /** Weeks of each cycle; null = it does not work by cycles. */
   cycle_weeks: number | null;
+  /** «software» has epics, stories and points; «» is any other project. */
+  kind: string;
   description: string;
   days_left: number | null;
   overdue: boolean;
@@ -381,7 +383,17 @@ export interface Issue {
   /** Tasks it waits for, finished or not; `blocked` while one is not. */
   blocked_by: string[];
   blocked: boolean;
+  /** How much work it is, without hours; null = not estimated. */
+  points: number | null;
+  /** How much harm a bug does. */
+  severity: string;
+  /** Of an epic; «» = the one of its type. */
+  colour: string;
+  /** What has to be true to call it finished. */
+  criteria: Criterion[];
 }
+
+export interface Criterion { text: string; done: boolean }
 
 /** Someone who works in a project. */
 export interface ProjectPerson { id: string; name: string; colour: string }
@@ -415,6 +427,8 @@ export interface ProjectCycle {
   state: "actual" | "próximo" | "cerrado";
   total: number;
   finished: number;
+  points: number;
+  points_done: number;
   estimate_min: number;
   days_left: number;
 }

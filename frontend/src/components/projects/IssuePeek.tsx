@@ -4,15 +4,16 @@
 
 import {
   Bell, Calendar, CalendarCheck, CalendarDays, ChevronLeft, CircleDot, Clock, FileText, Flag, Folder,
-  GitBranch, Lock, Maximize2, Minimize2, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, User, X,
+  Gauge, GitBranch, Lock, Maximize2, Minimize2, Palette, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, TriangleAlert, User, X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
+import { criteriaDone, descriptionTemplate, epicColour, isSoftware, pendingNotice, POINTS, pointsText, SEVERITIES, SEVERITY_COLOURS, typeName, typesOf } from "../../lib/projectSoftware";
 import type { Issue } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { descendants, issueById, useProjects } from "../../store/projects";
 import { Attachments } from "../common/Attachments";
-import { GhostButton, PrimaryButton, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
+import { ColourRow, GhostButton, PrimaryButton, PRIORITY_COLOURS, PRIORITY_GLYPHS, PRIORITY_NAMES } from "../common/forms";
 import { LinkedNotes } from "../common/LinkedNotes";
 import {
   PeekCheck, PeekDate, PeekDateTime, PeekMenu, PeekRow, PeekTags, PeekText, PeekTime,
@@ -30,7 +31,7 @@ function Tick({ checked, ariaLabel, onChange }: { checked: boolean; ariaLabel: s
     <label className="relative grid h-4 w-4 flex-none place-items-center">
       <input type="checkbox" aria-label={ariaLabel} checked={checked} onChange={(e) => onChange(e.target.checked)}
         className="peer absolute inset-0 cursor-pointer appearance-none rounded-[4px] border border-line-strong checked:border-accent checked:bg-accent" />
-      <svg viewBox="0 0 24 24" className="pointer-events-none hidden h-3 w-3 text-white peer-checked:block" fill="none"
+      <svg viewBox="0 0 24 24" className="pointer-events-none relative hidden h-3 w-3 text-white peer-checked:block" fill="none"
         stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
     </label>
   );
@@ -59,6 +60,7 @@ export function IssuePeek() {
   const read = useRef<Partial<Issue>>({});
   const [child, setChild] = useState("");
   const [sub, setSub] = useState("");
+  const [criterion, setCriterion] = useState("");
   /** Which subtask the inline "add a subtask" field sits under (null: only the one at the end). */
   const [addingFor, setAddingFor] = useState<string | null>(null);
   const [hint, setHint] = useState("");
@@ -75,6 +77,7 @@ export function IssuePeek() {
     setHint("");
     setChild("");
     setSub("");
+    setCriterion("");
     setAddingFor(null);
     setExpanded(false);
     // Only when another issue is opened: a reload (an attachment added, a child
@@ -108,6 +111,9 @@ export function IssuePeek() {
 
   if (!detail || !issue) return null;
   const p = detail.project;
+  const software = isSoftware(p);
+  const epic = software && f.type === "Submeta";
+  const criteria = f.criteria ?? [];
   const checks = (f.description ?? "").match(/- \[[ xX]\]/g) ?? [];
   const ticked = (f.description ?? "").match(/- \[[xX]\]/g)?.length ?? 0;
   const checkValid = (): boolean => {
@@ -127,14 +133,17 @@ export function IssuePeek() {
         start: f.start || null, due: f.due || null, due_time: f.due_time || "", estimate_min: f.estimate_min ?? null,
         reminder: f.reminder || null, in_calendar: f.in_calendar, repeat: f.repeat ?? "", labels: f.labels,
         description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes, cycle: f.cycle,
-        assignee: f.assignee, blocked_by: f.blocked_by,
+        assignee: f.assignee, blocked_by: f.blocked_by, points: f.points ?? null, severity: f.severity, colour: f.colour, criteria: f.criteria,
       };
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
       if (Object.keys(changed).length) {
         // The app may have moved it too: a repeated task goes to its next day, a started one joins the cycle.
-        const { status, cycle, start, due, reminder } = await api.issueUpdate(p.id, issue.id, changed);
-        read.current = { ...f, status, cycle, start, due, reminder };
-        set({ status, cycle, start, due, reminder });
+        const saved = await api.issueUpdate(p.id, issue.id, changed);
+        const { status, cycle, start, due, reminder, criteria } = saved;
+        read.current = { ...f, status, cycle, start, due, reminder, criteria };
+        set({ status, cycle, start, due, reminder, criteria });
+        const notice = saved.done && !issue.done ? pendingNotice(saved) : "";
+        if (notice) toast("info", notice);
       }
       setHint("Guardado ✓");
       await reload();
@@ -208,13 +217,16 @@ export function IssuePeek() {
     }
   };
 
-  const typeOptions: PeekOption[] = (meta?.types ?? []).map((t) => ({ value: t, label: `${meta?.type_icons[t] ?? ""} ${t}`.trim() }));
+  const typeOptions: PeekOption[] = typesOf(meta?.types ?? [], p, issue.type).map((t) => ({ value: t, label: `${meta?.type_icons[t] ?? ""} ${typeName(t, p)}`.trim() }));
+  const pointOptions: PeekOption[] = [{ value: "", label: "Sin estimar" },
+    ...[...new Set([...POINTS, ...(f.points ? [f.points] : [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: pointsText(n) }))];
+  const severityOptions: PeekOption[] = [{ value: "", label: "Sin indicar" }, ...SEVERITIES.map((s) => ({ value: s, label: s, colour: SEVERITY_COLOURS[s] }))];
   const statusOptions: PeekOption[] = p.columns.map((c) => ({
     value: c,
     label: `${c === p.done_column ? "✓ " : ""}${c}`,
     colour: meta?.status_colours[c],
   }));
-  const cycleOptions: PeekOption[] = !p.cycle_weeks || !issue.card ? [] : [{ value: "", label: "Backlog" },
+  const cycleOptions: PeekOption[] = !p.cycle_weeks || !issue.card || epic ? [] : [{ value: "", label: "Backlog" },
     ...detail.cycles.filter((c) => c.state !== "cerrado" || c.id === issue.cycle).map((c) => ({ value: c.id, label: `Ciclo ${c.number} · ${c.state}` }))];
   const personOptions: PeekOption[] = [{ value: "", label: "Sin responsable" }, ...detail.people.map((x) => ({ value: x.id, label: x.name, colour: x.colour }))];
   const waits = (f.blocked_by ?? []).map((id) => issueById(detail, id)).filter((i): i is Issue => i !== undefined);
@@ -311,6 +323,21 @@ export function IssuePeek() {
                   <PeekMenu ariaLabel="Ciclo" value={f.cycle ?? ""} options={cycleOptions} onChange={(cycle) => set({ cycle })} />
                 </PeekRow>
               )}
+              {software && f.type === "Error" && (
+                <PeekRow icon={<TriangleAlert />} label="Gravedad">
+                  <PeekMenu ariaLabel="Gravedad" chip value={f.severity ?? ""} options={severityOptions} onChange={(severity) => set({ severity })} />
+                </PeekRow>
+              )}
+              {software && !epic && f.type !== "Subtarea" && (
+                <PeekRow icon={<Gauge />} label="Puntos">
+                  <PeekMenu ariaLabel="Puntos" value={f.points ? String(f.points) : ""} options={pointOptions} onChange={(v) => set({ points: v ? Number(v) : null })} />
+                </PeekRow>
+              )}
+              {epic && (
+                <PeekRow icon={<Palette />} label="Color" wide>
+                  <ColourRow colours={meta?.palette ?? []} value={epicColour({ ...issue, colour: f.colour ?? "" })} onChange={(colour) => set({ colour })} />
+                </PeekRow>
+              )}
               {detail.people.length > 0 && (
                 <PeekRow icon={<User />} label="Responsable">
                   <PeekMenu ariaLabel="Responsable" value={f.assignee ?? ""} options={personOptions} onChange={(assignee) => set({ assignee })} />
@@ -385,7 +412,34 @@ export function IssuePeek() {
 
             <hr className="my-6 border-line" />
 
-            <Section label={`Subtareas${tree.length ? ` · ${tree.filter(({ k }) => k.done).length}/${tree.length}` : ""}`}>
+            {(software || criteria.length > 0) && !epic && (
+              <div className="mb-6">
+                <Section label={`Criterios de aceptación${criteria.length ? ` · ${criteriaDone(criteria)}` : ""}`}>
+                  <ul className="space-y-0.5">
+                    {criteria.map((c, n) => (
+                      <li key={n} className="group flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-white/[0.04]">
+                        <Tick checked={c.done} ariaLabel={`Se cumple: ${c.text}`} onChange={(done) => set({ criteria: criteria.map((x, k) => (k === n ? { ...x, done } : x)) })} />
+                        <input aria-label={`Criterio ${n + 1}`} value={c.text} onChange={(e) => set({ criteria: criteria.map((x, k) => (k === n ? { ...x, text: e.target.value } : x)) })}
+                          className={cn("min-w-0 flex-1 bg-transparent text-[13px] outline-none", c.done ? "text-faint line-through" : "text-text")} />
+                        <IconButton title="Quitar criterio" className="opacity-0 focus:opacity-100 group-hover:opacity-100" onClick={() => set({ criteria: criteria.filter((_, k) => k !== n) })}><X size={12} /></IconButton>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] focus-within:bg-white/[0.04] hover:bg-white/[0.04]">
+                    <span className="text-faint">+</span>
+                    <input className="min-w-0 flex-1 bg-transparent py-0.5 outline-none placeholder:text-faint" style={{ color: PEEK_TEXT }}
+                      value={criterion} placeholder="Qué tiene que cumplirse para darla por hecha…" aria-label="Añadir criterio" onChange={(e) => setCriterion(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" || !criterion.trim()) return;
+                        set({ criteria: [...criteria, { text: criterion.trim(), done: false }] });
+                        setCriterion("");
+                      }} />
+                  </div>
+                </Section>
+              </div>
+            )}
+
+            <Section label={`${epic ? "Historias y tareas" : "Subtareas"}${tree.length ? ` · ${tree.filter(({ k }) => k.done).length}/${tree.length}` : ""}`}>
               <ul className="space-y-0.5">
                 {tree.map(({ k, depth }) => (
                   <li key={k.id}>
@@ -433,12 +487,12 @@ export function IssuePeek() {
               <div className="mt-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] focus-within:bg-white/[0.04] hover:bg-white/[0.04]">
                 <span className="text-faint">+</span>
                 <input className="min-w-0 flex-1 bg-transparent py-0.5 outline-none placeholder:text-faint" style={{ color: PEEK_TEXT }}
-                  value={child} placeholder={`Añadir subtarea a ${issue.key}…`} aria-label="Añadir subtarea"
+                  value={child} placeholder={`Añadir ${epic ? "historia" : "subtarea"} a ${issue.key}…`} aria-label={epic ? "Añadir historia" : "Añadir subtarea"}
                   onChange={(e) => setChild(e.target.value)}
                   onKeyDown={async (e) => {
                     if (e.key !== "Enter" || !child.trim()) return;
                     try {
-                      await api.issueCreate(p.id, { title: child.trim(), parent: issue.id, type: "Subtarea" });
+                      await api.issueCreate(p.id, { title: child.trim(), parent: issue.id, type: epic ? "Historia" : "Subtarea" });
                       setChild("");
                       await reload();
                     } catch (err) {
@@ -456,6 +510,9 @@ export function IssuePeek() {
                   value={f.description ?? ""}
                   placeholder="Markdown. Usa «- [ ] paso» para una checklist."
                   onChange={(e) => set({ description: e.target.value })} />
+                {software && !f.description?.trim() && descriptionTemplate(f.type ?? "") && (
+                  <GhostButton onClick={() => set({ description: descriptionTemplate(f.type ?? "") })}>Usar la plantilla de {f.type === "Error" ? "error" : "historia"}</GhostButton>
+                )}
                 {checks.length > 0 && (
                   <div className="px-1 text-[11.5px]" style={{ color: PEEK_LABEL }}>Checklist: {ticked}/{checks.length}</div>
                 )}
