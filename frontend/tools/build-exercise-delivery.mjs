@@ -32,6 +32,7 @@ const features = [
   { id: "proyectos", entries: ["projects/ProjectsModule", "projects/HomeProjects"], provider: "projects", marker: "projects_issue_create" },
   { id: "metas", entries: ["goals/GoalsModule"], provider: "goals", marker: "goals_item_promote" },
   { id: "habits", entries: ["habits/HabitsModule"], provider: "habits", marker: "habits_add_subtask" },
+  { id: "notas", entries: ["notes/Explorer"], provider: "notes", marker: "knowledge_graph", included: true, plugins: [useHost()] },
   { id: "tareas", entries: ["tasks/TasksModule"], provider: "tasks", marker: "tasks_due_reminders", included: true },
   { id: "mentor", entries: ["mentor/MentorModule", "mentor/MentorAssistant", "mentor/PomodoroAssessmentModal", "TopBarPomodoro"], provider: "mentor", marker: "mentor_plan_route_set", plugins: [useHost()] },
   { id: "player", entries: ["english/EnglishPlayer", "english/MiniPlayer", "english/SourcesPanel", "english/RecordingsPanel"], provider: "player", marker: "en_source_list" },

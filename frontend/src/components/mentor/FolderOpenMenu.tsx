@@ -3,11 +3,12 @@
 import { ChevronDown, FolderOpen, FolderTree, MonitorUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { GhostButton } from "../common/forms";
 
 export function FolderOpenMenu({ dir, label = "Ver carpeta", testid = "folder-open" }: { dir: string; label?: string; testid?: string }) {
   const [open, setOpen] = useState(false);
+  const explorer = useApp((s) => isModuleAvailable("notas", s.info));
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -41,9 +42,9 @@ export function FolderOpenMenu({ dir, label = "Ver carpeta", testid = "folder-op
       </GhostButton>
       {open && (
         <div role="menu" className="absolute left-0 top-full z-30 mt-1 w-64 rounded-xl border border-line bg-card p-1 shadow-lg" data-testid={`${testid}-menu`}>
-          <button type="button" role="menuitem" className={item} onClick={inVault} data-testid={`${testid}-vault`}>
+          {explorer && <button type="button" role="menuitem" className={item} onClick={inVault} data-testid={`${testid}-vault`}>
             <FolderTree size={16} aria-hidden className="text-accent-text" /> Ver en NoteVault
-          </button>
+          </button>}
           <button type="button" role="menuitem" className={item} onClick={inWindows} data-testid={`${testid}-windows`}>
             <MonitorUp size={16} aria-hidden className="text-mint" /> Abrir en el Explorador de Windows
           </button>

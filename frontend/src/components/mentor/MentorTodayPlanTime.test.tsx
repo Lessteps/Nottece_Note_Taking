@@ -10,6 +10,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { api } from "../../lib/bridge";
 import type { MentorOverview } from "../../lib/types";
+import { useApp } from "../../store/app";
 import { MentorToday } from "./MentorToday";
 
 const overview = (minutesPerDay: number | null): MentorOverview => ({
@@ -101,4 +102,15 @@ describe("Hoy: objetivo «Programming practice (kata + proyecto)»", () => {
     expect(objectiveChip("Programming practice")).toBeUndefined();
     expect(objectiveChip("Lo que toca de mis planes")).toBeTruthy();
   });
+});
+
+it("el objetivo de terminar las tareas solo se ofrece con el módulo Tareas", async () => {
+  vi.spyOn(api, "mentorOverview").mockResolvedValue(overview(null));
+  const offered = () => host.textContent!.includes("Terminar todas mis tareas pendientes");
+  await mount();
+  expect(offered()).toBe(true);
+  await act(async () => { useApp.setState({ info: { tasks_available: false } as never }); });
+  expect(offered()).toBe(false);
+  expect(host.textContent).toContain("Repasar lo vencido");
+  await act(async () => { useApp.setState({ info: null }); });
 });

@@ -243,6 +243,29 @@ try {
   await go(/^Diaria/);
   await shot("habits-1");
 
+  // ── Notas ──
+  const trip = {
+    "Viaje a Lisboa": "Cinco días en primavera. #viaje\n\n## Plan\n\n| Día | Plan |\n| --- | --- |\n| Lunes | [[Barrios de Lisboa]] |\n| Martes | [[Museos]] |\n| Miércoles | Sintra en tren |\n\n## Antes de salir\n\n- [x] Reservar el [[Alojamiento]]\n- [ ] Revisar el [[Presupuesto del viaje]]\n- [ ] Terminar la [[Maleta]]\n\n> [!tip] Tranvía 28\n> Mejor a primera hora: después de las diez hay fila.\n",
+    "Barrios de Lisboa": "Alfama, Baixa, Chiado y Belém. Comer en el [[Mercado da Ribeira]].\n", Museos: "El del Azulejo está cerca de Alfama: [[Barrios de Lisboa]].\n",
+    Alojamiento: "Cerca del metro. Sale en el [[Presupuesto del viaje]].\n", "Presupuesto del viaje": "Vuelos, [[Alojamiento]] y comidas en el [[Mercado da Ribeira]].\n",
+    Maleta: "Ropa cómoda y calzado para las cuestas de los [[Barrios de Lisboa]].\n", "Mercado da Ribeira": "Abre todos los días.\n",
+  };
+  await call("create_folder", "Viajes", "");
+  for (const [title, text] of Object.entries(trip)) await call("write_note", (await call("create_note", title, "Viajes")).path, `# ${title}\n\n${text}`);
+  await open("Notas");
+  await page.getByRole("button", { name: "Recargar" }).click();
+  await page.getByText("Viajes", { exact: true }).click();
+  await page.getByText("Viaje a Lisboa", { exact: true }).first().click();
+  await page.waitForTimeout(1500);
+  await shot("notas-1");
+  await go("Grafo");
+  const subject = page.getByRole("combobox", { name: "Materia" });
+  await subject.selectOption("general");
+  await page.getByRole("button", { name: "Ampliar", exact: true }).click();
+  await page.waitForTimeout(3000);
+  await shot("notas-2");
+  await page.keyboard.press("Escape");
+
   // ── Tareas ──
   for (const [name, back, status, priority, subject, due_time, repeat] of [
     ["Entregar el informe", 1, "En progreso", 3, "Trabajo", "", ""], ["Pagar la luz", 0, "Sin empezar", 3, "Casa", "18:00", ""],

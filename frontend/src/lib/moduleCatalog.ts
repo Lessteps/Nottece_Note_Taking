@@ -25,6 +25,7 @@ export const OFFICIAL_MODULES = [
   { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, ciclos de trabajo, tareas y responsables.", source: "official" },
   { id: "metas", name: "Metas", description: "Objetivos con submetas, plazos y avance.", source: "official" },
   { id: "habits", name: "Hábitos", description: "Rutinas diarias con rachas y estadísticas.", source: "official" },
+  { id: "notas", name: "Notas", description: "Explorador, etiquetas, grafo, plantillas y nota diaria para escribir en tu bóveda.", source: "official", included: true },
   { id: "tareas", name: "Tareas", description: "Pendientes con fecha, prioridad, repetición y recordatorios.", source: "official", included: true },
   { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },

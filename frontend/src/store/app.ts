@@ -18,6 +18,7 @@ export function isModuleAvailable(id: ModuleId | OfficialModuleId, info: AppInfo
   if (id === "metas") return info?.goals_available !== false;
   if (id === "habits") return info?.habits_available !== false;
   if (id === "tareas") return info?.tasks_available !== false;
+  if (id === "notas") return info?.notes_available !== false;
   if (id === "mentor") return info?.mentor_available !== false;
   if (id === "player") return info?.player_available !== false;
   if (id === "web") return info?.web_available !== false;
@@ -449,7 +450,8 @@ export const useApp = create<State>((setState, get) => {
         ...partial,
         active: nextActive,
         tabs: sameTabs ? prev.tabs : nextTabs,
-        module: tab ? tabModuleId(tab) : next.module,
+        // Without the Notes module its screen only shows files: with none open there is nothing in it.
+        module: tab ? tabModuleId(tab) : next.module === "notas" && !isModuleAvailable("notas", next.info) ? "home" : next.module,
       };
     });
   };
@@ -504,7 +506,7 @@ export const useApp = create<State>((setState, get) => {
       if (get().openTabs.length === 0) {
         const saved = loadSessionTabs(vaultKey);
         if (saved && saved.openTabs.length > 0) {
-          const moduleTabs = saved.openTabs.filter((t) => t.kind === "module");
+          const moduleTabs = saved.openTabs.filter((t) => t.kind === "module" && (t.id !== "notas" || isModuleAvailable("notas", info)));
           const fileTabs = saved.openTabs.filter((t): t is Extract<AppTab, { path: string }> => t.kind === "note" || t.kind === "canvas");
           if (moduleTabs.length > 0) {
             const activeModuleTab = moduleTabs.find((t) => t.tabId === saved.activeTabId);
@@ -543,7 +545,7 @@ export const useApp = create<State>((setState, get) => {
     const flag = {
       ejercicio: "exercise_available", finanzas: "finance_available",
       alimentacion: "nutrition_available", proyectos: "projects_available",
-      metas: "goals_available", habits: "habits_available", tareas: "tasks_available", mentor: "mentor_available", player: "player_available",
+      metas: "goals_available", habits: "habits_available", tareas: "tasks_available", notas: "notes_available", mentor: "mentor_available", player: "player_available",
       web: "web_available", dictado: "dictation_available",
     }[id];
     if (available) {
@@ -574,6 +576,11 @@ export const useApp = create<State>((setState, get) => {
   setMode: (mode) => set({ mode }),
   setExplorerTab: (explorerTab) => set({ explorerTab, explorerOpen: true }),
   showFolder: (path) => {
+    if (!isModuleAvailable("notas", get().info)) {
+      // The explorer of the app comes with Notes.
+      api.revealPath(path).catch((e: Error) => get().toast("error", e.message));
+      return;
+    }
     get().setModule("notas");
     set((st) => ({ explorerTab: "files", explorerOpen: true, revealFolder: { path, n: (st.revealFolder?.n ?? 0) + 1 } }));
   },

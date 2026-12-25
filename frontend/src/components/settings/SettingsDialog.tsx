@@ -60,7 +60,10 @@ export const SECTIONS: Section[] = [
 ];
 
 /** They are there only with the browser. */
-const NEEDS_BROWSER = ["Buscador", "Navegar solo"];
+const NEEDS: Array<[ModuleId, string[]]> = [
+  ["web", ["Buscador", "Navegar solo"]],
+  ["notas", ["Carpeta de las notas diarias", "Carpeta de las plantillas", "Plantilla de la nota diaria"]],
+];
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -84,9 +87,9 @@ function SettingsWindow() {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  const browser = isModuleAvailable("web", info);
+  const missing = NEEDS.flatMap(([id, names]) => (isModuleAvailable(id, info) ? [] : names));
   const sections = SECTIONS.filter((s) => !s.module || isModuleAvailable(s.module, info))
-    .map((s) => (browser ? s : { ...s, settings: s.settings.filter((name) => !NEEDS_BROWSER.includes(name)) }));
+    .map((s) => (missing.length ? { ...s, settings: s.settings.filter((name) => !missing.includes(name)) } : s));
   const current = sections.find((s) => s.id === asked) ?? sections[0]!;
   // What is being written in the AI form is not lost by looking at another section.
   const [aiOpened, setAiOpened] = useState(false);

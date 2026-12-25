@@ -27,6 +27,7 @@ import { habitsProvider, type HabitsProvider } from "./habitsProvider.js";
 import { mentorProvider, type MentorProvider } from "./mentorProvider.js";
 import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
 import { tasksProvider, type TasksProvider } from "./tasksProvider.js";
+import { notesProvider, type NotesProvider } from "./notesProvider.js";
 import { playerProvider, type PlayerProvider } from "./playerProvider.js";
 import { webProvider, type WebProvider } from "./webProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
@@ -149,6 +150,7 @@ export class AppState {
   private mentor: MentorProvider | null = mentorProvider;
   private projects: ProjectsProvider | null = projectsProvider;
   private tasks: TasksProvider | null = tasksProvider;
+  notesProvider: NotesProvider | null = notesProvider;
   playerProvider: PlayerProvider | null = playerProvider;
   webProvider: WebProvider | null = webProvider;
   private meter: UsageMeter | null = null;

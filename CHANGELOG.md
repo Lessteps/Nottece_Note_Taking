@@ -7,7 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 ## [Unreleased]
 
 ### Changed
-- **Tasks is now a module**: it comes installed, and you can uninstall it from the Store if you do not use it. Your tasks stay in the vault unless you choose to move them to its trash, and it installs again without a connection. The Calendar is always there.
+- **Notes and Tasks are now modules**: both come installed, and you can uninstall the ones you do not use from the Store. They install again without a connection. The Calendar is always there.
+  - Uninstalling Notes never touches your notes, and the other modules still open the ones they use. Its explorer, tags, graph, daily note and templates leave with it.
+  - Your tasks stay in the vault unless you choose to move them to its trash.
 
 ## [0.2.0] - 2026-12-22
 

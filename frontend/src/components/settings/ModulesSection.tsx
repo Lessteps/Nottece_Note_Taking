@@ -21,7 +21,7 @@ export function ModulesSection() {
             {place && <GhostButton aria-label={`Abrir ${m.name}`} onClick={() => openFromSettings(place)}>Abrir</GhostButton>}
           </Row>
         ); })}
-        {!installed.length && <p className="px-4 py-3 text-[13px] text-dim">No hay módulos instalados. Las notas, las tareas y el calendario ya vienen con la app.</p>}
+        {!installed.length && <p className="px-4 py-3 text-[13px] text-dim">No hay módulos instalados. El calendario siempre está en la app.</p>}
       </Group>
     </>
   );

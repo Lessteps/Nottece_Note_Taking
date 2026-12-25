@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { EditorArea } from "./EditorArea";
-import { Explorer } from "./Explorer";
 import { EnglishAudioDialog } from "./EnglishAudio";
 import { PropertiesDialog } from "./PropertiesDialog";
 import { useCanvas } from "../../store/canvas";
@@ -12,9 +11,13 @@ import { StudyFoldersDialog } from "../study/StudyFoldersDialog";
 import { StudySpaceDialog } from "../study/StudySpaceDialog";
 import { PracticeProjectDialog } from "../practice/PracticeProjectDialog";
 
+// It travels in the package of the Notes module.
+const Explorer = lazy(() => import("./Explorer").then((m) => ({ default: m.Explorer })));
+
 const WIDTH_KEY = "nv.explorer.width";
 
 export function NotesModule() {
+  const installed = useApp((s) => s.info !== null && isModuleAvailable("notas", s.info)); // its file may not exist: wait to know
   const explorerOpen = useApp((s) => s.explorerOpen);
   const canvasPath = useCanvas((s) => s.path);
   const openCanvas = useCanvas((s) => s.open);
@@ -64,9 +67,9 @@ export function NotesModule() {
 
   return (
     <div className="flex min-w-0 flex-1">
-      {explorerOpen ? (
+      {installed && (explorerOpen ? (
         <>
-          <Explorer width={width} />
+          <Suspense fallback={<div className="flex-none border-r border-line bg-panel" style={{ width }} />}><Explorer width={width} /></Suspense>
           <div
             className="-ml-[3px] w-[5px] flex-none cursor-col-resize hover:bg-accent/40"
             onMouseDown={startResize}
@@ -87,7 +90,7 @@ export function NotesModule() {
             <ChevronRight size={14} />
           </button>
         </aside>
-      )}
+      ))}
       {canvasPath ? <CanvasView /> : <EditorArea />}
       {/* El panel derecho vive en el armazón: es el mismo en todas las
           funcionalidades. */}

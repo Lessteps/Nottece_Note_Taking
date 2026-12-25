@@ -5,7 +5,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 ## [Sin publicar]
 
 ### Cambiado
-- **Tareas ahora es un módulo**: viene instalado y puedes desinstalarlo desde la Tienda si no lo usas. Tus tareas siguen en la bóveda, salvo que elijas moverlas a la papelera, y se vuelve a instalar sin conexión. El Calendario siempre está.
+- **Notas y Tareas ahora son módulos**: los dos vienen instalados y puedes desinstalar desde la Tienda los que no uses. Se vuelven a instalar sin conexión. El Calendario siempre está.
+  - Desinstalar Notas nunca toca tus notas, y los demás módulos siguen abriendo las que usan. Se van su explorador, las etiquetas, el grafo, la nota diaria y las plantillas.
+  - Tus tareas siguen en la bóveda, salvo que elijas moverlas a la papelera.
 
 ## [0.2.0] - 2026-12-22
 

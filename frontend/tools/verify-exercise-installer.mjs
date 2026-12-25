@@ -10,7 +10,7 @@ const names = new Set(listPackage(archive).map((file) => file.replaceAll("\\", "
 const main = extractFile(archive, "dist-electron/main.js").toString("utf8");
 if (!names.has("dist-electron/dictationWorker.js")) throw new Error("Falta el proceso del dictado por voz.");
 /** They come installed: their packages travel inside. */
-const INCLUDED = ["tareas"];
+const INCLUDED = ["notas", "tareas"];
 const carried = [...names].filter((file) => file.endsWith(".nvmodule"));
 if (carried.length !== INCLUDED.length) throw new Error(`El instalador debe llevar ${INCLUDED.length} paquetes y lleva ${carried.length}.`);
 for (const [stem, id, marker] of [
@@ -20,6 +20,7 @@ for (const [stem, id, marker] of [
   ["projects", "proyectos", "projects_issue_create"],
   ["goals", "metas", "goals_item_promote"],
   ["habits", "habits", "habits_add_subtask"],
+  ["notes", "notas", "knowledge_graph"],
   ["tasks", "tareas", "tasks_due_reminders"],
   ["mentor", "mentor", "mentor_plan_route_set"],
   ["player", "player", "en_source_list"],

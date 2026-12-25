@@ -6,9 +6,10 @@ import type { MentorProvider } from "../src/api/mentorProvider";
 import type { NutritionProvider } from "../src/api/nutritionProvider";
 import type { ProjectsProvider } from "../src/api/projectsProvider";
 import type { TasksProvider } from "../src/api/tasksProvider";
+import type { NotesProvider } from "../src/api/notesProvider";
 import type { PlayerProvider } from "../src/api/playerProvider";
 import type { WebProvider } from "../src/api/webProvider";
-import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer, setRuntimeTasks, setRuntimeWeb } from "../src/api/registry";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNotes, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer, setRuntimeTasks, setRuntimeWeb } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
 import { dictationDelivery } from "./dictation";
@@ -68,6 +69,13 @@ const mentorDelivery = createModuleDelivery({
   acceptsAsset: (key) => rendererAsset(key) || /^assets\/[A-Za-z0-9_-]+\.(?:wasm|data)$/.test(key),
 });
 
+const notesDelivery = createModuleDelivery({
+  id: "notas", title: officialModuleName("notas"), manifestName: "notes-catalog.json", exportName: "notesProvider",
+  activate: setRuntimeNotes,
+  valid: (value): value is NotesProvider => hasMethods(value, ["methods"]),
+  acceptsAsset: rendererAsset,
+});
+
 const tasksDelivery = createModuleDelivery({
   id: "tareas", title: officialModuleName("tareas"), manifestName: "tasks-catalog.json", exportName: "tasksProvider",
   activate: setRuntimeTasks,
@@ -99,6 +107,7 @@ export const officialDeliveries = {
   proyectos: projectsDelivery,
   metas: goalsDelivery,
   habits: habitsDelivery,
+  notas: notesDelivery,
   tareas: tasksDelivery,
   mentor: mentorDelivery,
   player: playerDelivery,

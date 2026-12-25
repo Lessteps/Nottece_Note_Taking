@@ -75,6 +75,7 @@ export function dataFolders(app: AppState, id: ModuleDataId): string[] {
     case "player": return [path.relative(app.root, sourcesDir(app.root)).split(path.sep).join("/"), `${englishSpaceFolder(app) ?? "Inglés"}/Fuentes`];
     case "web": return [LAYOUT.web_dir];
     case "dictado": return []; // what is said is not kept
+    case "notas": return []; // the notes are the vault: they never leave with the module
   }
 }
 

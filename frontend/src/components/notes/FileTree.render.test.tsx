@@ -22,7 +22,8 @@ vi.mock("lucide-react", async (orig) => {
 
 import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
-import { DRAG_MIME, FileTree } from "./FileTree";
+import { FileTree } from "./FileTree";
+import { DRAG_MIME } from "./noteActions";
 
 const entry = (path: string, type: "folder" | "note"): any => ({
   path, name: path.split("/").pop(), type, kind: type === "folder" ? undefined : "note", has_children: type === "folder",

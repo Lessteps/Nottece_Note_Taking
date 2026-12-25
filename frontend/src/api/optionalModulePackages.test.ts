@@ -112,6 +112,17 @@ describe("telling another version from a damaged package", () => {
       }
     });
 
+    it("opens when the stored one cannot be read, unless it had been removed", () => {
+      fs.mkdirSync(stored(), { recursive: true }); // reading a folder fails, on every system and for any user
+      expect(open().readIncluded(entry.id, artifact, false)).toEqual(artifact);
+      expect(() => open().readIncluded(entry.id, artifact, true)).toThrow();
+    });
+
+    it("keeps one installed again after being removed through the next update", () => {
+      open().install(entry.id, artifact);
+      expect(open().readIncluded(entry.id, artifact, true)).toEqual(artifact);
+    });
+
     it("opens even when it cannot be stored, and never with other bytes", () => {
       fs.writeFileSync(packagesDir, "a file where the folder should be");
       const packages = open();

@@ -7,10 +7,10 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../../lib/bridge";
 import type { Mentions, SearchHit } from "../../lib/types";
 import { useVirtualList } from "../../lib/useVirtualList";
-import { useApp, type OpenNote, type ViewMode } from "../../store/app";
+import { isModuleAvailable, useApp, type OpenNote, type ViewMode } from "../../store/app";
 import { cn, IconButton, Kbd, openMenu, type MenuItem } from "../ui";
 import { ErrorBoundary } from "../common/ErrorBoundary";
-import { newCanvasIn, newFolderIn, newNoteIn } from "./FileTree";
+import { newCanvasIn, newFolderIn, newNoteIn } from "./noteActions";
 import { treeRootMenuItems } from "./fileMenu";
 import { ReadView } from "./ReadView";
 import { RouteBanner } from "../study/RouteUi";
@@ -108,6 +108,7 @@ function NoteHeader({ note }: { note: OpenNote }) {
   const mode = useApp((s) => s.mode);
   const setMode = useApp((s) => s.setMode);
   const toggleBookmark = useApp((s) => s.toggleBookmark);
+  const marks = useApp((s) => isModuleAvailable("notas", s.info)); // its list is in the explorer
   const parts = note.path.split("/");
   const { openSide } = useApp.getState();
   const [typing, setTyping] = useState(false);
@@ -175,13 +176,13 @@ function NoteHeader({ note }: { note: OpenNote }) {
         </>
       )}
       <div className="flex-1" />
-      <IconButton
+      {marks && <IconButton
         title={note.bookmarked ? "Quitar marcador" : "Añadir marcador"}
         onClick={() => void toggleBookmark(note.path)}
         active={note.bookmarked}
       >
         <Bookmark size={15} fill={note.bookmarked ? "currentColor" : "none"} />
-      </IconButton>
+      </IconButton>}
       {/* Open-to-the-right button */}
       <button
         type="button"
@@ -371,8 +372,10 @@ function Editor({ note }: { note: OpenNote }) {
 }
 
 function EmptyState() {
+  const installed = useApp((s) => isModuleAvailable("notas", s.info));
   const onContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
+    if (!installed) return;
     openMenu(
       e,
       treeRootMenuItems({
@@ -392,15 +395,15 @@ function EmptyState() {
         <div className="max-w-sm text-center">
           <div className="text-[16px] font-semibold text-text">Sin nota abierta</div>
           <p className="mt-2 text-[13px] leading-relaxed text-dim">
-            Elige una nota en el explorador, o busca y crea con <Kbd>Ctrl P</Kbd>.
+            {installed ? "Elige una nota en el explorador, o busca y crea con " : "Busca una nota con "}<Kbd>Ctrl P</Kbd>.
           </p>
-          <button
+          {installed && <button
             type="button"
             onClick={() => void newNoteIn("")}
             className="mt-5 rounded-lg bg-accent px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-accent-strong"
           >
             Nueva nota
-          </button>
+          </button>}
         </div>
       </div>
     </div>

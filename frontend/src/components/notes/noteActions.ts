@@ -3,6 +3,9 @@ import type { TreeEntry } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { askText } from "../ui";
 
+/** What is being dragged from the explorer: a path of the vault. */
+export const DRAG_MIME = "application/x-notevault-path";
+
 export async function newNoteIn(folder: string): Promise<void> {
   const title = await askText("Nueva nota", "", "Crear");
   if (!title) return;

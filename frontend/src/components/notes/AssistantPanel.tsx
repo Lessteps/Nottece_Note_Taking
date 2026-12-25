@@ -16,7 +16,7 @@ import { renderMarkdown } from "../../lib/markdown";
 import { generateTopicFromChat } from "../../lib/chatTopicActions";
 import { BUSY_MESSAGE, CONTENT_BADGE, planImpact, STRUCTURE_BADGE, structureBadge, type PlanImpact } from "../../lib/planImpact";
 import { loadLivePlans } from "../../lib/planImpactGuard";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useAssistant, type ChatContext, type ChatMessage } from "../../store/assistant";
 import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
@@ -162,6 +162,7 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
     toast("info", "Añadido al final de la nota");
   };
 
+  const canCreate = useApp((s) => isModuleAvailable("notas", s.info));
   const asNote = async () => {
     const content = answer();
     const raw = content.split("\n")[0] ?? "";
@@ -248,9 +249,9 @@ const Message = memo(function Message({ m, live }: { m: ChatMessage; live: boole
           <IconButton title="Insertar en la nota" onClick={insert}>
             <CornerDownLeft size={12} />
           </IconButton>
-          <IconButton title="Crear nota con la respuesta" onClick={() => void asNote()}>
+          {canCreate && <IconButton title="Crear nota con la respuesta" onClick={() => void asNote()}>
             <FilePlus size={12} />
-          </IconButton>
+          </IconButton>}
           <span className="flex-1" />
           <IconButton title="Buena respuesta" active={m.vote === 1} onClick={() => vote(m.id, 1)}>
             <ThumbsUp size={12} />

@@ -36,7 +36,7 @@ import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
 import { SmoothSparkline } from "../common/charts";
 import { useModuleVisible } from "../ModuleHost";
-import { newNoteIn } from "../notes/FileTree";
+import { newNoteIn } from "../notes/noteActions";
 import { cn } from "../ui";
 import { VaultSearchModal } from "./VaultSearchModal";
 import { useVaultDialog } from "../VaultDialog";
@@ -60,6 +60,7 @@ export function HomeModule() {
   const goalsAvailable = info?.goals_available !== false;
   const habitsAvailable = info?.habits_available !== false;
   const tasksAvailable = info?.tasks_available !== false;
+  const notesAvailable = info?.notes_available !== false;
   const setModule = useApp((s) => s.setModule);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
@@ -319,14 +320,14 @@ export function HomeModule() {
           </div>
 
           {/* New Note Button */}
-          <button
+          {notesAvailable && <button
             type="button"
             onClick={() => void newNoteIn("")}
             className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-accent-strong active:scale-95"
           >
             <Plus size={14} strokeWidth={2.5} />
             <span>Nueva Nota</span>
-          </button>
+          </button>}
         </div>
       </header>
 
@@ -1235,7 +1236,7 @@ export function HomeModule() {
             ]
           ).filter(({ key }) => (key !== "ejercicio" || exercise !== null) &&
             ((key !== "finanzas" && key !== "ahorros") || finance !== null) &&
-            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable) && (key !== "habits" || habitsAvailable) && (key !== "tareas" || tasksAvailable)).map(({ key, label, icon, action }) => (
+            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable) && (key !== "habits" || habitsAvailable) && (key !== "tareas" || tasksAvailable) && (key !== "notas" || notesAvailable)).map(({ key, label, icon, action }) => (
             <button
               key={key}
               type="button"

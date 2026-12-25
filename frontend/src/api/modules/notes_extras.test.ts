@@ -7,12 +7,15 @@ import { todayIso } from "../../core/dates.js";
 import { _setSettingsFileForTest, AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
 import { notesExtrasApi } from "./notes_extras.js";
+import { notesSectionApi } from "./notesSection.js";
+
+const extras = (app: AppState) => ({ ...notesExtrasApi(app), ...notesSectionApi(app) });
 
 describe("notesExtrasApi", () => {
   let tmpDir: string;
   let outsideDir: string;
   let app: AppState;
-  let api: ReturnType<typeof notesExtrasApi>;
+  let api: ReturnType<typeof extras>;
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_extras_test_"));
@@ -35,7 +38,7 @@ describe("notesExtrasApi", () => {
     vi.spyOn(AppConfig, "get_daily_notes_template").mockReturnValue(null);
 
     app = new AppState(tmpDir);
-    api = notesExtrasApi(app);
+    api = extras(app);
   });
 
   afterEach(() => {
@@ -114,11 +117,11 @@ describe("notesExtrasApi", () => {
 describe("where the daily notes and the templates go", () => {
   let dir: string;
   let app: AppState;
-  let api: ReturnType<typeof notesExtrasApi>;
+  let api: ReturnType<typeof extras>;
   const open = (name: string) => {
     fs.mkdirSync(path.join(dir, name), { recursive: true });
     app = new AppState(path.join(dir, name));
-    api = notesExtrasApi(app);
+    api = extras(app);
   };
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_note_settings_"));

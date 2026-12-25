@@ -5,7 +5,7 @@ import { parseMediaUrl } from "../../lib/player";
 import { usePlayer } from "../../store/player";
 import { escapeHtml, renderMarkdown, toggleTaskAt } from "../../lib/markdown";
 import type { Frontmatter } from "../../lib/types";
-import { bodyOf, useApp, type OpenNote } from "../../store/app";
+import { bodyOf, isModuleAvailable, useApp, type OpenNote } from "../../store/app";
 import { confirmAction } from "../ui";
 
 // ── Frontmatter card ─────────────────────────────────────────────────────
@@ -62,6 +62,10 @@ export async function followWikilink(target: string): Promise<void> {
       return;
     }
     const name = target.split("#")[0]!.split("/").pop()!.trim();
+    if (!isModuleAvailable("notas", s.info)) {
+      s.toast("info", `No hay ninguna nota llamada «${name}».`);
+      return;
+    }
     const create = await confirmAction(
       "La nota no existe",
       `No hay ninguna nota llamada «${name}». ¿Crearla ahora?`,
