@@ -10,6 +10,7 @@ import type { PlanPreconditions } from "../lib/planTime";
 import type { MentorBuildSummary, MentorChatMeta, MentorChatState, MentorChatTurn, MentorGoalCreated, MentorPanels, MentorPlanAccepted, MentorPlanGenerateResult, MentorPlanRow, MentorSessionObjective } from "../lib/types";
 import { isModuleAvailable, useApp } from "./app";
 import { useAssistant } from "./assistant";
+import { useAssistantChoice } from "./assistantChoice";
 import { useNavState } from "./navState";
 
 /** Vista del módulo Mentor de un plan concreto: `plan:<id>` (`plan` = resumen de planes). */
@@ -273,6 +274,7 @@ export const useMentor = create<MentorState>((set, get) => ({
   },
 
   startGoalChat: async () => {
+    useAssistantChoice.getState().pick("mentor");
     useAssistant.getState().setOpen(true);
     // una meta nueva se conversa en limpio, salvo que la conversación activa aún esté vacía
     if (get().turns.length) await get().newConversation();
@@ -281,6 +283,7 @@ export const useMentor = create<MentorState>((set, get) => ({
   },
 
   startPlanChat: async () => {
+    useAssistantChoice.getState().pick("mentor");
     useAssistant.getState().setOpen(true);
     if (get().turns.length) await get().newConversation();
     else set({ historyOpen: false });

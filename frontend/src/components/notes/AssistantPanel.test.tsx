@@ -11,6 +11,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useAssistant } from "../../store/assistant";
 import { useApp } from "../../store/app";
+import { useAssistantChoice } from "../../store/assistantChoice";
 import { AssistantPanel } from "./AssistantPanel";
 
 let host: HTMLDivElement;
@@ -43,7 +44,7 @@ describe("AssistantPanel", () => {
     await act(async () => {
       root.render(<AssistantPanel />);
     });
-    expect(host.textContent).toContain("Coach de Entrenamiento");
+    await vi.waitFor(() => expect(host.textContent).toContain("Coach de Entrenamiento"));
     expect(host.textContent).not.toContain("Pregunta sobre la nota abierta");
   });
 
@@ -63,5 +64,25 @@ describe("AssistantPanel", () => {
     });
     await vi.waitFor(() => expect(host.textContent).toContain("Asesor Nutricional"));
     expect(host.textContent).not.toContain("Pregunta sobre la nota abierta");
+  });
+
+  it("sin asistente propio dice que es el general, sin aparentar que conoce el módulo", async () => {
+    useApp.setState({ module: "tareas" });
+    await act(async () => {
+      root.render(<AssistantPanel />);
+    });
+    expect(host.querySelector("[data-testid=assistant-name]")!.textContent).toBe("Asistente general");
+    expect(host.textContent).toContain("no los datos de esta sección");
+    expect(host.querySelector("textarea")!.placeholder).toBe("Pregunta lo que quieras…");
+  });
+
+  it("deja elegir otro asistente sin salir del módulo", async () => {
+    useApp.setState({ module: "tareas" });
+    await act(async () => {
+      root.render(<AssistantPanel />);
+    });
+    await act(async () => useAssistantChoice.getState().pick("finanzas"));
+    await vi.waitFor(() => expect(host.textContent).toContain("Asesor Financiero"));
+    expect(useApp.getState().module).toBe("tareas");
   });
 });

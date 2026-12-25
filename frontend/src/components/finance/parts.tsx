@@ -147,19 +147,19 @@ export interface GroupedRow { kind: "group" | "data" | "subtotal" | "total"; lab
 
 /** Movement table; groups (days) with subtotals and a final total when asked.
  * Cuatro columnas (Fecha·Detalle·Categoría·Importe): la hora y el tipo viven
- * en el desplegable de la fila. */
+ * en el desplegable de la fila, y sin sitio la categoría también. */
 export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate?: boolean }) {
   const edit = useFinance((s) => s.edit);
   const meta = useFinance((s) => s.meta);
   const curr = meta?.currency;
   const [openId, setOpenId] = useState<string | null>(null);
   const cols = withDate
-    ? "grid-cols-[88px_minmax(0,1fr)_150px_110px_30px_24px]"
-    : "grid-cols-[minmax(0,1fr)_150px_110px_30px_24px]";
+    ? "grid-cols-[48px_minmax(0,1fr)_110px_30px_24px] @md:grid-cols-[88px_minmax(0,1fr)_150px_110px_30px_24px]"
+    : "grid-cols-[minmax(0,1fr)_110px_30px_24px] @md:grid-cols-[minmax(0,1fr)_150px_110px_30px_24px]";
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+    <div className="@container overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
       <div className={cn("grid border-b border-line bg-elevated/40 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-faint", cols)}>
-        {withDate && <span>Fecha</span>}<span>Detalle</span><span>Categoría</span><span className="text-right">Importe</span><span aria-label="Adjunto"><Paperclip size={12} /></span><span />
+        {withDate && <span>Fecha</span>}<span>Detalle</span><span className="hidden @md:block">Categoría</span><span className="text-right">Importe</span><span aria-label="Adjunto"><Paperclip size={12} /></span><span />
       </div>
       {rows.map((r, i) => {
         if (r.kind === "group") return <div key={i} className="bg-elevated/60 px-3 py-1 text-[11.5px] font-semibold text-dim">{r.label}</div>;
@@ -185,7 +185,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
                 <i aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: TYPE_COLOURS[m.type] }} />
                 <span className="truncate"><span className="sr-only">{TYPE_LABELS[m.type]} </span>{detail || "—"}</span>
               </span>
-              <span className="truncate text-dim">{categoryText(m)}</span>
+              <span className="hidden truncate text-dim @md:block">{categoryText(m)}</span>
               <span className="text-right font-mono" style={{ color: ink(TYPE_COLOURS[m.type]) }}>
                 {m.type === "transferencia" ? formatMoney(m.amount_cents, curr) : formatMoney(signed(m), curr, true)}
               </span>
@@ -205,6 +205,7 @@ export function MovementTable({ rows, withDate }: { rows: GroupedRow[]; withDate
               <div className="space-y-1.5 px-3 pb-2.5 pt-0.5 text-[12px]">
                 <div className="flex flex-wrap items-center gap-2 text-dim">
                   <span style={{ color: ink(TYPE_COLOURS[m.type]) }}>{TYPE_LABELS[m.type]}</span>
+                  <span className="@md:hidden">{categoryText(m)}</span>
                   {m.time && <span className="font-mono">{m.time}</span>}
                   {m.account_id && m.type !== "transferencia" && (() => {
                     const acc = accountOf(meta, m.account_id);

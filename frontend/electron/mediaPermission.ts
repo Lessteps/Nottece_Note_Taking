@@ -20,3 +20,8 @@ export function isAllowedCameraCheck(
   if (!isMainWindow || permission !== "media") return false;
   return mediaType === "video";
 }
+
+/** «Pegar respuesta» and the like read the clipboard from the app's own window; web pages and modules never may. */
+export function isAllowedClipboardRead(isMainWindow: boolean, permission: string): boolean {
+  return isMainWindow && permission === "clipboard-read";
+}

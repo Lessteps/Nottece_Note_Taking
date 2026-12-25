@@ -222,13 +222,13 @@ export function ExecutiveDashboard() {
       ) : dash && (
         <>
           {/* KPI Hero Row */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
             {/* Net worth hero */}
             <button
               type="button"
               onClick={() => setView("cuentas")}
               aria-label={`Patrimonio consolidado (${baseCurr})`}
-              className="group relative overflow-hidden rounded-2xl border border-line bg-card p-5 text-left shadow-sm transition-colors hover:border-line-strong lg:col-span-2"
+              className="group relative overflow-hidden rounded-2xl border border-line bg-card p-5 text-left shadow-sm transition-colors hover:border-line-strong @2xl:col-span-2"
             >
               <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-faint">
                 <Wallet size={13} /> Patrimonio consolidado ({baseCurr})
@@ -298,7 +298,7 @@ export function ExecutiveDashboard() {
             </Panel>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
             <HealthCard
               icon={<PiggyBank size={13} />}
               label="Tasa de ahorro"
@@ -350,7 +350,7 @@ export function ExecutiveDashboard() {
                 <p className="text-[12px] text-faint">
                   Indica cuántas unidades de <b>{baseCurr}</b> equivale <b>1 unidad</b> de cada moneda extranjera (ej. 1 EUR = 1.10 USD).
                 </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
                   {Object.entries(fxDraft).map(([code, val]) => (
                     <label key={code} className="flex items-center gap-2 text-[12.5px] text-dim">
                       <span className="w-16 font-mono font-semibold text-text">1 {code} =</span>
@@ -449,7 +449,7 @@ export function ExecutiveDashboard() {
           </Panel>
           )}
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
             {/* Multi-Currency Consolidation */}
             <Panel
               title="Consolidación multimoneda"

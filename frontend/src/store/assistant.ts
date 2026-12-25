@@ -12,6 +12,7 @@ import { copyText } from "../lib/clipboard";
 import type { ConversationMeta } from "../lib/types";
 import { vaultMode } from "../lib/assistantModes";
 import { bodyOf, useApp } from "./app";
+import { useAssistantChoice } from "./assistantChoice";
 
 /** A piece of context attached to a user turn (Fase 3 fills these in). */
 export interface ChatContext {
@@ -80,6 +81,8 @@ interface AssistantState {
   historyQuery: string;
 
   setOpen: (open: boolean) => void;
+  /** Opens the panel on this chat, whoever was in front: for actions that write here from elsewhere. */
+  show: () => void;
   clear: () => void;
   /** Switch a vault mode on or off; switching on greets the user in the chat. */
   setMode: (mode: string) => void;
@@ -146,6 +149,10 @@ export const useAssistant = create<AssistantState>((set, get) => ({
       /* per-viewer convenience only */
     }
   },
+  show: () => {
+    useAssistantChoice.getState().pick("general");
+    if (!get().open) get().setOpen(true);
+  },
   clear: () => set({ messages: [], awaitingPaste: false, mode: "" }),
   setMode: (mode) => {
     const info = vaultMode(mode);
@@ -166,7 +173,7 @@ export const useAssistant = create<AssistantState>((set, get) => ({
   ask: async (question, selection = "") => {
     const q = question.trim();
     if (!q || get().busy) return;
-    if (!get().open) get().setOpen(true);
+    get().show();
     const app = useApp.getState();
     const note = app.active ? app.notes[app.active] : undefined;
     const noteRel = note && note.kind === "note" ? note.path : "";

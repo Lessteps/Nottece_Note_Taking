@@ -114,7 +114,7 @@ export function FinanceModule() {
           </div>
         )}
       </ModuleSidebar>
-      <main className="flex min-w-0 flex-1 flex-col bg-surface">
+      <main className="@container flex min-w-0 flex-1 flex-col bg-surface">
         {loaded && groupOf(view).tabs.length > 1 && (
           <div role="tablist" aria-label="Secciones" data-finance-tabs className="flex flex-none items-center gap-1 border-b border-line px-6 pt-2">
             {groupOf(view).tabs.map((t) => (

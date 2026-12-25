@@ -234,7 +234,7 @@ export function Recurrents() {
       </div>
       {(list?.length ?? 0) > 0 && (
         <div data-recurrents-summary className="space-y-2">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm @2xl:grid-cols-4">
             {[
               { label: "Gasto fijo / mes", value: formatMoney(monthlyExpense, meta?.currency), sub: biggest ? `Mayor: ${biggest.what || "—"}` : "", colour: monthlyExpense > 0 ? TYPE_COLOURS.gasto : undefined },
               { label: "Costo anualizado", value: formatMoney(annualExpense, meta?.currency), sub: "gasto fijo × 12", colour: annualExpense > 0 ? TYPE_COLOURS.gasto : undefined },

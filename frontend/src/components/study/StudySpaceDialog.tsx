@@ -35,7 +35,7 @@ let follower: number | null = null;
 export function followJob(jobId: string, conversationId: string): void {
   if (follower) window.clearInterval(follower);
   const assistant = useAssistant.getState();
-  assistant.setOpen(true);
+  assistant.show();
   void assistant.openConversation(conversationId);
   follower = window.setInterval(async () => {
     try {
@@ -104,7 +104,7 @@ export function StudySpaceDialog() {
         setFolder(spaces.includes(base) ? `${base} ${n}` : base);
       }
       // The proposal is already a chat: show it.
-      useAssistant.getState().setOpen(true);
+      useAssistant.getState().show();
       void useAssistant.getState().openConversation(res.conversationId);
     } catch (e) {
       toast("error", (e as Error).message);

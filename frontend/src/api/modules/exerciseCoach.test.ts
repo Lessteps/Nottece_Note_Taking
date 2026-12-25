@@ -92,4 +92,19 @@ describe("exerciseCoachApi", () => {
     expect(p).toMatchObject({ weight: 60, reps: 10, volume: 600 + 500 });
     expect(p.sets).toBe("C 40×10, 60×10, 62.5×8");
   });
+
+  it("recibe las alergias que guarda Alimentación, y sin ese módulo sabe que no las conoce", async () => {
+    hoisted.aiStore.provider = "bridge_claude";
+    const app = new AppState(dir);
+    const prompt = async () => String((await exerciseCoachApi(app).ex_coach_chat_stream("a1", [], "¿qué como?")).prompt);
+    expect(await prompt()).toContain("no tiene alergias ni restricciones alimentarias registradas");
+    app.mgrs().nutrition.saveProfile({ dietary_restrictions: "Maní", allergies: ["Mariscos", "maní"] });
+    const known = await prompt();
+    expect(known).toContain('"Maní, Mariscos"');
+    expect(known).toMatch(/NUNCA recomiendes/);
+    app.setNutritionProvider(null);
+    const unknown = await prompt();
+    expect(unknown).toContain("No conoces sus alergias");
+    expect(unknown).not.toContain("Maní");
+  });
 });

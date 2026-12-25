@@ -38,7 +38,7 @@ const SEVERITY: Record<string, string> = { high: "text-danger", medium: "text-wa
 
 function showChat(conversationId: string): void {
   const a = useAssistant.getState();
-  a.setOpen(true);
+  a.show();
   void a.openConversation(conversationId);
 }
 

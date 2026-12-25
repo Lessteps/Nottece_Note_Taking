@@ -373,7 +373,7 @@ export function FileTree({ filter }: { filter: string }) {
         const a = useAssistant.getState();
         if (entry.type === "folder") a.toggleFolder(entry.path);
         else a.toggleFile(entry.path);
-        a.setOpen(true);
+        a.show();
       },
       generateTopic: () => void generateTopicFrom(entry.path),
     };

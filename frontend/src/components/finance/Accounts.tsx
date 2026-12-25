@@ -138,8 +138,8 @@ export function Accounts() {
       </div>
 
       <section className="rounded-2xl border border-line bg-card px-4 py-3.5 shadow-sm" data-accounts-summary>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div className="col-span-2 md:col-span-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 @xl:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div className="col-span-2 @xl:col-span-1">
             <div className="text-[10.5px] font-medium uppercase tracking-wider text-faint">Patrimonio neto</div>
             <div
               className="whitespace-nowrap text-[28px] font-semibold leading-tight tracking-tight"
@@ -294,7 +294,7 @@ export function Accounts() {
                       </div>
 
                       {isCard && acc.credit_limit_cents > 0 && (
-                        <div className="mt-2 grid items-center gap-x-4 gap-y-1 pl-12 sm:grid-cols-[minmax(120px,1fr)_auto]">
+                        <div className="mt-2 grid items-center gap-x-4 gap-y-1 pl-12 @md:grid-cols-[minmax(120px,1fr)_auto]">
                           <ProgressBar value={utilPct} max={100} colour={barColour} height={6} label={`Uso de ${acc.name}`} />
                           <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-dim">
                             <span>Uso: {utilPct}%</span>

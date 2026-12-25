@@ -302,7 +302,7 @@ export function FinGoals() {
         const done = data.goals.filter((g) => g.target_cents > 0 && g.pace.saved >= g.target_cents).length;
         const monthly = data.goals.filter((g) => g.status === "Activa").reduce((a, g) => a + (g.pace.per_month || 0), 0);
         return (
-          <div data-goals-summary className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm lg:grid-cols-4">
+          <div data-goals-summary className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm @2xl:grid-cols-4">
             {[
               { label: "Ahorrado", value: formatMoney(totalSaved), sub: `de ${formatMoney(totalTarget)}`, colour: "var(--nv-mint)" },
               { label: "Avance global", value: `${totalTarget ? Math.round((100 * totalSaved) / totalTarget) : 0} %`, sub: `${data.goals.length} ${data.goals.length === 1 ? "meta" : "metas"}`, colour: undefined },

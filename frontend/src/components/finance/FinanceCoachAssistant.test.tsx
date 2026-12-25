@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+(window as unknown as { nv: unknown }).nv = { invoke: async () => ({}) };
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 
 const mockFinanceCoach = vi.hoisted(() => ({
-  open: true,
   messages: [] as any[],
   busy: false,
   streamingId: null,
@@ -15,7 +15,7 @@ const mockFinanceCoach = vi.hoisted(() => ({
   historyOpen: false,
   history: [],
   historyQuery: "",
-  contextData: {
+  contextInfo: {
     currency: "$",
     monthLabel: "Octubre",
     monthTotals: { spent_cents: 4500000, income_cents: 12000000, saved_cents: 2000000, balance_cents: 5500000 },
@@ -25,17 +25,14 @@ const mockFinanceCoach = vi.hoisted(() => ({
     recurrents: [],
   },
   model: "models/gemini-3.5-flash-lite",
-  models: ["models/gemini-3.5-flash-lite"],
   providerLabel: "Google Gemini",
   awaitingPaste: false,
-  setOpen: vi.fn(),
   ask: vi.fn(),
   stop: vi.fn(),
   pasteReply: vi.fn(),
   vote: vi.fn(),
   loadContext: vi.fn(),
-  loadModels: vi.fn(),
-  setModel: vi.fn(),
+  loadModel: vi.fn(),
   setHistory: vi.fn(),
   setHistoryQuery: vi.fn(),
   refreshHistory: vi.fn(),
@@ -47,13 +44,6 @@ const mockFinanceCoach = vi.hoisted(() => ({
 
 vi.mock("../../store/financeCoach", () => ({
   useFinanceCoach: (selector: (s: any) => any) => selector(mockFinanceCoach),
-}));
-
-vi.mock("../../store/app", () => ({
-  useApp: (selector: (s: any) => any) => selector({
-    toast: vi.fn(),
-    module: "finanzas",
-  }),
 }));
 
 import { FinanceCoachAssistant } from "./FinanceCoachAssistant";

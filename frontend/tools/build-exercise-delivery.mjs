@@ -26,7 +26,7 @@ await build();
 const manifestFile = join(dist, ".vite", "manifest.json");
 const manifest = readJson(manifestFile);
 const features = [
-  { id: "ejercicio", entries: ["exercise/ExerciseModule", "exercise/HomeWorkout"], provider: "exercise", marker: "ex_library_list" },
+  { id: "ejercicio", entries: ["exercise/ExerciseModule", "exercise/HomeWorkout", "exercise/ExerciseCoachAssistant"], provider: "exercise", marker: "ex_library_list" },
   { id: "finanzas", entries: ["finance/FinanceModule", "finance/HomeFinance", "finance/FinanceCoachAssistant"], provider: "finance", marker: "fin_recurring_run" },
   { id: "alimentacion", entries: ["nutrition/NutritionModule", "nutrition/HomeNutrition", "nutrition/NutritionCoachAssistant"], provider: "nutrition", marker: "nutri_water_set" },
   { id: "proyectos", entries: ["projects/ProjectsModule", "projects/HomeProjects"], provider: "projects", marker: "projects_issue_create" },
@@ -52,7 +52,7 @@ function closure(roots, omit = new Set(), shared = new Set()) {
 }
 const roots = new Set(features.flatMap(({ roots }) => [...roots]));
 // Neutral utilities may be shared between independently installed modules.
-const sharedChunks = new Set(["exportCsv", "Attachments", "RepeatPicker", "SubmetaTable", "ModuleHeader", "exerciseSchedules", "exerciseScheduler", "StatTile", "projects", "IssueBits", "goalLook"]);
+const sharedChunks = new Set(["exportCsv", "Attachments", "RepeatPicker", "SubmetaTable", "ModuleHeader", "exerciseSchedules", "exerciseScheduler", "StatTile", "projects", "IssueBits", "goalLook", "ModuleAssistant", "moduleChat", "AssistantHeader"]);
 const core = closure(Object.keys(manifest).filter((key) => manifest[key].isEntry || sharedChunks.has(manifest[key].name)), roots);
 const removed = new Set();
 const catalogImages = join(dist, "workout-guide-assets");

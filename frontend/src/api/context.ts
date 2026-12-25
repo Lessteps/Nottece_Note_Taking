@@ -30,7 +30,7 @@ export class Managers {
   areas: AreaManager;
   readonly goalsIntegration: GoalManager | null;
   readonly financeIntegration: FinanceManager | null;
-  private readonly nutritionIntegration: NutritionManager | null;
+  readonly nutritionIntegration: NutritionManager | null;
   schedule: ScheduleManager;
 
   constructor(root: string, { exercise, finance, goals, habits, mentor, nutrition, projects }: {

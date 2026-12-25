@@ -2,6 +2,7 @@
 // Inyecta el resumen del día, las comidas registradas, metas de macros, alimentos de la despensa
 // y el perfil atlético del módulo de Ejercicio (objetivo, peso corporal).
 
+import { foodRestrictions } from "./foodRestrictions.js";
 import type { NutriDaySummary, NutriProfile, NutriTargets } from "../lib/nutritionTypes.js";
 
 export interface NutritionCoachContextData {
@@ -35,9 +36,8 @@ export function buildNutritionCoachSystemPrompt(data: NutritionCoachContextData)
     : exerciseProfile?.weight
       ? `${exerciseProfile.weight} kg`
       : "No registrado";
-  const dietaryRestrictions = nutriProfile?.dietary_restrictions?.trim() || "Ninguno";
-  const hasRestrictions =
-    dietaryRestrictions.toLowerCase() !== "ninguno" && dietaryRestrictions.length > 0;
+  const hasRestrictions = foodRestrictions(nutriProfile) !== "";
+  const dietaryRestrictions = foodRestrictions(nutriProfile) || "Ninguno";
 
   const mealsText: string[] = [];
   for (const [mKey, mData] of Object.entries(log.meals)) {

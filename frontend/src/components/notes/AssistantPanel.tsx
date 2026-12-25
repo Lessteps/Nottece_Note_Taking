@@ -7,7 +7,7 @@ import {
   Folder, FolderPlus, GitCompare, Hammer, Loader2, GraduationCap, History, Layers, Mic, MoreHorizontal, Paperclip, Pencil, Plus, Settings2, Sparkles,
   Square, ThumbsDown, ThumbsUp, Wand2, X,
 } from "lucide-react";
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { api } from "../../lib/bridge";
 import { useResizableWidth } from "../../lib/useResizableWidth";
 import { copyText, readClipboard } from "../../lib/clipboard";
@@ -23,9 +23,10 @@ import { GhostButton } from "../common/forms";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
-import { ExerciseCoachAssistant } from "../exercise/ExerciseCoachAssistant";
-
-
+import { AssistantHeader } from "../assistant/AssistantHeader";
+import { currentAssistant } from "../assistant/assistants";
+import { useAssistantChoice } from "../../store/assistantChoice";
+import { useCodeCopy } from "../assistant/useCodeCopy";
 import { ActionCard } from "./ActionCard";
 import { ChatHandoffs, ChatTopicDialog } from "./ChatTopicHost";
 import { AskCard, SkillsCard } from "./ChatCards";
@@ -37,28 +38,6 @@ const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
 
 const seconds = (ms: number): number => Math.max(1, Math.round(ms / 1000));
-
-/** Clicking a code window's button copies its text, as in the reading view. */
-function useCodeCopy(root: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const onClick = (e: ReactMouseEvent) => {
-      const button = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-copy]");
-      if (!button) return;
-      e.preventDefault();
-      const code = button.closest(".code-block")?.querySelector("pre")?.textContent ?? "";
-      void copyText(code).then((ok) => {
-        button.textContent = ok ? "Copiado" : "Error";
-        window.setTimeout(() => {
-          button.textContent = "Copiar";
-        }, 1200);
-      });
-    };
-    el.addEventListener("click", onClick as unknown as EventListener);
-    return () => el.removeEventListener("click", onClick as unknown as EventListener);
-  }, [root]);
-}
 
 function ContextChip({ ctx, onRemove }: { ctx: ChatContext; onRemove?: () => void }) {
   if (ctx.file) {
@@ -314,6 +293,7 @@ function Composer() {
   const mode = useAssistant((s) => s.mode);
   const setMode = useAssistant((s) => s.setMode);
   const modeInfo = vaultMode(mode);
+  const noteOpen = useApp((s) => Boolean(s.active && s.notes[s.active]?.kind === "note"));
   const folders = useAssistant((s) => s.folders);
   const toggleFolder = useAssistant((s) => s.toggleFolder);
   const files = useAssistant((s) => s.files);
@@ -516,7 +496,7 @@ function Composer() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           aria-label="Pregunta al asistente"
-          placeholder={modeInfo?.placeholder ?? "Pregunta algo sobre esta nota…"}
+          placeholder={modeInfo?.placeholder ?? (noteOpen ? "Pregunta algo sobre esta nota…" : "Pregunta lo que quieras…")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -612,16 +592,22 @@ function Composer() {
 const MentorAssistant = lazy(() => import("../mentor/MentorAssistant").then((mod) => ({ default: mod.MentorAssistant })));
 const FinanceCoachAssistant = lazy(() => import("../finance/FinanceCoachAssistant").then((mod) => ({ default: mod.FinanceCoachAssistant })));
 const NutritionCoachAssistant = lazy(() => import("../nutrition/NutritionCoachAssistant").then((mod) => ({ default: mod.NutritionCoachAssistant })));
+const ExerciseCoachAssistant = lazy(() => import("../exercise/ExerciseCoachAssistant").then((mod) => ({ default: mod.ExerciseCoachAssistant })));
 
-/** El panel derecho es el mismo en toda la app, pero en la pestaña del Mentor conversa con el Mentor,
- * en Ejercicio conversa con el Coach de Entrenamiento y en Finanzas con el Asesor Financiero. */
+/** The right panel opens with the assistant of the module on screen, and the person may pick another. */
 export function AssistantPanel() {
   const module = useApp((s) => s.module);
-  if (module === "mentor") return <Suspense fallback={null}><MentorAssistant /></Suspense>;
-  if (module === "ejercicio") return <ExerciseCoachAssistant />;
-  if (module === "finanzas") return <Suspense fallback={null}><FinanceCoachAssistant /></Suspense>;
-  if (module === "alimentacion") return <Suspense fallback={null}><NutritionCoachAssistant /></Suspense>;
-  return <NotesAssistantPanel />;
+  const info = useApp((s) => s.info);
+  const picked = useAssistantChoice((s) => s.picked);
+  const current = currentAssistant(module, info, picked);
+  if (current === "general") return <NotesAssistantPanel />;
+  return (
+    <Suspense fallback={null}>
+      {current === "mentor" ? <MentorAssistant />
+        : current === "ejercicio" ? <ExerciseCoachAssistant />
+          : current === "finanzas" ? <FinanceCoachAssistant /> : <NutritionCoachAssistant />}
+    </Suspense>
+  );
 }
 
 function NotesAssistantPanel() {
@@ -639,6 +625,7 @@ function NotesAssistantPanel() {
   const renameConversation = useAssistant((s) => s.renameConversation);
   // Projects and daily katas belong to the programming_practice area only.
   const inPractice = useApp((s) => isPracticePath(s.active));
+  const inNotes = useApp((s) => s.module === "notas");
   const { width, onResizeStart } = useResizableWidth(WIDTH_KEY, { defaultWidth: 340, min: MIN_WIDTH, max: MAX_WIDTH });
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -679,11 +666,7 @@ function NotesAssistantPanel() {
         className="absolute -left-[3px] top-0 z-10 h-full w-[5px] cursor-col-resize hover:bg-accent/40"
         onMouseDown={onResizeStart}
       />
-      <div className="flex h-9 flex-none items-center gap-0.5 border-b border-line px-2">
-        <Sparkles size={14} className="flex-none text-accent-text" />
-        <span className="min-w-0 flex-1 truncate pl-1 text-[12.5px] font-medium text-text" title={heading}>
-          {heading}
-        </span>
+      <AssistantHeader current="general" title={heading}>
         {inPractice && (
           <IconButton title="Práctica de programación: proyectos y retos" onClick={() => usePracticeDialog.getState().show()}>
             <Hammer size={15} />
@@ -732,7 +715,7 @@ function NotesAssistantPanel() {
         <IconButton title="Cerrar" onClick={() => setOpen(false)}>
           <X size={15} />
         </IconButton>
-      </div>
+      </AssistantHeader>
 
       {historyOpen ? (
         <HistoryPanel />
@@ -748,8 +731,9 @@ function NotesAssistantPanel() {
           >
             {!messages.length && (
               <div className="rounded-xl border border-dashed border-line-strong p-3 text-[12.5px] leading-relaxed text-dim">
-                Pregunta sobre la nota abierta: explicar, resumir, generar ejercicios… Si seleccionas un fragmento en el
-                editor, se envía como contexto. Las acciones de estudio de la nota también llegan aquí.
+                {inNotes
+                  ? "Pregunta sobre la nota abierta: explicar, resumir, generar ejercicios… Si seleccionas un fragmento en el editor, se envía como contexto. Las acciones de estudio de la nota también llegan aquí."
+                  : "Pregunta lo que quieras. Este asistente conoce la nota que tengas abierta, pero no los datos de esta sección."}
               </div>
             )}
             {messages.map((m, i) => (
