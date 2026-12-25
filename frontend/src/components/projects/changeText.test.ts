@@ -22,6 +22,7 @@ describe("the history of a task in words", () => {
     expect(said("cycle", "Ciclo 1", "Ciclo 2", true)).toBe("pasó sin terminar al Ciclo 2");
     expect(said("cycle", "", "Ciclo 1", true)).toBe("quedó en el Ciclo 1");
     expect(said("cycle", "Ciclo 1")).toBe("la devolvió al backlog");
+    expect(said("status", "En curso", "Hecho", true)).toBe("cambió el estado: En curso → Hecho (por una regla)");
     // A person or a task that is gone has no name.
     expect(said("assignee")).toBe("cambió el responsable");
   });

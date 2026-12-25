@@ -5,13 +5,16 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { todayIso } from "../../lib/tasks";
 import { PROJECT_KINDS, projectKind } from "../../lib/projectKinds";
-import { bugText, isSoftware, POINTS, SEVERITIES, SOFTWARE, storyText, typeIcon, typeName, typesOf } from "../../lib/projectSoftware";
+import { renameRules } from "../../lib/projectRules";
+import type { ProjectPerson, ProjectRule } from "../../lib/types";
+import { bugText, groupWords, isSoftware, POINTS, SEVERITIES, SOFTWARE, storyText, typeIcon, typeName, typesOf } from "../../lib/projectSoftware";
 import { useApp } from "../../store/app";
 import { descendants, useProjects } from "../../store/projects";
 import { cn, IconButton } from "../ui";
 import { ColourRow, Field, GhostButton, input, inputBase, Modal, PrimaryButton, PRIORITY_NAMES } from "../common/forms";
 
 import { draftFields, draftTypes, OwnSettings, sentFields, sentTypes, type FieldDraft, type TypeDraft } from "./OwnSettings";
+import { RulesSettings } from "./RulesSettings";
 
 interface Col { name: string; was: string | null; limit?: number }
 
@@ -32,6 +35,8 @@ export function ProjectDialog() {
   const [done, setDone] = useState("");
   const [types, setTypes] = useState<TypeDraft[]>([]);
   const [fields, setFields] = useState<FieldDraft[]>([]);
+  const [rules, setRules] = useState<ProjectRule[]>([]);
+  const [people, setPeople] = useState<ProjectPerson[]>([]);
   const [newCol, setNewCol] = useState("");
   const [kind, setKind] = useState("blanco");
   const [withTasks, setWithTasks] = useState(true);
@@ -59,9 +64,15 @@ export function ProjectDialog() {
     setDone(p?.done_column ?? c[c.length - 1]!);
     setTypes(draftTypes(p?.types ?? []));
     setFields(draftFields(p?.fields ?? []));
+    setRules(p?.rules ?? []);
+    setPeople([]);
+    let gone = false;
+    // A card does not have its people. Without them, only the rules that give tasks to someone have nobody to choose.
+    if (p) api.projectsGet(p.id).then((d) => { if (!gone) setPeople(d.people); }, () => undefined);
     setKind("blanco");
     setWithTasks(true);
     setWeeks(0);
+    return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
@@ -78,7 +89,9 @@ export function ProjectDialog() {
     if (!project) delete (sent as Record<string, unknown>).key;
     try {
       if (project) {
-        await api.projectsUpdate(project.id, { ...sent, types: sentTypes(types), fields: sentFields(fields) });
+        const own = sentTypes(types);
+        const named = renameRules(rules, { columns: renames, types: Object.fromEntries(own.filter((t) => t.was).map((t) => [t.was!, t.name.trim()])) });
+        await api.projectsUpdate(project.id, { ...sent, types: own, fields: sentFields(fields), rules: named });
         setEditing(null);
         await reload();
         await loadAll();
@@ -183,6 +196,12 @@ export function ProjectDialog() {
         <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Las tareas de una columna quitada pasan a la primera.{f.kind === SOFTWARE && " Al pasar del máximo, el tablero avisa."}</p>
       </div>
       {project && <OwnSettings types={types} fields={fields} onTypes={setTypes} onFields={setFields} />}
+      {project && (
+        <RulesSettings rules={rules} onRules={setRules} group={groupWords({ kind: String(f.kind ?? "") }).one} people={people} done={done}
+          columns={cols.filter((c) => c.name.trim()).map((c) => ({ value: c.was ?? c.name.trim(), label: c.name.trim() }))}
+          types={[...typesOf(meta?.types ?? [], { kind: String(f.kind ?? ""), types: [] }).map((t) => ({ value: t, label: typeName(t, { kind: String(f.kind ?? "") }) })),
+            ...sentTypes(types).map((t) => ({ value: t.was || t.name.trim(), label: t.name.trim() }))]} />
+      )}
       <Field label="Descripción">
         <textarea rows={3} className={cn(input, "resize-y")} value={String(f.description ?? "")} onChange={(e) => set({ description: e.target.value })} />
       </Field>

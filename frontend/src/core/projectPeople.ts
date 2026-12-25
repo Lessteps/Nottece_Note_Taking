@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { PALETTE, type ProjectManager } from "./projectManager";
 import { dumpDoc, newId, readDoc, toTrash, writeJson, writeText } from "./store";
 import { formatLayout, isSyncConflict, LAYOUT, PERSON_FIELDS } from "./vaultFormat";
+import { tidyRules } from "./projectRules";
 
 export interface Person { id: string; name: string; colour: string }
 
@@ -60,8 +61,9 @@ export function savePerson(pm: ProjectManager, pid: string, fields: { id?: strin
   return person;
 }
 
-/** Their tasks stay, without a person. */
+/** Their tasks stay, without a person; the rules that gave them tasks go away. */
 export function removePerson(pm: ProjectManager, pid: string, id: string): void {
   for (const i of pm.issues(pid)) if (i.assignee === id) pm.updateIssue(pid, i.id, { assignee: "" });
   toTrash(pm.vaultRoot, fileOf(pm, pid, id), `proyectos/${pid}`);
+  tidyRules(pm, pid);
 }

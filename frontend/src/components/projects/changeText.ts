@@ -20,10 +20,17 @@ function value(field: string, v: string): string {
   return ["start", "due", "repeat_until"].includes(field) ? shortDate(v) : v;
 }
 
-export function changeText({ field, from, to, auto }: TaskChange, kind = ""): string {
+/** What a rule did is told as such; passing to another cycle by itself has its own words. */
+export function changeText(change: TaskChange, kind = ""): string {
+  const text = plainText(change, kind);
+  return change.auto && change.field !== "cycle" ? `${text} (por una regla)` : text;
+}
+
+function plainText({ field, from, to, auto }: TaskChange, kind: string): string {
   if (field === "type" && kind === SOFTWARE) return `cambió el tipo: ${typeName(from, { kind })} → ${typeName(to, { kind })}`;
   if (field === "criteria" && (from === to || !from || !to)) return to ? "cambió los criterios" : "quitó los criterios";
   if (field === "colour") return "cambió el color";
+  if (field === "inbox") return "la aceptó de la bandeja";
   if (field === "created") return "creó la tarea";
   if (field === "repeated") return to ? `la terminó (era para el ${shortDate(to)})` : "la terminó";
   if (field === "description") return "cambió la descripción";

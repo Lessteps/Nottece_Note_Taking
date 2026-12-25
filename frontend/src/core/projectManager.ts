@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
 import { commentsDir } from "./projectComments";
 import { joinCurrent } from "./projectCycles";
+import { followRules, tidyRules } from "./projectRules";
 import { dumpCriteria, parseCriteria, SOFTWARE, typesOf } from "../lib/projectSoftware";
 import { parseTypes } from "../lib/projectOwn";
 import type { OwnType } from "../lib/types";
@@ -257,6 +258,8 @@ export class Issue {
   severity: string;
   colour: string;
   version: string;
+  /** Still to be decided: it is in the inbox, not among the tasks. */
+  inbox: boolean;
   description: string;
   extra: Record<string, any>;
   children: Issue[] = [];
@@ -328,6 +331,7 @@ export class Issue {
     this.points = Number(values.points) || null;
     this.severity = String(values.severity || "");
     this.colour = String(values.colour || "");
+    this.inbox = Boolean(values.inbox);
     this.version = String(values.version || "");
     this.description = description;
     this.extra = extra ? { ...extra } : {};
@@ -620,7 +624,7 @@ export class ProjectManager {
       targetDone = cleanColumns[cleanColumns.length - 1]!;
     }
 
-    for (const issue of this.issues(pid)) {
+    for (const issue of this._all(pid)) {
       let nextStatus = renames[issue.status] || issue.status;
       if (!cleanColumns.includes(nextStatus)) {
         nextStatus = cleanColumns[0]!;
@@ -638,6 +642,7 @@ export class ProjectManager {
       project.extra.limits = limits.length ? Object.fromEntries(limits) : null;
     }
     this.save(project);
+    tidyRules(this, pid, { columns: renames });
   }
   set_columns(
     pid: string,
@@ -650,7 +655,17 @@ export class ProjectManager {
 
   // ── Issues ────────────────────────────────────────────────────────────
 
+  /** The ones of the inbox are not among them until they are accepted. */
   issues(pid: string): Issue[] {
+    return this._all(pid).filter((i) => !i.inbox);
+  }
+
+  /** What is still to be decided, oldest first. */
+  inbox(pid: string): Issue[] {
+    return this._all(pid).filter((i) => i.inbox).sort((a, b) => a.number - b.number);
+  }
+
+  private _all(pid: string): Issue[] {
     const project = this.get(pid);
     if (!project) return [];
     const dir = this.issuesDir(pid);
@@ -747,7 +762,7 @@ export class ProjectManager {
   }
 
   getIssue(pid: string, xid: string): Issue | null {
-    return this.issues(pid).find((i) => i.id === xid) ?? null;
+    return this._all(pid).find((i) => i.id === xid) ?? null;
   }
   get_issue(pid: string, xid: string): Issue | null {
     return this.getIssue(pid, xid);
@@ -846,7 +861,7 @@ export class ProjectManager {
     const issueType = fields.type || T_TASK;
     delete fields.type;
 
-    const maxNum = issues.length ? Math.max(...issues.map((i) => i.number)) : 0;
+    const maxNum = this._all(pid).reduce((n, i) => Math.max(n, i.number), 0);
     const maxOrd = column.length ? Math.max(...column.map((i) => i.order)) : 0;
 
     const issue = new Issue({
@@ -867,7 +882,15 @@ export class ProjectManager {
     ProjectManager._stampDone(issue, project.done_column);
     if (!onlyGroups(issue, project) && !issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
     this.saveIssue(issue);
+    if (!issue.inbox) followRules(this, pid, issue.id, null);
     return issue;
+  }
+
+  /** Out of the inbox and to the end of its column, as a task that was just made. */
+  accept(pid: string, xid: string, fields: Record<string, any> = {}): void {
+    const status = fields.status ?? this.get(pid)?.columns[0];
+    const order = this.issues(pid).reduce((n, i) => (i.status === status ? Math.max(n, i.order) : n), 0) + 1;
+    if (this.updateIssue(pid, xid, { ...fields, status, order, inbox: false })) followRules(this, pid, xid, null);
   }
   create_issue(
     pid: string,
@@ -916,6 +939,7 @@ export class ProjectManager {
     pid: string,
     xid: string,
     fields: Record<string, any> = {},
+    auto = false,
   ): Issue | null {
     const issue = this.getIssue(pid, xid);
     const project = this.get(pid);
@@ -939,9 +963,10 @@ export class ProjectManager {
     if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
-    this.saveIssue(issue);
+    this.saveIssue(issue, auto);
     if (finished && !issue.is_done) recordRepeat(this, issue, due);
     if (issue.is_done && !wasDone) this._planLeft(pid, xid);
+    followRules(this, pid, xid, { status: was, is_done: wasDone });
     return issue;
   }
   update_issue(
@@ -974,7 +999,7 @@ export class ProjectManager {
     if (criteria.length) issue.extra.criteria = dumpCriteria(criteria.map((c) => ({ ...c, done: false })));
   }
 
-  move(pid: string, xid: string, status: string, index: number): void {
+  move(pid: string, xid: string, status: string, index: number, auto = false): void {
     const project = this.get(pid);
     const issue = this.getIssue(pid, xid);
     if (!project || !issue || !project.columns.includes(status)) {
@@ -1020,9 +1045,10 @@ export class ProjectManager {
     if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
-    this.saveIssue(issue);
+    this.saveIssue(issue, auto);
     if (finished && !issue.is_done) recordRepeat(this, issue, due);
     if (issue.is_done && !wasDone) this._planLeft(pid, xid);
+    followRules(this, pid, xid, { status: was, is_done: wasDone });
   }
 
   setIssueStatus(pid: string, xid: string, status: string): void {
@@ -1062,7 +1088,7 @@ export class ProjectManager {
   fixDuplicateNumbers(pid: string): number {
     const seen = new Map<number, string>();
     let fixed = 0;
-    const list = [...this.issues(pid)].sort((a, b) => {
+    const list = [...this._all(pid)].sort((a, b) => {
       if (a.number !== b.number) return a.number - b.number;
       const createdA = a.created ? a.created.getTime() : 0;
       const createdB = b.created ? b.created.getTime() : 0;

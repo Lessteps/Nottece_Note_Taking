@@ -25,6 +25,7 @@ import { AIConfig } from "../../core/aiClient.js";
 import { askStructured } from "../../core/aiStructured.js";
 import { importProject } from "../../core/projectImport.js";
 import { changeMany, saveTypes } from "../../core/projectOwn.js";
+import { followOverdue, saveRules } from "../../core/projectRules.js";
 import { workOf } from "../../core/projectWork.js";
 import { Recurrence } from "../../core/recurrence.js";
 import { newId, toTrash, writeText } from "../../core/store.js";
@@ -33,9 +34,10 @@ import { type EpicIdea, epicPrompt, readEpic } from "../../lib/epicIdea.js";
 import { IMPORT_COLUMNS, type ImportColumns, type ImportPlan, planImport } from "../../lib/projectImport.js";
 import { parseFilters, readFilter, used } from "../../lib/projectFilter.js";
 import { FIELD_KINDS, MAX_OWN, NO_COLOUR, NO_ICON, parseFields, parseValues, readValue } from "../../lib/projectOwn.js";
+import { MAX_RULES, parseRules, ruleProblem, type RuleWorld } from "../../lib/projectRules.js";
 import { projectKind } from "../../lib/projectKinds.js";
 import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES, storyText } from "../../lib/projectSoftware.js";
-import type { Criterion, CycleRetro, OwnField, OwnType } from "../../lib/types.js";
+import type { Criterion, CycleRetro, OwnField, OwnType, ProjectRule } from "../../lib/types.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import {
@@ -57,6 +59,8 @@ const todayDate = (): Date => {
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const _PERSON_RE = /^u\d{8}-[0-9a-z]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
+/** What can be decided of something in the inbox. */
+const DECIDED = ["title", "status", "priority", "assignee", "cycle", "version", "parent", "type", "due"];
 /** What makes sense to put in several tasks at once. */
 const MANY = ["status", "priority", "assignee", "cycle", "version", "parent", "type", "due"];
 const MAX_IMPORT_CHARS = 30_000_000;
@@ -124,6 +128,8 @@ export function issueDict(i: Issue, today: Date, types: OwnType[]): Record<strin
   };
 }
 
+const inboxDict = (i: Issue): Record<string, unknown> => ({ id: i.id, key: i.key, title: i.title, description: i.description, created: isoDate(i.created) });
+
 export function projectDict(p: Project, today: Date): Record<string, unknown> {
   return {
     id: p.id,
@@ -146,6 +152,7 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
     types: p.types,
     fields: parseFields(p.extra.fields),
     filters: parseFilters(p.extra.filters),
+    rules: parseRules(p.extra.rules),
     description: p.description,
     days_left: p.days_left(today),
     overdue: p.is_overdue(today),
@@ -225,6 +232,16 @@ const ownFields = (raw: unknown): OwnField[] => named(raw, "campos propios").map
 const namedFilters = (raw: unknown): Array<Record<string, unknown>> => named(raw, "filtros").map((f) => ({
   id: /^q\d{8}-[0-9a-z]{6}$/.test(String(f.id)) ? f.id : newId("q"), name: f.name, filter: used(readFilter(f.filter)),
 }));
+
+function projectRules(raw: unknown, world: RuleWorld): ProjectRule[] {
+  if (!Array.isArray(raw) || raw.length > MAX_RULES) throw new ApiError(`Un proyecto tiene como mucho ${MAX_RULES} reglas.`);
+  return raw.map((r, n) => {
+    const rule = { when: r?.when, of: r?.when === "enters" ? listItem(r.of, 40) : r?.when === "created" ? oneLine(r.of, 40) : "", then: r?.then, to: listItem(r?.to, 40) };
+    const problem = ruleProblem(rule, world);
+    if (problem) throw new ApiError(`La regla ${n + 1} ${problem}.`);
+    return { id: /^r\d{8}-[0-9a-z]{6}$/.test(String(r.id)) ? String(r.id) : newId("r"), ...rule };
+  });
+}
 
 const orNone = <T>(list: T[]): T[] | null => (list.length ? list : null);
 
@@ -484,7 +501,7 @@ export function projectsApi(app: AppState) {
     }
     if ("parent" in f) {
       const parent = String(f.parent || "");
-      if (parent && pm().getIssue(p.id, parent) === null) {
+      if (parent && !pm().issues(p.id).some((i) => i.id === parent)) {
         throw new ApiError("El padre ya no existe.");
       }
       out.parent = parent;
@@ -606,6 +623,12 @@ export function projectsApi(app: AppState) {
     return path.resolve(pm().notesDir(p.id));
   }
 
+  /** What time does by itself: cycles that end and what is overdue. */
+  function upToDate(pid: string): void {
+    rollCycles(pm(), pid);
+    followOverdue(pm(), pid, todayDate());
+  }
+
   return {
     projects_meta() {
       return {
@@ -624,7 +647,7 @@ export function projectsApi(app: AppState) {
       const today = new Date();
       const out: Array<Record<string, unknown>> = [];
       for (const p of mgr.projects()) {
-        rollCycles(mgr, p.id);
+        upToDate(p.id);
         const stats = new ProjectStats(mgr, p, today);
         const s = stats.summary();
         const nxt = stats.next_due();
@@ -632,6 +655,7 @@ export function projectsApi(app: AppState) {
         d.summary = s;
         d.throughput = stats.throughput(8).map(([, n]) => n);
         d.next_due = nxt ? { key: nxt.key, title: nxt.title, due: isoDate(nxt.due) } : null;
+        d.inbox = mgr.inbox(p.id).length;
         out.push(d);
       }
       return out;
@@ -641,7 +665,7 @@ export function projectsApi(app: AppState) {
       const mgr = pm();
       const p = needProject(pid);
       mgr.fixDuplicateNumbers(p.id);
-      rollCycles(mgr, p.id);
+      upToDate(p.id);
       const today = new Date();
       const stats = new ProjectStats(mgr, p, today);
       const [days, remaining, ideal] = stats.burndown();
@@ -655,6 +679,7 @@ export function projectsApi(app: AppState) {
         project: projectDict(p, today),
         progress: mgr.progress(p),
         issues: sortedIssues.map((i) => issueDict(i, today, p.types)),
+        inbox: mgr.inbox(p.id).map(inboxDict),
         cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
         pace: cyclePace(cycles),
         pace_points: pointsPace(cycles),
@@ -768,6 +793,9 @@ export function projectsApi(app: AppState) {
       const types = "types" in fields ? ownTypes(fields.types) : null;
       const own = "fields" in fields ? ownFields(fields.fields) : null;
       const filters = "filters" in fields ? namedFilters(fields.filters) : null;
+      const rules = "rules" in fields ? projectRules(fields.rules, {
+        columns: cols?.[0] ?? p.columns, types: [...ISSUE_TYPES, ...(types ?? p.types).map((t) => t.name)], people: peopleOf(mgr, p.id).map((x) => x.id),
+      }) : null;
       mgr.update(p.id, f);
       if (cols) {
         const [cleanCols, doneCol, renames] = cols;
@@ -782,6 +810,7 @@ export function projectsApi(app: AppState) {
         mgr.update(p.id, { extra: { limits: limitsOf(fields.limits, (mgr.get(p.id) ?? p).columns) } });
       }
       if (types) saveTypes(mgr, p.id, types);
+      if (rules) saveRules(mgr, p.id, rules);
       if (own || filters) mgr.update(p.id, { extra: { ...(own && { fields: orNone(own) }), ...(filters && { filters: orNone(filters) }) } });
       const updated = mgr.get(p.id) || p;
       return projectDict(updated, new Date());
@@ -873,6 +902,24 @@ export function projectsApi(app: AppState) {
       return issueDict(mgr.getIssue(p.id, i.id) || i, new Date(), p.types);
     },
 
+    /** Something quick to write down: it is not a task until it is accepted. */
+    projects_inbox_add(pid: string, title: string, description = "") {
+      const p = needProject(pid);
+      const text = oneLine(title, 200);
+      if (!text) throw new ApiError("Escribe qué quieres anotar.");
+      return inboxDict(pm().createIssue(p.id, text, { inbox: true, description: String(description ?? "").trim().slice(0, 200_000) })!);
+    },
+
+    /** To the backlog, or to the cycle that `fields` tells. To discard it, it is deleted as any other. */
+    projects_inbox_accept(pid: string, xid: string, fields: Record<string, unknown> = {}) {
+      const p = needProject(pid);
+      const item = needIssue(p.id, xid);
+      if (!item.inbox) throw new ApiError("Esa tarea ya no está en la bandeja.");
+      if (Object.keys(fields).some((k) => !DECIDED.includes(k))) throw new ApiError("Eso se cambia con la tarea ya aceptada.");
+      pm().accept(p.id, item.id, issueFields(p, fields));
+      return issueDict(needIssue(p.id, item.id), new Date(), p.types);
+    },
+
     projects_issue_update(pid: string, xid: string, fields: Record<string, unknown>) {
       const p = needProject(pid);
       const issue = needIssue(p.id, xid);
@@ -942,7 +989,7 @@ export function projectsApi(app: AppState) {
     projects_my_work(all = false) {
       const mgr = pm();
       const today = new Date();
-      for (const p of mgr.projects()) rollCycles(mgr, p.id);
+      for (const p of mgr.projects()) upToDate(p.id);
       return {
         groups: workOf(mgr, Boolean(all)).map(([name, rows]) => ({
           name,

@@ -320,6 +320,7 @@ export interface Project {
   types: OwnType[];
   fields: OwnField[];
   filters: SavedFilter[];
+  rules: ProjectRule[];
   /** «software» has epics, stories and points; «» is any other project. */
   kind: string;
   description: string;
@@ -327,6 +328,18 @@ export interface Project {
   overdue: boolean;
   /** Windows folders the project works in (the Notas tab). */
   folders: ProjectFolder[];
+}
+
+/**
+ * `when` it happens to a task, `then` it takes `to`. `of`: the column it enters or the type of the one that is
+ * created («» is any). `to` is a column, a priority («+1» raises it), the id of a person or a label.
+ */
+export interface ProjectRule {
+  id: string;
+  when: "group" | "subtasks" | "unblocked" | "overdue" | "enters" | "created";
+  of: string;
+  then: "status" | "priority" | "assignee" | "label";
+  to: string;
 }
 
 export interface OwnType { name: string; icon: string; colour: string }
@@ -376,7 +389,12 @@ export interface ProjectCard extends Project {
   summary: IssueSummary;
   throughput: number[];
   next_due: { key: string; title: string; due: string } | null;
+  /** How much is still to be decided. */
+  inbox: number;
 }
+
+/** Written down, still to be decided if it is a task. */
+export interface InboxItem { id: string; key: string; title: string; description: string; created: string | null }
 
 export interface Issue {
   id: string;
@@ -494,6 +512,7 @@ export interface ProjectDetail {
   project: Project;
   progress: number;
   issues: Issue[];
+  inbox: InboxItem[];
   /** Oldest first. */
   cycles: ProjectCycle[];
   /** Tasks usually finished in a cycle; null until one is closed. */

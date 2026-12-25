@@ -13,6 +13,7 @@ import { cn, confirmAction } from "../ui";
 // The right panel is disabled while the Center Peek is being validated: the
 // component and its file are untouched, only the rendering below is commented.
 // import { IssueDetail } from "./IssueDetail";
+import { Inbox } from "./Inbox";
 import { IssuePeek } from "./IssuePeek";
 import { IssueList } from "./IssueList";
 import { Kanban } from "./Kanban";
@@ -26,7 +27,7 @@ import { SubmetasPanel } from "./SubmetasPanel";
 import { Versions } from "./Versions";
 
 const TABS: Array<[ProjectTab, string]> = [
-  ["resumen", "Resumen"], ["hoy", "Hoy"], ["planificar", "Planificar"], ["submetas", "Submetas"], ["versiones", "Versiones"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
+  ["resumen", "Resumen"], ["hoy", "Hoy"], ["bandeja", "Bandeja"], ["planificar", "Planificar"], ["submetas", "Submetas"], ["versiones", "Versiones"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
 ];
 
 export function ProjectView() {
@@ -102,11 +103,12 @@ export function ProjectView() {
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                 className={cn("-mb-px border-b-2 px-3.5 py-2 text-[13px]", tab === k ? "border-accent font-semibold text-text" : "border-transparent text-dim hover:text-text")}>
                 {k === "submetas" ? capital(groupWords(p).many) : l}
+                {k === "bandeja" && detail.inbox.length > 0 && <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 font-mono text-[10.5px] text-accent-text">{detail.inbox.length}</span>}
               </button>
             ))}
           </nav>
         </div>
-        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "planificar" ? <Planning key={p.id} /> : tab === "submetas" ? <SubmetasPanel /> : tab === "versiones" ? <Versions key={p.id} /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
+        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "bandeja" ? <Inbox key={p.id} /> : tab === "planificar" ? <Planning key={p.id} /> : tab === "submetas" ? <SubmetasPanel /> : tab === "versiones" ? <Versions key={p.id} /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
           : tab === "calendario" ? <ProjectCalendar /> : <ProjectNotes />}
       </div>
       {/* <IssueDetail /> — the old right panel, replaced by the centred peek. */}

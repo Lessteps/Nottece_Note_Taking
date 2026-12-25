@@ -9,7 +9,7 @@ import type { CycleView } from "../lib/projectPlan";
 import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta, TaskFilter } from "../lib/types";
 import { useApp } from "./app";
 
-export type ProjectTab = "resumen" | "hoy" | "planificar" | "submetas" | "versiones" | "tablero" | "lista" | "calendario" | "notas";
+export type ProjectTab = "resumen" | "hoy" | "bandeja" | "planificar" | "submetas" | "versiones" | "tablero" | "lista" | "calendario" | "notas";
 
 interface ProjectsState {
   cards: ProjectCard[];
@@ -46,7 +46,8 @@ interface ProjectsState {
   setGoalFilter: (id: string) => void;
   setCycleView: (v: CycleView) => void;
   updateIssue: (xid: string, fields: Partial<Issue>) => Promise<boolean>;
-  moveIssue: (xid: string, status: string, index: number) => Promise<void>;
+  /** `put`: what else changes, as when it is dropped in another lane. */
+  moveIssue: (xid: string, status: string, index: number, put?: Partial<Issue>) => Promise<void>;
 }
 
 function fail(e: unknown) {
@@ -136,13 +137,14 @@ export const useProjects = create<ProjectsState>((set, get) => ({
     }
   },
 
-  moveIssue: async (xid, status, index) => {
+  moveIssue: async (xid, status, index, put) => {
     const pid = get().openId;
     const d = get().detail;
     if (!pid || !d) return;
     const done = d.project.done_column === status;
-    set({ detail: { ...d, issues: d.issues.map((i) => (i.id === xid ? { ...i, status, done } : i)) } });
+    set({ detail: { ...d, issues: d.issues.map((i) => (i.id === xid ? { ...i, ...put, status, done } : i)) } });
     try {
+      if (put) await api.issueUpdate(pid, xid, put);
       await api.issueMove(pid, xid, status, index);
       const moved = issueById(d, xid);
       const notice = done && moved && !moved.done ? pendingNotice(moved) : "";

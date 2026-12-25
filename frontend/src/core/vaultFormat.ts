@@ -227,6 +227,8 @@ export const ISSUE_FIELDS: readonly FieldDef[] = [
   ["assignee", "id"], ["blocked_by", "list"],
   // Optional, of software projects. The criteria go in `criteria`, as JSON: their texts have commas.
   ["points", "int"], ["severity", "str"], ["colour", "str"], ["version", "id"],
+  // Optional: written down, still to be decided if it is a task of the project.
+  ["inbox", "bool"],
 ] as const;
 
 export const VERSION_FIELDS: readonly FieldDef[] = [["id", "id"], ["name", "str"], ["date", "date"], ["released", "date"]] as const;

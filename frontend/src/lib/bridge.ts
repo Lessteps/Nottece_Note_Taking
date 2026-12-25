@@ -13,7 +13,7 @@ import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
 import type {
-  AiConfig, AiProvider, MyWork, ProjectPerson, CycleRetro, ProjectVersion, TaskTime, TaskActivity, TaskComment, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
+  AiConfig, AiProvider, MyWork, ProjectPerson, CycleRetro, ProjectVersion, TaskTime, TaskActivity, TaskComment, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, InboxItem, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
@@ -358,6 +358,8 @@ export const api = {
     call<Issue>("projects_issue_update", pid, xid, fields),
   issuesUpdate: (pid: string, ids: string[], fields: Record<string, unknown>) => call<{ changed: number; skipped: number }>("projects_issues_update", pid, ids, fields),
   issuesDelete: (pid: string, ids: string[]) => call<{ changed: number }>("projects_issues_delete", pid, ids),
+  inboxAdd: (pid: string, title: string, description?: string) => call<InboxItem>("projects_inbox_add", pid, title, description),
+  inboxAccept: (pid: string, xid: string, fields: Record<string, unknown>) => call<Issue>("projects_inbox_accept", pid, xid, fields),
   issueMove: (pid: string, xid: string, status: string, index: number) =>
     call<{ ok: boolean }>("projects_issue_move", pid, xid, status, index),
   issueDelete: (pid: string, xid: string) => call<{ ok: boolean }>("projects_issue_delete", pid, xid),

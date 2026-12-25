@@ -2,6 +2,7 @@
 
 import type { Issue, ProjectManager } from "./projectManager";
 import { T_GOAL, T_SUBTASK, T_TASK } from "./projectManager";
+import { tidyRules } from "./projectRules";
 import type { OwnType } from "../lib/types";
 
 /** `was` tells the name a type had. The tasks of a type that is gone become ordinary ones. */
@@ -16,6 +17,7 @@ export function saveTypes(pm: ProjectManager, pid: string, types: Array<OwnType 
     const type = names.get(i.type) ?? (kept.has(i.type) ? i.type : T_TASK);
     if (type !== i.type) pm.updateIssue(pid, i.id, { type });
   }
+  tidyRules(pm, pid, { types: Object.fromEntries(names) });
 }
 
 /** What of a change is for a task: a subtask goes where its task does, an epic is not planned, and nothing goes inside itself. */
