@@ -26,6 +26,7 @@ import { goalsProvider, type GoalsProvider } from "./goalsProvider.js";
 import { habitsProvider, type HabitsProvider } from "./habitsProvider.js";
 import { mentorProvider, type MentorProvider } from "./mentorProvider.js";
 import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
+import { tasksProvider, type TasksProvider } from "./tasksProvider.js";
 import { playerProvider, type PlayerProvider } from "./playerProvider.js";
 import { webProvider, type WebProvider } from "./webProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
@@ -147,6 +148,7 @@ export class AppState {
   private habits: HabitsProvider | null = habitsProvider;
   private mentor: MentorProvider | null = mentorProvider;
   private projects: ProjectsProvider | null = projectsProvider;
+  private tasks: TasksProvider | null = tasksProvider;
   playerProvider: PlayerProvider | null = playerProvider;
   webProvider: WebProvider | null = webProvider;
   private meter: UsageMeter | null = null;
@@ -242,6 +244,16 @@ export class AppState {
     this.managers = null;
   }
 
+  get tasksProvider(): TasksProvider | null {
+    return this.tasks;
+  }
+
+  setTasksProvider(provider: TasksProvider | null): void {
+    if (this.tasks === provider) return;
+    this.tasks = provider;
+    this.managers = null;
+  }
+
   open(vaultPath: string): void {
     this.vault = new VaultManager(vaultPath);
     this.service = new NotesService(this.vault);
@@ -261,6 +273,7 @@ export class AppState {
         mentor: this.mentor?.calendar(this.root),
         nutrition: this.nutrition?.open(this.root),
         projects: this.projects?.open(this.root),
+        tasks: this.tasks?.open(this.root),
       });
       // El cumplimiento de las submetas con `topic_links` sale del progreso de estudio:
       // se inyecta aquí para que calendario/home lo deriven sin pasar antes por Metas.

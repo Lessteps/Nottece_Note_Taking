@@ -1,4 +1,4 @@
-import { Apple, ArrowLeft, Dumbbell, FileText, Globe, Headphones, Kanban, Mic, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Dumbbell, FileText, Globe, Headphones, Kanban, Mic, Package, Search, SquareCheck, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CommunityList } from "../../lib/community";
@@ -21,7 +21,7 @@ import { UninstallDialog } from "./UninstallDialog";
 type Model = OfficialPackageStatus | OptionalModuleStatus | { status: "included" };
 
 const ICONS: Record<string, LucideIcon> = {
-  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, web: Globe, dictado: Mic, "acta-reunion": FileText,
+  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, tareas: SquareCheck, player: Headphones, web: Globe, dictado: Mic, "acta-reunion": FileText,
 };
 
 const STATUS_LABEL: Record<Model["status"], string> = {

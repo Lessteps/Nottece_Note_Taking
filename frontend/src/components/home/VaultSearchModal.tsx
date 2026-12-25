@@ -59,6 +59,7 @@ export function VaultSearchModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const showFoods = Boolean(onOpenFoodModal);
   const showProjects = useApp((s) => s.info?.projects_available !== false);
+  const showTasks = useApp((s) => s.info?.tasks_available !== false);
   const showHabits = useApp((s) => s.info?.habits_available !== false);
   const showGoals = useApp((s) => s.info?.goals_available !== false);
   const [foods, setFoods] = useState<Array<{ name: string; cals: string; macros: string }>>([]);
@@ -105,7 +106,7 @@ export function VaultSearchModal({
 
     if (data) {
       // 2. Tasks
-      for (const t of data.tasks.today) {
+      for (const t of showTasks ? data.tasks.today : []) {
         list.push({
           id: `task-${t.id}`,
           category: "tasks",
@@ -117,7 +118,7 @@ export function VaultSearchModal({
           sectionId: "tareas-section",
         });
       }
-      for (const t of data.tasks.overdue) {
+      for (const t of showTasks ? data.tasks.overdue : []) {
         list.push({
           id: `task-ov-${t.id}`,
           category: "tasks",
@@ -224,7 +225,7 @@ export function VaultSearchModal({
     }
 
     return list;
-  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects, showGoals, showHabits]);
+  }, [notesIndex, data, onScrollToSection, onOpenFoodModal, showFoods, foods, showProjects, showGoals, showHabits, showTasks]);
 
   // Filter items
   const filtered = useMemo(() => {
@@ -296,7 +297,7 @@ export function VaultSearchModal({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder={`Buscar notas, tareas${showHabits ? ", hábitos" : ""}, alimentos, proyectos o finanzas...`}
+            placeholder={`Buscar notas${showTasks ? ", tareas" : ""}${showHabits ? ", hábitos" : ""}, alimentos, proyectos o finanzas...`}
             className="w-full bg-transparent text-sm text-text placeholder-faint focus:outline-none"
           />
           {query && (
@@ -328,7 +329,7 @@ export function VaultSearchModal({
               ["finance", "Finanzas"],
               ["goals", !showGoals ? "Proyectos" : showProjects ? "Proyectos & Metas" : "Metas"],
             ] as const
-          ).filter(([cat]) => (cat !== "food" || showFoods) && (cat !== "habits" || showHabits) && (cat !== "goals" || showGoals || showProjects)).map(([cat, label]) => {
+          ).filter(([cat]) => (cat !== "food" || showFoods) && (cat !== "habits" || showHabits) && (cat !== "tasks" || showTasks) && (cat !== "goals" || showGoals || showProjects)).map(([cat, label]) => {
             const active = category === cat;
             return (
               <button

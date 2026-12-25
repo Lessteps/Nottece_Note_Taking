@@ -48,6 +48,7 @@ export function appApi(app: AppState) {
         habits_available: app.habitsProvider !== null,
         mentor_available: app.mentorProvider !== null,
         projects_available: app.projectsProvider !== null,
+        tasks_available: app.tasksProvider !== null,
         player_available: app.playerProvider !== null,
         web_available: app.webProvider !== null,
         dictation_available: app.dictation,

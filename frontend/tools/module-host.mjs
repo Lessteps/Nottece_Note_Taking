@@ -10,7 +10,7 @@ const APP_ENTRY = "electron/main.ts";
 const PACKAGE_ENTRY = "src/api/mentorProvider.ts";
 const VIRTUAL = "virtual:module-host";
 /** Each optional module travels in its own package: what only they reach is not in the app. */
-const optionalProviders = ["exercise", "finance", "nutrition", "goals", "habits", "projects", "player", "web", "mentor"].map((id) => `src/api/${id}Provider.ts`);
+const optionalProviders = ["exercise", "finance", "nutrition", "goals", "habits", "projects", "tasks", "player", "web", "mentor"].map((id) => `src/api/${id}Provider.ts`);
 const key = (file) => relative(process.cwd(), file).replaceAll("\\", "/");
 
 function resolveSource(from, specifier) {

@@ -487,12 +487,12 @@ export function openSlotContextMenu(
       icon: <Plus />,
       onSelect: () => cal.openCreate(day, startMin, endMin, "event"),
     },
-    {
+    ...(isModuleAvailable("tareas", useApp.getState().info) ? [{
       label: "Añadir tarea",
       icon: <CheckSquare />,
       onSelect: () =>
         cal.openCreate(day, startMin, startMin !== null ? Math.min(24 * 60, startMin + 30) : null, "task"),
-    },
+    }] : []),
     {
       label: "Configurar rutinas…",
       icon: <Repeat />,

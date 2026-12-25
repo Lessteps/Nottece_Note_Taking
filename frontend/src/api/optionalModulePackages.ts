@@ -92,6 +92,26 @@ export class OptionalModulePackages {
     }
   }
 
+  /**
+   * The package to open for a module that travels inside the installer. It is installed the first time, and put back
+   * when the stored one is damaged or belongs to another version; not after the user removed it.
+   */
+  readIncluded(id: string, included: Uint8Array, removed: boolean): Buffer | null {
+    try {
+      const stored = this.read(id);
+      if (stored || removed) return stored;
+    } catch (error) {
+      if (!(error instanceof ModulePackageIntegrityError)) throw error;
+    }
+    this.validate(id, included);
+    try {
+      this.install(id, included);
+    } catch (error) {
+      console.warn("included module not stored:", error); // no space or no permission: it still opens
+    }
+    return Buffer.from(included);
+  }
+
   uninstall(id: string): void {
     const { file } = this.locate(id);
     fs.rmSync(file, { force: true });

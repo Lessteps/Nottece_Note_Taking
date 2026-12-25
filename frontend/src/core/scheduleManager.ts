@@ -27,7 +27,8 @@ import {
   sanitizeSettings,
 } from "./scheduleFormat";
 import { writeText } from "./store";
-import { STATUS_DONE as TASK_DONE, STATUS_TODO as TASK_TODO, TaskManager } from "./taskManager";
+import { STATUS_DONE as TASK_DONE, STATUS_TODO as TASK_TODO } from "./taskConstants";
+import type { TaskManager } from "./taskManager";
 import { formatLayout, LAYOUT, WEEKDAY_KEYS } from "./vaultFormat";
 
 export { Occurrence };
@@ -90,7 +91,8 @@ export class ScheduleManager {
   /** Null while the Habits module is missing. */
   habitMgr: HabitManager | null;
   private readonly exerciseMgr: ExerciseCalendarPort | null;
-  taskMgr: TaskManager;
+  /** Null when the Tasks module is not installed. */
+  readonly tasksIntegration: TaskManager | null;
   projectMgr: ProjectManager | null;
 
   private _routinesCache: Record<string, any>[] | null = null;
@@ -106,7 +108,7 @@ export class ScheduleManager {
     vaultRoot: string,
     habitMgr: HabitManager | null = null,
     exerciseMgr: ExerciseCalendarPort | null = null,
-    taskMgr?: TaskManager | null,
+    taskMgr: TaskManager | null = null,
     projectMgr: ProjectManager | null = null,
   ) {
     this.vaultRoot = path.resolve(vaultRoot);
@@ -118,8 +120,13 @@ export class ScheduleManager {
     this.habitMgr = habitMgr;
     // The app supplies Exercise while it is available; Calendar never starts it.
     this.exerciseMgr = exerciseMgr;
-    this.taskMgr = taskMgr || new TaskManager(this.vaultRoot);
+    this.tasksIntegration = taskMgr;
     this.projectMgr = projectMgr;
+  }
+
+  get taskMgr(): TaskManager {
+    if (!this.tasksIntegration) throw new ApiError("Tareas no está disponible.");
+    return this.tasksIntegration;
   }
 
   // ── External sources ──────────────────────────────────────────────────
@@ -434,7 +441,7 @@ export class ScheduleManager {
       d,
       this.routines(),
       this.get_day_file(d),
-      this.taskMgr.tasks(),
+      this.tasksIntegration?.tasks() ?? [],
       this._projects(),
     );
     const dateKey = todayIso(d);
@@ -755,7 +762,7 @@ export class ScheduleManager {
 
   range(first: Date, last: Date): Record<string, Occurrence[]> {
     const routinesList = this.routines();
-    const tasksList = this.taskMgr.tasks();
+    const tasksList = this.tasksIntegration?.tasks() ?? [];
     const projectsList = this._projects();
     const external = this._external(first, last);
 

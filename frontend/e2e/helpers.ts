@@ -36,6 +36,14 @@ export async function uninstallKeepingData(card: Locator): Promise<void> {
   await dialog.getByRole("button", { name: "Desinstalar", exact: true }).click();
 }
 
+/** Installs again a module that comes with the app: its package is inside, so it needs no file and no connection. */
+export async function installIncluded(page: Page, name: string): Promise<void> {
+  await storeButton(page).click();
+  const card = page.getByRole("article", { name, exact: true });
+  await card.getByRole("button", { name: "Instalar", exact: true }).click();
+  await expect(card.getByText("Activo", { exact: true })).toBeVisible();
+}
+
 /** Installs a module from the package of the modular build, as a person does with an official file. */
 export async function installOfficial(app: ElectronApplication, page: Page, name: string, catalog: string): Promise<void> {
   const delivery = process.env.NV_EXERCISE_DELIVERY_DIR!;

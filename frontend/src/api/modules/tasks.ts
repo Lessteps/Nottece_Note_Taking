@@ -1,8 +1,6 @@
 // Ported from notevault_app/webapp/modules/tasks.py
 // Tareas: the bridge over core/taskManager.
 
-import * as fs from "node:fs";
-import * as path from "node:path";
 import { Recurrence } from "../../core/recurrence.js";
 import {
   PRIORITY_MAX,
@@ -142,22 +140,7 @@ export function tasksApi(app: AppState) {
     },
 
     tasks_delete(taskId: string): Record<string, unknown> {
-      const m = mgr();
-      const task = m.get(oneLine(taskId, 80));
-      if (task === null) throw new ApiError("La tarea ya no existe.");
-      const mm = m as unknown as { _path(id: string): string; _cache: unknown };
-      const p = mm._path(task.id);
-      const trash = path.join(app.root, ".trash");
-      fs.mkdirSync(trash, { recursive: true });
-      const parsed = path.parse(p);
-      let dest = path.join(trash, parsed.base);
-      let n = 1;
-      while (fs.existsSync(dest)) {
-        dest = path.join(trash, `${parsed.name}_${n}${parsed.ext}`);
-        n += 1;
-      }
-      fs.renameSync(p, dest);
-      mm._cache = null;
+      if (!mgr().trash(oneLine(taskId, 80))) throw new ApiError("La tarea ya no existe.");
       return { ok: true };
     },
 

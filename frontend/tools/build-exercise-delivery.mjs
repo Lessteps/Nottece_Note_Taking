@@ -32,6 +32,7 @@ const features = [
   { id: "proyectos", entries: ["projects/ProjectsModule", "projects/HomeProjects"], provider: "projects", marker: "projects_issue_create" },
   { id: "metas", entries: ["goals/GoalsModule"], provider: "goals", marker: "goals_item_promote" },
   { id: "habits", entries: ["habits/HabitsModule"], provider: "habits", marker: "habits_add_subtask" },
+  { id: "tareas", entries: ["tasks/TasksModule"], provider: "tasks", marker: "tasks_due_reminders", included: true },
   { id: "mentor", entries: ["mentor/MentorModule", "mentor/MentorAssistant", "mentor/PomodoroAssessmentModal", "TopBarPomodoro"], provider: "mentor", marker: "mentor_plan_route_set", plugins: [useHost()] },
   { id: "player", entries: ["english/EnglishPlayer", "english/MiniPlayer", "english/SourcesPanel", "english/RecordingsPanel"], provider: "player", marker: "en_source_list" },
   { id: "web", entries: ["web/WebModule", "web/WebRail"], provider: "web", marker: "web_restrictions_save" },
@@ -60,7 +61,7 @@ const catalogImages = join(dist, "workout-guide-assets");
 const baseMain = readFileSync(join(electron, "main.js"), "utf8");
 const packages = [];
 mkdirSync(pack);
-for (const { id, provider, marker, roots, plugins } of features) {
+for (const { id, provider, marker, roots, plugins, included } of features) {
   const separate = [...closure(roots, new Set(), core)].filter((file) => !core.has(file)).sort();
   for (const key of roots) {
     if (!separate.includes(manifest[key].file)) throw new Error(`${key} todavía es alcanzable desde el núcleo.`);
@@ -102,6 +103,10 @@ for (const { id, provider, marker, roots, plugins } of features) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const assetName = `${id}-${sha256.slice(0, 16)}.nvmodule`;
   writeFileSync(join(pack, assetName), bytes);
+  if (included) {
+    mkdirSync(join(electron, "included"), { recursive: true });
+    writeFileSync(join(electron, "included", assetName), bytes);
+  }
   writeFileSync(join(electron, `${provider}-catalog.json`), JSON.stringify({
     id, assetName, releaseTag: `v${npmManifest.version}`, byteLength: bytes.length, sha256,
   }));

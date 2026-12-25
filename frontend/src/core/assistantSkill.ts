@@ -5,7 +5,7 @@
 
 import { ApiError } from "./errors.js";
 import { untrash, type Trashed } from "./store.js";
-import { parseDate } from "./taskManager.js";
+import { parseDate } from "./taskConstants.js";
 import { PERMISSIONS_PLACE, type ChatPlace } from "../lib/chatActions.js";
 import { todayIso } from "./dates.js";
 

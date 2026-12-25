@@ -8,7 +8,7 @@ import { CheckCheck, ClipboardList, ListTodo, Moon, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { MentorCorrection, MentorDayView, MentorMemory } from "../../lib/types";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { Chip, GhostButton, input, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { hm, LoadState, PanelPage, ProgressBar, ThinkingStatus, useAiStatus } from "./parts";
@@ -47,6 +47,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 export function MentorDayClose() {
   const toast = useApp((s) => s.toast);
+  const tasksAvailable = useApp((s) => isModuleAvailable("tareas", s.info));
   const date = todayIso();
   const [view, setView] = useState<Extract<MentorDayView, { loading: false }> | null>(null);
   const [warming, setWarming] = useState(false);
@@ -247,7 +248,7 @@ export function MentorDayClose() {
                 {c.topic && <GhostButton onClick={() => void openTopic(c.topic!)} aria-label={`Ver el tema de ${c.title}`}>Ver tema</GhostButton>}
                 {c.status === "task" ? (
                   <Chip large colour="var(--nv-mint)"><ListTodo size={13} aria-hidden className="mr-1 inline" />Tarea creada</Chip>
-                ) : (
+                ) : tasksAvailable && (
                   <PrimaryButton onClick={() => void toTask(c)} data-testid="close-to-task">Crear tarea</PrimaryButton>
                 )}
                 <GhostButton onClick={() => void setStatus(c, "done")} aria-label={`Marcar como hecha: ${c.title}`}><CheckCheck size={14} aria-hidden /> Hecha</GhostButton>

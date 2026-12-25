@@ -49,6 +49,7 @@ export default defineConfig({
             { find: "./habitsProvider.js", replacement: resolve("src/api/noBundledHabits.ts") },
             { find: "./mentorProvider.js", replacement: resolve("src/api/noBundledMentor.ts") },
             { find: "./projectsProvider.js", replacement: resolve("src/api/noBundledProjects.ts") },
+            { find: "./tasksProvider.js", replacement: resolve("src/api/noBundledTasks.ts") },
             { find: "./playerProvider.js", replacement: resolve("src/api/noBundledPlayer.ts") },
             { find: "./webProvider.js", replacement: resolve("src/api/noBundledWeb.ts") },
           ] },

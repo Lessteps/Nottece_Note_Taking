@@ -6,6 +6,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
+### Changed
+- **Tasks is now a module**: it comes installed, and you can uninstall it from the Store if you do not use it. Your tasks stay in the vault unless you choose to move them to its trash, and it installs again without a connection. The Calendar is always there.
+
 ## [0.2.0] - 2026-12-22
 
 Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Mentor and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.

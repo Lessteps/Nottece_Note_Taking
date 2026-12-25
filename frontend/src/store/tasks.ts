@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { Task, TaskFields, TasksMeta } from "../lib/types";
 import { todayIso } from "../lib/tasks";
-import { useApp } from "./app";
+import { isModuleAvailable, useApp } from "./app";
 
 export type TasksView = "tabla" | "calendario" | "recordatorios";
 
@@ -131,5 +131,5 @@ export function applyFilters(tasks: Task[], f: TaskFilters): Task[] {
 }
 
 onDataChange(() => {
-  if (useTasks.getState().loaded) void useTasks.getState().load();
+  if (useTasks.getState().loaded && isModuleAvailable("tareas", useApp.getState().info)) void useTasks.getState().load();
 });

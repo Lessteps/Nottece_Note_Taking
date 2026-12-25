@@ -9,6 +9,10 @@ if (!archive || !modules) throw new Error("Uso: verify-exercise-installer.mjs <a
 const names = new Set(listPackage(archive).map((file) => file.replaceAll("\\", "/").replace(/^\//, "")));
 const main = extractFile(archive, "dist-electron/main.js").toString("utf8");
 if (!names.has("dist-electron/dictationWorker.js")) throw new Error("Falta el proceso del dictado por voz.");
+/** They come installed: their packages travel inside. */
+const INCLUDED = ["tareas"];
+const carried = [...names].filter((file) => file.endsWith(".nvmodule"));
+if (carried.length !== INCLUDED.length) throw new Error(`El instalador debe llevar ${INCLUDED.length} paquetes y lleva ${carried.length}.`);
 for (const [stem, id, marker] of [
   ["exercise", "ejercicio", "ex_library_list"],
   ["finance", "finanzas", "fin_recurring_run"],
@@ -16,6 +20,7 @@ for (const [stem, id, marker] of [
   ["projects", "proyectos", "projects_issue_create"],
   ["goals", "metas", "goals_item_promote"],
   ["habits", "habits", "habits_add_subtask"],
+  ["tasks", "tareas", "tasks_due_reminders"],
   ["mentor", "mentor", "mentor_plan_route_set"],
   ["player", "player", "en_source_list"],
   ["web", "web", "web_restrictions_save"],
@@ -26,9 +31,13 @@ for (const [stem, id, marker] of [
   if (bytes.length !== catalog.byteLength || createHash("sha256").update(bytes).digest("hex") !== catalog.sha256) {
     throw new Error("El paquete no coincide con el catálogo del instalador.");
   }
+  const inside = `dist-electron/included/${catalog.assetName}`;
+  if (names.has(inside) !== INCLUDED.includes(id) || (names.has(inside) && !extractFile(archive, inside).equals(bytes))) {
+    throw new Error(`El paquete de ${id} no está donde debe en el instalador.`);
+  }
   const payload = JSON.parse(gunzipSync(bytes, { maxOutputLength: 96 * 1024 * 1024 }).toString("utf8"));
   const leaked = Object.keys(payload.files).filter((file) => names.has(`dist/${file}`));
-  if (leaked.length || [...names].some((file) => /workout-guide|\.nvmodule$/.test(file))) {
+  if (leaked.length || [...names].some((file) => /workout-guide/.test(file))) {
     throw new Error(`El ASAR base contiene recursos de módulos: ${leaked.slice(0, 5).join(", ")}`);
   }
   if (main.includes(marker) || !payload.backend.includes(marker)) {

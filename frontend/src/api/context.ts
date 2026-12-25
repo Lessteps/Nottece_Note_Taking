@@ -16,7 +16,7 @@ import type { NutritionManager } from "../core/nutritionManager.js";
 import type { ProjectCalendarSource, ProjectManager } from "../core/projectManager.js";
 import type { MentorCalendarSource } from "../core/mentor/mentorCalendarSource.js";
 import { ScheduleManager } from "../core/scheduleManager.js";
-import { TaskManager } from "../core/taskManager.js";
+import type { TaskManager } from "../core/taskManager.js";
 
 export class Managers {
   root: string;
@@ -25,7 +25,7 @@ export class Managers {
   /** La biblioteca propia. Comparte vault y caché con el resto: vive aquí para
    * que dos llamadas seguidas no relean el fichero. */
   private readonly exerciseLibrary: LibraryStore | null;
-  tasks: TaskManager;
+  readonly tasksIntegration: TaskManager | null;
   readonly projectsIntegration: ProjectManager | null;
   areas: AreaManager;
   readonly goalsIntegration: GoalManager | null;
@@ -33,7 +33,7 @@ export class Managers {
   readonly nutritionIntegration: NutritionManager | null;
   schedule: ScheduleManager;
 
-  constructor(root: string, { exercise, finance, goals, habits, mentor, nutrition, projects }: {
+  constructor(root: string, { exercise, finance, goals, habits, mentor, nutrition, projects, tasks }: {
     exercise?: { exercise: ExerciseManager; library: LibraryStore };
     finance?: { manager: FinanceManager; calendar: FinanceCalendarSource };
     /** It needs the habits, when they are installed, and the areas of this set. */
@@ -42,12 +42,13 @@ export class Managers {
     mentor?: MentorCalendarSource;
     nutrition?: NutritionManager;
     projects?: { manager: ProjectManager; calendar: ProjectCalendarSource };
+    tasks?: TaskManager;
   } = {}) {
     this.root = root;
     this.habitsIntegration = habits ?? null;
     this.exerciseIntegration = exercise?.exercise ?? null;
     this.exerciseLibrary = exercise?.library ?? null;
-    this.tasks = new TaskManager(root);
+    this.tasksIntegration = tasks ?? null;
     this.projectsIntegration = projects?.manager ?? null;
     this.areas = new AreaManager(root);
     const goal = goals?.open(root, this.habitsIntegration, this.areas);
@@ -58,7 +59,7 @@ export class Managers {
       root,
       this.habitsIntegration,
       this.exerciseIntegration ?? undefined,
-      this.tasks,
+      this.tasksIntegration,
       this.projectsIntegration,
     );
     if (goal) this.schedule.registerSource("metas", goal.calendar);
@@ -90,6 +91,11 @@ export class Managers {
   get habits(): HabitManager {
     if (!this.habitsIntegration) throw new ApiError("Hábitos no está disponible.");
     return this.habitsIntegration;
+  }
+
+  get tasks(): TaskManager {
+    if (!this.tasksIntegration) throw new ApiError("Tareas no está disponible.");
+    return this.tasksIntegration;
   }
 
   get projects(): ProjectManager {
