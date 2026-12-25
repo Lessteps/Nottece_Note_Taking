@@ -19,7 +19,7 @@ import {
   type ChatMessage,
 } from "../../core/aiClient.js";
 import { applyAssistantAction, planAssistantAction } from "../../core/assistantActions.js";
-import { buildModeContext, FILES_MODE, isVaultMode } from "../../core/assistantModes.js";
+import { buildModeContext, FILES_MODE, isVaultMode, MODE_SKILLS } from "../../core/assistantModes.js";
 import { detectFileKind } from "../../core/fileKind.js";
 import { parseFrontmatter } from "../../core/frontmatter.js";
 import { clearExerciseIndexCache } from "../../core/practice/exerciseIndex.js";
@@ -27,7 +27,9 @@ import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
 import { findAncestorTopicManifest } from "../../core/practice/topic.js";
 import { catalogFor } from "../../core/practice/skillSelection.js";
 import { WorkspaceManager } from "../../core/workspaceManager.js";
+import { detectAi, type DetectedAi } from "../../core/aiDetect.js";
 import { ApiError } from "../../core/errors.js";
+import { CUT_MSG } from "../../core/aiRequest.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { oneLine } from "../common.js";
@@ -50,6 +52,7 @@ function publicCfg(cfg: AIConfig): Record<string, unknown> {
     max_tokens: cfg.max_tokens,
     include_note: cfg.include_note,
     is_bridge: cfg.is_bridge,
+    is_cli: cfg.is_cli,
     claude_path: cfg.claude_path,
     claude_timeout_s: cfg.claude_timeout_s,
   };
@@ -62,6 +65,13 @@ function hasHost(url: string): boolean {
     return false;
   }
 }
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+}
 function schemeOf(url: string): string {
   const m = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url);
   return m ? m[1]!.toLowerCase() : "";
@@ -69,6 +79,8 @@ function schemeOf(url: string): string {
 
 export function assistantApi(app: AppState) {
   const aiCfg = (): AIConfig => AIConfig.fromDict(AppConfig.get_ai_config());
+
+  const toolModels = new Map<string, string[]>();
 
   /** Cancels in-flight streamed answers, keyed by the id the renderer sent. */
   const streams = new Map<string, AbortController>();
@@ -193,7 +205,7 @@ export function assistantApi(app: AppState) {
   const selectionContext = (folders: string[], picked: ReturnType<typeof readSelectedFiles>): string => {
     const wanted = new Set(picked.flatMap((p) => p.skills));
     const skills = picked.length ? readSkillTemplates(app.root, picked[0]!.path).filter((s) => wanted.has(s.title)) : [];
-    return buildModeContext({ skills, folders: existingFolders(folders), files: picked });
+    return buildModeContext({ skills, whole: [...wanted], folders: existingFolders(folders), files: picked });
   };
 
   /** The vault's skills and, for a new topic, the area being worked on. */
@@ -223,7 +235,7 @@ export function assistantApi(app: AppState) {
       }
     }
     const noteFolder = noteRel.includes("/") ? noteRel.slice(0, noteRel.lastIndexOf("/")) : "";
-    return buildModeContext({ skills: readSkillTemplates(app.root, noteRel), areaFolder, areaTopics, noteFolder, matrix: mode === "matriz" ? matrixContext(noteRel) : undefined, folders: existingFolders(folders), files: picked });
+    return buildModeContext({ skills: readSkillTemplates(app.root, noteRel), whole: isVaultMode(mode) ? MODE_SKILLS[mode] : [], areaFolder, areaTopics, noteFolder, matrix: mode === "matriz" ? matrixContext(noteRel) : undefined, folders: existingFolders(folders), files: picked });
   };
 
   /** A structured reply (a whole syllabus as JSON) does not fit the chat's small token budget. */
@@ -240,6 +252,9 @@ export function assistantApi(app: AppState) {
       return {
         config: publicCfg(cfg),
         models: cfg.info.default_models,
+        saved: Object.fromEntries(
+          Object.entries(AppConfig.get_ai_profiles()).map(([k, p]) => [k, { base_url: p.base_url, model: p.model, has_key: Boolean(AppConfig.get_ai_key(k, originOf(p.base_url))) }]),
+        ),
         providers: PROVIDERS.map((p) => ({
           key: p.key,
           label: p.label,
@@ -250,6 +265,7 @@ export function assistantApi(app: AppState) {
           default_model: p.default_model,
           default_models: p.default_models,
           bridge: p.bridge,
+          cli: p.cli,
         })),
       };
     },
@@ -260,14 +276,17 @@ export function assistantApi(app: AppState) {
       }
       const f = fields as Record<string, unknown>;
       const cfg = aiCfg();
-      const prevProvider = cfg.provider;
-      const originOf = (u: string): string => {
-        try { return new URL(u).origin; } catch { return ""; }
-      };
-      const prevOrigin = originOf(cfg.base_url);
+      const prev = { provider: cfg.provider, base_url: cfg.base_url, model: cfg.model, api_key: cfg.api_key };
+      const prevOrigin = originOf(prev.base_url);
       const provider = (f.provider as string) ?? cfg.provider;
       if (!(provider in PROVIDER_BY_KEY)) throw new ApiError("Proveedor desconocido.");
       cfg.provider = provider;
+      const known = AppConfig.get_ai_profiles()[provider];
+      if (provider !== prev.provider) {
+        const info = PROVIDER_BY_KEY[provider]!;
+        cfg.base_url = known?.base_url || info.default_url || cfg.base_url;
+        cfg.model = known?.model || info.default_model || cfg.model;
+      }
       if ("base_url" in f) {
         const url = oneLine(f.base_url, 300);
         if (url && (!["http", "https"].includes(schemeOf(url)) || !hasHost(url))) {
@@ -279,11 +298,15 @@ export function assistantApi(app: AppState) {
         cfg.model = oneLine(f.model, 200) || PROVIDER_BY_KEY[provider]!.default_model;
       }
       const nextOrigin = originOf(cfg.base_url);
-      const endpointChanged = cfg.provider !== prevProvider || (prevOrigin !== "" && nextOrigin !== prevOrigin);
-      if (f.clear_key || (endpointChanged && !f.api_key)) {
+      const endpointChanged = cfg.provider !== prev.provider || (prevOrigin !== "" && nextOrigin !== prevOrigin);
+      const takesKey = nextOrigin !== "" && !cfg.is_cli && !cfg.is_bridge;
+      if (f.clear_key) {
         cfg.api_key = "";
       } else if (f.api_key) {
         cfg.api_key = oneLine(f.api_key, 400);
+      } else if (endpointChanged || !cfg.api_key) {
+        // A key only goes back to the address it was saved for.
+        cfg.api_key = takesKey ? AppConfig.get_ai_key(provider, nextOrigin) : "";
       }
       if (cfg.api_key && cfg.base_url) {
         try {
@@ -329,13 +352,33 @@ export function assistantApi(app: AppState) {
         if (Number.isFinite(n)) cfg.claude_timeout_s = Math.max(10, Math.min(1800, Math.trunc(n)));
       }
       if ("include_note" in f) cfg.include_note = Boolean(f.include_note);
+      // The previous one is remembered too: it may have been saved before each provider kept its own. An empty key is
+      // never written over a saved one: it can be a keyring that is locked now.
+      if (prev.provider !== cfg.provider) AppConfig.set_ai_profile(prev.provider, { base_url: prev.base_url, model: prev.model });
+      if (prev.api_key && prevOrigin) AppConfig.set_ai_key(prev.provider, prevOrigin, prev.api_key);
+      if (f.clear_key) AppConfig.delete_ai_key(cfg.provider, nextOrigin);
+      else if (cfg.api_key && takesKey) AppConfig.set_ai_key(cfg.provider, nextOrigin, cfg.api_key);
+      AppConfig.set_ai_profile(cfg.provider, { base_url: cfg.base_url, model: cfg.model });
       AppConfig.set_ai_config(cfg.toDict());
       return publicCfg(cfg);
     },
 
-    async ai_models(): Promise<string[]> {
+    /** The installed tools and running servers this computer has. */
+    async ai_detect(): Promise<DetectedAi[]> {
+      return detectAi({}, aiCfg().claude_path);
+    },
+
+    async ai_models(refresh = false): Promise<string[]> {
       try {
-        return await listModels(aiCfg());
+        const cfg = aiCfg();
+        if (!cfg.is_cli) return await listModels(cfg);
+        // Asking an installed tool starts a program: once is enough, unless the person asks again.
+        const key = `${cfg.provider}\n${cfg.claude_path}`;
+        const known = refresh ? undefined : toolModels.get(key);
+        if (known) return known;
+        const found = await listModels(cfg);
+        toolModels.set(key, found);
+        return found;
       } catch (e) {
         throw new ApiError(e instanceof AIError ? e.message : String(e));
       }
@@ -346,6 +389,7 @@ export function assistantApi(app: AppState) {
       if (cfg.is_bridge) return { ok: true, reply: "Modo web: no hay conexión que probar." };
       try {
         const reply = await sendChat(cfg, [{ role: "user", content: "Responde solo con: OK" }]);
+        if (!reply.trim()) throw new AIError(CUT_MSG);
         return { ok: true, reply: reply.slice(0, 200) };
       } catch (e) {
         throw new ApiError(e instanceof AIError ? e.message : String(e));

@@ -33,6 +33,7 @@ export function autoNoteMessages(p: PlannedEntry, areaTitle: string, o: { skills
     "",
     ...atomic,
     ...(o.skills.resumenTeorico ? ["## Theory note skill (the vault's own rules, binding)", "", clip(o.skills.resumenTeorico, SKILL_LIMITS.resumenTeorico), ""] : []),
+    ...(o.skills.propias ? [clip(o.skills.propias, SKILL_LIMITS.propias).trim(), ""] : []),
     ...noteContractLines(o.linkable),
     "",
     `Start the note with \`# ${p.name}\` and end it with the \`## Cards\` section. Nothing else.`,

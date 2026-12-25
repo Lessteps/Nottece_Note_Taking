@@ -9,7 +9,7 @@ import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
 import type {
-  AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
+  AiConfig, AiProvider, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
@@ -563,13 +563,14 @@ export const api = {
   mentorPlanProjectLinks: (opts: { planId: string }) => call<{ links: Record<string, { projectId: string; name: string; issues: { total: number; done: number }; monthId: string }> }>("mentor_plan_project_links", opts),
   mentorPlanProjectCreate: (opts: { planId: string; monthId: string }) => call<{ link: { projectId: string; name: string; issues: { total: number; done: number }; monthId: string }; created: boolean }>("mentor_plan_project_create", opts),
   /** Skills (instrucciones de generación): lista, lectura, guardado con historial, restauración y peticiones de cambio (IA de la app o prompt). */
-  skillsCustomList: (subject: string) => call<Array<{ name: string; file: string }>>("skills_custom_list", { subject }),
-  skillsCustomCreate: (opts: { subject: string; name: string; text: string }) => call<{ file: string }>("skills_custom_create", opts),
+  skillsCustomList: (subject: string) => call<import("./types").OwnInstruction[]>("skills_custom_list", { subject }),
+  skillsCustomSave: (o: { subject: string; name: string; text: string; isNew?: boolean }) => call<import("./types").OwnInstruction[]>("skills_custom_save", o),
+  skillsCustomDelete: (o: { subject: string; name: string }) => call<import("./types").OwnInstruction[]>("skills_custom_delete", o),
   skillsList: () => call<{ subjects: Array<{ subject: string; skills: import("./types").SkillInfo[] }>; maxPast: number }>("skills_list"),
   skillsGet: (o: { subject: string; kind: string; versionId?: string }) => call<{ text: string; info: import("./types").SkillInfo; versionId?: string }>("skills_get", o),
   skillsSave: (o: { subject: string; kind: string; text: string }) => call<import("./types").SkillInfo>("skills_save", o),
-  skillsRestore: (o: { subject: string; kind: string; versionId: string }) => call<import("./types").SkillInfo>("skills_restore", o),
-  skillsAiEdit: (o: { subject: string; kind: string; instruction: string; mode: "prompt" | "app" }) => call<{ mode: "prompt" | "app"; prompt: string; proposal?: string }>("skills_ai_edit", o),
+  skillsDefault: (o: { subject: string; kind: string }) => call<{ text: string }>("skills_default", o),
+  skillsAiEdit: (o: { subject: string; kind: string; instruction: string; mode: "prompt" | "app"; text?: string }) => call<{ mode: "prompt" | "app"; prompt: string; proposal?: string }>("skills_ai_edit", o),
   mentorPlanDepth: (opts: { planId: string }) => call<{ gaps: Array<{ subplanId: string; areaId: string; area: string; groupId: string; groupTitle: string; groupKind: string; chapters: number; missingPieces: number; coarseCount: number; sample: string[] }>; standard: { minPieces: number; minMinutes: number } }>("mentor_plan_depth", opts),
   mentorPlanDepthHandoff: (opts: { planId: string; subplanId: string; groupId: string }) => call<{ rel: string; abs: string; shortPrompt: string; chapters: number }>("mentor_plan_depth_handoff", opts),
   mentorPlanExternalPrompt: (preconditions: import("./planTime").PlanPreconditions) => call<{ loading: true } | { loading: false; rel: string; abs: string; answerRel: string; answerAbs: string; shortPrompt: string; chatPrompt: string; topics: number }>("mentor_plan_external_prompt", { preconditions }),
@@ -840,9 +841,10 @@ export const api = {
   vaultCreate: (name: string) => call<{ ok: boolean; fallback?: boolean; path?: string }>("vault_create", name),
   vaultOpen: (path: string) => call<{ ok: boolean; name: string; path: string }>("vault_open", path),
   knowledgeGraph: () => call<{ nodes: import("./graph").GraphNode[]; edges: import("./graph").GraphEdge[] }>("knowledge_graph"),
-  aiSettings: () => call<{ config: AiConfig; providers: AiProvider[]; models: string[] }>("ai_settings"),
+  aiSettings: () => call<{ config: AiConfig; providers: AiProvider[]; models: string[]; saved?: Record<string, AiSaved> }>("ai_settings"),
   aiSettingsSave: (fields: Partial<AiConfig> & { api_key?: string; clear_key?: boolean }) => call<AiConfig>("ai_settings_save", fields),
-  aiModels: () => call<string[]>("ai_models"),
+  aiModels: (refresh = false) => call<string[]>("ai_models", refresh),
+  aiDetect: () => call<DetectedAi[]>("ai_detect"),
   aiTest: () => call<{ ok: boolean; reply: string }>("ai_test"),
   aiWorkspace: (rel: string) => call<{ id: string; name: string; icon: string }>("ai_workspace", rel),
   aiChat: (history: Array<{ role: string; content: string }>, question: string, noteRel = "", selection = "") =>

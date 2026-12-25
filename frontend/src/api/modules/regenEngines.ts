@@ -50,7 +50,7 @@ export function regenEngines(cfg: AIConfig): RegenEnginesView {
   const appWhy = appAiReady(cfg);
   const claudeWhy = appWhy && cfg.is_bridge ? appWhy : claudeReady(cfg);
   const info = PROVIDER_BY_KEY[cfg.provider] ?? cfg.info;
-  const mode: RegenEnginesView["mode"] = cfg.is_bridge ? "bridge" : cfg.provider === CLAUDE_CODE ? "connection" : "api";
+  const mode: RegenEnginesView["mode"] = cfg.is_bridge ? "bridge" : cfg.is_cli ? "connection" : "api";
   const where = cfg.is_bridge ? "" : ` (${info.label}${cfg.model ? ` · ${cfg.model}` : ""})`;
   const engines: RegenEngineInfo[] = [
     {

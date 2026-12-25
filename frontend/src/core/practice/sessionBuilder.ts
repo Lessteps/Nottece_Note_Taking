@@ -38,6 +38,8 @@ export interface SessionConfig {
   wordIds?: string[];
   /** Programming: titles of the topics taught before this one in the route (for taught-only scope). */
   taughtBefore?: string[];
+  /** The instructions of the subject for its practice (see `practiceGuidance`). */
+  guidance?: string;
 }
 
 export interface PlannedExercise {
@@ -434,6 +436,7 @@ export async function buildTopicSession(
       config.words ?? [],
       config.taughtBefore ?? [],
     );
+    if (config.guidance) messages[0]!.content += `\n\nINSTRUCTIONS OF THIS SUBJECT. Follow them when you write the exercises; the JSON output format above always wins:\n\n${config.guidance}`;
     try {
       const generated = await aiClient.generateExercises(messages);
       let count = 1;

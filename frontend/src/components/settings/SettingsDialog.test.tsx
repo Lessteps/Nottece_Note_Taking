@@ -43,10 +43,12 @@ beforeEach(async () => {
   Object.assign(answers, {
     note_settings: notes, note_settings_set: (patch: object) => ({ ...notes, ...patch }), stats: { notes: 3 },
     ai_settings: { config: ai, providers: [{ key: "openai", label: "OpenAI", hint: "", bridge: false, default_url: "", default_model: "", default_models: [] }], models: [] },
-    ai_settings_save: (patch: object) => ({ ...ai, ...patch }),
+    ai_settings_save: (patch: object) => ({ ...ai, ...patch }), ai_detect: [],
     study_review_settings: { enabled: true, hour: 9 }, study_review_settings_set: (next: object) => next,
     get_rendering: { mode: "auto", angle: "default", liteEffects: false, reduceMotion: false }, set_rendering: {},
     gpu_status: { features: {}, active: [], angle: "" }, zoom_percent: 100, zoom_set: 110,
+    skills_list: { maxPast: 3, subjects: [{ subject: "Mate", skills: [{ subject: "Mate", kind: "theory", file: "f", version: "a", reads: 9, words: 1, updatedAt: null, past: [] }] }] },
+    skills_get: { text: "x" }, skills_custom_list: [],
     app_about: { version: "0.2.0", updates: true }, app_update_check: "latest",
   });
   useApp.setState({ info: { vault_name: "Mi vault", vault_path: "/v", mentor_available: true } as never, toasts: [] });
@@ -64,7 +66,7 @@ describe("the window", () => {
   it("opens on the vault, with the technical sections last", () => {
     expect(heading()).toBe("General");
     expect(dialog().textContent).toContain("Mi vault");
-    expect(nav()).toEqual(["General", "Apariencia", "Inteligencia artificial", "Avisos", "Atajos de teclado", "Módulos", "Mentor", "Rendimiento", "Acerca de"]);
+    expect(nav()).toEqual(["General", "Apariencia", "Inteligencia artificial", "Instrucciones", "Avisos", "Atajos de teclado", "Módulos", "Mentor", "Rendimiento", "Acerca de"]);
   });
 
   it("moves between sections, and tells which one is open", async () => {

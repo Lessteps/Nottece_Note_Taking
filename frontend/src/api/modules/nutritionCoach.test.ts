@@ -46,6 +46,22 @@ describe("nutritionCoachApi", () => {
     expect(ctx.goal).toBeDefined();
   });
 
+  it("un proveedor sin clave también pone el título", async () => {
+    hoisted.aiCfg = { provider: "ollama", base_url: "http://localhost:11434/v1", model: "m", api_key: "" };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "Proteína diaria" } }] })));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const conv = api.nutri_coach_conversation_save(null, [{ id: "m1", role: "user", content: "¿Proteína?" }], "m", "");
+      expect(await api.nutri_coach_ai_title(conv.id, "¿Proteína?", "160 g")).toEqual({ title: "Proteína diaria" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      hoisted.aiCfg = { provider: "deepseek", base_url: "https://api.deepseek.com/v1", model: "m", api_key: "" };
+      await api.nutri_coach_ai_title(conv.id, "¿Proteína?", "160 g");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("gestiona el ciclo de vida de conversaciones aisladas del coach nutricional", () => {
     expect(api.nutri_coach_conversations()).toEqual([]);
 

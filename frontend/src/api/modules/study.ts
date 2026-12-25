@@ -73,7 +73,7 @@ import { listVocabReviews } from "../../core/practice/vocabReviews.js";
 import { loadReviewSettings, saveReviewSettings } from "../reviewSettings.js";
 import { runReviewTest } from "../reviewHooks.js";
 import { catalogFor } from "../../core/practice/skillSelection.js";
-import { readSkillTemplates } from "../../core/practice/skillTemplates.js";
+import { practiceGuidance } from "../../core/practice/skillTemplates.js";
 import { BRANCH_LABELS, classifyTopic, domainOfSubject, isEnglishSubject, keyOf, type Classification } from "../../core/practice/domain.js";
 import { EnglishVocabularyManager } from "../../core/englishVocabularyManager.js";
 import { ENGLISH_VOCABULARY_FOLDER, isEnglishBranch, isVocabularySkill, WORD_CLASSES, type WordClass } from "../../lib/englishSkillData.js";
@@ -120,11 +120,6 @@ function studyRel(app: AppState, p: string | null | undefined): string {
   } catch {
     return "";
   }
-}
-
-/** The `_skills/` templates that guide the AI's exercise design (see core/practice/skillTemplates). */
-export function skillTemplates(app: AppState, topicFolderRel: string): TheoryNoteContext[] {
-  return readSkillTemplates(app.root, topicFolderRel);
 }
 
 function getStudyArea(app: AppState, rel: string): StudyArea | null {
@@ -394,7 +389,7 @@ export async function reevaluateTopic(app: AppState, folder: string, opts: { cre
     branch: cls.branch,
     catalog,
     theory: readTheoryNotes(app, topicAbs),
-    templates: skillTemplates(app, normFolder),
+    guidance: practiceGuidance(app.root, normFolder),
     currentSkills: manifest.skills,
   });
 
@@ -454,7 +449,7 @@ export async function topicSkillOptions(app: AppState, folder: string) {
     branch: cls.branch,
     catalog,
     theory: readTheoryNotes(app, topicAbs),
-    templates: skillTemplates(app, normFolder),
+    guidance: practiceGuidance(app.root, normFolder),
     currentSkills: manifest.skills,
   });
   const reply = await askStructured(cfg, messages, (r) => parseSkillOptions(r, catalog, keyOf(cls)) !== null);
@@ -1040,10 +1035,6 @@ export function studyApi(app: AppState) {
         }
       } catch {}
 
-      // The `_skills/` templates steer the prompt (how a concept/practice note
-      // is shaped, which exercise types exist) alongside the topic's own theory.
-      theoryNotes.push(...skillTemplates(app, normFolder));
-
       const aiClient = makeSessionAiClient();
 
       const plan = await buildTopicSession(
@@ -1057,6 +1048,7 @@ export function studyApi(app: AppState) {
           planCount: aiCount,
           learning: [...(fillOnly ? [] : learningPromptLines(app.root, normFolder.replace(/\\/g, "/"), skill)), topicLearningContext(app, normFolder)].filter(Boolean),
           taughtBefore: taughtBeforeOf(absDir),
+          guidance: practiceGuidance(app.root, normFolder),
           ...vocabularyWords(app, found.manifest.subject, skill, found.manifest.title),
         },
         scan.exercises,
@@ -1132,6 +1124,7 @@ export function studyApi(app: AppState) {
           difficulty: 2,
           quantity: (quantity || "3-5") as QuantityOption,
           assistance: "no_help",
+          guidance: practiceGuidance(app.root, folder),
           words: words.map((w) => `${w.word} — ${w.meaning} (${w.part_of_speech}, ${w.level})`),
           wordIds: words.map((w) => w.id),
         },

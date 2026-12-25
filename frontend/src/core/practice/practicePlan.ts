@@ -42,13 +42,16 @@ export interface ReevaluationInput {
   branch?: EnglishBranch;
   catalog: readonly CatalogSkill[];
   theory: ReadonlyArray<{ title: string; content: string }>;
-  /** The vault's `_skills/*.md` guidance (how exercises/notes are shaped). */
-  templates?: ReadonlyArray<{ title: string; content: string }>;
+  /** The instructions of the subject for its practice (see `practiceGuidance`). */
+  guidance?: string;
   currentSkills?: readonly string[];
   /** Programming: what kind of practice the topic needs and what was taught before it in the route. */
   archetype?: PracticeArchetype;
   taughtBefore?: readonly string[];
 }
+
+const guidanceBlock = (guidance?: string): string =>
+  guidance ? `\nVault guidance (the JSON of the system message is still the only valid answer):\n${guidance}\n` : "";
 
 /** The prompt that asks the AI to choose competencies and quantities. */
 export function buildReevaluationMessages(input: ReevaluationInput): Array<{ role: "system" | "user"; content: string }> {
@@ -62,10 +65,6 @@ export function buildReevaluationMessages(input: ReevaluationInput): Array<{ rol
   const theory = input.theory
     .slice(0, 6)
     .map((t) => `### ${t.title}\n${t.content.slice(0, 2500).trim()}`)
-    .join("\n\n");
-  const templates = (input.templates ?? [])
-    .slice(0, 4)
-    .map((t) => `### ${t.title}\n${t.content.slice(0, 1200).trim()}`)
     .join("\n\n");
 
   const system = [
@@ -89,7 +88,7 @@ export function buildReevaluationMessages(input: ReevaluationInput): Array<{ rol
   const user = [
     `Topic: "${input.title}" (subject: ${input.subject}). Decide its topic_type yourself.`,
     input.currentSkills?.length ? `Currently declared skills: ${input.currentSkills.join(", ")}.` : "",
-    templates ? `\nVault guidance:\n${templates}\n` : "",
+    guidanceBlock(input.guidance),
     theory ? `\nTheory of the topic:\n${theory}\n` : "\n(The topic has no theory notes yet: decide from its title and type.)\n",
     "Return ONLY the JSON object.",
   ]
@@ -240,6 +239,7 @@ function buildEnglishReevaluation(input: ReevaluationInput, branch: EnglishBranc
   const user = [
     `Topic: "${input.title}" (branch: ${branch}).`,
     input.currentSkills?.length ? `Currently declared skills: ${input.currentSkills.join(", ")}.` : "",
+    guidanceBlock(input.guidance),
     theory ? `\nTheory of the topic:\n${theory}\n` : "\n(The topic has no theory notes yet: decide from its title and branch.)\n",
     "Return ONLY the JSON object.",
   ]

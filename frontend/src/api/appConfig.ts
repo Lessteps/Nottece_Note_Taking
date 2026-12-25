@@ -143,6 +143,31 @@ function exists(p: string): boolean {
   return fs.existsSync(p);
 }
 
+export interface AiProfile {
+  base_url: string;
+  model: string;
+}
+
+function plainObject(v: unknown): Record<string, unknown> {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+/** The key goes to disk encrypted whenever the system offers it. */
+function sealKey(cfg: object): Record<string, unknown> {
+  const next = { ...cfg } as Record<string, unknown>;
+  delete next.api_key_enc;
+  const ss = getSafeStorage();
+  if (ss && typeof next.api_key === "string" && next.api_key) {
+    try {
+      next.api_key_enc = ss.encryptString(next.api_key).toString("base64");
+      delete next.api_key;
+    } catch {
+      /* fallback to plaintext when keyring fails */
+    }
+  }
+  return next;
+}
+
 export const AppConfig = {
   // ── Theme ────────────────────────────────────────────────────────────────
   get_theme(): string {
@@ -302,19 +327,55 @@ export const AppConfig = {
   },
   set_ai_config(cfg: Record<string, unknown>): void {
     const s = read();
-    const next = { ...cfg };
-    const ss = getSafeStorage();
-    if (ss && typeof next.api_key === "string" && next.api_key) {
-      try {
-        next.api_key_enc = ss.encryptString(next.api_key).toString("base64");
-        delete next.api_key;
-      } catch {
-        /* fallback to plaintext when keyring fails */
-      }
-    } else {
-      delete next.api_key_enc;
+    s.ai = sealKey(cfg);
+    write(s);
+  },
+
+  /** What was last used with each provider. */
+  get_ai_profiles(): Record<string, AiProfile> {
+    const out: Record<string, AiProfile> = {};
+    const text = (v: unknown): string => (typeof v === "string" ? v : "");
+    for (const [provider, raw] of Object.entries(plainObject(read().ai_profiles))) {
+      if (!raw || typeof raw !== "object") continue;
+      const p = raw as Record<string, unknown>;
+      out[provider] = { base_url: text(p.base_url), model: text(p.model) };
     }
-    s.ai = next;
+    return out;
+  },
+  set_ai_profile(provider: string, profile: AiProfile): void {
+    const s = read();
+    s.ai_profiles = { ...plainObject(s.ai_profiles), [provider]: { base_url: profile.base_url, model: profile.model } };
+    write(s);
+  },
+
+  /**
+   * Keys are kept by provider AND address: one provider can be a server here and another outside, each with its own.
+   * A key that cannot be read now (keyring locked) answers "" and stays saved: only `delete_ai_key` removes one.
+   */
+  get_ai_key(provider: string, origin: string): string {
+    const raw = plainObject(plainObject(read().ai_keys)[`${provider} ${origin}`]);
+    if (typeof raw.api_key === "string" && raw.api_key) {
+      // Saved while secure storage was missing: encrypt it as soon as it is there.
+      if (getSafeStorage()) AppConfig.set_ai_key(provider, origin, raw.api_key);
+      return raw.api_key;
+    }
+    if (typeof raw.api_key_enc !== "string" || !raw.api_key_enc) return "";
+    try {
+      return getSafeStorage()?.decryptString(Buffer.from(raw.api_key_enc, "base64")) ?? "";
+    } catch {
+      return "";
+    }
+  },
+  set_ai_key(provider: string, origin: string, key: string): void {
+    const s = read();
+    s.ai_keys = { ...plainObject(s.ai_keys), [`${provider} ${origin}`]: sealKey({ api_key: key }) };
+    write(s);
+  },
+  delete_ai_key(provider: string, origin: string): void {
+    const s = read();
+    const keys = { ...plainObject(s.ai_keys) };
+    delete keys[`${provider} ${origin}`];
+    s.ai_keys = keys;
     write(s);
   },
 

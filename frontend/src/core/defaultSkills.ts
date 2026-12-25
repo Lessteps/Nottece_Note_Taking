@@ -204,7 +204,7 @@ Cómo añadir un tema (o dividir uno) dentro de un área ya existente.
 };
 
 /** The domain of an existing space, from the subject of its overview (`<space>.resumen.md`); null when unknown. */
-function spaceDomain(rootAbs: string, name: string): Domain | null {
+export function spaceDomain(rootAbs: string, name: string): Domain | null {
   try {
     const head = fs.readFileSync(path.join(rootAbs, name, `${name}.resumen.md`), "utf-8").slice(0, 800);
     const subject = /^subject:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(head)?.[1];

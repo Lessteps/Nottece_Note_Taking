@@ -7,6 +7,7 @@
  * le pide al agente y lo que se comprueba salga de un único sitio.
  */
 
+import { INSTRUCTION_LIMITS, OWN_INSTRUCTIONS_LIMIT } from "./instructionLimits";
 import type { CurriculumArea, CurriculumEntry } from "./curriculum";
 
 /** Una entrada elegida junto con la carpeta donde se creará (`Programación/12 CSS/12.7 Flexbox container`). */
@@ -22,10 +23,19 @@ export interface CurriculumSkills {
   practica?: string;
   ejercicios?: string;
   mapa?: string;
+  /** What the person added for the subject (see `ownInstructions`). */
+  propias?: string;
 }
 
 /** Máximo de caracteres de cada skill incrustada. La teoría ocupa ~9 000: el límite de 6 000 de «Con la app» la cortaría antes de las tarjetas. */
-export const SKILL_LIMITS: Record<keyof CurriculumSkills, number> = { resumenTeorico: 12000, practica: 8000, ejercicios: 6000, temario: 3500, mapa: 3000 };
+export const SKILL_LIMITS: Record<keyof CurriculumSkills, number> = {
+  resumenTeorico: INSTRUCTION_LIMITS.resumen_teorico_skill,
+  practica: INSTRUCTION_LIMITS.practica_skill,
+  ejercicios: INSTRUCTION_LIMITS.ejercicios_skill,
+  temario: INSTRUCTION_LIMITS.temario_skill,
+  mapa: INSTRUCTION_LIMITS.mapa_skill,
+  propias: OWN_INSTRUCTIONS_LIMIT + 200,
+};
 
 export type TopicType = "theoretical" | "procedural" | "mixed";
 
@@ -323,6 +333,7 @@ export function buildCurriculumTask(input: CurriculumTaskInput): CurriculumTask 
   inline("Syllabus skill (`_skills/temario_skill.md`)", skills.temario, SKILL_LIMITS.temario);
   inline("Map skill (`_skills/mapa_skill.md`)", skills.mapa, SKILL_LIMITS.mapa);
   if (withEx) inline("Exercises skill", skills.ejercicios, SKILL_LIMITS.ejercicios);
+  inline("The student's own instructions", skills.propias, SKILL_LIMITS.propias);
   push("Where this task and the skills differ, THIS task wins for these reference-group topics (3 examples, 3 mistakes, the reference list of section 4).", "");
 
   push(

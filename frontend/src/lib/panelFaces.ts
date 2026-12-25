@@ -10,10 +10,9 @@ import { useWebPages } from "../store/webPages";
 import { useRecordingsPanel, useReviewPanel, useSourcesPanel } from "../store/panelToggles";
 import { openInkPad } from "../components/practice/inkBridge";
 import { useCodePanel } from "../store/codePanel";
-import { useSkillsPanel } from "../store/skillsPanel";
 import { useRegenTasksPanel } from "../store/regenTasksPanel";
 
-export type Face = "assistant" | "pages" | "review" | "inspector" | "muscle" | "ink" | "sources" | "recordings" | "code" | "skills" | "regenTasks" | "practiceHistory";
+export type Face = "assistant" | "pages" | "review" | "inspector" | "muscle" | "ink" | "sources" | "recordings" | "code" | "regenTasks" | "practiceHistory";
 
 export function isFaceOpen(face: Face): boolean {
   switch (face) {
@@ -26,7 +25,6 @@ export function isFaceOpen(face: Face): boolean {
     case "sources": return useSourcesPanel.getState().open;
     case "recordings": return useRecordingsPanel.getState().open;
     case "code": return useCodePanel.getState().open;
-    case "skills": return useSkillsPanel.getState().open;
     case "regenTasks": return useRegenTasksPanel.getState().open;
     case "practiceHistory": return usePracticeHistory.getState().open;
   }
@@ -43,13 +41,12 @@ export function closeFace(face: Face): void {
     case "sources": useSourcesPanel.getState().setOpen(false); break;
     case "recordings": useRecordingsPanel.getState().setOpen(false); break;
     case "code": useCodePanel.getState().setOpen(false); break;
-    case "skills": useSkillsPanel.getState().setOpen(false); break;
     case "regenTasks": useRegenTasksPanel.getState().setOpen(false); break;
     case "practiceHistory": usePracticeHistory.getState().setOpen(false); break;
   }
 }
 
-const ALL: Face[] = ["assistant", "pages", "review", "inspector", "muscle", "ink", "sources", "recordings", "code", "skills", "regenTasks", "practiceHistory"];
+const ALL: Face[] = ["assistant", "pages", "review", "inspector", "muscle", "ink", "sources", "recordings", "code", "regenTasks", "practiceHistory"];
 
 /** Opens `face` (closing every other one), or closes it when it is already open. */
 export function toggleFace(face: Face): void {
@@ -69,7 +66,6 @@ export function toggleFace(face: Face): void {
     case "sources": useSourcesPanel.getState().setOpen(true); break;
     case "recordings": useRecordingsPanel.getState().setOpen(true); break;
     case "code": useCodePanel.getState().setOpen(true); break;
-    case "skills": useSkillsPanel.getState().setOpen(true); break;
     case "regenTasks": useRegenTasksPanel.getState().setOpen(true); break;
     case "practiceHistory": usePracticeHistory.getState().setOpen(true); break;
   }

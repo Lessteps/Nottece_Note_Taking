@@ -1272,7 +1272,9 @@ export interface AiConfig {
   max_tokens: number;
   include_note: boolean;
   is_bridge: boolean;
-  /** Claude Code: ruta opcional de claude.exe y timeout por llamada (s). */
+  /** A tool installed on this computer. */
+  is_cli?: boolean;
+  /** Claude Code: ruta opcional de claude.exe. El tiempo máximo (s) vale para todas las herramientas instaladas. */
   claude_path?: string;
   claude_timeout_s?: number;
 }
@@ -1288,6 +1290,24 @@ export interface AiProvider {
   /** Curated models of this provider, offered by the model selector. */
   default_models: string[];
   bridge: boolean;
+  cli?: boolean;
+}
+
+/** What was last used with a provider. */
+export interface AiSaved {
+  base_url: string;
+  model: string;
+  has_key: boolean;
+}
+
+/** An AI tool installed on this computer, or a model server running on it. */
+export interface DetectedAi {
+  provider: string;
+  name: string;
+  state: "ready" | "off" | "missing";
+  detail: string;
+  base_url?: string;
+  models?: string[];
 }
 
 export interface PracticeResult {
@@ -2471,13 +2491,20 @@ export interface FixResolution {
   reviewId: string;
 }
 
+/** Una instrucción que la persona añadió a una materia. */
+export interface OwnInstruction {
+  name: string;
+  text: string;
+}
+
 /** Una skill (instrucciones de generación de una pieza) con su versión actual y hasta 3 pasadas. */
 export interface SkillInfo {
   subject: string;
-  kind: "theory" | "canvas" | "practica" | "ejercicios";
-  label: string;
+  kind: "theory" | "canvas" | "practica" | "ejercicios" | "temario" | "subtemas";
   file: string;
   version: string | null;
+  /** cuántos caracteres del texto recibe la IA */
+  reads: number;
   words: number;
   updatedAt: string | null;
   past: Array<{ id: string; savedAt: string; version: string; words: number }>;

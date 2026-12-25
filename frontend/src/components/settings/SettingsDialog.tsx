@@ -1,5 +1,5 @@
 // Settings: one window for the whole app. Each section is its own file; this one has the list, the search and the frame.
-import { Bell, Bot, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { Bell, Bot, Gauge, GraduationCap, Info, Keyboard, LayoutGrid, Palette, ScrollText, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { isModuleAvailable, useApp, type ModuleId } from "../../store/app";
 import { useSettingsDialog, type SettingsSection } from "../../store/panelToggles";
@@ -9,6 +9,7 @@ import { AboutSection } from "./AboutSection";
 import { AiSection } from "./AiSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { GeneralSection } from "./GeneralSection";
+import { InstructionsSection } from "./InstructionsSection";
 import { MentorSection } from "./MentorSection";
 import { ModulesSection } from "./ModulesSection";
 import { PerformanceSection } from "./PerformanceSection";
@@ -25,6 +26,8 @@ interface Section {
   settings: string[];
   /** Other words the user may look for the whole section with. */
   words?: string;
+  /** Shown as a part of the section above it. */
+  nested?: boolean;
   /** Only with this module. */
   module?: ModuleId;
 }
@@ -36,7 +39,9 @@ export const SECTIONS: Section[] = [
   { id: "appearance", label: "Apariencia", hint: "Cómo se ve la app.", Icon: Palette, View: AppearanceSection,
     settings: ["Tema", "Tamaño de la interfaz", "Reducir animaciones", "Reducir efectos visuales"], words: "oscuro claro zoom letra color" },
   { id: "ai", label: "Inteligencia artificial", hint: "El proveedor que usan todos los asistentes.", Icon: Bot, View: AiSection,
-    settings: ["Conexión"], words: "ia proveedor modelo api key clave openai anthropic claude deepseek temperatura tokens" },
+    settings: ["En tu equipo", "Conexión"], words: "ia proveedor modelo api key clave openai chatgpt codex anthropic claude deepseek gemini antigravity opencode ollama lm studio local temperatura tokens" },
+  { id: "instructions", label: "Instrucciones", hint: "Lo que sigue la IA al crear tu material de estudio. Cada materia tiene las suyas.", Icon: ScrollText, View: InstructionsSection, nested: true,
+    settings: ["Tus instrucciones", "Textos de la materia", "Pedir un cambio", "Versiones anteriores"], words: "ia skills prompt notas mapas práctica ejercicios temario" },
   { id: "reminders", label: "Avisos", hint: "Qué te recuerda la app y cuándo.", Icon: Bell, View: RemindersSection,
     settings: ["Repasos pendientes", "Avisar a partir de las", "Probar los avisos"], words: "notificaciones recordatorios" },
   { id: "shortcuts", label: "Atajos de teclado", hint: "Todo lo que puedes hacer sin el ratón.", Icon: Keyboard, View: ShortcutsSection,
@@ -129,10 +134,10 @@ function SettingsWindow() {
                   {setting && <span className="block text-[11.5px] text-dim">{section.label}</span>}
                 </button>
               ))
-              : sections.map(({ id, label, Icon }) => (
+              : sections.map(({ id, label, Icon, nested }) => (
                 <button key={id} type="button" aria-current={id === current.id ? "page" : undefined} onClick={() => go(id)}
                   className={cn("flex min-h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors",
-                    id === "performance" && "sm:mt-3", id === current.id ? "bg-accent-soft text-accent-text" : "text-dim hover:bg-hover hover:text-text")}>
+                    id === "performance" && "sm:mt-3", nested && "sm:ml-5", id === current.id ? "bg-accent-soft text-accent-text" : "text-dim hover:bg-hover hover:text-text")}>
                   <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="flex-none" />{label}
                 </button>
               ))}

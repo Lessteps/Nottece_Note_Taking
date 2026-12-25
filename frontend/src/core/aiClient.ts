@@ -12,6 +12,9 @@
 
 import { currentAiSignal } from "./aiAbort.js";
 import { CLAUDE_MODEL_ALIASES, DEFAULT_TIMEOUT_S, runClaudeCode } from "./claudeCode.js";
+import { anthropicBody, anthropicHeaders, CUT_MSG, explainHttp, openAiBody, REFUSED_MSG } from "./aiRequest.js";
+import { ANTIGRAVITY_CLI, CODEX_CLI, OPENCODE_CLI } from "./localAgentKeys.js";
+import { agentModels, runLocalAgent } from "./localAgents.js";
 import { FILES_DIRECTIVE, FILES_MODE, VAULT_MODE_DIRECTIVES } from "./assistantModes.js";
 
 // ── Provider catalogue ─────────────────────────────────────────────────────
@@ -24,6 +27,7 @@ export const OPENAI = "openai";
 export const GEMINI = "gemini";
 export const ANTHROPIC = "anthropic";
 export const CLAUDE_CODE = "claude_code";
+export { ANTIGRAVITY_CLI, CODEX_CLI, OPENCODE_CLI };
 export const BRIDGE_CLAUDE = "bridge_claude";
 export const BRIDGE_CHATGPT = "bridge_chatgpt";
 export const BRIDGE_ANTIGRAVITY = "bridge_antigravity";
@@ -47,6 +51,8 @@ export interface ProviderInfo {
   /** Offered in the model selector before (or instead of) asking the server. */
   default_models: string[];
   bridge: boolean;
+  /** A tool installed on this computer, used with the session it already has. */
+  cli: boolean;
 }
 
 function provider(
@@ -65,6 +71,7 @@ function provider(
     default_model: opts.default_model ?? "",
     default_models: opts.default_models ?? [],
     bridge: opts.bridge ?? false,
+    cli: opts.cli ?? false,
   };
 }
 
@@ -111,8 +118,8 @@ export const PROVIDERS: ProviderInfo[] = [
       needs_key: true,
       needs_url: true,
       default_url: "https://api.openai.com/v1",
-      default_model: "gpt-4o-mini",
-      default_models: ["gpt-4o-mini", "gpt-4o"],
+      default_model: "gpt-6-luna",
+      default_models: ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"],
     },
   ),
   provider(
@@ -126,9 +133,9 @@ export const PROVIDERS: ProviderInfo[] = [
       default_model: "models/gemini-3.5-flash-lite",
       default_models: [
         "models/gemini-3.5-flash-lite",
-        "models/gemini-3.1-flash-lite",
-        "models/gemini-3.5-flash",
         "models/gemini-3.8-flash",
+        "models/gemini-4-neon",
+        "models/gemini-4-carbon",
       ],
     },
   ),
@@ -140,8 +147,8 @@ export const PROVIDERS: ProviderInfo[] = [
       needs_key: true,
       needs_url: true,
       default_url: "https://api.anthropic.com/v1",
-      default_model: "claude-sonnet-4-6",
-      default_models: ["claude-sonnet-4-6", "claude-opus-4-6"],
+      default_model: "claude-sonnet-5-6",
+      default_models: ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"],
     },
   ),
   provider(
@@ -151,27 +158,50 @@ export const PROVIDERS: ProviderInfo[] = [
       "instalado e iniciado sesión (ejecuta `claude` una vez y haz /login). Se usa como chat " +
       "puro: sin acceso a archivos ni comandos.",
     {
+      cli: true,
       default_model: "sonnet",
       default_models: [...CLAUDE_MODEL_ALIASES, "default"],
     },
   ),
   provider(
+    CODEX_CLI,
+    "Codex (tu cuenta de ChatGPT, sin API key)",
+    "Usa el Codex instalado en este equipo con la sesión que ya tiene. Se usa como chat: sin terminal y sin poder " +
+      "cambiar nada. Codex conserva dos cosas que no se le pueden quitar: abrir una imagen de tu equipo para verla y seguir " +
+      "tus reglas globales (AGENTS.md). «default» es el modelo que Codex elige por su cuenta.",
+    { cli: true, default_model: "default", default_models: ["default"] },
+  ),
+  provider(
+    ANTIGRAVITY_CLI,
+    "Antigravity (tu cuenta de Google, sin API key)",
+    "Usa el CLI de Antigravity (`agy`) instalado en este equipo con la sesión que ya tiene. Se usa como chat puro: sin " +
+      "terminal ni acceso a tus archivos. «default» es el modelo que tengas elegido en Antigravity.",
+    { cli: true, default_model: "default", default_models: ["default"] },
+  ),
+  provider(
+    OPENCODE_CLI,
+    "OpenCode (los modelos que tengas en él)",
+    "Usa el OpenCode (versión 2 o posterior) instalado en este equipo con las cuentas que ya tiene. Se usa como chat puro: " +
+      "sin terminal ni acceso a tus archivos. Tus notas van al modelo que elijas: revisa sus condiciones si es gratuito.",
+    { cli: true, default_model: "default", default_models: ["default"] },
+  ),
+  provider(
     BRIDGE_CLAUDE,
-    "Claude web (sin API)",
+    "Claude web (copiar y pegar)",
     "Copia la pregunta con el contexto de la nota y abre claude.ai. " +
       "Pega la respuesta de vuelta en el panel.",
     { bridge: true },
   ),
   provider(
     BRIDGE_CHATGPT,
-    "ChatGPT web (sin API)",
+    "ChatGPT web (copiar y pegar)",
     "Copia la pregunta con el contexto de la nota y abre chatgpt.com. " +
       "Pega la respuesta de vuelta en el panel.",
     { bridge: true },
   ),
   provider(
     BRIDGE_ANTIGRAVITY,
-    "Antigravity (sin API)",
+    "Antigravity (copiar y pegar)",
     "Copia la pregunta con el contexto de la nota y abre Antigravity. " +
       "Pega la respuesta de vuelta en el panel.",
     { bridge: true },
@@ -229,7 +259,7 @@ export class AIConfig {
   temperature: number = 0.7;
   max_tokens: number = 1500;
   include_note: boolean = true;
-  /** Claude Code: ruta opcional de claude.exe y timeout (s) de cada llamada. */
+  /** Optional path of Claude Code, and the limit (s) of each call to an installed tool. */
   claude_path: string = "";
   claude_timeout_s: number = DEFAULT_TIMEOUT_S;
 
@@ -243,6 +273,10 @@ export class AIConfig {
 
   get is_bridge(): boolean {
     return BRIDGE_PROVIDERS.has(this.provider);
+  }
+
+  get is_cli(): boolean {
+    return PROVIDER_BY_KEY[this.provider]?.cli ?? false;
   }
 
   toDict(): Record<string, unknown> {
@@ -350,7 +384,7 @@ async function postJson(
     signal?.removeEventListener("abort", onAbort);
   }
   if (!resp.ok) {
-    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, { status: resp.status, transient: isTransientStatus(resp.status) });
+    throw new AIError(explainHttp(resp.status, text), { status: resp.status, transient: isTransientStatus(resp.status) });
   }
   try {
     return JSON.parse(text);
@@ -363,13 +397,7 @@ async function chatOpenAiStyle(cfg: AIConfig, messages: ChatMessage[], opts: Sen
   const url = cfg.base_url.replace(/\/+$/, "") + "/chat/completions";
   const headers: Record<string, string> = {};
   if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
-  const payload = {
-    model: cfg.model,
-    messages,
-    temperature: cfg.temperature,
-    max_tokens: cfg.max_tokens,
-    stream: false,
-  };
+  const payload = openAiBody(cfg, messages, false);
   const data = (await postJson(url, payload, headers, opts.timeoutMs, opts.signal)) as {
     choices?: { message?: { content?: string } }[];
   };
@@ -383,20 +411,11 @@ async function chatOpenAiStyle(cfg: AIConfig, messages: ChatMessage[], opts: Sen
 async function chatAnthropic(cfg: AIConfig, messages: ChatMessage[], opts: SendOpts = {}): Promise<string> {
   const url = cfg.base_url.replace(/\/+$/, "") + "/messages";
   if (!cfg.api_key) throw new AIError("Falta la API key de Anthropic.");
-  const headers = { "x-api-key": cfg.api_key, "anthropic-version": "2023-06-01" };
-  const system = messages
-    .filter((m) => m.role === "system")
-    .map((m) => m.content)
-    .join("\n");
-  const convo = messages.filter((m) => m.role !== "system");
-  const payload = {
-    model: cfg.model,
-    system,
-    messages: convo,
-    max_tokens: cfg.max_tokens,
-    temperature: cfg.temperature,
+  const data = (await postJson(url, anthropicBody(cfg, messages), anthropicHeaders(cfg), opts.timeoutMs, opts.signal)) as {
+    content?: { text?: string }[];
+    stop_reason?: string;
   };
-  const data = (await postJson(url, payload, headers, opts.timeoutMs, opts.signal)) as { content?: { text?: string }[] };
+  if (data?.stop_reason === "refusal") throw new AIError(REFUSED_MSG);
   const parts = data?.content;
   if (!Array.isArray(parts)) {
     throw new AIError(`Respuesta inesperada de Anthropic:\n${JSON.stringify(data).slice(0, 400)}`);
@@ -422,16 +441,25 @@ export async function sendChat(cfg: AIConfig, messages: ChatMessage[], options: 
     if (opts.signal?.aborted) throw new AIError("Cancelado.");
     return out;
   }
+  if (cfg.is_cli) {
+    const out = await runLocalAgent(
+      { provider: cfg.provider, model: cfg.model, claude_timeout_s: opts.timeoutMs ? Math.max(1, Math.ceil(opts.timeoutMs / 1000)) : cfg.claude_timeout_s },
+      messages,
+      { signal: opts.signal },
+    );
+    if (opts.signal?.aborted) throw new AIError("Cancelado.");
+    return out;
+  }
   if (cfg.provider === ANTHROPIC) return chatAnthropic(cfg, messages, opts);
   return chatOpenAiStyle(cfg, messages, opts);
 }
 
 /**
  * Whether `sendMultimodalChat` can carry an image for this provider. It only speaks the OpenAI chat format over HTTP, so
- * Claude Code (a local CLI that ignores base_url) and Anthropic (its own message format) are out, as are the bridges.
+ * the installed tools (which ignore base_url) and Anthropic (its own message format) are out, as are the bridges.
  */
 export function supportsImageInput(cfg: AIConfig): boolean {
-  return !cfg.is_bridge && cfg.provider !== CLAUDE_CODE && cfg.provider !== ANTHROPIC;
+  return !cfg.is_bridge && !cfg.is_cli && cfg.provider !== ANTHROPIC;
 }
 
 export const IMAGE_UNSUPPORTED_MSG =
@@ -455,13 +483,7 @@ export async function sendMultimodalChat(
   const url = cfg.base_url.replace(/\/+$/, "") + "/chat/completions";
   const headers: Record<string, string> = {};
   if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
-  const payload = {
-    model: cfg.model,
-    messages,
-    temperature: cfg.temperature,
-    max_tokens: cfg.max_tokens,
-    stream: false,
-  };
+  const payload = openAiBody(cfg, messages, false);
   const data = (await postJson(url, payload, headers, opts.timeoutMs, opts.signal)) as {
     choices?: { message?: { content?: string } }[];
   };
@@ -475,10 +497,13 @@ export async function sendMultimodalChat(
 /** Ask an OpenAI-compatible server which models it has loaded. */
 export async function listModels(cfg: AIConfig): Promise<string[]> {
   if (cfg.provider === CLAUDE_CODE) return [...CLAUDE_MODEL_ALIASES, "default"];
-  if (cfg.is_bridge || cfg.provider === ANTHROPIC) return [];
-  const url = cfg.base_url.replace(/\/+$/, "") + "/models";
-  const headers: Record<string, string> = {};
-  if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
+  if (cfg.is_cli) return agentModels(cfg.provider);
+  if (cfg.is_bridge) return [];
+  const anthropic = cfg.provider === ANTHROPIC;
+  if (anthropic && !cfg.api_key) return [];
+  const url = cfg.base_url.replace(/\/+$/, "") + (anthropic ? "/models?limit=1000" : "/models");
+  const headers: Record<string, string> = anthropic ? anthropicHeaders(cfg) : {};
+  if (cfg.api_key && !anthropic) headers["Authorization"] = `Bearer ${cfg.api_key}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   let data: { data?: { id?: string }[] };
@@ -486,7 +511,7 @@ export async function listModels(cfg: AIConfig): Promise<string[]> {
     const resp = await fetch(url, { headers, signal: controller.signal });
     const text = await resp.text();
     if (!resp.ok) {
-      throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, {
+      throw new AIError(explainHttp(resp.status, text), {
         status: resp.status,
         transient: isTransientStatus(resp.status),
       });
@@ -523,14 +548,14 @@ export interface StreamHandlers {
 }
 
 /** One SSE line -> the token it carries, or null when it carries none. */
-function tokenFromSse(line: string): { text?: string; thinking?: string } | null {
+function tokenFromSse(line: string): { text?: string; thinking?: string; stop?: string } | null {
   if (!line.startsWith("data:")) return null; // `event:`/`id:` lines and blanks
   const payload = line.slice(5).trim();
   if (!payload || payload === "[DONE]") return null;
   let obj: {
-    choices?: { delta?: { content?: string | null; reasoning_content?: string | null } }[];
+    choices?: { delta?: { content?: string | null; reasoning_content?: string | null }; finish_reason?: string | null }[];
     type?: string;
-    delta?: { text?: string; thinking?: string };
+    delta?: { text?: string; thinking?: string; stop_reason?: string | null };
   };
   try {
     obj = JSON.parse(payload);
@@ -544,6 +569,8 @@ function tokenFromSse(line: string): { text?: string; thinking?: string } | null
     if (obj.delta?.text) return { text: obj.delta.text };
     if (obj.delta?.thinking) return { thinking: obj.delta.thinking };
   }
+  const stop = obj.choices?.[0]?.finish_reason ?? (obj.type === "message_delta" ? obj.delta?.stop_reason : undefined);
+  if (stop) return { stop };
   return null;
 }
 
@@ -563,6 +590,7 @@ export async function streamChat(
     );
   }
   if (cfg.provider === CLAUDE_CODE) return runClaudeCode(cfg, messages, handlers);
+  if (cfg.is_cli) return runLocalAgent(cfg, messages, handlers);
   const anthropic = cfg.provider === ANTHROPIC;
   const base = cfg.base_url.replace(/\/+$/, "");
   const headers: Record<string, string> = { Accept: "text/event-stream" };
@@ -571,26 +599,12 @@ export async function streamChat(
   if (anthropic) {
     if (!cfg.api_key) throw new AIError("Falta la API key de Anthropic.");
     url = base + "/messages";
-    headers["x-api-key"] = cfg.api_key;
-    headers["anthropic-version"] = "2023-06-01";
-    payload = {
-      model: cfg.model,
-      system: messages.filter((m) => m.role === "system").map((m) => m.content).join("\n"),
-      messages: messages.filter((m) => m.role !== "system"),
-      max_tokens: cfg.max_tokens,
-      temperature: cfg.temperature,
-      stream: true,
-    };
+    Object.assign(headers, anthropicHeaders(cfg));
+    payload = { ...anthropicBody(cfg, messages), stream: true };
   } else {
     if (cfg.api_key) headers["Authorization"] = `Bearer ${cfg.api_key}`;
     url = base + "/chat/completions";
-    payload = {
-      model: cfg.model,
-      messages,
-      temperature: cfg.temperature,
-      max_tokens: cfg.max_tokens,
-      stream: true,
-    };
+    payload = openAiBody(cfg, messages, true);
   }
 
   const timeoutMs = handlers.timeoutMs ?? 120_000;
@@ -637,7 +651,7 @@ export async function streamChat(
     if (idleTimer !== undefined) clearTimeout(idleTimer);
     handlers.signal?.removeEventListener("abort", onCallerAbort);
     const text = await resp.text().catch(() => "");
-    throw new AIError(`HTTP ${resp.status}: ${text.slice(0, 400)}`, {
+    throw new AIError(explainHttp(resp.status, text), {
       status: resp.status,
       transient: isTransientStatus(resp.status),
     });
@@ -652,6 +666,7 @@ export async function streamChat(
   const decoder = new TextDecoder();
   let buffer = "";
   let answer = "";
+  let stop = "";
   const emitLine = (rawLine: string) => {
     const line = rawLine.replace(/\r$/, "");
     if (!line) return;
@@ -661,7 +676,7 @@ export async function streamChat(
       handlers.onDelta?.(token.text);
     } else if (token?.thinking) {
       handlers.onThinking?.(token.thinking);
-    }
+    } else if (token?.stop) stop = token.stop;
   };
   try {
     for (;;) {
@@ -695,6 +710,8 @@ export async function streamChat(
       /* already released */
     }
   }
+  if (stop === "refusal") throw new AIError(REFUSED_MSG);
+  if (!answer && (stop === "length" || stop === "max_tokens")) throw new AIError(CUT_MSG);
   return answer;
 }
 

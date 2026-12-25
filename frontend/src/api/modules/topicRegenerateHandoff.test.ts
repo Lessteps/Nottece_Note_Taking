@@ -94,6 +94,13 @@ describe("motores de regeneración según el modo de la IA", () => {
     expect(by(cc, "claude").available).toBe(true);
   });
 
+  it("una herramienta instalada que no es Claude: «app» sí, «Claude» no", () => {
+    const cx = view({ provider: "codex_cli", model: "default" });
+    expect(cx.mode).toBe("connection");
+    expect(by(cx, "app").available).toBe(true);
+    expect(by(cx, "claude").available).toBe(false);
+  });
+
   it("study_regen_engines lee los ajustes guardados", () => {
     expect(make().study_regen_engines().mode).toBe("bridge");
   });
@@ -135,6 +142,13 @@ describe("la tarea para el agente externo", () => {
     expect(read(practice.task)).toContain("GUIDE_FOR_BEGINNERS");
     const exercises = await api.study_topic_regenerate_handoff(A, "exercises", true);
     expect(read(exercises.task)).toContain("GUIDE_FOR_BEGINNERS");
+  });
+
+  it("lleva las instrucciones propias a todo, y una sola vez aunque haya varios archivos de ejercicios", async () => {
+    put(".notevault/skills/Programación/Mías.md", "REGLA_PROPIA");
+    const times = async (what: string) => read((await make().study_topic_regenerate_handoff([A, B], what, true)).task).split("REGLA_PROPIA").length - 1;
+    for (const what of ["theory", "exercises"]) expect(await times(what), what).toBe(1);
+    expect(await times("practice")).toBeGreaterThan(0);
   });
 
   it("incluye la guía y el progreso registrado del plan en el handoff sin confundir orden con dominio", async () => {
