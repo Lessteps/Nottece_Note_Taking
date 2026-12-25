@@ -14,9 +14,15 @@ import {
   type Project,
   ProjectStats,
 } from "../../core/projectManager.js";
+import { commentsOf, removeComment, saveComment } from "../../core/projectComments.js";
+import { cardsOf, CYCLE_WEEKS, type Cycle, cyclePace, cyclesOf, rollCycles, saveCycle, startCycles, stopCycles } from "../../core/projectCycles.js";
+import { historyOf } from "../../core/projectHistory.js";
+import { me, peopleOf, removePerson, saveMe, savePerson } from "../../core/projectPeople.js";
+import { workOf } from "../../core/projectWork.js";
 import { Recurrence } from "../../core/recurrence.js";
 import { toTrash, writeText } from "../../core/store.js";
 import { DEFAULT_COLUMNS, ISSUE_TYPES } from "../../core/vaultFormat.js";
+import { projectKind } from "../../lib/projectKinds.js";
 import type { AppState } from "../appState.js";
 import {
   clampInt,
@@ -29,7 +35,13 @@ import {
 } from "../common.js";
 import { checkRef } from "./files.js";
 
+const todayDate = (): Date => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const _PERSON_RE = /^u\d{8}-[0-9a-z]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
 export const MAX_NOTE_BYTES = 5 * 1024 * 1024;
 
@@ -73,6 +85,12 @@ export function issueDict(i: Issue, today: Date): Record<string, unknown> {
     done_at: isoDate(i.done_at),
     attachments: [...(i.attachments || [])],
     updated: isoDt(i.updated),
+    cycle: i.card?.cycle ?? "",
+    carried: i.carried ?? 0,
+    card: i.card === i,
+    assignee: i.assignee,
+    blocked: i.is_blocked,
+    blocked_by: i.blockers.map((b) => b.id),
     description: i.description,
     children: (i.children || []).map((c) => c.id),
     done: i.is_done,
@@ -98,6 +116,7 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
     columns: [...p.columns],
     done_column: p.done_column,
     in_calendar: p.in_calendar,
+    cycle_weeks: p.cycle_weeks,
     description: p.description,
     days_left: p.days_left(today),
     overdue: p.is_overdue(today),
@@ -111,6 +130,25 @@ export function projectDict(p: Project, today: Date): Record<string, unknown> {
       }))
       .filter((f) => f.id && f.path),
   };
+}
+
+function cycleDict(c: Cycle, issues: Issue[], today: string): Record<string, unknown> {
+  const cards = cardsOf(issues, c.id);
+  const [start, end] = [isoDate(c.start)!, isoDate(c.end)!];
+  return {
+    id: c.id, number: c.number, goal: c.goal, start, end,
+    state: c.closed ? "cerrado" : start > today ? "próximo" : "actual",
+    total: c.total ?? cards.length,
+    finished: c.finished ?? cards.filter((i) => i.is_done).length,
+    estimate_min: cards.reduce((n, i) => n + (i.estimate_min || 0), 0),
+    days_left: Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000),
+  };
+}
+
+function cycleWeeks(value: unknown): number {
+  const weeks = Number(value);
+  if (!(CYCLE_WEEKS as readonly number[]).includes(weeks)) throw new ApiError("Un ciclo dura 1, 2 o 4 semanas.");
+  return weeks;
 }
 
 function projectFields(fields: unknown): Record<string, any> {
@@ -285,20 +323,28 @@ export function projectsApi(app: AppState) {
   function needIssue(pid: string, xid: unknown): Issue {
     const i = pm().getIssue(pid, String(xid));
     if (!i) {
-      throw new ApiError("Ese issue ya no existe.");
+      throw new ApiError("Esa tarea ya no existe.");
     }
     return i;
   }
 
+  /** Only what the person who uses this vault wrote can be changed. */
+  function needComment(pid: string, xid: string, cid: unknown): string {
+    const comment = commentsOf(pm(), pid, xid).find((c) => c.id === cid);
+    if (!comment) throw new ApiError("Ese comentario ya no existe.");
+    if (comment.by && comment.by !== me(pm())?.id) throw new ApiError("Solo quien escribió el comentario puede cambiarlo.");
+    return comment.id;
+  }
+
   function issueFields(p: Project, fields: unknown): Record<string, any> {
     if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
-      throw new ApiError("Datos de issue inválidos.");
+      throw new ApiError("Datos de la tarea inválidos.");
     }
     const f = fields as Record<string, any>;
     const out: Record<string, any> = {};
 
     if ("title" in f) {
-      out.title = oneLine(f.title, 200) || "Nuevo issue";
+      out.title = oneLine(f.title, 200) || "Nueva tarea";
     }
     if ("type" in f) {
       if (!ISSUE_TYPES.includes(f.type)) {
@@ -363,6 +409,27 @@ export function projectsApi(app: AppState) {
       }
       out.attachments = refs.map((r: unknown) => checkRef(r)).slice(0, 50);
     }
+    if ("cycle" in f) {
+      const cid = String(f.cycle || "");
+      if (cid && !cyclesOf(pm(), p.id).some((c) => c.id === cid && !c.closed)) {
+        throw new ApiError("Ese ciclo ya terminó o no existe.");
+      }
+      out.cycle = cid;
+    }
+    if ("assignee" in f) {
+      const who = String(f.assignee || "");
+      if (who && !peopleOf(pm(), p.id).some((x) => x.id === who)) {
+        throw new ApiError("Esa persona ya no está en el proyecto.");
+      }
+      out.assignee = who;
+    }
+    if ("blocked_by" in f) {
+      if (!Array.isArray(f.blocked_by)) {
+        throw new ApiError("Bloqueos inválidos.");
+      }
+      const known = new Set(pm().issues(p.id).map((i) => i.id));
+      out.blocked_by = [...new Set(f.blocked_by.map(String))].filter((id) => known.has(id));
+    }
     if ("linked_folder" in f || "linked_notes" in f) {
       const extra: Record<string, any> = {};
       if ("linked_folder" in f) {
@@ -406,6 +473,7 @@ export function projectsApi(app: AppState) {
       const today = new Date();
       const out: Array<Record<string, unknown>> = [];
       for (const p of mgr.projects()) {
+        rollCycles(mgr, p.id);
         const stats = new ProjectStats(mgr, p, today);
         const s = stats.summary();
         const nxt = stats.next_due();
@@ -422,6 +490,7 @@ export function projectsApi(app: AppState) {
       const mgr = pm();
       const p = needProject(pid);
       mgr.fixDuplicateNumbers(p.id);
+      rollCycles(mgr, p.id);
       const today = new Date();
       const stats = new ProjectStats(mgr, p, today);
       const [days, remaining, ideal] = stats.burndown();
@@ -429,11 +498,16 @@ export function projectsApi(app: AppState) {
         if (a.order !== b.order) return a.order - b.order;
         return a.number - b.number;
       });
+      const cycles = cyclesOf(mgr, p.id);
 
       return {
         project: projectDict(p, today),
         progress: mgr.progress(p),
         issues: sortedIssues.map((i) => issueDict(i, today)),
+        cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
+        pace: cyclePace(cycles),
+        people: peopleOf(mgr, p.id),
+        me: me(mgr),
         stats: {
           summary: stats.summary(),
           by_status: stats.by_status(),
@@ -461,12 +535,24 @@ export function projectsApi(app: AppState) {
       if (f.key && existingKeys.has(f.key)) {
         throw new ApiError("Esa clave ya la usa otro proyecto.");
       }
+      const kind = fields.template ? projectKind(fields.template) : undefined;
+      if (fields.template && !kind) {
+        throw new ApiError("Esa plantilla no existe.");
+      }
+      const weeks = fields.cycle_weeks ? cycleWeeks(fields.cycle_weeks) : 0;
       if (cols) {
         f.columns = cols[0];
         f.done_column = cols[1];
+      } else if (kind) {
+        f.columns = [...kind.columns];
+        f.done_column = kind.columns.at(-1);
       }
       const p = mgr.create(name, f);
-      return projectDict(p, new Date());
+      if (kind && fields.with_tasks) {
+        for (const t of kind.tasks) mgr.createIssue(p.id, t.title, { priority: t.priority ?? 2 });
+      }
+      if (weeks) startCycles(mgr, p.id, weeks, todayDate());
+      return projectDict(needProject(p.id), new Date());
     },
 
     projects_update(pid: string, fields: Record<string, unknown>) {
@@ -497,15 +583,35 @@ export function projectsApi(app: AppState) {
       return { ok: true };
     },
 
+    /** From today, unless told another day. With cycles already on, it only changes how long the next ones last. */
+    projects_cycles_start(pid: string, weeks: number, start?: string | null) {
+      const p = needProject(pid);
+      startCycles(pm(), p.id, cycleWeeks(weeks), optDate(start) ?? todayDate());
+      return { ok: true };
+    },
+
+    projects_cycles_stop(pid: string) {
+      stopCycles(pm(), needProject(pid).id);
+      return { ok: true };
+    },
+
+    projects_cycle_update(pid: string, cid: string, fields: Record<string, unknown>) {
+      const p = needProject(pid);
+      const cycle = cyclesOf(pm(), p.id).find((c) => c.id === cid);
+      if (!cycle) throw new ApiError("Ese ciclo ya no existe.");
+      saveCycle(pm(), p.id, { ...cycle, goal: oneLine(fields?.goal, 300) });
+      return { ok: true };
+    },
+
     projects_issue_create(pid: string, fields: Record<string, unknown>) {
       const p = needProject(pid);
       const f = issueFields(p, fields);
-      const title = String(f.title || "Nuevo issue");
+      const title = String(f.title || "Nueva tarea");
       delete f.title;
       const mgr = pm();
       const i = mgr.createIssue(p.id, title, f);
       if (!i) {
-        throw new ApiError("No se pudo crear el issue.");
+        throw new ApiError("No se pudo crear la tarea.");
       }
       return issueDict(mgr.getIssue(p.id, i.id) || i, new Date());
     },
@@ -515,7 +621,14 @@ export function projectsApi(app: AppState) {
       const issue = needIssue(p.id, xid);
       const f = issueFields(p, fields);
       if (f.repeat && !(f.due ?? issue.due)) {
-        throw new ApiError("Un issue que se repite necesita una fecha de vencimiento.");
+        throw new ApiError("Una tarea que se repite necesita una fecha de vencimiento.");
+      }
+      if (f.cycle && issue.card !== issue) {
+        throw new ApiError("Una subtarea va en el ciclo de su tarea.");
+      }
+      const wait = (f.blocked_by as string[] | undefined)?.find((id) => pm().waitsFor(p.id, id, issue.id));
+      if (wait) {
+        throw new ApiError(wait === issue.id ? "Una tarea no puede esperarse a sí misma." : `${needIssue(p.id, wait).key} ya espera a ${issue.key}: se bloquearían entre ellas.`);
       }
       const parent = "parent" in f ? f.parent : undefined;
       delete f.parent;
@@ -545,6 +658,73 @@ export function projectsApi(app: AppState) {
       const p = needProject(pid);
       needIssue(p.id, xid);
       pm().deleteIssue(p.id, String(xid));
+      return { ok: true };
+    },
+
+    /** Mine and what nobody has; `all`, also what others do. */
+    projects_my_work(all = false) {
+      const mgr = pm();
+      const today = new Date();
+      for (const p of mgr.projects()) rollCycles(mgr, p.id);
+      return {
+        groups: workOf(mgr, Boolean(all)).map(([name, rows]) => ({
+          name,
+          tasks: rows.map(([p, i]) => ({
+            project: { id: p.id, name: p.name, icon: p.icon, colour: p.colour, done_column: p.done_column },
+            ...issueDict(i, today),
+            person: peopleOf(mgr, p.id).find((x) => x.id === i.assignee) ?? null,
+            waits_for: i.blockers.filter((b) => !b.is_done).map((b) => b.key),
+          })),
+        })),
+        shared: mgr.projects().some((p) => peopleOf(mgr, p.id).length > 0),
+      };
+    },
+
+    /** The name of who uses this vault. */
+    projects_me_save(name: string) {
+      const clean = oneLine(name, 60);
+      if (!clean) throw new ApiError("Escribe tu nombre.");
+      return saveMe(pm(), clean);
+    },
+
+    projects_person_save(pid: string, fields: { id?: string; name: string; colour?: string }) {
+      const p = needProject(pid);
+      const name = oneLine(fields?.name, 60);
+      const id = String(fields?.id ?? "");
+      if (!name) throw new ApiError("Escribe el nombre de la persona.");
+      if (id && !_PERSON_RE.test(id)) throw new ApiError("Persona inválida.");
+      if (fields.colour && !_HEX_RE.test(fields.colour)) throw new ApiError("Color inválido.");
+      const people = peopleOf(pm(), p.id);
+      if (people.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new ApiError(`Ya hay alguien que se llama «${name}» en el proyecto.`);
+      return savePerson(pm(), p.id, { name, ...(id && { id }), ...(fields.colour && { colour: fields.colour }) });
+    },
+
+    projects_person_remove(pid: string, id: string) {
+      const p = needProject(pid);
+      if (!peopleOf(pm(), p.id).some((x) => x.id === id)) throw new ApiError("Esa persona ya no está en el proyecto.");
+      removePerson(pm(), p.id, id);
+      return { ok: true };
+    },
+
+    projects_issue_activity(pid: string, xid: string) {
+      const p = needProject(pid);
+      const issue = needIssue(p.id, xid);
+      return { comments: commentsOf(pm(), p.id, issue.id), history: historyOf(pm(), p.id, issue.id) };
+    },
+
+    projects_comment_save(pid: string, xid: string, fields: { id?: string; text: string }) {
+      const p = needProject(pid);
+      const issue = needIssue(p.id, xid);
+      const text = String(fields?.text ?? "").trim().slice(0, 20_000);
+      if (!text) throw new ApiError("El comentario está vacío.");
+      const id = fields.id ? needComment(p.id, issue.id, fields.id) : undefined;
+      return saveComment(pm(), p.id, issue.id, { text, ...(id && { id }) });
+    },
+
+    projects_comment_delete(pid: string, xid: string, cid: string) {
+      const p = needProject(pid);
+      const issue = needIssue(p.id, xid);
+      removeComment(pm(), p.id, issue.id, needComment(p.id, issue.id, cid));
       return { ok: true };
     },
 

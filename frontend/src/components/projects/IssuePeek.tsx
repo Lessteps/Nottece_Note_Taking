@@ -4,7 +4,7 @@
 
 import {
   Bell, Calendar, CalendarCheck, CalendarDays, ChevronLeft, CircleDot, Clock, FileText, Flag, Folder,
-  GitBranch, Maximize2, Minimize2, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, X,
+  GitBranch, Lock, Maximize2, Minimize2, Paperclip, Plus, Repeat, Tag, Tags, Timer, Trash2, User, X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
@@ -21,6 +21,7 @@ import {
 import { RepeatPicker } from "../common/RepeatPicker";
 import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 import { parentOptions } from "./ProjectDialogs";
+import { TaskActivity } from "./TaskActivity";
 import { RubricDialog, type RubricResult } from "./RubricDialog";
 
 /** A checklist tick, restyled: the same checkbox, no native widget look. */
@@ -54,6 +55,8 @@ export function IssuePeek() {
   const toast = useApp((s) => s.toast);
   const issue = issueId ? issueById(detail, issueId) : undefined;
   const [f, setF] = useState<Partial<Issue>>({});
+  /** The issue as it was read, to save only what is changed here. */
+  const read = useRef<Partial<Issue>>({});
   const [child, setChild] = useState("");
   const [sub, setSub] = useState("");
   /** Which subtask the inline "add a subtask" field sits under (null: only the one at the end). */
@@ -68,6 +71,7 @@ export function IssuePeek() {
   useEffect(() => {
     if (!issue) return;
     setF({ ...issue });
+    read.current = { ...issue };
     setHint("");
     setChild("");
     setSub("");
@@ -108,22 +112,30 @@ export function IssuePeek() {
   const ticked = (f.description ?? "").match(/- \[[xX]\]/g)?.length ?? 0;
   const checkValid = (): boolean => {
     if (f.repeat && !f.due) {
-      setHint("Un issue que se repite necesita una fecha de vencimiento.");
+      setHint("Una tarea que se repite necesita una fecha de vencimiento.");
       return false;
     }
     return true;
   };
 
-  /** The panel's save(), unchanged: same fields, same call, same reload. */
+  /** Only the fields changed here: the rest may have changed somewhere else while this was open. */
   const save = async (): Promise<boolean> => {
     if (!checkValid()) return false;
     try {
-      await api.issueUpdate(p.id, issue.id, {
+      const now = {
         title: f.title, type: f.type, status: f.status, priority: f.priority, parent: f.parent,
         start: f.start || null, due: f.due || null, due_time: f.due_time || "", estimate_min: f.estimate_min ?? null,
         reminder: f.reminder || null, in_calendar: f.in_calendar, repeat: f.repeat ?? "", labels: f.labels,
-        description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes,
-      });
+        description: f.description, linked_folder: f.linked_folder, linked_notes: f.linked_notes, cycle: f.cycle,
+        assignee: f.assignee, blocked_by: f.blocked_by,
+      };
+      const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? "") !== JSON.stringify(read.current[k as keyof Issue] ?? "")));
+      if (Object.keys(changed).length) {
+        // The app may have moved it too: a repeated task goes to its next day, a started one joins the cycle.
+        const { status, cycle, start, due, reminder } = await api.issueUpdate(p.id, issue.id, changed);
+        read.current = { ...f, status, cycle, start, due, reminder };
+        set({ status, cycle, start, due, reminder });
+      }
       setHint("Guardado ✓");
       await reload();
       return true;
@@ -141,7 +153,7 @@ export function IssuePeek() {
 
   const remove = async () => {
     const n = issue.children.length;
-    if (!(await confirmAction("Eliminar issue", `¿Eliminar ${issue.key} «${issue.title}»${n ? ` y sus hijas` : ""}? Se mueve a la papelera de la vault.`, "Eliminar", true))) return;
+    if (!(await confirmAction("Eliminar tarea", `¿Eliminar ${issue.key} «${issue.title}»${n ? ` y sus hijas` : ""}? Se mueve a la papelera de la vault.`, "Eliminar", true))) return;
     try {
       await api.issueDelete(p.id, issue.id);
       openIssue(null);
@@ -202,6 +214,12 @@ export function IssuePeek() {
     label: `${c === p.done_column ? "✓ " : ""}${c}`,
     colour: meta?.status_colours[c],
   }));
+  const cycleOptions: PeekOption[] = !p.cycle_weeks || !issue.card ? [] : [{ value: "", label: "Backlog" },
+    ...detail.cycles.filter((c) => c.state !== "cerrado" || c.id === issue.cycle).map((c) => ({ value: c.id, label: `Ciclo ${c.number} · ${c.state}` }))];
+  const personOptions: PeekOption[] = [{ value: "", label: "Sin responsable" }, ...detail.people.map((x) => ({ value: x.id, label: x.name, colour: x.colour }))];
+  const waits = (f.blocked_by ?? []).map((id) => issueById(detail, id)).filter((i): i is Issue => i !== undefined);
+  const waitOptions: PeekOption[] = detail.issues.filter((i) => i.id !== issue.id && !i.done && !waits.includes(i)).map((i) => ({ value: i.id, label: `${i.key} ${i.title}` }));
+  const waiting = detail.issues.filter((i) => i.blocked_by.includes(issue.id) && !i.done);
   const priorityOptions: PeekOption[] = [1, 2, 3, 4].map((n) => ({
     value: String(n),
     label: `${PRIORITY_GLYPHS[n]} ${PRIORITY_NAMES[n]}`,
@@ -224,7 +242,7 @@ export function IssuePeek() {
     >
       <DialogBox
         ref={panel}
-        aria-label="Detalle del issue"
+        aria-label="Detalle de la tarea"
         onMouseDown={(e) => e.stopPropagation()}
         className="nv-peek flex flex-col overflow-hidden rounded-xl border border-line-strong shadow-2xl"
         style={{
@@ -258,7 +276,7 @@ export function IssuePeek() {
               <textarea
                 ref={title}
                 rows={1}
-                aria-label="Título del issue"
+                aria-label="Título de la tarea"
                 placeholder="Sin título"
                 value={f.title ?? ""}
                 onChange={(e) => set({ title: e.target.value })}
@@ -288,6 +306,16 @@ export function IssuePeek() {
                 <PeekMenu ariaLabel="Padre" value={f.parent ?? ""} options={parentMenuOptions} placeholder="Sin padre"
                   onChange={(parent) => set({ parent })} menuWidth={300} />
               </PeekRow>
+              {cycleOptions.length > 0 && (
+                <PeekRow icon={<Repeat />} label="Ciclo">
+                  <PeekMenu ariaLabel="Ciclo" value={f.cycle ?? ""} options={cycleOptions} onChange={(cycle) => set({ cycle })} />
+                </PeekRow>
+              )}
+              {detail.people.length > 0 && (
+                <PeekRow icon={<User />} label="Responsable">
+                  <PeekMenu ariaLabel="Responsable" value={f.assignee ?? ""} options={personOptions} onChange={(assignee) => set({ assignee })} />
+                </PeekRow>
+              )}
               <PeekRow icon={<CalendarDays />} label="Inicio">
                 <PeekDate ariaLabel="Inicio" value={f.start ?? ""} onChange={(start) => set({ start: start || null })} />
               </PeekRow>
@@ -312,6 +340,25 @@ export function IssuePeek() {
               <PeekRow icon={<Repeat />} label="Repetición" wide>
                 <RepeatPicker menu value={f.repeat ?? ""} onChange={(repeat) => set({ repeat })} />
               </PeekRow>
+              <PeekRow icon={<Lock />} label="Espera a" wide>
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {waits.map((w) => (
+                    <span key={w.id} className={cn("flex min-w-0 items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[13px]", w.done && "text-faint line-through")}>
+                      <span className="truncate">{w.key} {w.title}</span>
+                      <button type="button" aria-label={`Ya no espera a ${w.key}`} className="text-faint hover:text-text" onClick={() => set({ blocked_by: waits.filter((x) => x !== w).map((x) => x.id) })}><X size={12} /></button>
+                    </span>
+                  ))}
+                  {waitOptions.length > 0 && (
+                    <PeekMenu ariaLabel="Añadir a qué espera" value="" options={waitOptions} placeholder={waits.length ? "Añadir otra" : "Ninguna tarea"} menuWidth={320}
+                      onChange={(id) => set({ blocked_by: [...waits.map((x) => x.id), id] })} />
+                  )}
+                </span>
+              </PeekRow>
+              {waiting.length > 0 && (
+                <PeekRow icon={<Lock />} label="La esperan" wide>
+                  <span className="truncate px-1.5 text-[13px]">{waiting.map((i) => `${i.key} ${i.title}`).join(" · ")}</span>
+                </PeekRow>
+              )}
               <PeekRow icon={<Tags />} label="Etiquetas" wide>
                 <PeekTags ariaLabel="Etiquetas" value={f.labels ?? []} onChange={(labels) => set({ labels })} />
               </PeekRow>
@@ -414,12 +461,16 @@ export function IssuePeek() {
                 )}
               </Section>
             </div>
+
+            <div className="mt-6">
+              <Section label="Comentarios"><TaskActivity key={issue.id} pid={p.id} xid={issue.id} /></Section>
+            </div>
           </div>
         </div>
 
         <div className="flex flex-none items-center gap-2 border-t border-line px-3 py-2.5">
           <GhostButton danger onClick={() => void remove()}><Trash2 size={13} /> Eliminar</GhostButton>
-          <GhostButton onClick={() => setRubricOpen(true)} title="Evaluar este issue con rúbrica">📊 Rúbrica</GhostButton>
+          <GhostButton onClick={() => setRubricOpen(true)} title="Evaluar esta tarea con rúbrica">📊 Rúbrica</GhostButton>
           <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">{rubric ? `Rúbrica: ${rubric.total}/${rubric.max} (${rubric.pct}%)` : hint}</span>
           <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
         </div>

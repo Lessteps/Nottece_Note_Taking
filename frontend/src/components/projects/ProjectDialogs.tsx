@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import { todayIso } from "../../lib/tasks";
+import { PROJECT_KINDS, projectKind } from "../../lib/projectKinds";
 import { useApp } from "../../store/app";
 import { descendants, useProjects } from "../../store/projects";
 import { cn, IconButton } from "../ui";
@@ -27,6 +28,17 @@ export function ProjectDialog() {
   const [cols, setCols] = useState<Col[]>([]);
   const [done, setDone] = useState("");
   const [newCol, setNewCol] = useState("");
+  const [kind, setKind] = useState("blanco");
+  const [withTasks, setWithTasks] = useState(true);
+  const [weeks, setWeeks] = useState(0);
+  const pickKind = (id: string) => {
+    const [from, to] = [projectKind(kind)!, projectKind(id)!];
+    setKind(id);
+    setCols(to.columns.map((name) => ({ name, was: null })));
+    setDone(to.columns.at(-1)!);
+    setWeeks(to.cycleWeeks);
+    setF((x) => ({ ...x, icon: !x.icon || x.icon === from.icon ? to.icon : x.icon }));
+  };
 
   useEffect(() => {
     if (editing === null) return;
@@ -40,6 +52,9 @@ export function ProjectDialog() {
     const c = p?.columns ?? meta?.default_columns ?? ["Por hacer", "En curso", "En revisión", "Hecho"];
     setCols(c.map((name) => ({ name, was: p ? name : null })));
     setDone(p?.done_column ?? c[c.length - 1]!);
+    setKind("blanco");
+    setWithTasks(true);
+    setWeeks(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
@@ -60,7 +75,7 @@ export function ProjectDialog() {
         await reload();
         await loadAll();
       } else {
-        const p = await api.projectsCreate(fields);
+        const p = await api.projectsCreate({ ...fields, template: kind, with_tasks: withTasks, cycle_weeks: weeks });
         setEditing(null);
         await loadAll();
         await open(p.id);
@@ -74,6 +89,17 @@ export function ProjectDialog() {
     <Modal title={project ? "Editar proyecto" : "Nuevo proyecto"} onClose={() => setEditing(null)} width={600}
       footer={<><span className="flex-1" /><GhostButton onClick={() => setEditing(null)}>Cancelar</GhostButton>
         <PrimaryButton onClick={() => void save()}>{project ? "Guardar" : "Crear proyecto"}</PrimaryButton></>}>
+      {!project && (
+        <div role="radiogroup" aria-label="Plantilla" className="grid grid-cols-3 gap-2">
+          {PROJECT_KINDS.map((k) => (
+            <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} onClick={() => pickKind(k.id)}
+              className={cn("rounded-lg border px-3 py-2 text-left", kind === k.id ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-line-strong")}>
+              <span className="block text-[13px] font-semibold text-text">{k.icon || "📄"} {k.name}</span>
+              <span className="mt-0.5 block text-[11.5px] leading-snug text-dim">{k.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-[70px_1fr_100px] gap-3">
         <Field label="Icono"><input className={input} value={String(f.icon ?? "")} onChange={(e) => set({ icon: e.target.value })} placeholder="🌐" /></Field>
         <Field label="Nombre"><input className={input} autoFocus value={String(f.name ?? "")} onChange={(e) => set({ name: e.target.value })} placeholder="p. ej. Portafolio web" /></Field>
@@ -91,13 +117,29 @@ export function ProjectDialog() {
             {areas.map((a) => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
           </select>
         </Field>
+        {!project && (
+          <Field label="Ciclos de trabajo">
+            <select className={input} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+              <option value={0}>Sin ciclos</option>
+              <option value={1}>De 1 semana</option>
+              <option value={2}>De 2 semanas</option>
+              <option value={4}>De 4 semanas</option>
+            </select>
+          </Field>
+        )}
+        {!project && projectKind(kind)!.tasks.length > 0 && (
+          <label className="flex items-center gap-2 self-end pb-2 text-[12.5px] text-dim">
+            <input type="checkbox" className="accent-[var(--nv-accent)]" checked={withTasks} onChange={(e) => setWithTasks(e.target.checked)} />
+            Empezar con {projectKind(kind)!.tasks.length} tareas de ejemplo
+          </label>
+        )}
         <Field label="Inicio"><input type="date" className={input} value={String(f.start ?? "")} onChange={(e) => set({ start: e.target.value })} /></Field>
         <Field label="Entrega"><input type="date" className={input} value={String(f.deadline ?? "")} onChange={(e) => set({ deadline: e.target.value })} /></Field>
       </div>
       <Field label="Color"><ColourRow colours={meta?.palette ?? []} value={String(f.colour ?? "#2383e2")} onChange={(c) => set({ colour: c })} /></Field>
       <label className="flex items-center gap-2 text-[12.5px] text-dim">
         <input type="checkbox" className="accent-[var(--nv-accent)]" checked={Boolean(f.in_calendar)} onChange={(e) => set({ in_calendar: e.target.checked })} />
-        Mostrar sus issues con fecha en el calendario general
+        Mostrar sus tareas con fecha en el calendario general
       </label>
       <div>
         <Field label="Flujo (columnas del tablero)"><span /></Field>
@@ -122,7 +164,7 @@ export function ProjectDialog() {
             onKeyDown={(e) => { if (e.key === "Enter" && newCol.trim()) { setCols([...cols, { name: newCol.trim(), was: null }]); setNewCol(""); } }} />
           <GhostButton onClick={() => { if (newCol.trim()) { setCols([...cols, { name: newCol.trim(), was: null }]); setNewCol(""); } }}><Plus size={13} /></GhostButton>
         </div>
-        <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Los issues de una columna quitada pasan a la primera.</p>
+        <p className="mt-1 text-[11.5px] text-faint">✓ marca la columna de «hecho». Las tareas de una columna quitada pasan a la primera.</p>
       </div>
       <Field label="Descripción">
         <textarea rows={3} className={cn(input, "resize-y")} value={String(f.description ?? "")} onChange={(e) => set({ description: e.target.value })} />
@@ -144,6 +186,7 @@ export function CreateIssueDialog() {
   const [status, setStatus] = useState("");
   const [parent, setParent] = useState("");
   const [priority, setPriority] = useState(2);
+  const [cycle, setCycle] = useState("");
 
   useEffect(() => {
     if (!creating || !detail) return;
@@ -153,13 +196,18 @@ export function CreateIssueDialog() {
     setStatus(creating.status ?? detail.project.columns[0]!);
     setParent(creating.parent ?? "");
     setPriority(2);
+    // From the board, a new task goes where it is being looked at.
+    const { tab, cycleView } = useProjects.getState();
+    setCycle(creating.cycle ?? (tab === "tablero" ? detail.cycles.find((c) => c.state !== "cerrado" && c.state === cycleView)?.id : undefined) ?? "");
   }, [creating, detail]);
 
   if (!creating || !detail) return null;
   const p = detail.project;
+  // A subtask goes in the cycle of its task.
+  const planned = Boolean(p.cycle_weeks) && (detail.issues.find((i) => i.id === parent)?.type ?? "Submeta") === "Submeta";
   const save = async () => {
     try {
-      const x = await api.issueCreate(p.id, { title: title.trim() || "Nuevo issue", type, status, parent, priority });
+      const x = await api.issueCreate(p.id, { title: title.trim() || "Nueva tarea", type, status, parent, priority, ...(planned && { cycle }) });
       setCreating(null);
       await reload();
       openIssue(parent ? parent : x.id);
@@ -168,7 +216,7 @@ export function CreateIssueDialog() {
     }
   };
   return (
-    <Modal title={`Crear issue en ${p.key}`} onClose={() => setCreating(null)}
+    <Modal title={`Crear tarea en ${p.key}`} onClose={() => setCreating(null)}
       footer={<><span className="flex-1" /><GhostButton onClick={() => setCreating(null)}>Cancelar</GhostButton>
         <PrimaryButton onClick={() => void save()}>Crear</PrimaryButton></>}>
       <Field label="Título">
@@ -197,6 +245,14 @@ export function CreateIssueDialog() {
             {detail.issues.filter((i) => i.type !== "Subtarea").map((i) => <option key={i.id} value={i.id}>{i.icon} {i.key} {i.title}</option>)}
           </select>
         </Field>
+        {planned && (
+          <Field label="Ciclo">
+            <select className={input} value={cycle} onChange={(e) => setCycle(e.target.value)}>
+              <option value="">Backlog</option>
+              {detail.cycles.filter((c) => c.state !== "cerrado").map((c) => <option key={c.id} value={c.id}>Ciclo {c.number} · {c.state}</option>)}
+            </select>
+          </Field>
+        )}
       </div>
     </Modal>
   );

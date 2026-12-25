@@ -62,7 +62,7 @@ async function openProject(name: string) {
 }
 
 async function createIssue(title: string) {
-  await win.getByRole("button", { name: "Crear issue" }).click();
+  await win.getByRole("button", { name: "Crear tarea" }).click();
   const dialog = win.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByPlaceholder("¿Qué hay que hacer?").fill(title);
@@ -72,7 +72,7 @@ async function createIssue(title: string) {
 }
 
 /** The centred peek showing the focused issue (replaces the old side panel). */
-const issuePeek = () => win.getByRole("dialog", { name: "Detalle del issue" });
+const issuePeek = () => win.getByRole("dialog", { name: "Detalle de la tarea" });
 
 test.beforeAll(async () => {
   const env = sandboxEnv();

@@ -41,7 +41,7 @@ export function ProjectCalendar() {
             }} />
           Mostrar en el calendario general
         </label>
-        <span className="ml-auto text-[11.5px] text-faint">Los issues sin fecha no aparecen aquí. Arrastra un issue a otro día para moverlo.</span>
+        <span className="ml-auto text-[11.5px] text-faint">Las tareas sin fecha no aparecen aquí. Arrastra una tarea a otro día para moverla.</span>
       </div>
       <div className="grid flex-none grid-cols-7 text-center">
         {WEEKDAYS.map((w) => <span key={w} className="py-1 font-mono text-[10.5px] text-faint">{w}</span>)}

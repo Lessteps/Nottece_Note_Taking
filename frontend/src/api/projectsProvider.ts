@@ -1,4 +1,5 @@
 import { ProjectCalendarSource, ProjectManager } from "../core/projectManager.js";
+import { AppConfig } from "./appConfig.js";
 import type { AppState } from "./appState.js";
 import { projectFoldersApi } from "./modules/projectFolders.js";
 import { projectsApi } from "./modules/projects.js";
@@ -13,7 +14,7 @@ export interface ProjectsProvider {
 
 export const projectsProvider: ProjectsProvider = {
   open(root) {
-    const manager = new ProjectManager(root);
+    const manager = new ProjectManager(root, () => AppConfig.device_id());
     return { manager, calendar: new ProjectCalendarSource(manager) };
   },
   methods: (app) => ({ ...projectsApi(app), ...projectFoldersApi(app), _assistant_skill_proyectos: () => projectsSkill(app) }),

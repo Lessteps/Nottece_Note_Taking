@@ -14,6 +14,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
+import { commentsDir } from "./projectComments";
+import { joinCurrent } from "./projectCycles";
+import { record, recordRepeat, type Snapshot, snapshot } from "./projectHistory";
 import { Recurrence } from "./recurrence";
 import { Occurrence } from "./scheduleFormat";
 import {
@@ -79,9 +82,13 @@ export const TYPE_COLOURS: Record<string, string> = {
 export const TASKS_HEADING = "## Tareas";
 export const LEGACY_BUCKET = "proyectos-v3";
 
-function _today(): Date {
-  const d = new Date();
+/** The day, without the hour: what is due today is not late yet. */
+function _dayOf(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function _today(): Date {
+  return _dayOf(new Date());
 }
 
 export function deriveKey(name: string, taken: Iterable<string> = []): string {
@@ -128,6 +135,7 @@ export class Project {
   columns: string[];
   done_column: string;
   in_calendar: boolean;
+  cycle_weeks: number | null;
   description: string;
   extra: Record<string, any>;
 
@@ -161,6 +169,7 @@ export class Project {
       this.columns.push(this.done_column);
     }
     this.in_calendar = Boolean(values.in_calendar);
+    this.cycle_weeks = Number(values.cycle_weeks) || null;
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -185,7 +194,7 @@ export class Project {
   }
 
   days_left(today?: Date | null): number | null {
-    const t = today || _today();
+    const t = _dayOf(today || new Date());
     if (!this.deadline) return null;
     return Math.round((this.deadline.getTime() - t.getTime()) / 86400000);
   }
@@ -194,7 +203,7 @@ export class Project {
   }
 
   is_overdue(today?: Date | null): boolean {
-    const t = today || _today();
+    const t = _dayOf(today || new Date());
     return Boolean(this.deadline && this.deadline.getTime() < t.getTime() && !this.is_done);
   }
   isOverdue(today?: Date | null): boolean {
@@ -228,9 +237,20 @@ export class Issue {
   done_at: Date | null;
   attachments: string[];
   updated: Date | null;
+  cycle: string;
+  carried: number | null;
+  assignee: string;
+  blocked_by: string[];
   description: string;
   extra: Record<string, any>;
   children: Issue[] = [];
+  /** The tasks it waits for that are still there. */
+  blockers: Issue[] = [];
+  /**
+   * The task it is planned with: itself, or the one it is a subtask of. What is left of a finished task is
+   * planned by itself. Null for a submeta that only groups.
+   */
+  card: Issue | null = this;
   done_column = "";
   key_prefix = "";
 
@@ -244,7 +264,7 @@ export class Issue {
     this.number = Math.trunc(Number(values.number || 0)) || 0;
     this.type = String(values.type || T_TASK);
     this.parent = String(values.parent || "");
-    this.title = String(values.title || "Nuevo issue");
+    this.title = String(values.title || "Nueva tarea");
     this.status = String(values.status || "");
     this.priority = Math.max(1, Math.min(4, Math.trunc(Number(values.priority || 2)) || 2));
     this.order = values.order !== null && values.order !== undefined ? Number(values.order) : 0;
@@ -285,6 +305,10 @@ export class Issue {
     this.attachments = atts;
 
     this.updated = values.updated ? parseIsoDatetime(values.updated) : null;
+    this.cycle = String(values.cycle || "");
+    this.carried = Number(values.carried) || null;
+    this.assignee = String(values.assignee || "");
+    this.blocked_by = splitList(values.blocked_by);
     this.description = description;
     this.extra = extra ? { ...extra } : {};
   }
@@ -304,6 +328,10 @@ export class Issue {
     return this.is_done;
   }
 
+  get is_blocked(): boolean {
+    return !this.is_done && this.blockers.some((i) => !i.is_done);
+  }
+
   get key(): string {
     return this.key_prefix ? `${this.key_prefix}-${this.number}` : `#${this.number}`;
   }
@@ -317,7 +345,7 @@ export class Issue {
   }
 
   is_overdue(today?: Date | null): boolean {
-    const t = today || _today();
+    const t = _dayOf(today || new Date());
     return Boolean(this.due && this.due.getTime() < t.getTime() && !this.is_done);
   }
   isOverdue(today?: Date | null): boolean {
@@ -356,10 +384,17 @@ export class ProjectManager {
   private _stamp: string | null = null;
   private _issues: Map<string, [string, Issue[], [string, string, string[]]]> = new Map();
   private _migrated = false;
+  /** Each task as it was last read or written, to tell in its history what changes. */
+  private _seen: Map<string, Snapshot> = new Map();
 
-  constructor(vaultRoot: string) {
+  /** `device` names the file this one adds the history to. */
+  constructor(vaultRoot: string, private readonly _device: string | (() => string) = "local") {
     this.vaultRoot = path.resolve(vaultRoot);
     this.projectsDir = path.join(this.vaultRoot, LAYOUT.projects_dir);
+  }
+
+  get device(): string {
+    return typeof this._device === "string" ? this._device : this._device();
   }
 
   projectPath(pid: string): string {
@@ -624,6 +659,7 @@ export class ProjectManager {
         }
       }
       ProjectManager._link(out);
+      for (const i of out) this._seen.set(i.id, snapshot(i));
       this._issues.set(pid, [
         stamp,
         out,
@@ -664,6 +700,12 @@ export class ProjectManager {
         if (a.order !== b.order) return a.order - b.order;
         return a.number - b.number;
       });
+      const line = [i];
+      for (let up = byId.get(i.parent); up && up.type !== T_GOAL; up = byId.get(up.parent)) line.push(up);
+      let card = line.at(-1)!;
+      if (card.is_done) card = (i.is_done ? line.find((x) => x.cycle) : [...line].reverse().find((x) => !x.is_done)) ?? card;
+      i.card = card.type === T_GOAL && card.children.length ? null : card;
+      i.blockers = i.blocked_by.map((id) => byId.get(id)).filter((b): b is Issue => b !== undefined && b !== i);
     }
   }
 
@@ -705,12 +747,55 @@ export class ProjectManager {
     return out;
   }
 
-  saveIssue(issue: Issue): void {
+  /** Whether `xid` cannot go on until `other` is finished, by itself or through others. */
+  waitsFor(pid: string, xid: string, other: string): boolean {
+    const seen = new Set<string>();
+    const stack = [xid];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (id === other) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      stack.push(...(this.getIssue(pid, id)?.blocked_by ?? []));
+    }
+    return false;
+  }
+
+  /** `auto` when the app does it by itself. */
+  saveIssue(issue: Issue, auto = false): void {
     writeText(
       this.issuePath(issue.project, issue.id),
       dumpDoc(ISSUE_FIELDS, issue.values(), issue.extra, issue.description),
     );
+    const before = this._seen.get(issue.id);
+    this._seen.set(issue.id, snapshot(issue));
     this._issues.delete(issue.project);
+    record(this, issue, before, auto);
+  }
+
+  /**
+   * Changes only where a task is planned. The app does this by itself, so the rest stays as it is in the file:
+   * what it does not understand may be on its way from another device.
+   */
+  savePlan(issue: Issue, cycle: string, carried: number | null, auto = true): void {
+    const file = this.issuePath(issue.project, issue.id);
+    const doc = readDoc(file, ISSUE_FIELDS);
+    if (!doc) return;
+    const [values, extra, body] = doc;
+    writeText(file, dumpDoc(ISSUE_FIELDS, { ...values, cycle, carried }, extra, body));
+    const before = this._seen.get(issue.id);
+    issue.cycle = cycle;
+    issue.carried = carried;
+    this._seen.set(issue.id, snapshot(issue));
+    this._issues.delete(issue.project);
+    record(this, issue, before, auto);
+  }
+
+  /** What is left of a task that was finished stays in its cycle, planned by itself. */
+  private _planLeft(pid: string, xid: string): void {
+    const issue = this.getIssue(pid, xid);
+    if (!issue?.cycle) return;
+    for (const i of this.descendants(issue)) if (!i.is_done && i.card === i && i.cycle !== issue.cycle) this.savePlan(i, issue.cycle, null);
   }
   save_issue(issue: Issue): void {
     this.saveIssue(issue);
@@ -741,7 +826,7 @@ export class ProjectManager {
       project: pid,
       number: maxNum + 1,
       type: issueType,
-      title: title.trim() || "Nuevo issue",
+      title: title.trim() || "Nueva tarea",
       status,
       priority: 2,
       order: maxOrd + 1,
@@ -752,6 +837,7 @@ export class ProjectManager {
     issue.key_prefix = project.key;
     ProjectManager._applyIssue(issue, fields);
     ProjectManager._stampDone(issue, project.done_column);
+    if (!issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
     this.saveIssue(issue);
     return issue;
   }
@@ -773,7 +859,7 @@ export class ProjectManager {
           issue.priority = Math.max(1, Math.min(4, Math.trunc(Number(v))));
         } else if (k === "repeat") {
           issue.repeat = Recurrence.parse(v).toString();
-        } else if (k === "labels" || k === "attachments") {
+        } else if (k === "labels" || k === "attachments" || k === "blocked_by") {
           (issue as any)[k] = splitList(v);
         } else if (k === "reminder" || k === "updated") {
           (issue as any)[k] = v ? parseIsoDatetime(v) : null;
@@ -808,6 +894,7 @@ export class ProjectManager {
     if (!issue || !project) return null;
 
     const wasDone = issue.is_done;
+    const was = issue.status;
     if ("reminder" in fields && fields.reminder !== issue.reminder) {
       issue.reminder_done = false;
     }
@@ -816,11 +903,17 @@ export class ProjectManager {
     if (!project.columns.includes(issue.status)) {
       issue.status = project.columns[0]!;
     }
+    if (fields.cycle === "") issue.carried = null;
+    if (issue.status !== was) joinCurrent(this, project, issue);
     ProjectManager._stampDone(issue, project.done_column);
-    if (issue.is_done && !wasDone && issue.repeat) {
+    const finished = issue.is_done && !wasDone;
+    const due = issue.due;
+    if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
     this.saveIssue(issue);
+    if (finished && !issue.is_done) recordRepeat(this, issue, due);
+    if (issue.is_done && !wasDone) this._planLeft(pid, xid);
     return issue;
   }
   update_issue(
@@ -846,6 +939,8 @@ export class ProjectManager {
     }
     issue.status = project.columns[0]!;
     issue.done_at = null;
+    issue.cycle = "";
+    issue.carried = null;
   }
 
   move(pid: string, xid: string, status: string, index: number): void {
@@ -883,14 +978,20 @@ export class ProjectManager {
       }
     }
     const wasDone = issue.is_done;
+    const was = issue.status;
     issue.status = status;
+    if (status !== was) joinCurrent(this, project, issue);
     issue.order = Number.isInteger(order) ? order : Math.round(order * 1e6) / 1e6;
     issue.updated = new Date();
     ProjectManager._stampDone(issue, project.done_column);
-    if (issue.is_done && !wasDone && issue.repeat) {
+    const finished = issue.is_done && !wasDone;
+    const due = issue.due;
+    if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
     this.saveIssue(issue);
+    if (finished && !issue.is_done) recordRepeat(this, issue, due);
+    if (issue.is_done && !wasDone) this._planLeft(pid, xid);
   }
 
   setIssueStatus(pid: string, xid: string, status: string): void {
@@ -919,6 +1020,7 @@ export class ProjectManager {
     const nodes = [issue, ...this.descendants(issue)];
     for (const node of nodes) {
       toTrash(this.vaultRoot, this.issuePath(pid, node.id), `proyectos/${pid}`);
+      toTrash(this.vaultRoot, commentsDir(this, pid, node.id), `proyectos/${pid}`);
     }
     this._issues.delete(pid);
   }
@@ -1021,7 +1123,7 @@ export class ProjectStats {
       typeof projectOrId === "string"
         ? manager.get(projectOrId) || new Project({ id: projectOrId })
         : projectOrId;
-    this.today = today || _today();
+    this.today = _dayOf(today || new Date());
     this.issues = manager.issues(this.project.id);
     this.work = this.issues.filter((i) => !(i.type === T_GOAL && i.children.length > 0));
   }

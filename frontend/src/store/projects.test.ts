@@ -21,7 +21,7 @@ function card(over: Partial<ProjectCard> = {}): ProjectCard {
   return {
     id: "p1", key: "PW", name: "Proyecto", status: "En curso", status_colour: "",
     area: "", colour: "#fff", icon: "", created: null, start: null, deadline: null,
-    columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false,
+    columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false, cycle_weeks: null,
     description: "", days_left: null, overdue: false, folders: [],
     summary: { total: 1, done: 0, open: 1, overdue: 0, progress: 0, estimate_min: 0, estimate_done_min: 0 },
     throughput: [], next_due: null, ...over,
@@ -36,7 +36,7 @@ function issue(over: Partial<Issue> = {}): Issue {
     due_time: "", repeat: "", repeat_until: null, in_calendar: false,
     reminder: null, done_at: null, attachments: [], updated: null,
     description: "", children: [], done: false, overdue: false,
-    linked_folder: "", linked_notes: [], ...over,
+    linked_folder: "", linked_notes: [], cycle: "", carried: 0, card: true, assignee: "", blocked_by: [], blocked: false, ...over,
   };
 }
 
@@ -45,6 +45,10 @@ function detail(over: Partial<ProjectDetail> = {}, issues: Issue[] = [issue()]):
     project: card({ id: "p1" }),
     progress: 0,
     issues,
+    cycles: [],
+    pace: null,
+    people: [],
+    me: null,
     stats: {
       summary: { total: 1, done: 0, open: 1, overdue: 0, progress: 0, estimate_min: 0, estimate_done_min: 0 },
       by_status: [], by_priority: [], by_type: [], submetas: [],

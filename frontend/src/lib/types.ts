@@ -312,6 +312,8 @@ export interface Project {
   columns: string[];
   done_column: string;
   in_calendar: boolean;
+  /** Weeks of each cycle; null = it does not work by cycles. */
+  cycle_weeks: number | null;
   description: string;
   days_left: number | null;
   overdue: boolean;
@@ -368,12 +370,66 @@ export interface Issue {
   overdue: boolean;
   linked_folder: string;
   linked_notes: string[];
+  /** The cycle it is planned in («» = backlog); a subtask has the one of its task. */
+  cycle: string;
+  /** How many times it passed to the next cycle unfinished. */
+  carried: number;
+  /** A task that is planned by itself: neither a subtask nor a submeta that only groups. */
+  card: boolean;
+  /** Id of the person who does it. */
+  assignee: string;
+  /** Tasks it waits for, finished or not; `blocked` while one is not. */
+  blocked_by: string[];
+  blocked: boolean;
+}
+
+/** Someone who works in a project. */
+export interface ProjectPerson { id: string; name: string; colour: string }
+
+export interface TaskComment { id: string; by: string; name: string; at: string; edited: string; text: string }
+
+/** `auto`: the app did it by itself. */
+export interface TaskChange { at: string; by: string; name: string; auto?: boolean; field: string; from: string; to: string }
+
+export interface TaskActivity { comments: TaskComment[]; history: TaskChange[] }
+
+export type WorkTask = Issue & {
+  project: Pick<Project, "id" | "name" | "icon" | "colour" | "done_column">;
+  person: ProjectPerson | null;
+  /** Keys of what it waits for. */
+  waits_for: string[];
+};
+
+export interface MyWork {
+  groups: Array<{ name: string; tasks: WorkTask[] }>;
+  /** Some project has people. */
+  shared: boolean;
+}
+
+export interface ProjectCycle {
+  id: string;
+  number: number;
+  goal: string;
+  start: string;
+  end: string;
+  state: "actual" | "próximo" | "cerrado";
+  total: number;
+  finished: number;
+  estimate_min: number;
+  days_left: number;
 }
 
 export interface ProjectDetail {
   project: Project;
   progress: number;
   issues: Issue[];
+  /** Oldest first. */
+  cycles: ProjectCycle[];
+  /** Tasks usually finished in a cycle; null until one is closed. */
+  pace: number | null;
+  people: ProjectPerson[];
+  /** Who uses this vault; null until the name is given. */
+  me: { id: string; name: string } | null;
   stats: {
     summary: IssueSummary;
     by_status: Array<[string, number]>;

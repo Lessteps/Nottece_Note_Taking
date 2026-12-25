@@ -49,15 +49,22 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
   },
   proyectos: {
     features: [
+      "Empieza con una plantilla: software, marketing, clases, eventos o clientes.",
       "Organiza el trabajo en un tablero Kanban, una lista o un calendario.",
-      "Divide cada proyecto en submetas e incidencias con prioridad y vencimiento.",
-      "Escribe notas dentro de cada proyecto.",
+      "Trabaja por ciclos de 1, 2 o 4 semanas: lo que no termines pasa solo al siguiente.",
+      "Mira en «Mi trabajo» lo vencido, lo de hoy y lo bloqueado de todos tus proyectos.",
+      "Pon un responsable a cada tarea y marca cuáles esperan a otras.",
+      "Comenta cada tarea y consulta el historial de sus cambios.",
       "Muestra los vencimientos en el Calendario y en la Vista General.",
     ],
-    data: ["Proyectos, incidencias y notas: archivos Markdown en tu bóveda, en .notevault/proyectos."],
+    data: [
+      "Proyectos, tareas, ciclos, personas, comentarios y notas: archivos en tu bóveda, en .notevault/proyectos.",
+      "Las personas son solo nombres en tu bóveda: el proyecto todavía no se comparte con sus equipos.",
+    ],
     screenshots: [
-      { file: "proyectos-1", alt: "Tablero Kanban de un proyecto" },
-      { file: "proyectos-2", alt: "Resumen de un proyecto, con su progreso" },
+      { file: "proyectos-1", alt: "Tablero de un proyecto, con el responsable de cada tarea y las bloqueadas" },
+      { file: "proyectos-2", alt: "Planificar: el ciclo actual, el próximo y el backlog" },
+      { file: "proyectos-3", alt: "Mi trabajo, con lo que toca hoy de todos los proyectos" },
     ],
   },
   metas: {

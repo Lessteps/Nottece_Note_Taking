@@ -265,7 +265,7 @@ describe("Mentor: espacio de paneles", () => {
     expect(p.textContent).toContain("Mi app");
     expect(p.textContent).toContain("En curso");
     expect(p.textContent).toContain("57 días a la entrega");
-    expect(p.textContent).toContain("4/10 issues");
+    expect(p.textContent).toContain("4/10 tareas");
     expect(p.textContent).toContain("6 abiertas");
     expect(p.textContent).toContain("1 vencidas");
     expect(p.querySelectorAll("[data-testid=project-issue]")).toHaveLength(0);

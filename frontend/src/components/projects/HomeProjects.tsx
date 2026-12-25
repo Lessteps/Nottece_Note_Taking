@@ -63,7 +63,7 @@ export function HomeProjectDetail({ activeProj, issues }: { activeProj: Project;
 
         <div className="mt-4 space-y-2">
           <span className="text-xs font-mono text-dim block">
-            Issues en sprint: {projIssues.length}
+            Tareas para hoy: {projIssues.length}
           </span>
           {projIssues.length > 0 ? (
             <div className="space-y-1.5">
@@ -82,7 +82,7 @@ export function HomeProjectDetail({ activeProj, issues }: { activeProj: Project;
               ))}
             </div>
           ) : (
-            <p className="text-xs text-faint italic py-2">Sin issues asignadas en el sprint actual.</p>
+            <p className="text-xs text-faint italic py-2">Sin tareas para hoy.</p>
           )}
         </div>
       </div>

@@ -75,7 +75,7 @@ export function ProjectToday() {
       {!total && (
         <p className="text-[13px] text-faint">
           Nada para este día. Ponle fecha a una tarea o{" "}
-          <button type="button" className="text-accent-text hover:underline" onClick={() => setCreating({})}>crea un issue</button>.
+          <button type="button" className="text-accent-text hover:underline" onClick={() => setCreating({})}>crea una tarea</button>.
         </p>
       )}
       {section("Vencidas", plan.overdue, "var(--nv-danger)")}

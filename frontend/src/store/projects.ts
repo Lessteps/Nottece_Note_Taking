@@ -3,10 +3,11 @@
 import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
+import type { CycleView } from "../lib/projectPlan";
 import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta } from "../lib/types";
 import { useApp } from "./app";
 
-export type ProjectTab = "resumen" | "hoy" | "submetas" | "tablero" | "lista" | "calendario" | "notas";
+export type ProjectTab = "resumen" | "hoy" | "planificar" | "submetas" | "tablero" | "lista" | "calendario" | "notas";
 
 interface ProjectsState {
   cards: ProjectCard[];
@@ -14,6 +15,8 @@ interface ProjectsState {
   areas: Area[];
   loaded: boolean;
   openId: string | null;
+  /** What is seen when no project is open. */
+  home: "tablero" | "trabajo";
   detail: ProjectDetail | null;
   tab: ProjectTab;
   issueId: string | null;
@@ -21,11 +24,14 @@ interface ProjectsState {
   submetaId: string | null;
   /** Dialogs: project editor ("" = new) and the create-issue form. */
   editing: string | null;
-  creating: { status?: string; parent?: string; type?: string } | null;
+  creating: { status?: string; parent?: string; type?: string; cycle?: string } | null;
   goalFilter: string;
+  /** What the board shows of a project that works by cycles. */
+  cycleView: CycleView;
 
   loadAll: () => Promise<void>;
   open: (pid: string | null) => Promise<void>;
+  goHome: (home: ProjectsState["home"]) => Promise<void>;
   reload: () => Promise<void>;
   setTab: (t: ProjectTab) => void;
   openIssue: (xid: string | null) => void;
@@ -33,6 +39,7 @@ interface ProjectsState {
   setEditing: (pid: string | null) => void;
   setCreating: (c: ProjectsState["creating"]) => void;
   setGoalFilter: (id: string) => void;
+  setCycleView: (v: CycleView) => void;
   updateIssue: (xid: string, fields: Partial<Issue>) => Promise<boolean>;
   moveIssue: (xid: string, status: string, index: number) => Promise<void>;
 }
@@ -47,6 +54,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   areas: [],
   loaded: false,
   openId: null,
+  home: "tablero",
   detail: null,
   tab: "resumen",
   issueId: null,
@@ -54,6 +62,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   editing: null,
   creating: null,
   goalFilter: "",
+  cycleView: "actual",
 
   loadAll: async () => {
     try {
@@ -71,9 +80,14 @@ export const useProjects = create<ProjectsState>((set, get) => ({
       void get().loadAll();
       return;
     }
-    if (pid !== get().openId) set({ tab: "resumen", issueId: null, submetaId: null, goalFilter: "", detail: null });
+    if (pid !== get().openId) set({ tab: "resumen", issueId: null, submetaId: null, goalFilter: "", cycleView: "actual", detail: null });
     set({ openId: pid });
     await get().reload();
+  },
+
+  goHome: async (home) => {
+    set({ home });
+    await get().open(null);
   },
 
   reload: async () => {
@@ -98,6 +112,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   setEditing: (editing) => set({ editing }),
   setCreating: (creating) => set({ creating }),
   setGoalFilter: (goalFilter) => set({ goalFilter }),
+  setCycleView: (cycleView) => set({ cycleView }),
 
   updateIssue: async (xid, fields) => {
     const pid = get().openId;

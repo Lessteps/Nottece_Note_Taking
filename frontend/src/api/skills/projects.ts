@@ -21,7 +21,7 @@ export function projectsSkill(app: AppState): AssistantSkill {
   /** By its key («APP-3»), its id or its title. */
   const issueOf = (project: Row, wanted: unknown): Row => {
     const list = issues(project.id);
-    return list.find((i) => i.key === textOf(wanted).toUpperCase()) ?? pick(list, wanted, `incidencia de «${project.name}»`);
+    return list.find((i) => i.key === textOf(wanted).toUpperCase()) ?? pick(list, wanted, `tarea de «${project.name}»`);
   };
 
   const fieldsOf = (project: Row, p: Proposal): Record<string, unknown> => {
@@ -61,9 +61,9 @@ export function projectsSkill(app: AppState): AssistantSkill {
       }).join("\n");
     },
     asks: [
-      "Todos sus proyectos, también los terminados; \"text\" busca en todas las incidencias, y \"from\" y \"to\" muestran las que se terminaron en esas fechas:",
+      "Todos sus proyectos, también los terminados; \"text\" busca en todas las tareas, y \"from\" y \"to\" muestran las que se terminaron en esas fechas:",
       block("proyectos-consulta", { text: "menú", from: "2026-01-01", to: "2026-03-31" }),
-      "Un proyecto entero, con la descripción de cada incidencia:",
+      "Un proyecto entero, con la descripción de cada tarea:",
       block("proyectos-consulta", { project: "id o nombre exacto" }),
     ].join("\n"),
     ask(q) {
@@ -75,27 +75,27 @@ export function projectsSkill(app: AppState): AssistantSkill {
       if (textOf(q.project)) {
         const p = pick(list, q.project, "proyecto");
         const all = issues(p.id).filter((i) => says(q.text, i.title, i.description));
-        return answer(`[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""}`, textOf(p.description, 2000), listed("Incidencias", all.map((i) => row(i, all.length > 30 ? 120 : 400))) || "Sin incidencias.");
+        return answer(`[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""}`, textOf(p.description, 2000), listed("Tareas", all.map((i) => row(i, all.length > 30 ? 120 : 400))) || "Sin tareas.");
       }
       if (period || textOf(q.text)) {
         const found = list.flatMap((p) => issues(p.id).filter((i) => (!period || (i.done_at && inPeriod(i.done_at, period))) && says(q.text, i.title, i.description, ...(i.labels ?? []))).map((i) => `${p.name}: ${row(i, 200)}`));
-        return listed("Incidencias", found) || "No hay incidencias así.";
+        return listed("Tareas", found) || "No hay tareas así.";
       }
       return listed("Proyectos", list.map((p) => {
         const all = issues(p.id);
-        return `[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} · ${all.filter((i) => i.done).length} de ${all.length} incidencias terminadas`;
+        return `[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} · ${all.filter((i) => i.done).length} de ${all.length} tareas terminadas`;
       }));
     },
     guide: [
       "Crear un proyecto con sus primeras tareas:",
       block("proyectos-action", { action: "create_project", name: "Página web", description: "Opcional", deadline: "2026-03-31", issues: ["Diseñar la portada"] }),
-      `Crear una incidencia en un proyecto ("type": ${ISSUE_TYPES.map((t) => `"${t}"`).join(", ")}; "priority" de 1 a 4):`,
+      `Crear una tarea en un proyecto ("type": ${ISSUE_TYPES.map((t) => `"${t}"`).join(", ")}; "priority" de 1 a 4):`,
       block("proyectos-action", { action: "create_issue", project: "id o nombre exacto", title: "Corregir el menú", type: "Error", priority: 3, due: "2026-02-10", description: "Opcional" }),
       "Cambiarla o moverla de columna, solo con lo que cambia:",
       block("proyectos-action", { action: "update_issue", project: "id o nombre exacto", issue: "clave, como WEB-3", changes: { status: "nombre exacto de la columna" } }),
-      "Borrar una incidencia, solo si lo pide:",
+      "Borrar una tarea, solo si lo pide:",
       block("proyectos-action", { action: "delete_issue", project: "id o nombre exacto", issue: "clave, como WEB-3" }),
-      `Cambiar un proyecto, solo con lo que cambia ("status": ${PROJECT_STATUSES.map((s) => `"${s}"`).join(", ")}), o borrarlo con todas sus incidencias, solo si lo pide:`,
+      `Cambiar un proyecto, solo con lo que cambia ("status": ${PROJECT_STATUSES.map((s) => `"${s}"`).join(", ")}), o borrarlo con todas sus tareas, solo si lo pide:`,
       block("proyectos-action", { action: "update_project", project: "id o nombre exacto", changes: { status: "Terminado", deadline: "2026-04-30" } }),
       block("proyectos-action", { action: "delete_project", project: "id o nombre exacto" }),
     ].join("\n"),
@@ -118,16 +118,16 @@ export function projectsSkill(app: AppState): AssistantSkill {
       switch (p.action) {
         case "create_issue": {
           const fields = { ...fieldsOf(project, objectOf(p.issue, p)) };
-          requiredText(fields.title, "La incidencia necesita un título.");
-          return { title: "Nueva incidencia", lines: [["Proyecto", project.name], ...shown(fields)], run: () => void api.projects_issue_create(project.id, fields) };
+          requiredText(fields.title, "La tarea necesita un título.");
+          return { title: "Nueva tarea", lines: [["Proyecto", project.name], ...shown(fields)], run: () => void api.projects_issue_create(project.id, fields) };
         }
         case "update_issue": {
           const issue = issueOf(project, p.issue);
           const { status, ...rest } = fieldsOf(project, objectOf(p.changes)) as Record<string, any>;
           if (!status && !Object.keys(rest).length) throw new ApiError("La propuesta no dice qué cambiar.");
           return {
-            title: status && !Object.keys(rest).length ? "Mover incidencia" : "Cambiar incidencia",
-            lines: [["Incidencia", `${issue.key} ${issue.title}`], ...shown({ ...rest, status })],
+            title: status && !Object.keys(rest).length ? "Mover tarea" : "Cambiar tarea",
+            lines: [["Tarea", `${issue.key} ${issue.title}`], ...shown({ ...rest, status })],
             run: () => {
               if (Object.keys(rest).length) api.projects_issue_update(project.id, issue.id, rest);
               if (status) api.projects_issue_move(project.id, issue.id, status, 0);
@@ -136,7 +136,7 @@ export function projectsSkill(app: AppState): AssistantSkill {
         }
         case "delete_issue": {
           const issue = issueOf(project, p.issue);
-          return { title: "Borrar incidencia", danger: true, lines: lines(["Proyecto", project.name], ["Incidencia", `${issue.key} ${issue.title}`]), run: () => void api.projects_issue_delete(project.id, issue.id) };
+          return { title: "Borrar tarea", danger: true, lines: lines(["Proyecto", project.name], ["Tarea", `${issue.key} ${issue.title}`]), run: () => void api.projects_issue_delete(project.id, issue.id) };
         }
         case "update_project": {
           const c = objectOf(p.changes);
@@ -157,7 +157,7 @@ export function projectsSkill(app: AppState): AssistantSkill {
           const all = issues(project.id);
           return {
             title: "Borrar proyecto", danger: true,
-            lines: lines(["Proyecto", project.name], ["Estado", project.status], ["Se borran también", all.length ? counted(all.length, "incidencia", "incidencias") : ""]),
+            lines: lines(["Proyecto", project.name], ["Estado", project.status], ["Se borran también", all.length ? counted(all.length, "tarea", "tareas") : ""]),
             run: () => {
               const gone = app.mgrs().projects.delete(project.id);
               if (!gone) throw new ApiError("No se pudo borrar el proyecto.");

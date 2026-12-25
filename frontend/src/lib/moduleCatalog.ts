@@ -20,7 +20,7 @@ export const OFFICIAL_MODULES = [
   { id: "ejercicio", name: "Ejercicio", description: "Rutinas, biblioteca y seguimiento.", source: "official" },
   { id: "finanzas", name: "Finanzas", description: "Movimientos, presupuestos y metas de ahorro.", source: "official" },
   { id: "alimentacion", name: "Alimentación", description: "Diario de comidas, agua y macronutrientes.", source: "official" },
-  { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, incidencias y vencimientos.", source: "official" },
+  { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, ciclos de trabajo, tareas y responsables.", source: "official" },
   { id: "metas", name: "Metas", description: "Objetivos con submetas, plazos y avance.", source: "official" },
   { id: "habits", name: "Hábitos", description: "Rutinas diarias con rachas y estadísticas.", source: "official" },
   { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },

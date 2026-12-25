@@ -4,6 +4,7 @@
 // ~/.notevault/settings.json (app data, never inside a vault). Paths are
 // returned as absolute strings (the TS core works with string paths).
 
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -171,6 +172,15 @@ function sealKey(cfg: object): Record<string, unknown> {
 }
 
 export const AppConfig = {
+  /** A name for this device made up once: it tells its files apart from those of others, and says nothing about it. */
+  device_id(): string {
+    const s = read();
+    if (typeof s.device === "string" && /^d[0-9a-f]{8}$/.test(s.device)) return s.device;
+    s.device = `d${randomBytes(4).toString("hex")}`;
+    write(s);
+    return s.device;
+  },
+
   // ── Theme ────────────────────────────────────────────────────────────────
   get_theme(): string {
     return read().theme ?? "dark";

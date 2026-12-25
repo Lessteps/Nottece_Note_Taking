@@ -11,7 +11,7 @@ import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
 import type {
-  AiConfig, AiProvider, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
+  AiConfig, AiProvider, MyWork, ProjectPerson, TaskActivity, TaskComment, AiSaved, DetectedAi, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
   RenderingSettings, GpuStatus, Conversation, ConversationMeta,
 } from "./types";
@@ -341,12 +341,22 @@ export const api = {
   projectsCreate: (fields: Record<string, unknown>) => call<Project>("projects_create", fields),
   projectsUpdate: (pid: string, fields: Record<string, unknown>) => call<Project>("projects_update", pid, fields),
   projectsDelete: (pid: string) => call<{ ok: boolean }>("projects_delete", pid),
+  cyclesStart: (pid: string, weeks: number, start: string | null) => call<{ ok: boolean }>("projects_cycles_start", pid, weeks, start),
+  cyclesStop: (pid: string) => call<{ ok: boolean }>("projects_cycles_stop", pid),
+  cycleUpdate: (pid: string, cid: string, fields: { goal: string }) => call<{ ok: boolean }>("projects_cycle_update", pid, cid, fields),
   issueCreate: (pid: string, fields: Partial<Issue>) => call<Issue>("projects_issue_create", pid, fields),
   issueUpdate: (pid: string, xid: string, fields: Partial<Issue>) =>
     call<Issue>("projects_issue_update", pid, xid, fields),
   issueMove: (pid: string, xid: string, status: string, index: number) =>
     call<{ ok: boolean }>("projects_issue_move", pid, xid, status, index),
   issueDelete: (pid: string, xid: string) => call<{ ok: boolean }>("projects_issue_delete", pid, xid),
+  myWork: (all: boolean) => call<MyWork>("projects_my_work", all),
+  personMe: (name: string) => call<{ id: string; name: string }>("projects_me_save", name),
+  personSave: (pid: string, person: { id?: string; name: string; colour?: string }) => call<ProjectPerson>("projects_person_save", pid, person),
+  personRemove: (pid: string, id: string) => call<{ ok: boolean }>("projects_person_remove", pid, id),
+  issueActivity: (pid: string, xid: string) => call<TaskActivity>("projects_issue_activity", pid, xid),
+  commentSave: (pid: string, xid: string, comment: { id?: string; text: string }) => call<TaskComment>("projects_comment_save", pid, xid, comment),
+  commentDelete: (pid: string, xid: string, cid: string) => call<{ ok: boolean }>("projects_comment_delete", pid, xid, cid),
   projectNotesList: (pid: string) => call<ProjectNoteEntry[]>("projects_notes_list", pid),
   projectNoteRead: (pid: string, rel: string) =>
     call<{ path: string; raw: string; modified: number }>("projects_note_read", pid, rel),

@@ -1,4 +1,4 @@
-// An opened project: header, the five tabs and the issue panel.
+// An opened project: header, its tabs and the issue panel.
 
 import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
@@ -15,6 +15,8 @@ import { cn, confirmAction } from "../ui";
 import { IssuePeek } from "./IssuePeek";
 import { IssueList } from "./IssueList";
 import { Kanban } from "./Kanban";
+import { PeopleButton } from "./People";
+import { Planning } from "./Planning";
 import { ProjectCalendar } from "./ProjectCalendar";
 import { ProjectNotes } from "./ProjectNotes";
 import { ProjectToday } from "./ProjectToday";
@@ -22,7 +24,7 @@ import { Resumen } from "./Resumen";
 import { SubmetasPanel } from "./SubmetasPanel";
 
 const TABS: Array<[ProjectTab, string]> = [
-  ["resumen", "Resumen"], ["hoy", "Hoy"], ["submetas", "Submetas"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
+  ["resumen", "Resumen"], ["hoy", "Hoy"], ["planificar", "Planificar"], ["submetas", "Submetas"], ["tablero", "Tablero"], ["lista", "Lista"], ["calendario", "Calendario"], ["notas", "Notas"],
 ];
 
 export function ProjectView() {
@@ -59,10 +61,11 @@ export function ProjectView() {
           <div className="flex items-center gap-2">
             <GhostButton onClick={() => void open(null)} className="border-transparent px-1.5"><ChevronLeft size={14} /> Proyectos</GhostButton>
             <span className="flex-1" />
+            <PeopleButton />
             <GhostButton onClick={() => setEditing(p.id)}><Pencil size={13} /> Editar proyecto…</GhostButton>
             <GhostButton danger onClick={async () => {
               if (!(await confirmAction("Eliminar proyecto",
-                `¿Eliminar «${p.name}» y sus ${detail.issues.length} issues? Se mueve a la papelera de la vault. Si solo quieres cerrarlo, cámbialo a «Terminado».`,
+                `¿Eliminar «${p.name}» y sus ${detail.issues.length} tareas? Se mueve a la papelera de la vault. Si solo quieres cerrarlo, cámbialo a «Terminado».`,
                 "Eliminar", true))) return;
               try {
                 await api.projectsDelete(p.id);
@@ -87,7 +90,7 @@ export function ProjectView() {
             <span className="flex-1" />
             <BlockProgress value={detail.progress} colour={p.colour} blocks={20} className="max-xl:hidden" />
             <GhostButton onClick={() => setCreating({ type: "Submeta" })} className="text-[#a78bfa]"><Plus size={13} /> Submeta</GhostButton>
-            <PrimaryButton onClick={() => setCreating({})}><Plus size={14} /> Crear issue</PrimaryButton>
+            <PrimaryButton onClick={() => setCreating({})}><Plus size={14} /> Crear tarea</PrimaryButton>
           </div>
           <nav className="mt-3 flex gap-1 border-b border-line" role="tablist">
             {TABS.map(([k, l]) => (
@@ -98,7 +101,7 @@ export function ProjectView() {
             ))}
           </nav>
         </div>
-        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "submetas" ? <SubmetasPanel /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
+        {tab === "resumen" ? <Resumen /> : tab === "hoy" ? <ProjectToday /> : tab === "planificar" ? <Planning key={p.id} /> : tab === "submetas" ? <SubmetasPanel /> : tab === "tablero" ? <Kanban /> : tab === "lista" ? <IssueList />
           : tab === "calendario" ? <ProjectCalendar /> : <ProjectNotes />}
       </div>
       {/* <IssueDetail /> — the old right panel, replaced by the centred peek. */}

@@ -98,7 +98,7 @@ export function ProjectsBoard() {
                     </div>
                     <div className="mt-3 flex items-center gap-2">
                       <BlockProgress value={s.progress} colour={p.colour} />
-                      <span className="ml-auto text-[11px] text-dim">{s.done}/{s.total} issues</span>
+                      <span className="ml-auto text-[11px] text-dim">{s.done}/{s.total} tareas</span>
                     </div>
                     <div className="mt-2 flex items-center gap-1.5 text-[11px]">
                       <span className="text-dim">{s.open} abiertas</span>

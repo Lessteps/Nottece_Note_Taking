@@ -1,7 +1,8 @@
 // What an action of the chat changed on disk, and how to take it back without touching what was changed later.
 //
 // JSON files are compared record by record, so undoing one expense leaves the ones added after it. Text files
-// go back only while they are as the action left them.
+// go back only while they are as the action left them. Logs (.jsonl) only grow: undoing takes out the lines of
+// the action, wherever they are by then.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -30,11 +31,14 @@ export interface FileChange {
   after: string | null;
   /** Only for JSON that exists after the change. It replaces `before` and `after`, which would hold the whole file. */
   ops?: JsonOp[];
+  /** Only for logs: what the action added at the end. */
+  added?: string;
 }
 
 export const CHANGED_LATER = "Lo cambiaste después, así que no se puede deshacer desde aquí.";
 
-const TEXT_FILE = /\.(json|md)$/i;
+const TEXT_FILE = /\.(jsonl?|md)$/i;
+const LOG_FILE = /\.jsonl$/i;
 const MAX_BYTES = 10 * 1024 * 1024;
 /** When something was last saved: it always moves on and never goes back. */
 const STAMP = /^(updated|updated_at|updatedAt|modified)$/;
@@ -173,6 +177,10 @@ export function recordChanges<T>(root: string, scopes: string[], run: () => T): 
       const is = after.get(file)?.text ?? null;
       if (was === is) continue;
       const change: FileChange = { path: file, scope: (after.get(file) ?? before.get(file))!.scope, before: was, after: is };
+      if (LOG_FILE.test(file)) {
+        if (is?.startsWith(was ?? "")) changes.push({ ...change, before: "", after: "", added: is.slice((was ?? "").length) });
+        continue;
+      }
       if (is !== null && /\.json$/i.test(file)) {
         const now = parse(is);
         const old = was === null ? withoutRecords(now) : parse(was);
@@ -204,6 +212,11 @@ export function revertChanges(root: string, changes: FileChange[]): void {
     if (!abs.startsWith(path.resolve(root) + path.sep)) throw new ApiError("Ruta inválida.");
     const now = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
     const scope = path.resolve(root, ...c.scope.split("/"));
+    if (c.added !== undefined) {
+      // Never in the way: lines that are not there any more are nothing to take back.
+      if (now?.includes(c.added)) next.push({ abs, scope, text: now.replace(c.added, () => "") || null });
+      continue;
+    }
     const whole = !c.ops || c.before === null;
     if (whole && now === c.after) {
       next.push({ abs, scope, text: c.before });
