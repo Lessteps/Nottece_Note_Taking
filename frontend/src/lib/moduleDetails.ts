@@ -49,7 +49,7 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
   },
   proyectos: {
     features: [
-      "Empieza con una plantilla: software, marketing, clases, eventos o clientes.",
+      "Empieza con una de ocho plantillas, que arman el tablero con sus tareas, tipos, campos y reglas, y las fechas contadas desde la entrega.",
       "Organiza el trabajo en un tablero Kanban, una lista o un calendario.",
       "En los de software, organiza el trabajo en épicas e historias, con puntos y criterios de aceptación.",
       "Prepara versiones con sus notas, mide la velocidad de cada ciclo y mira las épicas en una hoja de ruta.",

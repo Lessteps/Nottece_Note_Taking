@@ -50,7 +50,8 @@ async function createProject(name: string) {
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
   const dialog = win.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await dialog.getByPlaceholder("p. ej. Portafolio web").fill(name);
+  await dialog.getByRole("button", { name: /En blanco/ }).click();
+  await dialog.getByLabel("Nombre", { exact: true }).fill(name);
   await dialog.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(win.locator("aside[class*='w-[240px]']").getByRole("button", { name })).toBeVisible({
     timeout: 15_000,

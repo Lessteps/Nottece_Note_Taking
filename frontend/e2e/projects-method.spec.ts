@@ -37,9 +37,9 @@ test.afterAll(async () => { await app?.close(); });
 test("NV-PM-001 a project starts from a template, with its columns, tasks and cycles", async () => {
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
   const dialog = win.getByRole("dialog", { name: "Nuevo proyecto" });
-  await dialog.getByRole("radio", { name: /Marketing/ }).click();
+  await dialog.getByRole("button", { name: /Marketing/ }).click();
   await expect(dialog.getByLabel("Empezar con 5 tareas de ejemplo")).toBeChecked();
-  await dialog.getByPlaceholder("p. ej. Portafolio web").fill("Campaña de verano");
+  await dialog.getByLabel("Nombre", { exact: true }).fill("Campaña de verano");
   await dialog.getByRole("button", { name: "Crear proyecto" }).click();
   await tab("Planificar").click();
   await expect(list("Ciclo 1")).toContainText("actual");
@@ -105,7 +105,8 @@ test("NV-PM-003 when a cycle ends, what was not finished passes to the next one 
 test("NV-PM-004 a project without cycles is as before, and can start and stop using them", async () => {
   await board().click();
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
-  await win.getByPlaceholder("p. ej. Portafolio web").fill("Casa");
+  await win.getByRole("dialog", { name: "Nuevo proyecto" }).getByRole("button", { name: /En blanco/ }).click();
+  await win.getByLabel("Nombre", { exact: true }).fill("Casa");
   await win.getByRole("button", { name: "Crear proyecto" }).click();
   await tab("Planificar").click();
   await list("Backlog").getByLabel("Añadir tarea a Backlog").fill("Pintar");

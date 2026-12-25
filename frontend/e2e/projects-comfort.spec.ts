@@ -34,7 +34,8 @@ test.beforeAll(async () => {
   await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
   await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Proyectos" }).click();
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
-  await win.getByPlaceholder("p. ej. Portafolio web").fill("Agencia");
+  await win.getByRole("dialog", { name: "Nuevo proyecto" }).getByRole("button", { name: /En blanco/ }).click();
+  await win.getByLabel("Nombre", { exact: true }).fill("Agencia");
   await win.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(tab("Tablero")).toBeVisible();
 });

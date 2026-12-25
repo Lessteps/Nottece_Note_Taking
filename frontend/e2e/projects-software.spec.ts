@@ -21,10 +21,10 @@ test.beforeAll(async () => {
   await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
   await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Proyectos" }).click();
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
-  await win.getByRole("radio", { name: /Software/ }).click();
+  await win.getByRole("dialog", { name: "Nuevo proyecto" }).getByRole("button", { name: /Software/ }).click();
   await expect(win.getByLabel(/^Proyecto de software/)).toBeChecked();
   await win.getByLabel(/^Empezar con/).uncheck();
-  await win.getByPlaceholder("p. ej. Portafolio web").fill("Tienda");
+  await win.getByLabel("Nombre", { exact: true }).fill("Tienda");
   await win.getByRole("button", { name: "Crear proyecto" }).click();
 });
 test.afterAll(async () => { await app?.close(); });
@@ -90,7 +90,8 @@ test("NV-PS-004 a bug has its severity and how to repeat it", async () => {
 test("NV-PS-005 any other project keeps its submetas and nothing of this", async () => {
   await win.locator("aside[class*='w-[240px]']").getByRole("button", { name: "Tablero" }).click();
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
-  await win.getByPlaceholder("p. ej. Portafolio web").fill("Casa");
+  await win.getByRole("dialog", { name: "Nuevo proyecto" }).getByRole("button", { name: /En blanco/ }).click();
+  await win.getByLabel("Nombre", { exact: true }).fill("Casa");
   await win.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(tab("Submetas")).toBeVisible();
   await win.getByRole("button", { name: "Crear tarea" }).click();

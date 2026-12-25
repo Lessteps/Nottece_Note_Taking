@@ -182,6 +182,46 @@ describe("projectsApi", () => {
     expect(api.projects_list()).toHaveLength(3);
   });
 
+  it("a new project can take types, fields, rules and limits, with its first tasks dated from the delivery", () => {
+    const made = api.projects_create({
+      name: "Boda", template: "evento", with_tasks: true, deadline: "2099-06-30", limits: { "En gestión": 3 },
+      types: [{ name: "Proveedor", icon: "🚚", colour: "#ff922b" }], fields: [{ name: "Costo", kind: "number", card: true }],
+      rules: [{ when: "created", of: "Proveedor", then: "label", to: "pedir precio" }, { when: "overdue", then: "priority", to: "+1" }],
+    }) as Record<string, any>;
+    expect(made.types.map((t: any) => t.name)).toEqual(["Proveedor"]);
+    expect(made.fields.map((f: any) => [f.name, f.card])).toEqual([["Costo", true]]);
+    expect(made.rules.map((r: any) => [r.when, r.then])).toEqual([["created", "label"], ["overdue", "priority"]]);
+    expect(made.limits).toEqual({ "En gestión": 3 });
+    const { issues } = api.projects_get(made.id) as Record<string, any>;
+    expect(issues.some((i: any) => i.type === "Proveedor")).toBe(true);
+    expect(issues.every((i: any) => i.due > "2099-01-01" && i.due <= "2099-06-30")).toBe(true);
+    // The rules are for what comes later, not for what the template puts.
+    expect(issues.flatMap((i: any) => i.labels)).toEqual([]);
+    api.projects_issue_create(made.id, { title: "Flores", type: "Proveedor" });
+    expect((api.projects_get(made.id) as any).issues.at(-1).labels).toEqual(["pedir precio"]);
+  });
+
+  it("the first tasks that would already be late are for today", () => {
+    const day = (n: number): string => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const made = api.projects_create({ name: "Cumpleaños", template: "evento", with_tasks: true, deadline: day(8) }) as Record<string, any>;
+    const { issues } = api.projects_get(made.id) as Record<string, any>;
+    expect(issues.map((i: any) => i.due)).toEqual([day(0), day(0), day(0), day(0), day(0), day(3)]);
+    expect(issues.some((i: any) => i.overdue)).toBe(false);
+  });
+
+  it("without the types of its template, its first tasks are ordinary ones", () => {
+    const made = api.projects_create({ name: "Boda", template: "evento", with_tasks: true }) as Record<string, any>;
+    const { issues } = api.projects_get(made.id) as Record<string, any>;
+    expect(new Set(issues.map((i: any) => i.type))).toEqual(new Set(["Tarea"]));
+    expect(issues.every((i: any) => !i.due)).toBe(true);
+  });
+
+  it("nothing is created when something of the new project is wrong", () => {
+    const bad = [{ rules: [{ when: "enters", of: "Nada", then: "priority", to: "4" }] }, { types: [{ name: "Tarea" }] }, { fields: [{ name: "Canal", kind: "list", options: [] }] }, { limits: "x" }, { cycle_weeks: 3 }];
+    for (const x of bad) expect(() => api.projects_create({ name: "X", ...x })).toThrow(ApiError);
+    expect(api.projects_list()).toHaveLength(1);
+  });
+
   it("gives tasks to people, and only theirs can be changed in the comments", () => {
     const ana = api.projects_person_save(p.id, { name: "  Ana " });
     const mine = api.projects_me_save("Dylan");

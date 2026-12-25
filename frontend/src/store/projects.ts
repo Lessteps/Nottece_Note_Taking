@@ -25,7 +25,10 @@ interface ProjectsState {
   /** The submeta whose own statistics page is open (Submetas tab). */
   submetaId: string | null;
   /** Dialogs: project editor ("" = new) and the create-issue form. */
+  /** The project being changed; empty = a new one. */
   editing: string | null;
+  /** The template a new project was asked with. */
+  startKind: string;
   creating: { status?: string; parent?: string; type?: string; cycle?: string } | null;
   /** What the board and the list show of the open project. */
   filter: TaskFilter;
@@ -39,7 +42,7 @@ interface ProjectsState {
   setTab: (t: ProjectTab) => void;
   openIssue: (xid: string | null) => void;
   openSubmeta: (xid: string | null) => void;
-  setEditing: (pid: string | null) => void;
+  setEditing: (pid: string | null, kind?: string) => void;
   setCreating: (c: ProjectsState["creating"]) => void;
   setFilter: (f: TaskFilter) => void;
   /** Only what hangs from a submeta. */
@@ -66,6 +69,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   issueId: null,
   submetaId: null,
   editing: null,
+  startKind: "",
   creating: null,
   filter: EMPTY_FILTER,
   cycleView: "actual",
@@ -115,7 +119,7 @@ export const useProjects = create<ProjectsState>((set, get) => ({
   setTab: (tab) => set({ tab, submetaId: null }),
   openIssue: (issueId) => set({ issueId }),
   openSubmeta: (submetaId) => set({ submetaId, tab: "submetas" }),
-  setEditing: (editing) => set({ editing }),
+  setEditing: (editing, startKind = "") => set({ editing, startKind }),
   setCreating: (creating) => set({ creating }),
   setFilter: (filter) => set({ filter }),
   setGoalFilter: (goal) => set({ filter: { ...EMPTY_FILTER, goal } }),
