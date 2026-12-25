@@ -13,7 +13,7 @@ import { ApiError } from "../../core/errors.js";
 import { shortVersion } from "../../lib/skillStamp.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
-import { askStructured } from "./study.js";
+import { askStructured } from "../../core/aiStructured.js";
 import { toTrash, writeText } from "../../core/store.js";
 import { defaultSkillsFor, spaceDomain } from "../../core/defaultSkills.js";
 import { ownInstructionsDir } from "../../core/practice/skillTemplates.js";

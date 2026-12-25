@@ -464,6 +464,10 @@ Frontmatter tipado, en este orden:
 
 El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 
+Un proyecto importado de Jira o de otro CSV es un proyecto como los demás: sus estados son `columns`, los terminados
+quedan en `done_column` y los tipos que la app no tiene pasan a `types`. Si todas las claves son del mismo proyecto y
+no se repiten, se conservan (`WEB-12`); si no, la de origen queda en la descripción de cada tarea.
+
 ### Issue — `ISSUE_FIELDS`
 
 | Clave | Tipo | Significado |

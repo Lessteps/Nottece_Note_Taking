@@ -3,7 +3,7 @@
 // keeps its own statistics page. Opening one from the list shows its properties in
 // the issue peek.
 
-import { ChevronLeft, Pencil, Plus, Route } from "lucide-react";
+import { ChevronLeft, Pencil, Plus, Route, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { epicColour, groupWords, isSoftware, noGroups } from "../../lib/projectSoftware";
 import { shortDate } from "../../lib/tasks";
@@ -17,6 +17,7 @@ import {
 } from "../common/SubmetaTable";
 import { cn } from "../ui";
 import { ink } from "../../lib/ink";
+import { EpicIdeaDialog } from "./EpicIdea";
 import { RoadMap } from "./RoadMap";
 import { submetaNumbers } from "./submetaNumbers";
 
@@ -130,6 +131,7 @@ export function SubmetasPanel() {
   const updateIssue = useProjects((s) => s.updateIssue);
   const [view, setView] = useState<SubmetaView>("lista");
   const [road, setRoad] = useState(false);
+  const [idea, setIdea] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [hideDone, setHideDone] = useState(false);
@@ -167,6 +169,7 @@ export function SubmetasPanel() {
         hideDone={hideDone} onHideDone={setHideDone} many={words.many}>
         <span className="flex-1" />
         {isSoftware(p) && <GhostButton aria-pressed={road} onClick={() => setRoad(!road)} className={cn(road && "border-accent text-accent-text")}><Route size={13} /> Hoja de ruta</GhostButton>}
+        {isSoftware(p) && <GhostButton onClick={() => setIdea(true)}><Sparkles size={13} /> Desde una idea…</GhostButton>}
         {!road && <ViewToggle value={view} onChange={setView} />}
         <PrimaryButton onClick={() => setCreating({ type: "Submeta" })}><Plus size={14} /> Nueva {words.one}</PrimaryButton>
       </SubmetaFilters>
@@ -185,6 +188,7 @@ export function SubmetasPanel() {
       ) : (
         <SubmetaCardGrid rows={rows} onOpen={openIssue} onDetail={openSubmeta} empty={empty} />
       )}
+      {idea && <EpicIdeaDialog onClose={() => setIdea(false)} />}
       <div className="font-mono text-[10.5px] text-faint">{rows.length} de {all.length} {words.many}</div>
     </div>
   );

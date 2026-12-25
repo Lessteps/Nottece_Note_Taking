@@ -27,7 +27,8 @@ import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { curriculumGapsPrompt } from "./curriculumCoverage.js";
 import { invalidateVaultCaches } from "../vaultInvalidate.js";
-import { askStructured, reevaluateTopic } from "./study.js";
+import { askStructured } from "../../core/aiStructured.js";
+import { reevaluateTopic } from "./study.js";
 import { stampSkillVersion } from "./skillFreshness.js";
 
 /** Huecos de las áreas de referencia (catálogo de currículo) para el prompt del temario de Programación; vacío si no hay. */

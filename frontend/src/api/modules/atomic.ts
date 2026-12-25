@@ -69,7 +69,7 @@ import {
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { invalidateVaultCaches } from "../vaultInvalidate.js";
-import { askStructured } from "./study.js";
+import { askStructured } from "../../core/aiStructured.js";
 
 export const ATOMIC_ROOT_DIR = "_atomic";
 const MAX_ATOMIC_AUTO_BATCH = 50;

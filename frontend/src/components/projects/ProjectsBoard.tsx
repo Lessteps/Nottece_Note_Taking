@@ -1,6 +1,6 @@
 // The board of projects: cards grouped by status or area.
 
-import { Plus } from "lucide-react";
+import { FileUp, Plus } from "lucide-react";
 import { useState } from "react";
 import { shortDate, todayIso } from "../../lib/tasks";
 import type { ProjectCard } from "../../lib/types";
@@ -8,9 +8,10 @@ import { api } from "../../lib/bridge";
 import { useApp } from "../../store/app";
 import { useProjects } from "../../store/projects";
 import { BlockProgress, Sparkline } from "../common/charts";
-import { Chip, inputBase, PrimaryButton } from "../common/forms";
+import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn, openMenu } from "../ui";
 import { ink } from "../../lib/ink";
+import { ImportDialog } from "./ImportDialog";
 
 export function ProjectsBoard() {
   const cards = useProjects((s) => s.cards);
@@ -21,6 +22,7 @@ export function ProjectsBoard() {
   const loadAll = useProjects((s) => s.loadAll);
   const toast = useApp((s) => s.toast);
   const [q, setQ] = useState("");
+  const [importing, setImporting] = useState(false);
   const [status, setStatus] = useState("");
   const [group, setGroup] = useState<"estado" | "area" | "none">("estado");
 
@@ -60,6 +62,7 @@ export function ProjectsBoard() {
           <option value="none">Sin agrupar</option>
         </select>
         <span className="flex-1" />
+        <GhostButton onClick={() => setImporting(true)}><FileUp size={14} /> Importar de Jira o CSV…</GhostButton>
         <PrimaryButton onClick={() => setEditing("")}><Plus size={14} /> Nuevo proyecto</PrimaryButton>
       </div>
       <p className="mb-4 text-[11.5px] text-faint">{shown.length} de {cards.length} proyectos · {active} en curso · {done} terminados</p>
@@ -68,6 +71,7 @@ export function ProjectsBoard() {
           Todavía no hay proyectos. Un proyecto reúne submetas, tareas y errores en un tablero Kanban, con estadísticas y calendario propios.
         </p>
       )}
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
       <div className="space-y-6">
         {groups.map(([title, colour, items]) => (
           <section key={title || "all"}>
