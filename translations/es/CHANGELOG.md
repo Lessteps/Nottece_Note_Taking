@@ -14,6 +14,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 - El número de Tareas en la barra lateral cuenta solo las de hoy sin completar.
 - Tareas: un recordatorio también aparece como notificación del escritorio, una sola vez, y al hacer clic abre Tareas. Las tareas ya completadas no avisan.
 - Los módulos instalados vuelven a usar el sistema: elegir una carpeta en Proyectos, añadir fotos y videos en Ejercicio y abrir enlaces desde el Navegador Web.
+- Calendario: la hora dentro de cada evento se lee mejor en el tema claro.
 
 ## [0.2.0] - 2026-12-22
 

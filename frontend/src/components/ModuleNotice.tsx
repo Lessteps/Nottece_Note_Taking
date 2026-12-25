@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ModuleNotices } from "../lib/bridge";
 import { moduleMessage } from "../lib/moduleMessage";
 import { DOWNLOAD_CANCELLED, isIncluded, OFFICIAL_MODULES, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
-import { useApp } from "../store/app";
+import { isModuleAvailable, useApp } from "../store/app";
 import { GhostButton, PrimaryButton } from "./common/forms";
 
 const names = (ids: readonly OfficialModuleId[]): string =>
@@ -17,6 +17,8 @@ const CHOICES = OFFICIAL_MODULES.filter((m) => m.id !== "dictado" && !isIncluded
  */
 export function ModuleNotice() {
   const vault = useApp((s) => s.info?.vault_path);
+  const notes = useApp((s) => isModuleAvailable("notas", s.info));
+  const tasks = useApp((s) => isModuleAvailable("tareas", s.info));
   const [notices, setNotices] = useState<ModuleNotices>({ outdated: [], suggested: [], welcome: false });
   const [chosen, setChosen] = useState<readonly OfficialModuleId[]>([]);
   const [busy, setBusy] = useState(false);
@@ -65,6 +67,8 @@ export function ModuleNotice() {
   };
 
   const { outdated, suggested, welcome } = notices;
+  const here = new Intl.ListFormat("es").format([...(notes ? ["las notas"] : []), ...(tasks ? ["las tareas"] : []), "el calendario"]);
+  const installed = `${here[0]!.toUpperCase()}${here.slice(1)} ${notes || tasks ? "ya vienen instalados" : "ya viene instalado"}.`;
   if (!outdated.length && !suggested.length && !welcome) return null;
   return (
     <section aria-label="Avisos de módulos" aria-busy={busy} className="flex-none divide-y divide-line border-b border-line bg-panel text-[13px] text-text">
@@ -89,7 +93,7 @@ export function ModuleNotice() {
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-dim">Las notas, las tareas y el calendario ya vienen instalados. Puedes cambiar esto cuando quieras en la Tienda.</p>
+            <p className="mt-1.5 text-xs text-dim">{installed} Puedes cambiar esto cuando quieras en la Tienda.</p>
           </fieldset>
           <GhostButton disabled={busy} onClick={() => void skip()}>Ahora no</GhostButton>
           <PrimaryButton disabled={busy || !chosen.length}

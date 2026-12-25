@@ -16,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 - The count of Tasks in the sidebar has only the ones due today that are not done.
 - Tasks: a reminder also shows as a desktop notification, only once, and clicking it opens Tasks. Tasks already done no longer remind.
 - The installed modules reach the system again: choosing a folder in Projects, adding photos and videos in Exercise, and opening links from the Web Browser.
+- Calendar: the time inside each event is easier to read in the light theme.
 
 ## [0.2.0] - 2026-12-22
 
