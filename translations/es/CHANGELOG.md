@@ -4,19 +4,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 ## [Sin publicar]
 
-### Cambiado
-- **Notas y Tareas ahora son módulos**: los dos vienen instalados y puedes desinstalar desde la Tienda los que no uses. Se vuelven a instalar sin conexión. El Calendario siempre está.
-  - Desinstalar Notas nunca toca tus notas, y los demás módulos siguen abriendo las que usan. Se van su explorador, las etiquetas, el grafo, la nota diaria y las plantillas.
-  - Tus tareas siguen en la bóveda, salvo que elijas moverlas a la papelera.
-
-### Corregido
-- Vista General: crear una tarea o desmarcarla fallaba con «Estado inválido.». Además, las tareas de hoy siguen en la lista al completarlas, para poder deshacer una marca por error.
-- El número de Tareas en la barra lateral cuenta solo las de hoy sin completar.
-- Tareas: un recordatorio también aparece como notificación del escritorio, una sola vez, y al hacer clic abre Tareas. Las tareas ya completadas no avisan.
-- Los módulos instalados vuelven a usar el sistema: elegir una carpeta en Proyectos, añadir fotos y videos en Ejercicio y abrir enlaces desde el Navegador Web.
-- Calendario: la hora dentro de cada evento se lee mejor en el tema claro.
-
-## [0.2.0] - 2026-12-22
+## [0.2.0] - 2026-12-25
 
 Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Hábitos, Mentor y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.
 
@@ -61,6 +49,9 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - Módulos: si tu bóveda tiene datos de un módulo que no está instalado (por ejemplo, si vienes de la 0.1.0, que los traía todos), la app te ofrece instalarlo. «Ahora no» se recuerda.
 
 ### Cambiado
+- **Notas y Tareas ahora son módulos**: los dos vienen instalados y puedes desinstalar desde la Tienda los que no uses. Se vuelven a instalar sin conexión. El Calendario siempre está.
+  - Desinstalar Notas nunca toca tus notas, y los demás módulos siguen abriendo las que usan. Se van su explorador, las etiquetas, el grafo, la nota diaria y las plantillas.
+  - Tus tareas siguen en la bóveda, salvo que elijas moverlas a la papelera.
 - El Calendario y el navegador se abren desde la tira del borde derecho, en todas las pantallas, en lugar de la barra lateral. Dentro del navegador, su botón muestra u oculta la lista de páginas. El Mentor se abre solo desde la barra lateral.
 - Finanzas: diseño nuevo en todas las pantallas.
 - Se puede estudiar sin Mentor: notas, temas, ejercicios y repasos se quedan en la app. Los planes, la agenda, el pomodoro y el chat de Mentor van con el módulo, y un plan que se estaba ejecutando queda en pausa hasta que lo vuelvas a instalar.
@@ -80,6 +71,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - La clave de IA también se cifra en escritorios Linux que no son GNOME ni KDE.
 
 ### Corregido
+- Tareas: la notificación de escritorio de un recordatorio aparece una sola vez, y al hacer clic abre Tareas. Las tareas ya completadas no avisan.
 - Navegador web: **el límite diario de un sitio cierra la página cuando se acaba el tiempo**, no solo al abrir otra, y cuenta solo mientras la página está a la vista. Los marcadores, las visitas y el tiempo nuevos aparecen al momento; el historial guarda el título de cada página y los videos o secciones por los que pasas dentro de un sitio, y las reglas también los bloquean. Abrir un marcador ya no te devuelve a la página anterior.
 - IA: tus propias instrucciones de una materia no llegaban a la IA cuando escribía notas, planes de práctica o ejercicios, y las de práctica largas se cortaban tras las primeras líneas. Ahora siempre se siguen.
 - IA: los modelos nuevos de Claude y OpenAI rechazaban todos los mensajes por ajustes que ya no aceptan. Los modelos ofrecidos vuelven a ser los actuales (OpenAI retira `gpt-4o` el 14 de enero de 2027), Claude muestra los modelos de tu cuenta, y una clave incorrecta, un modelo retirado o una respuesta cortada ahora dicen qué hacer.

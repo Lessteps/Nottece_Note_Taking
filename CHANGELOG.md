@@ -6,19 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
-### Changed
-- **Notes and Tasks are now modules**: both come installed, and you can uninstall the ones you do not use from the Store. They install again without a connection. The Calendar is always there.
-  - Uninstalling Notes never touches your notes, and the other modules still open the ones they use. Its explorer, tags, graph, daily note and templates leave with it.
-  - Your tasks stay in the vault unless you choose to move them to its trash.
-
-### Fixed
-- Home: creating a task or unticking one failed with "Estado inválido.". The tasks of today also stay in the list once they are done, so a tick by mistake can be undone.
-- The count of Tasks in the sidebar has only the ones due today that are not done.
-- Tasks: a reminder also shows as a desktop notification, only once, and clicking it opens Tasks. Tasks already done no longer remind.
-- The installed modules reach the system again: choosing a folder in Projects, adding photos and videos in Exercise, and opening links from the Web Browser.
-- Calendar: the time inside each event is easier to read in the light theme.
-
-## [0.2.0] - 2026-12-22
+## [0.2.0] - 2026-12-25
 
 Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Mentor and the English player are no longer built in. **Your data stays in your vault**; when you open the app it offers to install the ones you were using.
 
@@ -63,6 +51,9 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - Modules: if your vault has data of a module that is not installed (for example, coming from 0.1.0, which had them all built in), the app offers to install it. "Not now" is remembered.
 
 ### Changed
+- **Notes and Tasks are now modules**: both come installed, and you can uninstall the ones you do not use from the Store. They install again without a connection. The Calendar is always there.
+  - Uninstalling Notes never touches your notes, and the other modules still open the ones they use. Its explorer, tags, graph, daily note and templates leave with it.
+  - Your tasks stay in the vault unless you choose to move them to its trash.
 - The Calendar and the browser open from the strip on the right edge, in every screen, instead of the sidebar. Inside the browser, its button shows or hides the list of pages. Mentor opens only from the sidebar.
 - Finance: new design for every screen.
 - Studying works without Mentor: notes, topics, exercises and reviews stay in the app. Plans, the agenda, the study clock and the Mentor chat go with the module, and a plan that was running stays paused until you install it again.
@@ -82,6 +73,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - The AI key is also encrypted on Linux desktops other than GNOME and KDE.
 
 ### Fixed
+- Tasks: the desktop notification of a reminder shows only once, and clicking it opens Tasks. Tasks already done no longer remind.
 - Web browser: **the daily limit of a site closes the page when the time runs out**, not only when you open another one, and it only counts while the page is on screen. New bookmarks, visits and time show at once; the history keeps the title of each page and the videos or sections you move through inside a site, and rules block them too. Opening a bookmark no longer sends you back to the page before.
 - AI: your own instructions for a subject never reached the AI when it wrote notes, practice plans or exercises, and long practice instructions were cut after the first lines. Now they are always followed.
 - AI: the newer Claude and OpenAI models rejected every message because of settings they no longer accept. The models offered by default are current again (OpenAI retires `gpt-4o` on January 14, 2027), Claude lists the models of your account, and a wrong key, a retired model or an answer cut short now say what to do.
