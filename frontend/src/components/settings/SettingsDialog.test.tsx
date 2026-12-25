@@ -68,13 +68,42 @@ describe("the window", () => {
   it("opens on the vault, with the technical sections last", () => {
     expect(heading()).toBe("General");
     expect(dialog().textContent).toContain("Mi vault");
-    expect(nav()).toEqual(["General", "Apariencia", "Inteligencia artificial", "Permisos", "Instrucciones", "Avisos", "Atajos de teclado", "Módulos", "Mentor", "Rendimiento", "Acerca de"]);
+    expect(nav()).toEqual(["General", "Apariencia", "Inteligencia artificial", "Avisos", "Atajos de teclado", "Módulos", "Mentor", "Rendimiento", "Acerca de"]);
   });
 
   it("moves between sections, and tells which one is open", async () => {
     await click(button("Apariencia"));
     expect(heading()).toBe("Apariencia");
     expect(dialog().querySelector('nav [aria-current="page"]')!.textContent).toBe("Apariencia");
+  });
+
+  it("unfolds what is inside the AI section, and folds it again", async () => {
+    const ai = () => button("Inteligencia artificial");
+    expect(ai().getAttribute("aria-expanded")).toBe("false");
+    await click(ai());
+    expect(heading()).toBe("Inteligencia artificial");
+    expect(ai().getAttribute("aria-expanded")).toBe("true");
+    expect(nav().slice(2, 5)).toEqual(["Inteligencia artificial", "Permisos", "Instrucciones"]);
+    // From one of the parts it goes back to the section, without folding it.
+    await click(button("Permisos"));
+    expect(heading()).toBe("Permisos");
+    await click(ai());
+    expect(heading()).toBe("Inteligencia artificial");
+    expect(nav()).toContain("Permisos");
+    await click(ai());
+    expect(nav()).not.toContain("Permisos");
+    expect(button("General").hasAttribute("aria-expanded")).toBe(false);
+  });
+
+  it("is unfolded when it opens on one of the parts, also from the search", async () => {
+    await show("instructions");
+    expect(dialog().querySelector('nav [aria-current="page"]')!.textContent).toBe("Instrucciones");
+    await click(button("Inteligencia artificial"));
+    await click(button("Inteligencia artificial"));
+    expect(nav()).not.toContain("Permisos");
+    await type(field("Buscar en la configuración"), "navegar solo");
+    await click(dialog().querySelector<HTMLElement>('[data-testid="settings-result"]')!);
+    expect(dialog().querySelector('nav [aria-current="page"]')!.textContent).toBe("Permisos");
   });
 
   it("opens straight on the section it is asked for, and on the first one the next time", async () => {

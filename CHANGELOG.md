@@ -42,12 +42,15 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - Modules: if your vault has data of a module that is not installed (for example, coming from 0.1.0, which had them all built in), the app offers to install it. "Not now" is remembered.
 
 ### Changed
-- The Calendar opens from the strip on the right edge, in every screen, instead of the sidebar.
+- The Calendar and the browser open from the strip on the right edge, in every screen, instead of the sidebar. Inside the browser, its button shows or hides the list of pages. Mentor opens only from the sidebar.
 - Finance: new design for every screen.
 - Studying works without Mentor: notes, topics, exercises and reviews stay in the app. Plans, the agenda, the study clock and the Mentor chat go with the module, and a plan that was running stays paused until you install it again.
 - Exercise: the time of each exercise in the calendar now belongs to Exercise, so it works without Habits. The ones you had set are kept.
 - Goals: a simpler design, in the style of Projects.
 - Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.
+
+### Removed
+- The screenshot tool: its button in the right strip and the `Ctrl+Alt+S` shortcut. Pasting an image into a note still works, and the screenshots you took stay in your vault.
 
 ### Security
 - Every window that can reach the app's functions runs sandboxed, and each request is checked for its origin and content.

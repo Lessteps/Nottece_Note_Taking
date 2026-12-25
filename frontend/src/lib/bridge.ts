@@ -36,8 +36,6 @@ declare global {
       onInteractiveRouteZoom?: (cb: (action: "in" | "out") => void) => () => void;
       onOpenReview?: (cb: () => void) => () => void;
       onOpenModule?: (cb: (module: string) => void) => () => void;
-      onCaptureRequest?: (cb: () => void) => () => void;
-      onCaptureDone?: (cb: (data: { rel: string; name: string }) => void) => () => void;
       onVaultContentChanged?: (cb: (plansOnly: boolean) => void) => () => void;
       onWatchEvent?: (cb: (data: { eventType: string; relPath: string; fullPath: string }) => void) => () => void;
       onBrowserState?: (cb: (data: BrowserState) => void) => () => void;
@@ -1146,15 +1144,6 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   /** A desktop notification asked to open a module (e.g. a finance alert). */
   onOpenModule: (cb: (module: string) => void): (() => void) => {
     if (typeof window !== "undefined" && window.nv?.onOpenModule) return window.nv.onOpenModule(cb);
-    return () => undefined;
-  },
-  captureStart: (folder: string) => call<{ ok: boolean }>("capture_start", folder),
-  onCaptureRequest: (cb: () => void): (() => void) => {
-    if (typeof window !== "undefined" && window.nv?.onCaptureRequest) return window.nv.onCaptureRequest(cb);
-    return () => undefined;
-  },
-  onCaptureDone: (cb: (data: { rel: string; name: string }) => void): (() => void) => {
-    if (typeof window !== "undefined" && window.nv?.onCaptureDone) return window.nv.onCaptureDone(cb);
     return () => undefined;
   },
   /** Los cambios de planes solo necesitan refrescar el Mentor. */

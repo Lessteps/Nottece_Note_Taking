@@ -35,8 +35,11 @@ test("SK-001 las instrucciones están en Configuración, debajo de Inteligencia 
   await expect(win.locator("aside[aria-label='Acceso panel lateral']").getByRole("button", { name: "Skills" })).toHaveCount(0);
   await win.keyboard.press("Control+,");
   await expect(settings().getByRole("heading", { name: "General" })).toBeVisible();
-  const nav = await settings().getByRole("navigation").getByRole("button").allTextContents();
-  expect(nav.slice(nav.indexOf("Inteligencia artificial")).slice(0, 3)).toEqual(["Inteligencia artificial", "Permisos", "Instrucciones"]);
+  const nav = settings().getByRole("navigation").getByRole("button");
+  await expect(nav.filter({ hasText: "Instrucciones" })).toHaveCount(0);
+  await nav.filter({ hasText: "Inteligencia artificial" }).click();
+  const names = await nav.allTextContents();
+  expect(names.slice(names.indexOf("Inteligencia artificial")).slice(0, 3)).toEqual(["Inteligencia artificial", "Permisos", "Instrucciones"]);
   await settings().getByRole("navigation").getByRole("button", { name: "Instrucciones" }).click();
   await expect(settings().getByRole("tab")).toHaveText(["Notas", "Mapas", "Práctica", "Ejercicios", "Temario", "Subtemas"]);
   await expect(editor()).toHaveValue(/version 0/);
@@ -72,6 +75,7 @@ test("SK-004 lo que no se guardó sigue ahí al cerrar la ventana, y no se mezcl
   await win.keyboard.press("Escape");
   await expect(settings()).toHaveCount(0);
   await win.keyboard.press("Control+,");
+  await settings().getByRole("navigation").getByRole("button", { name: "Inteligencia artificial" }).click();
   await settings().getByRole("navigation").getByRole("button", { name: "Instrucciones" }).click();
   await expect(editor()).toHaveValue("borrador de notas");
   await button("Descartar").click();

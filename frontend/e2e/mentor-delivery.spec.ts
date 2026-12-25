@@ -51,7 +51,6 @@ test("Mentor se reinstala sin perder nada, y el estudio, las notas, el Calendari
     const blocks = async () => (Object.values(await call("cal_range", start, end) as Record<string, { source: string }[]>)).flat().filter((o) => o.source === "mentor").length;
     const checkWithout = async () => {
       await expect(rail.getByRole("button", { name: "Mentor", exact: true })).toHaveCount(0);
-      await expect(strip.getByRole("button", { name: "Mentor", exact: true })).toHaveCount(0);
       await expect(pomodoro).toHaveCount(0);
       await expectPaletteGoTo(page, "Mentor", false);
       await open("Metas");

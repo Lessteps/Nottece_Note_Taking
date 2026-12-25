@@ -21,7 +21,7 @@ function webFiles(name: string): string | null {
   return existsSync(file) ? file : null;
 }
 
-const rail = () => win.locator("nav[aria-label='Módulos']");
+const strip = () => win.locator("aside[aria-label='Acceso panel lateral']");
 const tab = (name: string) => win.getByRole("tab", { name, exact: true });
 
 /** El prompt genérico de `askText`: pide un texto y devuelve lo escrito. */
@@ -42,7 +42,7 @@ test.beforeAll(async () => {
   });
   win = await app.firstWindow();
   await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
-  await rail().getByRole("button", { name: "Navegador Web" }).click();
+  await strip().getByRole("button", { name: "Navegador Web" }).click();
   await expect(tab("Navegador")).toBeVisible({ timeout: 15_000 });
 });
 

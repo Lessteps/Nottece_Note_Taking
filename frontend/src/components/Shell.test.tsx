@@ -272,7 +272,8 @@ describe("IconRail", () => {
     for (const label of ["Notas", "Tareas", "Mentor"]) {
       expect(nav!.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
-    // The calendar and the store open from the right-hand strip, in every module.
+    // The calendar, the browser and the store open from the right-hand strip, in every module.
+    expect(nav!.querySelector('button[aria-label="Navegador Web"]')).toBeNull();
     expect(nav!.querySelector('button[aria-label="Calendario"]')).toBeNull();
     expect(nav!.querySelector('button[aria-label="Tienda"]')).toBeNull();
   });

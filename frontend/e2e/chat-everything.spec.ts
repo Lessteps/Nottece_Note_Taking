@@ -204,6 +204,7 @@ test("busca en cualquier fecha y en las notas, cambia ajustes, instala un módul
     const allow = async (level: string) => {
       await page.keyboard.press("Control+,");
       const settings = page.getByRole("dialog", { name: "Configuración", exact: true });
+      await settings.getByRole("button", { name: "Inteligencia artificial", exact: true }).click();
       await settings.getByRole("button", { name: "Permisos", exact: true }).click();
       await settings.getByRole("group", { name: "Ajustes y módulos", exact: true }).getByRole("button", { name: level, exact: true }).click();
       await expect(settings.getByRole("group", { name: "Ajustes y módulos", exact: true }).locator('[aria-pressed="true"]')).toHaveText(level);

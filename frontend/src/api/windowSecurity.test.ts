@@ -1,6 +1,6 @@
 // The only wall between the renderer and Node is `contextIsolation: true` + `nodeIntegration: false`
 // on every window the app creates (the web module loads arbitrary pages). Nothing else would fail if
-// a refactor dropped one of them, so this reads the four places that create a window and checks the
+// a refactor dropped one of them, so this reads the three places that create a window and checks the
 // flags, and refuses a window that appears without flags being checked here.
 
 import * as fs from "node:fs";
@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, "..", "..");
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf-8");
 
 /** Every file that opens a window or an embedded view. */
-const WINDOW_FILES = ["electron/windowFactory.ts", "electron/main.ts", "electron/browserManager.ts", "electron/screenCapture.ts"];
+const WINDOW_FILES = ["electron/windowFactory.ts", "electron/main.ts", "electron/browserManager.ts"];
 
 describe("window isolation flags", () => {
   for (const file of WINDOW_FILES) {
@@ -26,7 +26,7 @@ describe("window isolation flags", () => {
   }
 
   it("every window that loads the preload is sandboxed", () => {
-    for (const file of ["electron/main.ts", "electron/windowFactory.ts", "electron/screenCapture.ts", "electron/browserManager.ts"]) {
+    for (const file of ["electron/main.ts", "electron/windowFactory.ts", "electron/browserManager.ts"]) {
       expect(read(file), file).toMatch(/sandbox:\s*true/);
       expect(read(file), file).not.toMatch(/sandbox:\s*false/);
     }
