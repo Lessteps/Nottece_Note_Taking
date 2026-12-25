@@ -5,6 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
+import type { DictationVoiceId, DictationVoices } from "./dictationVoices";
 import type { ChatCard, ChatCardRef, ChatPermission, ChatSkill } from "./chatActions";
 import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
@@ -173,7 +174,7 @@ export const setRendering = (patch: Partial<RenderingSettings>) => call<Renderin
 export const gpuStatus = () => call<GpuStatus>("gpu_status");
 export const relaunchApp = () => call<{ ok: boolean }>("relaunch_app");
 
-export type OfficialPackageStatus = { status: "missing" | "active" | "outdated" | "damaged"; fileName: string; /** Percent of the download in progress. */ progress: number | null; byteLength: number };
+export type OfficialPackageStatus = { status: "missing" | "active" | "outdated" | "damaged"; /** Absent when it is not a file that can be imported. */ fileName?: string; /** Percent of the download in progress. */ progress: number | null; byteLength: number };
 
 /** Modules waiting for their update, modules to offer because the vault has data of theirs, and whether to ask what to use the first time. */
 export type ModuleNotices = { outdated: OfficialModuleId[]; suggested: OfficialModuleId[]; welcome: boolean };
@@ -235,6 +236,15 @@ export const api = {
   vaultTrashDelete: (vault: string, id: ModuleDataId, stamp: string) => call<{ ok: boolean }>("vault_trash_delete", vault, id, stamp),
   /** The whole trash, for good. `files`: how many the user was told it has. */
   vaultTrashEmpty: (vault: string, files: number) => call<{ ok: boolean }>("vault_trash_empty", vault, files),
+  /** Loads the engine of the voice dictation, to save time while the person speaks. */
+  dictationPrepare: () => call<{ ok: boolean }>("dictation_prepare"),
+  /** `samples`: 16,000 per second, one channel. */
+  dictationTranscribe: (samples: Float32Array) => call<string>("dictation_transcribe", samples),
+  dictationVoices: () => call<DictationVoices>("dictation_voices"),
+  /** It is the one in use when it ends. */
+  dictationVoiceDownload: (id: DictationVoiceId) => call<DictationVoices>("dictation_voice_download", id),
+  dictationVoiceUse: (id: DictationVoiceId) => call<DictationVoices>("dictation_voice_use", id),
+  dictationVoiceRemove: (id: DictationVoiceId) => call<DictationVoices>("dictation_voice_remove", id),
   officialModuleNotices: () => call<ModuleNotices>("official_module_notices"),
   officialModulesSkipWelcome: () => call<{ ok: boolean }>("official_modules_skip_welcome"),
   officialModulesDecline: (ids: OfficialModuleId[]) => call<{ ok: boolean }>("official_modules_decline", ids),

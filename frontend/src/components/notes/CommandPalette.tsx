@@ -145,7 +145,7 @@ function commands(): Item[] {
     ...MODULES.filter((m) => isModuleAvailable(m.id, s.info))
       .map((m) => ({ id: `go-${m.id}`, group: "Ir a", label: m.label, run: () => s.setModule(m.id) })),
     ...(isModuleAvailable("player", s.info) ? [{ id: "go-player", group: "Ir a", label: "Reproductor de inglés", run: () => s.setModule("player") }] : []),
-    { id: "go-web", group: "Ir a", label: "WEB (navegador con restricciones)", run: () => s.setModule("web") },
+    ...(isModuleAvailable("web", s.info) ? [{ id: "go-web", group: "Ir a", label: "WEB (navegador con restricciones)", run: () => s.setModule("web") }] : []),
     // Formatting
     { id: "bold", group: "Formato", label: "Negrita", keys: "Ctrl+B", run: withEditor((v) => ed.wrap(v, "**")) },
     { id: "italic", group: "Formato", label: "Cursiva", keys: "Ctrl+I", run: withEditor((v) => ed.wrap(v, "*")) },

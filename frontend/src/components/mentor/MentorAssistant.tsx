@@ -17,6 +17,7 @@ import { useAssistant } from "../../store/assistant";
 import { planViewId, useMentor } from "../../store/mentor";
 import { useApp } from "../../store/app";
 import { useNavState } from "../../store/navState";
+import { VoiceButton } from "../common/VoiceButton";
 import { AssistantHeader } from "../assistant/AssistantHeader";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
@@ -25,6 +26,8 @@ import { ThinkingStatus, useAiStatus } from "./parts";
 const WIDTH_KEY = "nv.assistant.width";
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
+/** The rest of a longer message would not reach the Mentor. */
+const MAX_MESSAGE = 1500;
 export const MENTOR_PLACEHOLDER = "Cuéntale al Mentor qué quieres lograr…";
 const EXAMPLE = "Ej.: tengo que estudiar backend enfocado en Python y tengo 3 meses.";
 
@@ -259,7 +262,7 @@ function MentorComposer() {
           ref={area}
           rows={2}
           value={text}
-          maxLength={1500}
+          maxLength={MAX_MESSAGE}
           onChange={(e) => setText(e.target.value)}
           aria-label="Mensaje para el Mentor"
           placeholder={MENTOR_PLACEHOLDER}
@@ -278,6 +281,7 @@ function MentorComposer() {
         )}
         <div className="mt-1 flex items-center">
           <span className="flex-1 text-[10.5px] text-faint">Enter envía · Mayús+Enter salta de línea</span>
+          <VoiceButton box={area} setText={setText} limit={MAX_MESSAGE} />
           <button
             type="button"
             onClick={submit}

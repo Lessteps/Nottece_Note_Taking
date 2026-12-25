@@ -1,26 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedCameraCheck, isAllowedCameraRequest, isAllowedClipboardRead } from "../../electron/mediaPermission";
+import { isAllowedClipboardRead, isAllowedInSecondaryWindow, isAllowedMediaCheck, isAllowedMediaRequest } from "../../electron/mediaPermission";
 
-describe("mediaPermission (video-only, main-window scoped)", () => {
-  it("allows video-only media requests on the main window", () => {
-    expect(isAllowedCameraRequest(true, "media", ["video"])).toBe(true);
-    expect(isAllowedCameraCheck(true, "media", "video")).toBe(true);
+describe("mediaPermission (camera or microphone, main window only)", () => {
+  it.each(["video", "audio"])("allows %s on the main window, and nowhere else", (kind) => {
+    expect(isAllowedMediaRequest(true, "media", [kind])).toBe(true);
+    expect(isAllowedMediaCheck(true, "media", kind)).toBe(true);
+    expect(isAllowedMediaRequest(false, "media", [kind])).toBe(false);
+    expect(isAllowedMediaCheck(false, "media", kind)).toBe(false);
   });
 
-  it("denies audio, mixed audio+video, missing mediaTypes, other permissions, and foreign webContents", () => {
-    expect(isAllowedCameraRequest(true, "media", ["audio"])).toBe(false);
-    expect(isAllowedCameraRequest(true, "media", ["video", "audio"])).toBe(false);
-    expect(isAllowedCameraRequest(true, "media", [])).toBe(false);
-    expect(isAllowedCameraRequest(true, "media", undefined)).toBe(false);
-    expect(isAllowedCameraRequest(true, "geolocation", ["video"])).toBe(false);
-    expect(isAllowedCameraRequest(true, "notifications", ["video"])).toBe(false);
-    expect(isAllowedCameraRequest(false, "media", ["video"])).toBe(false);
+  it("denies both at once, missing or unknown mediaTypes, and other permissions", () => {
+    expect(isAllowedMediaRequest(true, "media", ["video", "audio"])).toBe(false);
+    expect(isAllowedMediaRequest(true, "media", [])).toBe(false);
+    expect(isAllowedMediaRequest(true, "media", undefined)).toBe(false);
+    expect(isAllowedMediaRequest(true, "geolocation", ["video"])).toBe(false);
+    expect(isAllowedMediaRequest(true, "notifications", ["video"])).toBe(false);
+    expect(isAllowedMediaRequest(true, "geolocation", ["audio"])).toBe(false);
 
-    expect(isAllowedCameraCheck(true, "media", "audio")).toBe(false);
-    expect(isAllowedCameraCheck(true, "media", undefined)).toBe(false);
-    expect(isAllowedCameraCheck(true, "geolocation", "video")).toBe(false);
-    expect(isAllowedCameraCheck(false, "media", "video")).toBe(false);
+    expect(isAllowedMediaCheck(true, "media", undefined)).toBe(false);
+    expect(isAllowedMediaCheck(true, "media", "unknown")).toBe(false);
+    expect(isAllowedMediaCheck(true, "geolocation", "video")).toBe(false);
   });
+});
+
+it("the other windows of the app may use the microphone for the chat, and nothing else", () => {
+  expect(isAllowedInSecondaryWindow(true, "media", ["audio"])).toBe(true);
+  expect(isAllowedInSecondaryWindow(false, "media", ["audio"])).toBe(false);
+  for (const types of [["video"], ["audio", "video"], [], [undefined], undefined]) expect(isAllowedInSecondaryWindow(true, "media", types)).toBe(false);
+  expect(isAllowedInSecondaryWindow(true, "clipboard-read", ["audio"])).toBe(false);
 });
 
 describe("clipboard read (main window only)", () => {

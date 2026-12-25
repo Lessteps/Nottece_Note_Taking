@@ -30,7 +30,7 @@ const byLabel = (label: string) => container.querySelector<HTMLButtonElement>(`b
 beforeEach(() => {
   localStorage.clear();
   useWebPages.setState({ pages: [{ id: "a", url: "https://a.test", title: "A" }], activeId: "a", open: false });
-  useApp.setState({ module: "notas", inspectorOpen: false, active: null });
+  useApp.setState({ module: "notas", inspectorOpen: false, active: null, info: null });
   useAssistant.setState({ open: false });
 });
 
@@ -67,6 +67,13 @@ describe("PanelLaunchers", () => {
     expect(useApp.getState().activeTabId).toBe("module:web");
     expect(useAssistant.getState().open).toBe(true);
     expect(useWebPages.getState().open).toBe(false);
+  });
+
+  it("has no globe without the browser", () => {
+    useApp.setState({ info: { web_available: false } as never });
+    mount();
+    expect(byLabel("Navegador Web")).toBeNull();
+    expect(byLabel("Tienda")).not.toBeNull();
   });
 
   it("shows and hides the list of pages once in the browser", () => {

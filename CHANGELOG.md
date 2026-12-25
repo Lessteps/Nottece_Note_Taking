@@ -36,6 +36,8 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - **Instructions for the AI** moved from the right strip to Settings, under AI. Besides notes, maps, practice and exercises, you can now edit how the syllabus and new topics are made, go back to the original text, and add, change or delete your own instructions. What you have not saved is kept when you close the window.
 - **Store**, in the right-hand strip: every module with its description, size and state, a search box and filters, and buttons to install, open, update or uninstall it. Downloads show their progress and can be cancelled. Each module has a page with screenshots, what it does and what data it keeps.
 - **Community modules** in the Store: anyone can propose one, and it appears only after it is reviewed. They run isolated, without internet, and only with the permissions you accept. See [`community-modules/`](community-modules/README.md).
+- **Add-ons** in the Store, a section for what serves the whole app. The **web browser** is now one of them: install it only if you use it. Your bookmarks, history and limits stay in your vault, and without it links open in your own browser.
+- **Voice dictation**, another add-on: a microphone in every chat of the app. Speak in Spanish or English and your words are written in the box for you to check before sending. It works without internet and your voice never leaves your computer. Choose among **three voice models**, and change whenever you want: a precise one that tells both languages apart by itself (672 MB), and two light ones for computers with little memory, for Spanish (132 MB) and for English (287 MB).
 - Welcome: the first time, a bar at the top asks which modules you want to use. It does not block the app and you can skip it.
 - **App updates**: the app looks for new versions, downloads them in the background and installs them when you close it, or right away with **Restart now**. The `.deb` asks for your password first, and the portable version only tells you there is a new one. If you come from 0.1.0, install this version by hand one last time.
 - Modules: the ones you installed now update by themselves after an app update. Without connection the app opens anyway, the module shows as "Update pending" with your data intact, and it retries on its own.
@@ -50,6 +52,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - Performance: screens load only when they are needed, and less lag and memory use in Mentor, Goals, Pomodoro and the side panels.
 
 ### Removed
+- The old dictation button of the assistant, which was always disabled. The new one comes with the voice dictation add-on.
 - The screenshot tool: its button in the right strip and the `Ctrl+Alt+S` shortcut. Pasting an image into a note still works, and the screenshots you took stay in your vault.
 
 ### Security
@@ -60,6 +63,7 @@ Upgrading from 0.1.0: Exercise, Finance, Nutrition, Projects, Goals, Habits, Men
 - The AI key is also encrypted on Linux desktops other than GNOME and KDE.
 
 ### Fixed
+- Web browser: **the daily limit of a site closes the page when the time runs out**, not only when you open another one, and it only counts while the page is on screen. New bookmarks, visits and time show at once; the history keeps the title of each page and the videos or sections you move through inside a site, and rules block them too. Opening a bookmark no longer sends you back to the page before.
 - AI: your own instructions for a subject never reached the AI when it wrote notes, practice plans or exercises, and long practice instructions were cut after the first lines. Now they are always followed.
 - AI: the newer Claude and OpenAI models rejected every message because of settings they no longer accept. The models offered by default are current again (OpenAI retires `gpt-4o` on January 14, 2027), Claude lists the models of your account, and a wrong key, a retired model or an answer cut short now say what to do.
 - Exercise: setting the calendar time of one exercise no longer deletes the times of the others.

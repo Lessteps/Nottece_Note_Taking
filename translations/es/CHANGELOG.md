@@ -34,6 +34,8 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - **Instrucciones para la IA**: pasan de la barra derecha a Configuración, dentro de Inteligencia artificial. Además de notas, mapas, práctica y ejercicios, ahora puedes cambiar cómo se crean el temario y los temas nuevos, volver al texto original, y agregar, cambiar o eliminar tus propias instrucciones. Lo que no guardaste se conserva al cerrar la ventana.
 - **Tienda**, en la barra derecha: todos los módulos con su descripción, tamaño y estado, un buscador y filtros, y botones para instalarlos, abrirlos, actualizarlos o desinstalarlos. Las descargas muestran su progreso y se pueden cancelar. Cada módulo tiene una ficha con capturas, qué hace y qué datos guarda.
 - **Módulos de la comunidad** en la Tienda: cualquiera puede proponer uno, y solo aparece después de revisarlo. Funcionan aislados, sin internet y solo con los permisos que aceptes. Mira [`community-modules/`](../../community-modules/README.es.md).
+- **Complementos** en la Tienda, un apartado para lo que sirve en toda la app. El **navegador web** ahora es uno de ellos: instálalo solo si lo usas. Tus marcadores, tu historial y tus límites siguen en tu bóveda, y sin él los enlaces se abren en tu navegador.
+- **Dictado por voz**, otro complemento: un micrófono en todos los chats de la app. Habla en español o en inglés y tus palabras se escriben en el cuadro para que las revises antes de enviarlas. Funciona sin internet y tu voz no sale de tu equipo. Elige entre **tres modelos de voz** y cambia cuando quieras: uno preciso que distingue los dos idiomas solo (672 MB) y dos ligeros para equipos con poca memoria, en español (132 MB) y en inglés (287 MB).
 - Bienvenida: la primera vez, una franja arriba pregunta qué módulos quieres usar. No bloquea la app y se puede omitir.
 - **Actualizaciones de la app**: busca versiones nuevas, las descarga en segundo plano y las instala al cerrarla, o en el momento con **Reiniciar ahora**. El `.deb` pide antes tu contraseña, y la versión portátil solo avisa de que hay una nueva. Si vienes de la 0.1.0, instala esta versión a mano por última vez.
 - Módulos: los que instalaste ahora se actualizan solos al actualizar la app. Sin conexión, la app abre igual, el módulo queda como «Actualización pendiente» con tus datos intactos y se reintenta solo.
@@ -48,6 +50,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - Rendimiento: las pantallas se cargan solo cuando hacen falta, y hay menos trabas y menos uso de memoria en Mentor, Metas, Pomodoro y los paneles laterales.
 
 ### Eliminado
+- El antiguo botón de dictado por voz del asistente, que siempre estuvo desactivado. El nuevo viene con el complemento Dictado por voz.
 - La herramienta de captura de pantalla: su botón en la tira derecha y el atajo `Ctrl+Alt+S`. Pegar una imagen en una nota sigue funcionando, y las capturas que hiciste siguen en tu bóveda.
 
 ### Seguridad
@@ -58,6 +61,7 @@ Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Há
 - La clave de IA también se cifra en escritorios Linux que no son GNOME ni KDE.
 
 ### Corregido
+- Navegador web: **el límite diario de un sitio cierra la página cuando se acaba el tiempo**, no solo al abrir otra, y cuenta solo mientras la página está a la vista. Los marcadores, las visitas y el tiempo nuevos aparecen al momento; el historial guarda el título de cada página y los videos o secciones por los que pasas dentro de un sitio, y las reglas también los bloquean. Abrir un marcador ya no te devuelve a la página anterior.
 - IA: tus propias instrucciones de una materia no llegaban a la IA cuando escribía notas, planes de práctica o ejercicios, y las de práctica largas se cortaban tras las primeras líneas. Ahora siempre se siguen.
 - IA: los modelos nuevos de Claude y OpenAI rechazaban todos los mensajes por ajustes que ya no aceptan. Los modelos ofrecidos vuelven a ser los actuales (OpenAI retira `gpt-4o` el 14 de enero de 2027), Claude muestra los modelos de tu cuenta, y una clave incorrecta, un modelo retirado o una respuesta cortada ahora dicen qué hacer.
 - Ejercicio: asignar la hora de un ejercicio en el calendario ya no borra las de los demás.

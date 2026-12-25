@@ -1,9 +1,9 @@
-import { Apple, ArrowLeft, Dumbbell, FileText, Headphones, Kanban, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Dumbbell, FileText, Globe, Headphones, Kanban, Mic, Package, Search, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CommunityList } from "../../lib/community";
 import { api, type OfficialPackageStatus, type OptionalModuleStatus } from "../../lib/bridge";
-import { DOWNLOAD_CANCELLED, isOfficialModuleId, STORE_MODULES, type CatalogModule, type ModuleDataSummary } from "../../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, isOfficialModuleId, officialPlace, STORE_MODULES, type CatalogModule, type ModuleDataSummary } from "../../lib/moduleCatalog";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { moduleMessage } from "../../lib/moduleMessage";
 import { useApp } from "../../store/app";
@@ -11,6 +11,7 @@ import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
 import { CommunitySection } from "./CommunitySection";
 import { CommunityView } from "./CommunityView";
+import { DictationVoiceList } from "./DictationVoiceList";
 import { formatSize } from "./formatSize";
 import { MeetingControls, MeetingImport } from "./MeetingControls";
 import { TrashDialog } from "./TrashDialog";
@@ -20,7 +21,7 @@ import { UninstallDialog } from "./UninstallDialog";
 type Model = OfficialPackageStatus | OptionalModuleStatus | { status: "included" };
 
 const ICONS: Record<string, LucideIcon> = {
-  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, "acta-reunion": FileText,
+  ejercicio: Dumbbell, finanzas: Wallet, alimentacion: Apple, proyectos: Kanban, player: Headphones, web: Globe, dictado: Mic, "acta-reunion": FileText,
 };
 
 const STATUS_LABEL: Record<Model["status"], string> = {
@@ -78,6 +79,7 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
   /** The data the user is being asked about before uninstalling. */
   const [asking, setAsking] = useState<ModuleDataSummary | null>(null);
   const official = isOfficialModuleId(id) ? id : null;
+  const place = official && officialPlace(official);
   const downloading = percent !== null;
   const installLabel = INSTALL_LABEL[model.status];
   const meeting = !official && "fileName" in model ? model as OptionalModuleStatus : null;
@@ -129,8 +131,8 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
       {meeting && !installLabel && <MeetingControls key={meeting.status} model={meeting} busy={busy} run={(action, done) => void run(action, done)} />}
 
       <div className="flex flex-wrap gap-2 empty:hidden">
-        {official && (model.status === "active" || model.status === "included") && (
-          <PrimaryButton onClick={() => useApp.getState().setModule(official)}>Abrir</PrimaryButton>
+        {place && (model.status === "active" || model.status === "included") && (
+          <PrimaryButton onClick={() => useApp.getState().setModule(place)}>Abrir</PrimaryButton>
         )}
         {downloading && official && <GhostButton onClick={() => void api.officialPackageCancel(official).catch(() => undefined)}>Cancelar</GhostButton>}
         {installLabel && !downloading && (
@@ -138,7 +140,7 @@ function ModuleActions({ module: { id, name }, model, percent, onModel, children
             {installLabel}
           </PrimaryButton>
         )}
-        {installLabel && !downloading && official && (
+        {installLabel && !downloading && official && "fileName" in model && (
           <GhostButton disabled={busy} onClick={() => void run(() => api.officialPackageImport(official))}>Importar archivo oficial</GhostButton>
         )}
         {installLabel && meeting && <MeetingImport model={meeting} busy={busy} run={(action) => void run(action)} />}
@@ -184,6 +186,7 @@ function ModulePage({ onBack, ...props }: ModuleProps & { onBack: () => void }) 
       <ModuleHeading module={module} model={model} level="h1" />
       <p className="text-[14px] leading-relaxed text-dim">{module.description}</p>
       <ModuleActions {...props} />
+      {module.id === "dictado" && <DictationVoiceList percent={props.percent} model={model} onChange={() => void readStatus(module.id).then(props.onModel, () => undefined)} />}
       {INSTALL_LABEL[model.status] && "fileName" in model && <p className="text-xs break-all text-dim">Archivo oficial: {model.fileName}</p>}
       {details && <>
         {details.screenshots.length > 0 && (
@@ -275,6 +278,12 @@ export function StoreModule() {
   const others = (community?.modules ?? []).filter((m) => plain(`${m.name} ${m.description} ${m.author}`).includes(wanted));
   const inFilter = (m: { status: string }, by: Filter) => by === "all" || (m.status === "missing") === (by === "available");
   const page = STORE_MODULES.find((m) => m.id === open && models[m.id]);
+  const addons = shown.filter((m) => m.addon);
+  const grid = (modules: readonly CatalogModule[]) => (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
+      {modules.map((m) => <StoreCard key={m.id} {...props(m)} onOpen={() => show(m.id)} />)}
+    </div>
+  );
 
   if (page) {
     return (
@@ -312,11 +321,16 @@ export function StoreModule() {
         {error && <p role="alert" className="text-[13px] text-warn">{error}</p>}
         {loading && <p role="status" className="text-[13px] text-dim">Cargando módulos…</p>}
         {!loading && !shown.length && !others.some((m) => inFilter(m, filter)) && <p role="status" className="py-10 text-center text-[13px] text-dim">Ningún módulo coincide con lo que buscas.</p>}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
-          {shown.map((m) => (
-            <StoreCard key={m.id} {...props(m)} onOpen={() => show(m.id)} />
-          ))}
-        </div>
+        {grid(shown.filter((m) => !m.addon))}
+        {addons.length > 0 && (
+          <section aria-label="Complementos" className="space-y-3 border-t border-line pt-5">
+            <header>
+              <h2 className="text-[16px] font-semibold text-text">Complementos</h2>
+              <p className="mt-1 text-[13px] text-dim">Funciones extra para toda la app. Instala solo las que quieras.</p>
+            </header>
+            {grid(addons)}
+          </section>
+        )}
         {community && (
           <CommunitySection list={community} shown={others.filter((m) => inFilter(m, filter))} onList={setCommunity} onOpen={setRunning} />
         )}

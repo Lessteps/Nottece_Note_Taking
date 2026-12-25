@@ -37,7 +37,8 @@ export default defineConfig({
     stripLegacyKatexFonts(),
     electron({
       main: {
-        entry: "electron/main.ts",
+        // The second one is the process of the voice dictation.
+        entry: ["electron/main.ts", "electron/dictationWorker.ts"],
         vite: delivery ? {
           plugins: [publishHost()],
           resolve: { alias: [
@@ -49,6 +50,7 @@ export default defineConfig({
             { find: "./mentorProvider.js", replacement: resolve("src/api/noBundledMentor.ts") },
             { find: "./projectsProvider.js", replacement: resolve("src/api/noBundledProjects.ts") },
             { find: "./playerProvider.js", replacement: resolve("src/api/noBundledPlayer.ts") },
+            { find: "./webProvider.js", replacement: resolve("src/api/noBundledWeb.ts") },
           ] },
           build: { outDir: join(delivery, "dist-electron"), minify: true },
         } : { build: { minify: true } },

@@ -549,3 +549,18 @@ describe("session restore & splitTab", () => {
     expect(useApp.getState().module).not.toBe("ejercicio");
   });
 });
+
+describe("a module that is removed", () => {
+  it("the browser takes its tab with it, and does not open again", () => {
+    useApp.setState({ info: {} as never, openTabs: [], activeTabId: null, sideModule: null });
+    useApp.getState().setModule("web");
+    expect(useApp.getState().activeTabId).toBe("module:web");
+    useApp.getState().setOptionalModuleAvailable("web", false);
+    expect(useApp.getState().openTabs.some((t) => t.tabId === "module:web")).toBe(false);
+    useApp.getState().setModule("web");
+    expect(useApp.getState().activeTabId).toBe("module:home");
+    useApp.getState().setOptionalModuleAvailable("web", true);
+    useApp.getState().setModule("web");
+    expect(useApp.getState().activeTabId).toBe("module:web");
+  });
+});

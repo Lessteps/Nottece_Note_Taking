@@ -9,7 +9,8 @@ import { chatSkillsPrompt } from "../chatSkillsPrompt.js";
 import { startTask } from "../webTask.js";
 import { exerciseProvider } from "../exerciseProvider.js";
 import { financeProvider } from "../financeProvider.js";
-import { getRegistry, initRegistry, setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimePlayer, setRuntimeProjects } from "../registry.js";
+import { webProvider } from "../webProvider.js";
+import { getRegistry, initRegistry, setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimePlayer, setRuntimeProjects, setRuntimeWeb } from "../registry.js";
 
 let dir = "";
 let journal = "";
@@ -19,12 +20,12 @@ const call = (name: string, ...args: unknown[]): any => (getRegistry()[name] as 
 const ref = (key: string, fence: string, body: unknown) => ({ key, fence, body: typeof body === "string" ? body : JSON.stringify(body) });
 const task = (key: string, name = "Pagar la luz") => ref(key, "tareas-action", { action: "create_task", name });
 const expense = (key: string) => ref(key, "finance-action", { action: "add_movement", movement: { amount: 15000, what: "Súper", date: `${new Date().getFullYear()}-12-15` } });
-const ALWAYS = ["tareas", "calendario", "app", "web", "notas", "vocabulario"];
+const ALWAYS = ["tareas", "calendario", "app", "notas", "vocabulario"];
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "nv-chat-actions-"));
   journal = join(dir, ".journal", "chat_actions.json");
-  access = Object.fromEntries([...ALWAYS, "finanzas", "ejercicio"].map((id) => [id, true]));
+  access = Object.fromEntries([...ALWAYS, "web", "finanzas", "ejercicio"].map((id) => [id, true]));
   vi.spyOn(AppConfig, "get_chat_actions_file").mockImplementation(() => journal);
   vi.spyOn(AppConfig, "get_chat_access").mockImplementation(() => access);
   vi.spyOn(AppConfig, "set_chat_access").mockImplementation((a) => { access = a; });
@@ -40,6 +41,7 @@ afterEach(() => {
 
 describe("with any set of modules", () => {
   it("offers what is always there, and each module only while it is installed", () => {
+    setRuntimeWeb(null);
     const ids = () => call("chat_skills").skills.map((s: { id: string }) => s.id);
     expect(ids()).toEqual(ALWAYS);
     setRuntimeFinance(financeProvider);
@@ -48,6 +50,8 @@ describe("with any set of modules", () => {
     expect(ids().sort()).toEqual([...ALWAYS, "ejercicio", "finanzas"].sort());
     setRuntimeFinance(null);
     expect(ids()).toEqual([...ALWAYS, "ejercicio"]);
+    setRuntimeWeb(webProvider);
+    expect(ids()).toEqual([...ALWAYS, "ejercicio", "web"]);
   });
   it("says that the module of a card is missing, and works again when it is back", () => {
     expect(call("chat_actions_preview", [expense("a")])).toMatchObject([{ state: "blocked", error: "El módulo de esta propuesta no está instalado." }]);

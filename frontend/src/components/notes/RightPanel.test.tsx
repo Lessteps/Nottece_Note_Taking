@@ -45,7 +45,7 @@ const labels = () =>
   [...container.querySelectorAll("aside")].map((a) => a.getAttribute("aria-label"));
 
 beforeEach(() => {
-  useApp.setState({ inspectorOpen: true, active: null, muscleOpen: false });
+  useApp.setState({ info: {} as never, inspectorOpen: true, active: null, muscleOpen: false });
   usePracticeHistory.setState({ open: false, context: null });
   useAssistant.setState({ open: false });
   useWebPages.setState({ pages: [], activeId: null, open: true });
@@ -78,6 +78,14 @@ describe("RightPanel", () => {
     await mount("finanzas");
     expect(labels()).not.toContain("Esquema muscular");
     expect(labels()).toContain("Acceso panel lateral");
+  });
+
+  it("la lista de páginas no se pide hasta saber si el navegador está instalado", async () => {
+    for (const info of [null, { web_available: false }]) {
+      useApp.setState({ info: info as never });
+      await mount("ejercicio");
+      expect(labels()).not.toContain("Páginas del navegador");
+    }
   });
 
   it("la lista de páginas se ve también fuera de Notas", async () => {

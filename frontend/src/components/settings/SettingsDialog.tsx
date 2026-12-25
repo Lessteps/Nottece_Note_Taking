@@ -59,6 +59,9 @@ export const SECTIONS: Section[] = [
     settings: ["Actualizaciones", "Código abierto", "Apoyar NoteVault"], words: "versión donar github" },
 ];
 
+/** They are there only with the browser. */
+const NEEDS_BROWSER = ["Buscador", "Navegar solo"];
+
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** The settings whose title has the text; a section whose name or other words have it, too. */
@@ -81,7 +84,9 @@ function SettingsWindow() {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  const sections = SECTIONS.filter((s) => !s.module || isModuleAvailable(s.module, info));
+  const browser = isModuleAvailable("web", info);
+  const sections = SECTIONS.filter((s) => !s.module || isModuleAvailable(s.module, info))
+    .map((s) => (browser ? s : { ...s, settings: s.settings.filter((name) => !NEEDS_BROWSER.includes(name)) }));
   const current = sections.find((s) => s.id === asked) ?? sections[0]!;
   // What is being written in the AI form is not lost by looking at another section.
   const [aiOpened, setAiOpened] = useState(false);

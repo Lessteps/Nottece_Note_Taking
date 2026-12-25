@@ -17,6 +17,7 @@ import { kindFor } from "../core/fileKinds.js";
 import { dumpFrontmatter } from "../core/frontmatter.js";
 import { NotesService } from "../core/notesService.js";
 import { VaultManager } from "../core/vaultManager.js";
+import { UsageMeter, WebStore } from "../core/webStore.js";
 import { Managers } from "./context.js";
 import { exerciseProvider, type ExerciseProvider } from "./exerciseProvider.js";
 import { financeProvider, type FinanceProvider } from "./financeProvider.js";
@@ -26,6 +27,7 @@ import { habitsProvider, type HabitsProvider } from "./habitsProvider.js";
 import { mentorProvider, type MentorProvider } from "./mentorProvider.js";
 import { projectsProvider, type ProjectsProvider } from "./projectsProvider.js";
 import { playerProvider, type PlayerProvider } from "./playerProvider.js";
+import { webProvider, type WebProvider } from "./webProvider.js";
 import { practiceLookupFor } from "./practiceLookup.js";
 import { topicLookupFor } from "./topicLookup.js";
 
@@ -146,10 +148,28 @@ export class AppState {
   private mentor: MentorProvider | null = mentorProvider;
   private projects: ProjectsProvider | null = projectsProvider;
   playerProvider: PlayerProvider | null = playerProvider;
+  webProvider: WebProvider | null = webProvider;
+  private meter: UsageMeter | null = null;
+  /** The voice dictation add-on is installed. */
+  dictation = false;
 
   constructor(vaultPath: string, { exerciseEnabled = true }: AppStateOptions = {}) {
     this.exercise = exerciseEnabled ? exerciseProvider : null;
     this.open(vaultPath);
+  }
+
+  /** The time per site of the browser. A single one: what it has not written yet counts for everybody who asks. */
+  get webMeter(): UsageMeter {
+    if (this.meter?.store?.root !== this.root) {
+      const before = this.meter;
+      this.meter = new UsageMeter(new WebStore(this.root));
+      try {
+        before?.flush();
+      } catch {
+        // That vault is gone, and its last seconds with it.
+      }
+    }
+    return this.meter!;
   }
 
   get exerciseProvider(): ExerciseProvider | null {

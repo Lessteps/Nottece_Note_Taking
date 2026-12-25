@@ -407,6 +407,15 @@ export class WebStore {
     );
   }
 
+  /** The title of the last visit, which arrives after the address. */
+  titleHistory(url: string, title: string): void {
+    const items = this.history();
+    const last = items[items.length - 1];
+    if (!title || last?.url !== url || last.title === title) return;
+    last.title = title;
+    store.writeJson(this.dayPath("web_history_day", new Date()), items);
+  }
+
   /** Days that have history, newest first (ISO date strings). */
   historyDays(): string[] {
     const base = path.join(this.p("web_dir"), "historial");
@@ -480,18 +489,23 @@ export class UsageMeter {
     this.store = webStore;
   }
 
+  /** After midnight the count starts again, even if no page was open to notice. */
+  private turnDay(): void {
+    if (isoDate(new Date()) === isoDate(this.day)) return;
+    this.flush();
+    this.day = new Date();
+  }
+
   tick(host: string, seconds: number): void {
     if (!host) return;
-    if (isoDate(new Date()) !== isoDate(this.day)) {
-      this.flush();
-      this.day = new Date();
-    }
+    this.turnDay();
     this.pending[host] = (this.pending[host] || 0) + seconds;
     if (monotonic() - this.lastFlush >= 30) this.flush();
   }
 
   /** Stored usage for today plus what is not flushed yet. */
   today(): Record<string, number> {
+    this.turnDay();
     const base = this.store ? this.store.usage(this.day) : {};
     for (const [h, s] of Object.entries(this.pending)) base[h] = (base[h] || 0) + s;
     return base;

@@ -49,6 +49,8 @@ export function appApi(app: AppState) {
         mentor_available: app.mentorProvider !== null,
         projects_available: app.projectsProvider !== null,
         player_available: app.playerProvider !== null,
+        web_available: app.webProvider !== null,
+        dictation_available: app.dictation,
         theme: AppConfig.get_theme(),
         rendering: AppConfig.get_rendering(),
         mentor_testing_mode: AppConfig.get_mentor_testing_mode(),

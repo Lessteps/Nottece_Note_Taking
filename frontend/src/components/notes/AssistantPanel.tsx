@@ -4,7 +4,7 @@
 
 import {
   ArrowUp, ChevronDown, ClipboardPaste, Copy, CornerDownLeft, FileCode2, FilePlus,
-  Folder, FolderPlus, GitCompare, Hammer, Loader2, GraduationCap, History, Layers, Mic, MoreHorizontal, Paperclip, Pencil, Plus, Settings2, Sparkles,
+  Folder, FolderPlus, GitCompare, Hammer, Loader2, GraduationCap, History, Layers, MoreHorizontal, Paperclip, Pencil, Plus, Settings2, Sparkles,
   Square, ThumbsDown, ThumbsUp, Wand2, X,
 } from "lucide-react";
 import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
@@ -20,6 +20,7 @@ import { useApp } from "../../store/app";
 import { useAssistant, type ChatContext, type ChatMessage } from "../../store/assistant";
 import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
+import { VoiceButton } from "../common/VoiceButton";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { useStudySpaceDialog } from "../study/StudySpaceDialog";
 import { isPracticePath, usePracticeDialog } from "../practice/PracticeProjectDialog";
@@ -573,9 +574,7 @@ function Composer() {
             <Layers size={14} className={cn(evaluating && "animate-pulse")} />
           </button>
           <span className="flex-1" />
-          <IconButton title="Dictado por voz — fuera de alcance" disabled>
-            <Mic size={14} />
-          </IconButton>
+          <VoiceButton box={area} setText={setText} />
           {streamingId ? (
             <button
               type="button"

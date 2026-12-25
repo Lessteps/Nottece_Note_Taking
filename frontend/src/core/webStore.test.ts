@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LAYOUT } from "./vaultFormat.js";
 import {
   Restrictions,
@@ -176,6 +176,30 @@ describe("web store", () => {
     expect(webStore.historyDays()).toEqual(["2026-09-23"]);
     webStore.clearHistory();
     expect(webStore.history(t)).toEqual([]);
+  });
+
+  it("the title of a visit arrives after it", () => {
+    const ws = new WebStore(root);
+    ws.addHistory("https://a.com/", "");
+    ws.titleHistory("https://b.com/", "Otra");
+    expect(ws.history().map((h) => h.title)).toEqual(["https://a.com/"]);
+    ws.titleHistory("https://a.com/", "Página A");
+    ws.titleHistory("https://a.com/", "");
+    expect(ws.history().map((h) => h.title)).toEqual(["Página A"]);
+  });
+
+  it("the limit of yesterday does not reach today, even with no page open at midnight", () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 23, 23, 50) });
+    try {
+      const ws = new WebStore(root);
+      const meter = new UsageMeter(ws);
+      meter.tick("a.com", 600);
+      vi.setSystemTime(new Date(2026, 8, 24, 0, 5));
+      expect(meter.today()).toEqual({});
+      expect(ws.usage(new Date(2026, 8, 23))).toEqual({ "a.com": 600 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("usage meter flushes to disk", () => {

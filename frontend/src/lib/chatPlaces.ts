@@ -13,6 +13,7 @@ export async function openPlace(place: ChatPlace): Promise<void> {
   const app = useApp.getState();
   if ("url" in place) {
     if (!/^https?:\/\//i.test(place.url)) throw new Error("Solo se abren páginas http o https.");
+    if (!isModuleAvailable("web", app.info)) throw new Error("El Navegador Web no está instalado. Puedes agregarlo desde la Tienda.");
     useNavState.getState().set("web.tab", "browser");
     useWebPages.getState().add(place.url);
     // A page that does not load is still a page to look at.

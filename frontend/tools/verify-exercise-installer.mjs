@@ -8,6 +8,7 @@ const [archive, modules] = process.argv.slice(2);
 if (!archive || !modules) throw new Error("Uso: verify-exercise-installer.mjs <app.asar> <directorio-de-módulos>");
 const names = new Set(listPackage(archive).map((file) => file.replaceAll("\\", "/").replace(/^\//, "")));
 const main = extractFile(archive, "dist-electron/main.js").toString("utf8");
+if (!names.has("dist-electron/dictationWorker.js")) throw new Error("Falta el proceso del dictado por voz.");
 for (const [stem, id, marker] of [
   ["exercise", "ejercicio", "ex_library_list"],
   ["finance", "finanzas", "fin_recurring_run"],
@@ -17,6 +18,7 @@ for (const [stem, id, marker] of [
   ["habits", "habits", "habits_add_subtask"],
   ["mentor", "mentor", "mentor_plan_route_set"],
   ["player", "player", "en_source_list"],
+  ["web", "web", "web_restrictions_save"],
 ]) {
   const catalog = JSON.parse(extractFile(archive, `dist-electron/${stem}-catalog.json`).toString("utf8"));
   if (catalog.id !== id || !/^[a-f0-9]{64}$/.test(catalog.sha256) || catalog.assetName !== `${id}-${catalog.sha256.slice(0, 16)}.nvmodule`) throw new Error("Catálogo oficial inválido.");

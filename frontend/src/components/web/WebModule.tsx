@@ -51,9 +51,10 @@ export function WebModule() {
     }
   }, [day, toast]);
 
+  // Also on changing tab: browsing leaves bookmarks, visits and time.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, tab]);
 
   const open = async (text: string) => {
     if (!text.trim()) return;
@@ -271,10 +272,13 @@ function Rules({ data, onSaved }: { data: WebOverview; onSaved: () => void }) {
   const [r, setR] = useState<WebRules>(data.restrictions);
   const [limits, setLimits] = useState(Object.entries(data.restrictions.daily_limits).map(([d, m]) => `${d} ${m}`).join("\n"));
   const toast = useApp((s) => s.toast);
+  // Reading the same rules again does not erase what is being written.
+  const saved = JSON.stringify(data.restrictions);
   useEffect(() => {
-    setR(data.restrictions);
-    setLimits(Object.entries(data.restrictions.daily_limits).map(([d, m]) => `${d} ${m}`).join("\n"));
-  }, [data.restrictions]);
+    const rules = JSON.parse(saved) as WebRules;
+    setR(rules);
+    setLimits(Object.entries(rules.daily_limits).map(([d, m]) => `${d} ${m}`).join("\n"));
+  }, [saved]);
 
   const current = (): WebRules => {
     const daily: Record<string, number> = {};

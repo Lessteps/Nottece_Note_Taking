@@ -2,7 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { ChatPermission, ChatSkill } from "../../lib/chatActions";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useAccess, whereItGoes } from "../assistant/ChatAccess";
 import { Choice, Group, Row, Switch } from "./parts";
 
@@ -29,6 +29,7 @@ export function PermissionsSection() {
       toast("error", (e as Error).message);
     }
   };
+  const webAvailable = useApp((s) => isModuleAvailable("web", s.info));
   if (!access) return null;
   return (
     <>
@@ -44,7 +45,7 @@ export function PermissionsSection() {
         ))}
       </Group>
       <Group title="Mientras responde">
-        {alone !== null && (
+        {alone !== null && webAvailable && (
           <Row label="Navegar solo" hint="Buscar en internet, entrar en los resultados y leerlos hasta contestarte, con un permiso para toda la tarea. Necesita «Ver y proponer» en Navegador.">
             <Choice label="Navegar solo" options={[{ id: "ask", label: "Preguntar en cada tarea" }, { id: "never", label: "Nunca" }]} value={alone ? "ask" : "never"}
               onChange={(v) => void change(api.chatBrowseAlone(v === "ask"), setAlone)} />

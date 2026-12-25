@@ -3,14 +3,14 @@
 import { create } from "zustand";
 import { confirmAction } from "../components/ui";
 import { api } from "../lib/bridge";
-import type { OfficialModuleId } from "../lib/moduleCatalog";
+import { officialPlace, type OfficialModuleId } from "../lib/moduleCatalog";
 import type { AppInfo, Frontmatter, NoteData, RenderingSettings } from "../lib/types";
 
 export type ModuleId =
   | "home" | "calendario" | "habits" | "ejercicio" | "alimentacion" | "proyectos"
   | "metas" | "finanzas" | "notas" | "tareas" | "web" | "player" | "mentor" | "tienda";
 
-export function isModuleAvailable(id: ModuleId, info: AppInfo | null): boolean {
+export function isModuleAvailable(id: ModuleId | OfficialModuleId, info: AppInfo | null): boolean {
   if (id === "ejercicio") return info?.exercise_available !== false;
   if (id === "finanzas") return info?.finance_available !== false;
   if (id === "alimentacion") return info?.nutrition_available !== false;
@@ -19,6 +19,9 @@ export function isModuleAvailable(id: ModuleId, info: AppInfo | null): boolean {
   if (id === "habits") return info?.habits_available !== false;
   if (id === "mentor") return info?.mentor_available !== false;
   if (id === "player") return info?.player_available !== false;
+  if (id === "web") return info?.web_available !== false;
+  // The only one that is off until the app says it is there: a button that cannot work must not show up.
+  if (id === "dictado") return info?.dictation_available === true;
   return true;
 }
 
@@ -534,11 +537,13 @@ export const useApp = create<State>((setState, get) => {
   setOptionalModuleAvailable: (id, available) => {
     const { info, openTabs, activeTabId, sideModule } = get();
     if (!info) return;
-    const tabId = moduleTabId(id);
+    const place = officialPlace(id);
+    const tabId = place && moduleTabId(place);
     const flag = {
       ejercicio: "exercise_available", finanzas: "finance_available",
       alimentacion: "nutrition_available", proyectos: "projects_available",
       metas: "goals_available", habits: "habits_available", mentor: "mentor_available", player: "player_available",
+      web: "web_available", dictado: "dictation_available",
     }[id];
     if (available) {
       set({ info: { ...info, [flag]: true } });
@@ -549,7 +554,7 @@ export const useApp = create<State>((setState, get) => {
       openTabs: openTabs.filter((tab) => tab.tabId !== tabId),
       sideModule: sideModule === id ? null : sideModule,
     });
-    if (activeTabId === tabId) get().setModule("home");
+    if (tabId && activeTabId === tabId) get().setModule("home");
   },
 
   setModule: (m) => {

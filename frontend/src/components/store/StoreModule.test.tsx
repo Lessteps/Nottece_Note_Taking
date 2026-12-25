@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CommunityList, CommunityModule } from "../../lib/community";
 import { DOWNLOAD_CANCELLED, STORE_MODULES, type ModuleDataSummary } from "../../lib/moduleCatalog";
+import { DICTATION_VOICES, type DictationVoices } from "../../lib/dictationVoices";
 import { MODULE_DETAILS } from "../../lib/moduleDetails";
 import { useApp } from "../../store/app";
 import { StoreModule } from "./StoreModule";
@@ -23,9 +24,20 @@ let stored: ModuleDataSummary | null;
 let community: CommunityList;
 let moved: "trashed" | "failed";
 const meeting = () => ({ id: "acta-reunion", name: "Acta de reunión", description: "", fileName: "a.nvmodule", byteLength: 400, status: "active", title: meetingTitle });
+let voices: DictationVoices;
 const invoke = vi.fn(async (method: string, args: unknown[] = []): Promise<unknown> => {
   const id = args[0] as string;
-  const model = () => (modular ? { status: statuses[id], fileName: `${id}.nvmodule`, byteLength: 30_621_408, progress: id === started ? 12 : null } : null);
+  if (method.startsWith("dictation_voice")) {
+    if (failure) throw new Error(`Error invoking remote method 'nv': ApiError: ${failure}`);
+    if (method !== "dictation_voices") voices = { ...voices, voices: voices.voices.map((v) => {
+      const mine = v.id === id;
+      if (method === "dictation_voice_remove") return mine ? { ...v, status: "missing" as const, inUse: false } : { ...v, inUse: true };
+      return { ...v, inUse: mine, ...(mine && { status: "active" as const }) };
+    }) };
+    statuses.dictado = voices.voices.some((v) => v.status === "active") ? "active" : "missing";
+    return voices;
+  }
+  const model = () => (modular || id === "dictado" ? { status: statuses[id], ...(id !== "dictado" && { fileName: `${id}.nvmodule` }), byteLength: 30_621_408, progress: id === started ? 12 : null } : null);
   if (method === "optional_module_status" && meetingTitle) return meeting();
   if (method === "optional_module_configure") {
     meetingTitle = id.trim();
@@ -54,7 +66,8 @@ const mount = async () => {
   await act(async () => { root.render(<StoreModule />); });
 };
 beforeEach(async () => {
-  statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", mentor: "missing", player: "missing" };
+  statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", mentor: "missing", player: "missing", web: "missing", dictado: "missing" };
+  voices = { downloading: null, voices: DICTATION_VOICES.map((v) => ({ id: v.id, status: "missing", byteLength: 132_000_000, inUse: false })) };
   modular = true;
   community = { modules: [], offline: false };
   failure = "";
@@ -85,7 +98,7 @@ const type = (selector: string, text: string) => act(async () => {
 const search = (text: string) => type('input[type="search"]', text);
 
 it("shows every module with its state, size and publisher", () => {
-  expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión"]);
+  expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web", "Dictado por voz"]);
   expect(card("Ejercicio").textContent).toMatch(/Oficial.*30,6 MB/);
   expect(["Ejercicio", "Finanzas", "Alimentación", "Proyectos"].map((n) => card(n).querySelector('[role="status"]')!.textContent))
     .toEqual(["No instalado", "Activo", "Actualización pendiente", "Paquete dañado"]);
@@ -94,9 +107,9 @@ it("shows every module with its state, size and publisher", () => {
 it("filters by installed and available, and searches without accents", async () => {
   await click(button(container, "Instalados 3"));
   expect(cards()).toEqual(["Finanzas", "Alimentación", "Proyectos"]);
-  await click(button(container, "Disponibles 6"));
-  expect(cards()).toEqual(["Ejercicio", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión"]);
-  await click(button(container, "Todos 9"));
+  await click(button(container, "Disponibles 8"));
+  expect(cards()).toEqual(["Ejercicio", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web", "Dictado por voz"]);
+  await click(button(container, "Todos 11"));
   await search("alimentacion");
   expect(cards()).toEqual(["Alimentación"]);
   await search("KANBAN"); // in the description
@@ -104,6 +117,51 @@ it("filters by installed and available, and searches without accents", async () 
   await search("zzz");
   expect(cards()).toEqual([]);
   expect(container.textContent).toContain("Ningún módulo coincide");
+});
+
+it("add-ons have their own section, which is there only when it has something to show", async () => {
+  const addons = () => container.querySelector('section[aria-label="Complementos"]');
+  expect([...addons()!.querySelectorAll("article")].map((a) => a.getAttribute("aria-label"))).toEqual(["Navegador Web", "Dictado por voz"]);
+  await search("marcadores");
+  expect(cards()).toEqual(["Navegador Web"]);
+  await search("kanban");
+  expect(addons()).toBeNull();
+});
+
+it("the voice dictation is downloaded and removed like the rest, but there is no file to import nor a screen to open", async () => {
+  const names = () => [...card("Dictado por voz").querySelectorAll("button")].map((b) => b.textContent!.trim());
+  expect(names()).toEqual(["Instalar", "Ver ficha"]);
+  await click(button(card("Dictado por voz"), "Instalar"));
+  expect(names()).toEqual(["Desinstalar", "Ver ficha"]);
+  await click(button(card("Dictado por voz"), "Desinstalar"));
+  expect(names()).toEqual(["Instalar", "Ver ficha"]);
+});
+
+it("the page of the voice dictation offers its voices: one is downloaded, used, changed and deleted", async () => {
+  await click(button(card("Dictado por voz"), "Ver ficha"));
+  const rows = () => [...container.querySelectorAll('section[aria-label="Modelos de voz"] li')].map((li) =>
+    [li.getAttribute("aria-label"), li.querySelector('[role="status"]')?.textContent ?? "", ...[...li.querySelectorAll("button")].map((b) => b.textContent)]);
+  const press = (label: string) => click(container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!);
+  expect(rows()).toEqual([["Preciso", "", "Descargar"], ["Ligero en español", "", "Descargar"], ["Ligero en inglés", "", "Descargar"]]);
+  await press("Descargar Ligero en español");
+  // The only one there is cannot be deleted by itself: that is uninstalling the add-on.
+  expect(rows()).toEqual([["Preciso", "", "Descargar"], ["Ligero en español", "En uso"], ["Ligero en inglés", "", "Descargar"]]);
+  expect(button(card("Dictado por voz"), "Desinstalar")).toBeTruthy();
+  await press("Descargar Preciso");
+  expect(rows()[0]).toEqual(["Preciso", "En uso", "Eliminar"]);
+  await press("Usar Ligero en español");
+  expect(rows().slice(0, 2)).toEqual([["Preciso", "", "Usar", "Eliminar"], ["Ligero en español", "En uso", "Eliminar"]]);
+  await press("Eliminar Preciso");
+  expect(rows().slice(0, 2)).toEqual([["Preciso", "", "Descargar"], ["Ligero en español", "En uso"]]);
+  failure = "No queda espacio en el disco para el dictado.";
+  await press("Descargar Ligero en inglés");
+  expect(container.querySelector('section[aria-label="Modelos de voz"] [role="alert"]')!.textContent).toBe(failure);
+  // While something is downloading, everything waits.
+  voices = { ...voices, downloading: "moonshine-en" };
+  failure = "";
+  await act(async () => progress("dictado", 40));
+  expect(container.querySelector('li[aria-label="Ligero en inglés"]')!.textContent).toContain("Descargando… 40%");
+  expect(container.querySelector<HTMLButtonElement>('button[aria-label="Descargar Preciso"]')!.disabled).toBe(true);
 });
 
 it("installs, opens and uninstalls", async () => {
@@ -204,7 +262,7 @@ it("the title of the meeting template shows what was saved, and a note can be cr
 });
 
 it("going back to a list that no longer has the module leaves the focus in the search box", async () => {
-  await click(button(container, "Disponibles 6"));
+  await click(button(container, "Disponibles 8"));
   await click(container.querySelector<HTMLElement>('[aria-label="Ver ficha de Ejercicio"]')!);
   expect(container.textContent).toContain("Archivo oficial: ejercicio.nvmodule");
   await click(button(container, "Instalar"));

@@ -35,6 +35,7 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
   const sourcesOpen = useSourcesPanel((s) => s.open);
   const recordingsOpen = useRecordingsPanel((s) => s.open);
   const playerAvailable = useApp((s) => s.info?.player_available !== false);
+  const webAvailable = useApp((s) => s.info?.web_available !== false);
   const codeOpen = useCodePanel((s) => s.open);
   const tasksOpen = useRegenTasksPanel((s) => s.open);
   const [saved, setSaved] = useState<string[]>(loadLauncherOrder);
@@ -111,7 +112,7 @@ export function PanelLaunchers({ module, planning = false }: { module: string; p
     },
     {
       // Opens the browser, whose only button is this one. Once there, it shows and hides the list of pages.
-      id: "pages", show: true,
+      id: "pages", show: webAvailable,
       node: (
         <button type="button" title={module !== "web" ? "Navegador Web" : pagesOpen ? "Ocultar las páginas del navegador" : "Mostrar las páginas del navegador"} aria-label="Navegador Web"
           aria-current={module === "web" ? "page" : undefined} aria-pressed={module === "web" ? pagesOpen : undefined} onClick={() => (module === "web" ? toggleFace("pages") : useApp.getState().setModule("web"))} className={cell(module === "web")}>

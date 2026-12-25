@@ -10,6 +10,10 @@ export interface CatalogModule {
   description: string;
   /** Who publishes it. Every module is official for now. */
   source: ModuleSource;
+  /** It adds something to the whole app instead of a place of its own: the store shows it apart. */
+  addon?: boolean;
+  /** It works inside other screens and has none of its own to open. */
+  noScreen?: boolean;
 }
 
 export const OFFICIAL_MODULES = [
@@ -21,18 +25,27 @@ export const OFFICIAL_MODULES = [
   { id: "habits", name: "Hábitos", description: "Rutinas diarias con rachas y estadísticas.", source: "official" },
   { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
+  { id: "web", name: "Navegador Web", description: "Un navegador dentro de la app, con marcadores, historial y límites diarios para los sitios que te distraen.", source: "official", addon: true },
+  { id: "dictado", name: "Dictado por voz", description: "Habla en español o en inglés y tus palabras se escriben en cualquier chat de la app. Funciona sin internet y tu voz no sale de tu equipo.", source: "official", addon: true, noScreen: true },
 ] as const satisfies readonly CatalogModule[];
 
 /** The meeting template: official too, but published on its own and driven by its own API. */
 export const MEETING_MODULE = { id: MEETING.id, name: MEETING.name, description: MEETING.description, source: "official" } satisfies CatalogModule;
 
-/** What the store shows, in order. */
-export const STORE_MODULES: readonly CatalogModule[] = [...OFFICIAL_MODULES, MEETING_MODULE];
+const isAddon = (m: CatalogModule): boolean => m.addon === true;
+
+/** What the store shows, in order: the modules, and then the add-ons. */
+export const STORE_MODULES: readonly CatalogModule[] = [...OFFICIAL_MODULES.filter((m) => !isAddon(m)), MEETING_MODULE, ...OFFICIAL_MODULES.filter(isAddon)];
 
 /** The user stopped a download: the interface does not show it as a failure. */
 export const DOWNLOAD_CANCELLED = "Descarga cancelada.";
 
 export type OfficialModuleId = (typeof OFFICIAL_MODULES)[number]["id"];
+
+/** The official modules that are a place of the app. */
+export type OfficialPlaceId = Exclude<OfficialModuleId, "dictado">;
+
+export const officialPlace = (id: OfficialModuleId): OfficialPlaceId | null => (id === "dictado" ? null : id);
 
 export const officialModuleName = (id: OfficialModuleId): string => OFFICIAL_MODULES.find((m) => m.id === id)!.name;
 
