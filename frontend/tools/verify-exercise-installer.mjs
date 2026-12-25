@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { extractFile, listPackage } from "@electron/asar";
 
@@ -33,7 +33,8 @@ for (const [stem, id, marker] of [
     throw new Error("El paquete no coincide con el catálogo del instalador.");
   }
   const inside = `dist-electron/included/${catalog.assetName}`;
-  if (names.has(inside) !== INCLUDED.includes(id) || (names.has(inside) && !extractFile(archive, inside).equals(bytes))) {
+  // extractFile splits the folders with the separator of the system.
+  if (names.has(inside) !== INCLUDED.includes(id) || (names.has(inside) && !extractFile(archive, normalize(inside)).equals(bytes))) {
     throw new Error(`El paquete de ${id} no está donde debe en el instalador.`);
   }
   const payload = JSON.parse(gunzipSync(bytes, { maxOutputLength: 96 * 1024 * 1024 }).toString("utf8"));
