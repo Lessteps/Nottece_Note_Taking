@@ -26,6 +26,25 @@ export function notesExtrasApi(app: AppState) {
     return AppConfig.get_templates_dir(app.root);
   }
 
+  function dailyDir(): string {
+    const folder = AppConfig.get_daily_notes_dir(app.root);
+    return isInsideOrRoot(app.root, folder) ? folder : path.join(app.root, "Diario");
+  }
+
+  /** A folder of the vault as the user writes it. It may not exist yet: it is created when it is needed. */
+  function folderOf(value: unknown): string {
+    const folder = app.resolve(value, { mustExist: false });
+    if (fs.existsSync(folder) && !fs.statSync(folder).isDirectory()) throw new ApiError("Eso es un archivo, no una carpeta.");
+    return app.rel(folder);
+  }
+
+  function noteSettings() {
+    const { folder, templates } = templatesList();
+    const template = AppConfig.get_daily_notes_template(app.root);
+    const known = template && templates.find((t) => path.join(templatesDir(), t.name) === template);
+    return { daily_folder: app.rel(dailyDir()), templates_folder: folder, daily_template: known ? known.name : "", templates };
+  }
+
   function templatePath(name: string): string {
     const cleanName = String(name || "");
     const folder = templatesDir();
@@ -41,6 +60,17 @@ export function notesExtrasApi(app: AppState) {
     throw new ApiError("Esa plantilla no existe.");
   }
 
+  function templatesList() {
+    const folder = templatesDir();
+    return {
+      folder: isInsideOrRoot(app.root, folder) ? app.rel(folder) : folder,
+      templates: listTemplates(folder).map((p) => ({
+        name: path.basename(p),
+        title: path.parse(p).name,
+      })),
+    };
+  }
+
   function tagIndex(): TagIndex {
     const idx = TagIndex.forVault(app.service.index);
     idx.build(app.service.index.notes(true));
@@ -48,15 +78,27 @@ export function notesExtrasApi(app: AppState) {
   }
 
   return {
-    templates_list() {
-      const folder = templatesDir();
-      return {
-        folder: isInsideOrRoot(app.root, folder) ? app.rel(folder) : folder,
-        templates: listTemplates(folder).map((p) => ({
-          name: path.basename(p),
-          title: path.parse(p).name,
-        })),
-      };
+    templates_list: templatesList,
+
+    /** Where the daily notes and the templates of this vault are. */
+    note_settings: noteSettings,
+
+    note_settings_set(patch: { daily_folder?: unknown; templates_folder?: unknown; daily_template?: unknown }) {
+      const folders = { ...AppConfig.get_note_folders(app.root) };
+      if (patch?.daily_folder !== undefined) folders.daily = folderOf(patch.daily_folder);
+      if (patch?.templates_folder !== undefined) {
+        const templates = folderOf(patch.templates_folder);
+        if (path.join(app.root, templates) !== templatesDir()) folders.template = ""; // it was in the other folder
+        folders.templates = templates;
+      }
+      if (patch?.daily_template !== undefined) {
+        const template = String(patch.daily_template);
+        const dir = folders.templates ? path.join(app.root, folders.templates) : templatesDir();
+        if (template && !listTemplates(dir).some((p) => path.basename(p) === template)) throw new ApiError("Esa plantilla no existe.");
+        folders.template = template;
+      }
+      AppConfig.set_note_folders(app.root, folders);
+      return noteSettings();
     },
 
     template_text(name: string, title = "") {
@@ -83,11 +125,8 @@ export function notesExtrasApi(app: AppState) {
     },
 
     daily_note() {
-      let folder = AppConfig.get_daily_notes_dir(app.root);
-      if (!isInsideOrRoot(app.root, folder)) {
-        folder = path.join(app.root, "Diario");
-      }
-      let tmpl = AppConfig.get_daily_notes_template();
+      const folder = dailyDir();
+      let tmpl = AppConfig.get_daily_notes_template(app.root);
       if (tmpl !== null && tmpl !== undefined) {
         try {
           const stat = fs.statSync(tmpl);

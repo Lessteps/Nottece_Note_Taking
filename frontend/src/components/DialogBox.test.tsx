@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { useShortcutsDialog } from "../store/panelToggles";
-import { ShortcutsDialog } from "./notes/CommandPalette";
+import { useSettingsDialog } from "../store/panelToggles";
+import { SettingsDialog } from "./settings/SettingsDialog";
 import { DialogBox } from "./ui";
 
 let host: HTMLDivElement;
@@ -89,9 +89,9 @@ describe("DialogBox", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("the shortcuts dialog uses it: focus on its button, Escape closes, focus returns", () => {
-    render(<ShortcutsDialog />);
-    act(() => useShortcutsDialog.getState().set(true));
+  it("Settings uses it: focus inside, Escape closes, focus returns", () => {
+    render(<SettingsDialog />);
+    act(() => useSettingsDialog.getState().show("shortcuts"));
     const box = document.querySelector('[role="dialog"]')!;
     expect(box.getAttribute("aria-modal")).toBe("true");
     expect(box.contains(document.activeElement)).toBe(true);

@@ -18,6 +18,7 @@ import { BUSY_MESSAGE, CONTENT_BADGE, planImpact, STRUCTURE_BADGE, structureBadg
 import { loadLivePlans } from "../../lib/planImpactGuard";
 import { useApp } from "../../store/app";
 import { useAssistant, type ChatContext, type ChatMessage } from "../../store/assistant";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
 import { askText, cn, IconButton, openMenu } from "../ui";
 import { useStudySpaceDialog } from "../study/StudySpaceDialog";
@@ -276,7 +277,6 @@ function ModelSelector() {
   const providerLabel = useAssistant((s) => s.providerLabel);
   const loadModels = useAssistant((s) => s.loadModels);
   const setModel = useAssistant((s) => s.setModel);
-  const setSettings = useAssistant((s) => s.setSettings);
   const openMenuFor = (e: ReactMouseEvent<HTMLButtonElement>) => {
     const list = models.length ? models : [model].filter(Boolean);
     openMenu(e, [
@@ -287,7 +287,7 @@ function ModelSelector() {
       })),
       { separator: true },
       { label: "Buscar modelos del servidor", onSelect: () => void loadModels(true) },
-      { label: "Ajustes de IA…", icon: <Settings2 size={13} />, onSelect: () => setSettings(true) },
+      { label: "Ajustes de IA…", icon: <Settings2 size={13} />, onSelect: () => useSettingsDialog.getState().show("ai") },
     ]);
   };
   return (
@@ -628,7 +628,6 @@ function NotesAssistantPanel() {
   const messages = useAssistant((s) => s.messages);
   const busy = useAssistant((s) => s.busy);
   const setOpen = useAssistant((s) => s.setOpen);
-  const setSettings = useAssistant((s) => s.setSettings);
   const awaiting = useAssistant((s) => s.awaitingPaste);
   const pasteReply = useAssistant((s) => s.pasteReply);
   const loadModels = useAssistant((s) => s.loadModels);
@@ -709,7 +708,7 @@ function NotesAssistantPanel() {
           title="Más"
           onClick={(e) =>
             openMenu(e, [
-              { label: "Personalizar (ajustes de IA)…", icon: <Settings2 size={13} />, onSelect: () => setSettings(true) },
+              { label: "Personalizar (ajustes de IA)…", icon: <Settings2 size={13} />, onSelect: () => useSettingsDialog.getState().show("ai") },
               {
                 label: "Renombrar conversación…",
                 icon: <Pencil size={13} />,
@@ -804,5 +803,3 @@ function HistoryPanel() {
   );
 }
 
-import { AiSettingsDialog } from "./AiSettingsDialog";
-export { AiSettingsDialog };

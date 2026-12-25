@@ -54,7 +54,6 @@ interface AssistantState {
   busy: boolean;
   /** The assistant message being streamed, if any. */
   streamingId: string | null;
-  settingsOpen: boolean;
   /** A web-chat prompt copied and waiting for the pasted answer. */
   awaitingPaste: boolean;
   /** Model shown by the composer's selector. */
@@ -81,7 +80,6 @@ interface AssistantState {
   historyQuery: string;
 
   setOpen: (open: boolean) => void;
-  setSettings: (open: boolean) => void;
   clear: () => void;
   /** Switch a vault mode on or off; switching on greets the user in the chat. */
   setMode: (mode: string) => void;
@@ -124,7 +122,6 @@ export const useAssistant = create<AssistantState>((set, get) => ({
   messages: [],
   busy: false,
   streamingId: null,
-  settingsOpen: false,
   awaitingPaste: false,
   model: "",
   models: [],
@@ -149,7 +146,6 @@ export const useAssistant = create<AssistantState>((set, get) => ({
       /* per-viewer convenience only */
     }
   },
-  setSettings: (settingsOpen) => set({ settingsOpen }),
   clear: () => set({ messages: [], awaitingPaste: false, mode: "" }),
   setMode: (mode) => {
     const info = vaultMode(mode);

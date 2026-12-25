@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../core/errors.js";
 import { todayIso } from "../../core/dates.js";
-import { AppConfig } from "../appConfig.js";
+import { _setSettingsFileForTest, AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
 import { notesExtrasApi } from "./notes_extras.js";
 
@@ -108,5 +108,72 @@ describe("notesExtrasApi", () => {
     expect(mateNotes).toEqual(["a", "b"]);
 
     expect(() => api.tag_notes("a b")).toThrow(ApiError);
+  });
+});
+
+describe("where the daily notes and the templates go", () => {
+  let dir: string;
+  let app: AppState;
+  let api: ReturnType<typeof notesExtrasApi>;
+  const open = (name: string) => {
+    fs.mkdirSync(path.join(dir, name), { recursive: true });
+    app = new AppState(path.join(dir, name));
+    api = notesExtrasApi(app);
+  };
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_note_settings_"));
+    _setSettingsFileForTest(path.join(dir, "settings.json"));
+    open("a");
+    fs.mkdirSync(path.join(app.root, "Moldes"));
+    fs.writeFileSync(path.join(app.root, "Moldes", "Día.md"), "# Hoy {{date}}\n");
+  });
+  afterEach(() => {
+    _setSettingsFileForTest(null);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("starts with the usual folders and no template", () => {
+    expect(api.note_settings()).toEqual({ daily_folder: "Diario", templates_folder: "Plantillas", daily_template: "", templates: [] });
+  });
+
+  it("creates the daily note in the chosen folder, from the chosen template", () => {
+    expect(api.note_settings_set({ templates_folder: "Moldes" }).templates).toEqual([{ name: "Día.md", title: "Día" }]);
+    expect(api.note_settings_set({ daily_folder: " Bitácora/2026/ ", daily_template: "Día.md" })).toMatchObject({ daily_folder: "Bitácora/2026", templates_folder: "Moldes", daily_template: "Día.md" });
+    expect(api.daily_note().path).toBe(`Bitácora/2026/${todayIso()}.md`);
+    expect(fs.readFileSync(path.join(app.root, "Bitácora/2026", `${todayIso()}.md`), "utf8")).toBe(`# Hoy ${todayIso()}\n`);
+    expect(api.templates_list().folder).toBe("Moldes");
+  });
+
+  it("is kept for each vault", () => {
+    api.note_settings_set({ daily_folder: "Bitácora", templates_folder: "Moldes", daily_template: "Día.md" });
+    open("b");
+    expect(api.note_settings()).toMatchObject({ daily_folder: "Diario", templates_folder: "Plantillas", daily_template: "" });
+    open("a");
+    expect(api.note_settings()).toMatchObject({ daily_folder: "Bitácora", daily_template: "Día.md" });
+  });
+
+  it.each(["../fuera", "/etc", ".notevault/x", ""])("does not accept «%s» as a folder", (folder) => {
+    for (const key of ["daily_folder", "templates_folder"]) expect(() => api.note_settings_set({ [key]: folder })).toThrow(ApiError);
+    expect(api.note_settings()).toMatchObject({ daily_folder: "Diario", templates_folder: "Plantillas" });
+  });
+
+  it("does not accept a file as a folder, nor a template that is not there", () => {
+    fs.writeFileSync(path.join(app.root, "nota.md"), "x");
+    expect(() => api.note_settings_set({ daily_folder: "nota.md" })).toThrow(ApiError);
+    expect(() => api.note_settings_set({ daily_template: "../nota.md" })).toThrow(ApiError);
+  });
+
+  it("forgets the template when the folder of templates changes, and uses the plain note if it was deleted", () => {
+    api.note_settings_set({ templates_folder: "Moldes", daily_template: "Día.md" });
+    expect(api.note_settings_set({ templates_folder: "Plantillas" }).daily_template).toBe("");
+    api.note_settings_set({ templates_folder: "Moldes", daily_template: "Día.md" });
+    fs.rmSync(path.join(app.root, "Moldes", "Día.md"));
+    expect(api.note_settings().daily_template).toBe("");
+    expect(fs.readFileSync(path.join(app.root, api.daily_note().path), "utf8")).toContain("tags: []");
+  });
+
+  it("still reads the folders an older version had saved", () => {
+    AppConfig.set_daily_notes_dir(path.join(app.root, "Viejo"));
+    expect(api.note_settings().daily_folder).toBe("Viejo");
   });
 });

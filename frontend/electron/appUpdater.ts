@@ -3,7 +3,7 @@ import electronUpdater from "electron-updater";
 import fs from "node:fs";
 import path from "node:path";
 import { createAppUpdates, updateMode } from "../src/api/appUpdates";
-import type { AppUpdateState } from "../src/lib/appUpdate";
+import type { AppAbout, AppUpdateCheck, AppUpdateState } from "../src/lib/appUpdate";
 import { allowClose, mayDiscard } from "./closeGuard";
 
 function packageType(): string {
@@ -47,6 +47,10 @@ export function startAppUpdates(): void {
 }
 
 export const appUpdateState = (): AppUpdateState => updates?.state() ?? { status: "none" };
+
+export const checkAppUpdate = async (): Promise<AppUpdateCheck> => (await updates?.checkNow()) ?? "unsupported";
+
+export const appAbout = (): AppAbout => ({ version: app.getVersion(), updates: updates !== null });
 
 export const installAppUpdate = async (): Promise<boolean> => (await updates?.install()) ?? false;
 

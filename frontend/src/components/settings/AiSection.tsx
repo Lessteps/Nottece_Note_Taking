@@ -3,11 +3,11 @@ import { api } from "../../lib/bridge";
 import type { AiConfig, AiProvider } from "../../lib/types";
 import { useApp } from "../../store/app";
 import { useAssistant } from "../../store/assistant";
-import { Field, GhostButton, input, Modal, PrimaryButton } from "../common/forms";
+import { Field, GhostButton, input, PrimaryButton } from "../common/forms";
+import { Group } from "./parts";
 
-export function AiSettingsDialog() {
-  const open = useAssistant((s) => s.settingsOpen);
-  const setOpen = useAssistant((s) => s.setSettings);
+/** The provider every assistant of the app uses. It is saved with its button: a half-written key must not be. */
+export function AiSection() {
   const loadModels = useAssistant((s) => s.loadModels);
   const toast = useApp((s) => s.toast);
   const [providers, setProviders] = useState<AiProvider[]>([]);
@@ -16,9 +16,6 @@ export function AiSettingsDialog() {
   const [models, setModels] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   useEffect(() => {
-    if (!open) return;
-    setKey("");
-    setStatus("");
     api.aiSettings()
       .then((r) => {
         setProviders(r.providers);
@@ -26,8 +23,8 @@ export function AiSettingsDialog() {
         setModels(r.models ?? []);
       })
       .catch((e) => toast("error", (e as Error).message));
-  }, [open, toast]);
-  if (!open || !cfg) return null;
+  }, [toast]);
+  if (!cfg) return null;
   const info = providers.find((p) => p.key === cfg.provider);
   const claudeCode = cfg.provider === "claude_code";
   const save = async (andTest = false) => {
@@ -40,24 +37,14 @@ export function AiSettingsDialog() {
         setStatus("Probando…");
         const r = await api.aiTest();
         setStatus(`✓ ${r.reply}`);
-      } else setOpen(false);
+      } else setStatus("✓ Guardado");
     } catch (e) {
       setStatus(`⚠ ${(e as Error).message}`);
     }
   };
   return (
-    <Modal
-      title="¿Cómo quieres conectar la IA?"
-      onClose={() => setOpen(false)}
-      width={520}
-      footer={
-        <>
-          <span className="min-w-0 flex-1 truncate text-[11.5px] text-dim">{status}</span>
-          <GhostButton onClick={() => void save(true)}>Probar</GhostButton>
-          <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
-        </>
-      }
-    >
+    <Group title="Conexión">
+      <div className="space-y-3.5 p-4">
       <Field label="Proveedor">
         <select
           className={input}
@@ -152,10 +139,7 @@ export function AiSettingsDialog() {
               />
               {cfg.has_key && (
                 <GhostButton
-                  onClick={async () => {
-                    const c = await api.aiSettingsSave({ ...cfg, clear_key: true });
-                    setCfg(c);
-                  }}
+                  onClick={() => void api.aiSettingsSave({ ...cfg, clear_key: true }).then(setCfg).catch((e) => toast("error", (e as Error).message))}
                 >
                   Borrar
                 </GhostButton>
@@ -197,6 +181,12 @@ export function AiSettingsDialog() {
         />{" "}
         Enviar la nota abierta como contexto
       </label>
-    </Modal>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <span role="status" className="min-w-0 flex-1 basis-40 break-words text-[12px] text-dim">{status}</span>
+        <GhostButton onClick={() => void save(true)}>Guardar y probar</GhostButton>
+        <PrimaryButton onClick={() => void save()}>Guardar</PrimaryButton>
+      </div>
+    </Group>
   );
 }

@@ -52,6 +52,9 @@ function getSettingsPath(): string {
 
 type Settings = Record<string, any>;
 
+/** `template` is the name of a file of the templates folder; "" is the plain note. */
+export interface NoteFolders { daily?: string; templates?: string; template?: string }
+
 interface SafeStorage {
   isEncryptionAvailable(): boolean;
   encryptString(plain: string): Buffer;
@@ -367,8 +370,22 @@ export const AppConfig = {
     write(s);
   },
 
+  // ── Folders of the notes ───────────────────────────────────────────────────
+  /** What the user chose for this vault, relative to it. */
+  get_note_folders(vault: string): NoteFolders {
+    return (read().vaults ?? {})[vault]?.note_folders ?? {};
+  },
+  set_note_folders(vault: string, folders: NoteFolders): void {
+    const s = read();
+    const vaults = (s.vaults ??= {});
+    (vaults[vault] ??= {}).note_folders = folders;
+    write(s);
+  },
+
   // ── Templates ──────────────────────────────────────────────────────────────
   get_templates_dir(vaultRoot: string): string {
+    const { templates } = AppConfig.get_note_folders(vaultRoot);
+    if (templates) return path.join(vaultRoot, templates);
     const stored = read().templates_dir;
     if (stored && path.isAbsolute(String(stored))) return String(stored);
     return path.join(vaultRoot, "Plantillas");
@@ -381,6 +398,8 @@ export const AppConfig = {
 
   // ── Daily Notes ──────────────────────────────────────────────────────────
   get_daily_notes_dir(vaultRoot: string): string {
+    const { daily } = AppConfig.get_note_folders(vaultRoot);
+    if (daily) return path.join(vaultRoot, daily);
     const stored = read().daily_notes_dir;
     if (stored && path.isAbsolute(String(stored))) return String(stored);
     return path.join(vaultRoot, "Diario");
@@ -390,7 +409,9 @@ export const AppConfig = {
     s.daily_notes_dir = p;
     write(s);
   },
-  get_daily_notes_template(): string | null {
+  get_daily_notes_template(vaultRoot: string): string | null {
+    const { template } = AppConfig.get_note_folders(vaultRoot);
+    if (template !== undefined) return template ? path.join(AppConfig.get_templates_dir(vaultRoot), template) : null;
     const stored = read().daily_notes_template;
     return stored ? String(stored) : null;
   },

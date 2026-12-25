@@ -703,7 +703,7 @@ export const StatusBar = memo(function StatusBar() {
       >
         <span className="text-xs">{currentVaultEmoji}</span> {info?.vault_name ?? "vault"}
       </button>
-      {reviewMode && isModuleAvailable("mentor", info) && <button type="button" onClick={() => useSettingsDialog.getState().set(true)} className="rounded border border-warn/40 bg-warn/10 px-1.5 text-warn" title="Los temas pueden abrirse fuera de orden. Las entregas sí se registran.">Modo editor activo</button>}
+      {reviewMode && isModuleAvailable("mentor", info) && <button type="button" onClick={() => useSettingsDialog.getState().show("mentor")} className="rounded border border-warn/40 bg-warn/10 px-1.5 text-warn" title="Los temas pueden abrirse fuera de orden. Las entregas sí se registran.">Modo editor activo</button>}
       {note && (
         <>
           <Sep />

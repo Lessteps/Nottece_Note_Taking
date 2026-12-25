@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { nextZoom, zoomActionFor, ZOOM_MAX, ZOOM_MIN } from "./zoomLevel";
+import { nextZoom, zoomPercent, zoomActionFor, ZOOM_MAX, ZOOM_MIN } from "./zoomLevel";
 
 const key = (over: Record<string, unknown>) => ({ type: "keyDown", key: "", code: "", control: true, meta: false, alt: false, ...over }) as never;
 
@@ -27,4 +27,8 @@ describe("zoom shortcuts", () => {
     expect(nextZoom(ZOOM_MAX, "in")).toBe(ZOOM_MAX);
     expect(nextZoom(ZOOM_MIN, "out")).toBe(ZOOM_MIN);
   });
+});
+
+it("tells the size as a percentage", () => {
+  expect([0, 1, -1, 0.5].map(zoomPercent)).toEqual([100, 120, 83, 110]);
 });

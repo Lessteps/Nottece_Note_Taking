@@ -2,7 +2,7 @@
 // The interface without the Mentor module: nothing offers it, nothing asks for its plans, and it all returns with it.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const calls: string[] = [];
-(window as unknown as { nv: unknown }).nv = { invoke: async (method: string) => { calls.push(method); return method === "mentor_plan_list" ? [] : {}; } };
+(window as unknown as { nv: unknown }).nv = { invoke: async (method: string) => { calls.push(method); return method === "mentor_plan_list" ? [] : method === "note_settings" ? { templates: [] } : {}; } };
 
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { act } from "react";
@@ -45,7 +45,7 @@ it.each([
   ["adding topics to a plan", <AddToPlan folders={["A/B"]} />, '[data-testid="curriculum-add-noplan"]'],
   ["its settings", <SettingsDialog />, '[data-testid="mentor-testing-mode-toggle"]'],
 ])("hides %s, and shows it again", async (_what, view, selector) => {
-  await act(async () => { useSettingsDialog.getState().set(true); });
+  await act(async () => { useSettingsDialog.getState().show("mentor"); });
   await mount(view);
   await expect.poll(() => document.querySelector(selector)).not.toBeNull();
   await withMentor(false);

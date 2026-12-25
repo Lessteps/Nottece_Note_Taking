@@ -84,7 +84,7 @@ function reset() {
   localStorage.clear();
   savedSeq = 0;
   useAssistant.setState({
-    open: false, messages: [], busy: false, streamingId: null, settingsOpen: false,
+    open: false, messages: [], busy: false, streamingId: null,
     awaitingPaste: false, model: "", models: [], providerLabel: "",
     conversationId: null, title: "", historyOpen: false, history: [], historyQuery: "",
   });
@@ -112,9 +112,7 @@ describe("panel", () => {
     expect(localStorage.getItem("nv.assistant.open")).toBe("0");
   });
 
-  it("setSettings y clear", () => {
-    state().setSettings(true);
-    expect(state().settingsOpen).toBe(true);
+  it("clear", () => {
     state().setOpen(true);
     state().clear();
     expect(state().messages).toEqual([]);

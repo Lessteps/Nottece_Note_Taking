@@ -1,7 +1,7 @@
 // Updating the app itself: when it looks for a new version, and what has to happen before installing it.
 // The download and its SHA-512 check are electron-updater's job; electron/appUpdater.ts connects the two.
 
-import type { AppUpdateState } from "../lib/appUpdate.js";
+import type { AppUpdateCheck, AppUpdateState } from "../lib/appUpdate.js";
 
 const FIRST_CHECK = 15_000;
 const CHECK_EVERY = 6 * 3_600_000;
@@ -73,6 +73,13 @@ export function createAppUpdates({ updater, mode, mayQuit, releaseLock, takeLock
 
   return {
     state: () => current,
+    /** The user asks. When there is one, it is announced as always: once downloaded, or right away if this copy cannot install it. */
+    checkNow: async (): Promise<AppUpdateCheck> => {
+      if (current.status !== "none") return "available";
+      const result = await updater.checkForUpdates().catch(() => null) as { isUpdateAvailable?: boolean } | null;
+      if (!result) return "failed";
+      return result.isUpdateAvailable ? "available" : "latest";
+    },
     start: () => { setTimeout(() => void check(), FIRST_CHECK).unref?.(); },
     /**
      * True while the app closes for an installer that does not wait for it: the windows were already saved and must not

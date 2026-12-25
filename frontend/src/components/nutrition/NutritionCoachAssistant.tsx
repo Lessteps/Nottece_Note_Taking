@@ -26,7 +26,7 @@ import { renderMarkdown } from "../../lib/markdown";
 import { toggleFace } from "../../lib/panelFaces";
 import { useResizableWidth } from "../../lib/useResizableWidth";
 import { useApp } from "../../store/app";
-import { useAssistant } from "../../store/assistant";
+import { useSettingsDialog } from "../../store/panelToggles";
 import { useNutritionCoach, type NutritionCoachMessage } from "../../store/nutritionCoach";
 import { useNutrition } from "../../store/nutrition";
 import { useExercise } from "../../store/exercise";
@@ -69,7 +69,6 @@ export function NutritionCoachAssistant() {
   const loadContext = useNutritionCoach((s) => s.loadContext);
   const contextInfo = useNutritionCoach((s) => s.contextInfo);
 
-  const setSettings = useAssistant((s) => s.setSettings);
   const summary = useNutrition((s) => s.summary);
   const exerciseProfile = useExercise((s) => s.profile);
 
@@ -188,7 +187,7 @@ export function NutritionCoachAssistant() {
               {
                 label: "Ajustes de IA…",
                 icon: <Settings2 size={13} />,
-                onSelect: () => setSettings(true),
+                onSelect: () => useSettingsDialog.getState().show("ai"),
               },
               {
                 label: "Renombrar conversación…",

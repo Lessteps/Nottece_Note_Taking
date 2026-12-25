@@ -7,7 +7,7 @@
 
 import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
-import type { AppUpdateState } from "./appUpdate";
+import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
 import type {
   AiConfig, AiProvider, AppInfo, Area, Bookmark, VaultInfo, HomeOverview, Exercise, ExerciseDay, ExerciseOverview, FinCategory, FinCheck, FinGoal, FinMeta, FinPace, FinSidebar, FinTotals, Movement, Goal, GoalCard, GoalDetail, GoalItem, GoalsMeta, GoalsSidebar, GoalsTodayRow, Issue, Project, ProjectCard, ProjectDetail, ProjectFolder, FolderEntry, ProjectNoteEntry, ProjectsMeta, CalItem, CalPayload, CalRoutine, CalSettings, Habit, HabitDayLog, HabitFields, HabitRangeDay, HabitStats, HabitSubtask,
   IndexEntry, Mentions, NoteData, Occurrence, SearchHit, Task, TaskFields, TasksMeta, TreeEntry, WriteResult,
@@ -187,6 +187,9 @@ export type OptionalModuleStatus = {
   byteLength: number;
 } & ({ status: "active" | "disabled"; title: string } | { status: "missing" | "damaged" });
 
+/** Where the daily notes and the templates of the open vault are. `daily_template`: "" is the plain note. */
+export interface NoteSettings { daily_folder: string; templates_folder: string; daily_template: string; templates: Array<{ name: string; title: string }> }
+
 /** An area the AI proposed for a study space, with its topics. */
 export type ProposedArea = { name: string; topics: Array<{ name: string }> };
 
@@ -203,6 +206,11 @@ export const api = {
   gpuStatus,
   relaunchApp,
   appUpdateState: () => call<AppUpdateState>("app_update_state"),
+  appUpdateCheck: () => call<AppUpdateCheck>("app_update_check"),
+  appAbout: () => call<AppAbout>("app_about"),
+  /** Size of the interface: 100 is the normal one. */
+  zoomPercent: () => call<number>("zoom_percent"),
+  zoomSet: (action: "in" | "out" | "reset") => call<number>("zoom_set", action),
   appUpdateInstall: () => call<{ ok: boolean }>("app_update_install"),
   optionalModuleStatus: () => call<OptionalModuleStatus>("optional_module_status"),
   officialPackageStatus: (id: OfficialModuleId) => call<OfficialPackageStatus | null>("official_package_status", id),
@@ -885,6 +893,8 @@ export const api = {
   versionHistory: (rel: string) => call<{ hash: string; date: string; author: string; subject: string }[]>("version_history", rel),
   versionFile: (rel: string, hash: string) => call<{ content: string }>("version_file", rel, hash),
   homeOverview: () => call<HomeOverview>("home_overview"),
+  noteSettings: () => call<NoteSettings>("note_settings"),
+  noteSettingsSet: (patch: Partial<Pick<NoteSettings, "daily_folder" | "templates_folder" | "daily_template">>) => call<NoteSettings>("note_settings_set", patch),
   templatesList: () => call<{ folder: string; templates: Array<{ name: string; title: string }> }>("templates_list"),
   templateText: (name: string, title = "") => call<{ text: string }>("template_text", name, title),
   noteFromTemplate: (name: string, title: string, folder = "") => call<{ path: string }>("note_from_template", name, title, folder),
