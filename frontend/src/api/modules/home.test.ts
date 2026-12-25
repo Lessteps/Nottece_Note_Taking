@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import { STATUS_DONE } from "../../core/taskConstants";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -66,5 +67,15 @@ describe("home api", () => {
     expect(res.tasks.today[0].name).toBe("Tarea de hoy");
 
     expect(res.projects.active.some((p: any) => p.id === proj.id)).toBe(true);
+  });
+
+  it("keeps the tasks of today once they are done, so they can be undone", () => {
+    const { tasks } = app.mgrs();
+    const now = new Date();
+    const task = tasks.create("Tarea hecha", { due: new Date(now.getFullYear(), now.getMonth(), now.getDate()) });
+    tasks.update(task.id, { status: STATUS_DONE });
+
+    const listed = (api.home_overview() as Record<string, any>).tasks.today;
+    expect(listed).toContainEqual(expect.objectContaining({ id: task.id, done: true }));
   });
 });

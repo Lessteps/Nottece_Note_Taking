@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addSubtask, formatRepeat, monthGrid, parseRepeat, parseSubtasks, removeSubtask, setSubtask,
+  addSubtask, formatRepeat, monthGrid, parseRepeat, parseSubtasks, removeSubtask, setSubtask, tasksTodayBadge,
 } from "./tasks";
 
 describe("subtasks", () => {
@@ -45,5 +45,16 @@ describe("month grid", () => {
     expect(g).toHaveLength(42);
     expect(g[0]!.getDay()).toBe(1);
     expect(g[1]!.getDate()).toBe(1);
+  });
+});
+
+describe("the count of the sidebar", () => {
+  const today = "2026-12-25";
+  it("has the tasks due today that are not done, and nothing else", () => {
+    expect(tasksTodayBadge([
+      { due: today, done: false }, { due: today, done: true },
+      { due: "2026-12-24", done: false }, { due: "2026-12-26", done: false }, { due: null, done: false },
+    ], today)).toBe("1 hoy");
+    expect(tasksTodayBadge([], today)).toBe("0 hoy");
   });
 });

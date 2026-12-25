@@ -118,6 +118,11 @@ export function todayIso(): string {
   return isoDate(new Date());
 }
 
+/** The count the sidebar shows next to Tasks: the ones due today that are not done, as the overview does. */
+export function tasksTodayBadge(tasks: ReadonlyArray<{ due: string | null; done: boolean }>, today: string): string {
+  return `${tasks.filter((t) => t.due === today && !t.done).length} hoy`;
+}
+
 /** Local "YYYY-MM-DDTHH:MM", the format reminders are stored in. */
 export function nowLocal(): string {
   const d = new Date();

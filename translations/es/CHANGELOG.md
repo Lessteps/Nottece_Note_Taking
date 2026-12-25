@@ -9,6 +9,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
   - Desinstalar Notas nunca toca tus notas, y los demás módulos siguen abriendo las que usan. Se van su explorador, las etiquetas, el grafo, la nota diaria y las plantillas.
   - Tus tareas siguen en la bóveda, salvo que elijas moverlas a la papelera.
 
+### Corregido
+- Vista General: crear una tarea o desmarcarla fallaba con «Estado inválido.». Además, las tareas de hoy siguen en la lista al completarlas, para poder deshacer una marca por error.
+- El número de Tareas en la barra lateral cuenta solo las de hoy sin completar.
+
 ## [0.2.0] - 2026-12-22
 
 Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Hábitos, Mentor y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.

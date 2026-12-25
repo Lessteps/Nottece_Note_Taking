@@ -26,6 +26,7 @@ import {
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { onDataChange } from "../../lib/dataChanged";
 import { api } from "../../lib/bridge";
+import { STATUS_DONE, STATUS_TODO } from "../../core/taskConstants";
 import { MONTHS_ES, WEEKDAYS_ES } from "../../lib/calendar";
 import { addDays, weekStart } from "../../lib/habits";
 import { formatMoney } from "../../lib/money";
@@ -34,6 +35,7 @@ import type { FinGoal, FinPace, HabitRangeDay, HabitStats, HomeOverview, Occurre
 import type { NutriDayLog, NutriDaySummary, NutriMealType } from "../../lib/nutritionTypes";
 import { useApp } from "../../store/app";
 import { useGoals } from "../../store/goals";
+import { useTasks } from "../../store/tasks";
 import { SmoothSparkline } from "../common/charts";
 import { useModuleVisible } from "../ModuleHost";
 import { newNoteIn } from "../notes/noteActions";
@@ -233,7 +235,8 @@ export function HomeModule() {
 
   const statCards = [habitsAvailable, exercise, finance, projectsAvailable, tasksAvailable].filter(Boolean).length;
   const lateTasks = data.tasks.overdue.length;
-  const dueTasks = data.tasks.today.length;
+  const pendingToday = data.tasks.today.filter((t) => !t.done);
+  const dueTasks = pendingToday.length;
 
   const sprintIssues = data.projects.issues.length;
   const projectRows = projectsAvailable ? data.projects.active : [];
@@ -251,7 +254,7 @@ export function HomeModule() {
     ? "fuerza de agarre"
     : "rutina física";
   const reviewsCount =
-    data.tasks.today.filter((t) => t.subject?.toLowerCase().includes("revis") || t.name.toLowerCase().includes("revis"))
+    pendingToday.filter((t) => t.subject?.toLowerCase().includes("revis") || t.name.toLowerCase().includes("revis"))
       .length;
 
   /** What the greeting counts: only what is installed. */
@@ -273,6 +276,27 @@ export function HomeModule() {
     if (taskFilter === "done") return t.done;
     return true;
   });
+
+  /** The sidebar counts from the list of Tasks, when it has been read. */
+  const refreshTasks = () => {
+    const { loaded, load: reload } = useTasks.getState();
+    if (loaded) void reload();
+  };
+
+  const addTask = async () => {
+    const name = newTaskInput.trim();
+    if (!name) return;
+    setNewTaskInput("");
+    try {
+      await api.tasksCreate({ name, due: today, status: STATUS_TODO });
+      refreshTasks();
+      toast("info", "Tarea creada con éxito");
+      await load();
+    } catch (err) {
+      setNewTaskInput(name);
+      toast("error", (err as Error).message);
+    }
+  };
 
   return (
     <div
@@ -1052,7 +1076,7 @@ export function HomeModule() {
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-text tracking-tight">Tareas Pendientes</h2>
                   <span className="text-[10px] font-mono bg-accent-soft text-accent-text border border-accent/40 px-2 py-0.5 rounded-full">
-                    {visibleTasks.length} activas
+                    {visibleTasks.filter((t) => !t.done).length} activas
                   </span>
                 </div>
                 <p className="text-xs text-dim">Organización diaria, estados de tareas y seguimiento</p>
@@ -1113,15 +1137,16 @@ export function HomeModule() {
                     const isDone = t.done;
                     const toggle = async () => {
                       const next = !isDone;
+                      const status = next ? STATUS_DONE : STATUS_TODO;
                       optimistic((x) => {
                         const item = [...x.tasks.today, ...x.tasks.overdue].find((i) => i.id === t.id);
                         if (item) {
                           item.done = next;
-                          item.status = next ? "Completado" : "Por hacer";
+                          item.status = status;
                         }
                         return x;
                       });
-                      void act(() => api.tasksUpdate(t.id, { status: next ? "Completado" : "Por hacer" }));
+                      void act(() => api.tasksUpdate(t.id, { status }).then(refreshTasks));
                     };
 
                     return (
@@ -1132,6 +1157,7 @@ export function HomeModule() {
                         <div className="flex items-center space-x-3">
                           <input
                             type="checkbox"
+                            aria-label={t.name}
                             checked={t.done}
                             onChange={toggle}
                             className="w-5 h-5 rounded border border-neutral-600 bg-transparent text-accent cursor-pointer"
@@ -1168,44 +1194,14 @@ export function HomeModule() {
                   type="text"
                   value={newTaskInput}
                   onChange={(e) => setNewTaskInput(e.target.value)}
-                  onKeyDown={async (e) => {
-                    if (e.key === "Enter" && newTaskInput.trim()) {
-                      const text = newTaskInput.trim();
-                      setNewTaskInput("");
-                      try {
-                        await api.tasksCreate({
-                          name: text,
-                          due: today,
-                          status: "pendiente",
-                        });
-                        toast("info", "Tarea creada con éxito");
-                        await load();
-                      } catch (err) {
-                        toast("error", (err as Error).message);
-                      }
-                    }
-                  }}
+                  onKeyDown={(e) => { if (e.key === "Enter") void addTask(); }}
                   placeholder="+ Añadir nueva tarea y presionar Enter..."
                   className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-text placeholder-neutral-500 focus:border-accent focus:outline-none transition"
                 />
                 {newTaskInput.trim() && (
                   <button
                     type="button"
-                    onClick={async () => {
-                      const text = newTaskInput.trim();
-                      setNewTaskInput("");
-                      try {
-                        await api.tasksCreate({
-                          name: text,
-                          due: today,
-                          status: "pendiente",
-                        });
-                        toast("info", "Tarea creada con éxito");
-                        await load();
-                      } catch (err) {
-                        toast("error", (err as Error).message);
-                      }
-                    }}
+                    onClick={() => void addTask()}
                     className="rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-white hover:bg-accent-strong transition cursor-pointer"
                   >
                     Añadir

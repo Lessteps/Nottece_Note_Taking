@@ -179,3 +179,31 @@ test("NV-VG-008 Nueva Nota abre el prompt y crea la nota", async () => {
     .toBe(true);
   await gotoVistaGeneral();
 });
+
+test("NV-VG-009 crear, completar y desmarcar una tarea desde la vista llega a la bóveda", async () => {
+  const name = `E2E VG tarea ${Date.now()}`;
+  const section = win.locator("#tareas-section");
+  const input = section.getByPlaceholder(/Añadir nueva tarea/);
+  if (!(await input.isVisible())) await section.getByRole("heading", { name: "Tareas Pendientes" }).click();
+  await input.fill(name);
+  await input.press("Enter");
+
+  const box = section.getByRole("checkbox", { name });
+  await expect(box).not.toBeChecked({ timeout: 15_000 });
+  const status = () => win.evaluate(async (n) => {
+    const nv = (window as unknown as { nv: { invoke: (m: string, a: unknown[]) => Promise<unknown> } }).nv;
+    const list = await nv.invoke("tasks_list", []) as Array<{ name: string; status: string }>;
+    return list.find((t) => t.name === n)?.status;
+  }, name);
+  await expect.poll(status).toBe("Sin empezar");
+
+  await box.click();
+  await expect.poll(status).toBe("Completado");
+  await section.getByRole("button", { name: "Completadas" }).click();
+  await expect(box).toBeChecked();
+
+  await box.click();
+  await expect.poll(status).toBe("Sin empezar");
+  await section.getByRole("button", { name: "Todas" }).click();
+  await expect(box).not.toBeChecked();
+});

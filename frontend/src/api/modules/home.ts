@@ -68,8 +68,9 @@ export function homeApi(app: AppState) {
         done: t.is_done,
       });
 
+      // The done ones too: that is where they are undone.
       const dueToday = tasks
-        .filter((t) => isoDate(t.due) === todayIsoStr && !t.is_done)
+        .filter((t) => isoDate(t.due) === todayIsoStr)
         .map(taskRow);
       const overdue = tasks.filter((t) => t.is_overdue).map(taskRow);
 
