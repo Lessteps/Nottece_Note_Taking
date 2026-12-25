@@ -10,6 +10,7 @@ import { useCalendar, type ZoomInterval } from "../../store/calendar";
 import { useModuleVisible } from "../ModuleHost";
 import { cn } from "../ui";
 import { activate, canDrag, openOccurrenceContextMenu, openSlotContextMenu } from "./actions";
+import { fill } from "../../lib/ink";
 
 export const ZOOM_CONFIG: Record<ZoomInterval, {
   hourHeight: number;
@@ -208,7 +209,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                         o.done && "line-through opacity-60",
                         isSelected && "ring-2 ring-accent ring-offset-1 ring-offset-surface font-semibold shadow-md",
                       )}
-                      style={{ background: o.colour }}
+                      style={{ background: fill(o.colour) }}
                     >
                       {o.title}
                     </button>
@@ -323,7 +324,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                           height: h,
                           left: `calc(${(p.col / p.cols) * 100}% + 2px)`,
                           width: `calc(${100 / p.cols}% - 4px)`,
-                          background: p.occ.colour,
+                          background: fill(p.occ.colour),
                         }}
                       >
                         {h < 26 ? (
@@ -357,7 +358,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                   {drag?.type === "move" && drag.moved && drag.day === d && drag.occ.date !== d && (
                     <div
                       className="absolute inset-x-0.5 z-10 rounded-md px-1.5 py-0.5 text-[11.5px] text-white ring-2 ring-white/60"
-                      style={{ top: (drag.start / 60) * HOUR, height: (drag.duration / 60) * HOUR - 2, background: drag.occ.colour }}
+                      style={{ top: (drag.start / 60) * HOUR, height: (drag.duration / 60) * HOUR - 2, background: fill(drag.occ.colour) }}
                     >
                       {drag.occ.title}
                     </div>
@@ -376,7 +377,7 @@ export function TimeGrid({ days }: { days: string[] }) {
                       style={{
                         top: ((Number(draft.start!.slice(0, 2)) * 60 + Number(draft.start!.slice(3))) / 60) * HOUR,
                         height: ((draft.duration ?? 30) / 60) * HOUR - 2,
-                        background: draft.colour ?? "var(--nv-accent)",
+                        background: fill(draft.colour ?? "var(--nv-accent)"),
                       }}
                     >
                       {draft.title || "(Sin título)"}

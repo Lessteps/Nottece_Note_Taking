@@ -17,12 +17,22 @@ export interface AtomicTopicPromptTarget {
   isCapstone?: boolean;
 }
 
+const RESERVED_WIN_NAMES = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+
 function sanitizeSegment(name: string): string {
-  return name
+  const cleaned = name
+    .replace(/[\x00-\x1f\x7f]/g, "")
     .replace(/[<>:"/\\|?*]/g, "")
+    .replace(/\.{2,}/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 72);
+    .replace(/^[. ]+|[. ]+$/g, "")
+    .slice(0, 72)
+    .replace(/[. ]+$/g, "");
+  if (!cleaned || cleaned === "." || cleaned === ".." || RESERVED_WIN_NAMES.test(cleaned)) {
+    return "";
+  }
+  return cleaned;
 }
 
 function slug(value: string): string {
@@ -45,10 +55,11 @@ export function atomicTargetPaths(t: AtomicTopicPromptTarget): {
 } {
   const pNum = String(Math.max(1, Math.trunc(t.phaseOrder))).padStart(2, "0");
   const aNum = String(Math.max(1, Math.trunc(t.atomOrder))).padStart(2, "0");
+  const spaceSeg = sanitizeSegment(t.space) || "Programación";
   const areaSeg = sanitizeSegment(t.area);
   const phaseSeg = `Phase ${pNum} - ${sanitizeSegment(t.phaseTitle)}`;
   const atomSeg = `A${aNum} - ${sanitizeSegment(t.title)}`;
-  const phaseFolder = `${t.space}/_atomic/${areaSeg}/${phaseSeg}`;
+  const phaseFolder = `${spaceSeg}/_atomic/${areaSeg}/${phaseSeg}`;
   const atomFolder = `${phaseFolder}/${atomSeg}`;
   const phaseId = slug(`${areaSeg}-${phaseSeg}`);
   const atomId = slug(`${phaseId}-a${aNum}-${t.title}`);
