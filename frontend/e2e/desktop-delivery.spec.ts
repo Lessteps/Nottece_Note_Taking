@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { _electron as electron } from "playwright";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { installOfficial, sandboxEnv } from "./helpers";
 
@@ -30,6 +30,7 @@ test("los módulos instalados llegan al escritorio: avisos, selector de archivos
       (globalThis as unknown as { seen: typeof seen }).seen = seen;
       Notification.prototype.show = function (this: Electron.Notification) { seen.notes.push(this); };
       dialog.showOpenDialogSync = (() => [photo]) as typeof dialog.showOpenDialogSync;
+      shell.trashItem = async () => { throw new Error("no trash"); };
       shell.openExternal = async (url) => { seen.links.push(url); };
     }, photo);
     const notes = () => app.evaluate(() => (globalThis as unknown as { seen: { notes: Electron.Notification[] } }).seen.notes.map((n) => n.body));
@@ -39,13 +40,25 @@ test("los módulos instalados llegan al escritorio: avisos, selector de archivos
     await call("tasks_create", { name: "Hecha QA", reminder: "2026-01-02T09:00", status: "Completado" });
     await page.reload(); // it looks a few seconds after opening, and then every minute
     await expect.poll(notes, { timeout: 20_000 }).toEqual(["Llamar QA"]);
+    const inTasks = page.getByRole("button", { name: /Avisos programados|Recordatorios/ }).filter({ visible: true }).first();
+    await rail.getByRole("button", { name: "Notas", exact: true }).click();
+    await expect(inTasks).toHaveCount(0);
     await app.evaluate(() => { (globalThis as unknown as { seen: { notes: Electron.Notification[] } }).seen.notes[0]!.emit("click"); });
-    await expect(page.getByText("Llamar QA").filter({ visible: true }).first()).toBeVisible();
+    await expect(inTasks).toBeVisible();
     expect(await call("tasks_due_reminders")).toEqual([]);
 
     await installOfficial(app, page, "Proyectos", "projects");
     await app.evaluate(({ dialog }, chosen) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog; }, folder);
     expect(await call("projects_pick_folder")).toEqual({ path: folder });
+
+    // The trash of the system may refuse a file: then it goes to the one of the vault.
+    writeFileSync(join(folder, "borrador.txt"), "QA");
+    const project = await call("projects_create", { name: "Proyecto QA" }) as { id: string };
+    const linked = await call("projects_folder_link", project.id, folder) as { folder: { id: string } };
+    await call("projects_file_delete", project.id, linked.folder.id, "borrador.txt");
+    const bin = join(env.NV_E2E_HOME, "NoteVault", ".notevault", ".papelera", "vinculadas");
+    await expect.poll(() => existsSync(bin) && readdirSync(bin)).toEqual([expect.stringMatching(/borrador\.txt$/)]);
+    expect(readdirSync(folder)).toEqual([]);
 
     await installOfficial(app, page, "Ejercicio", "exercise");
     expect(await call("ex_photo_pick", "2026-01-02")).toMatchObject({ ok: true });
