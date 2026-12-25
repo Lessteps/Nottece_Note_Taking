@@ -35,7 +35,7 @@ import { IMPORT_COLUMNS, type ImportColumns, type ImportPlan, planImport } from 
 import { parseFilters, readFilter, used } from "../../lib/projectFilter.js";
 import { FIELD_KINDS, MAX_OWN, NO_COLOUR, NO_ICON, parseFields, parseValues, readValue } from "../../lib/projectOwn.js";
 import { MAX_RULES, parseRules, ruleProblem, type RuleWorld } from "../../lib/projectRules.js";
-import { projectKind } from "../../lib/projectKinds.js";
+import { projectKind, stepDates } from "../../lib/projectKinds.js";
 import { dumpCriteria, isSoftware, MAX_POINTS, parseCriteria, PROJECT_MODES, SEVERITIES, storyText } from "../../lib/projectSoftware.js";
 import type { Criterion, CycleRetro, OwnField, OwnType, ProjectRule } from "../../lib/types.js";
 import { AppConfig } from "../appConfig.js";
@@ -726,14 +726,27 @@ export function projectsApi(app: AppState) {
         f.done_column = kind.columns.at(-1);
       }
       if (kind?.mode && !("kind" in f)) f.kind = kind.mode;
+      // As when it is changed: all of it is checked before anything is written.
+      const columns: string[] = f.columns ?? [...DEFAULT_COLUMNS];
+      const types = "types" in fields ? ownTypes(fields.types) : [];
+      const own = "fields" in fields ? ownFields(fields.fields) : [];
+      const known = [...ISSUE_TYPES, ...types.map((t) => t.name)];
+      const rules = "rules" in fields ? projectRules(fields.rules, { columns, types: known, people: [] }) : [];
+      const limits = "limits" in fields ? limitsOf(fields.limits, columns) : null;
       const p = mgr.create(name, f);
+      if (own.length || limits) mgr.update(p.id, { extra: { ...(own.length && { fields: own }), ...(limits && { limits }) } });
+      if (types.length) saveTypes(mgr, p.id, types);
       if (kind && fields.with_tasks) {
         const made: string[] = [];
-        for (const t of kind.tasks) {
+        const dates = stepDates(kind, isoDate(p.deadline) ?? "", isoDate(todayDate())!);
+        for (const [n, t] of kind.tasks.entries()) {
           const parent = t.within === undefined ? undefined : made[t.within];
-          made.push(mgr.createIssue(p.id, t.title, { priority: t.priority ?? 2, ...(t.type && { type: t.type }), ...(parent && { parent }) })!.id);
+          made.push(mgr.createIssue(p.id, t.title, {
+            priority: t.priority ?? 2, ...(t.type && known.includes(t.type) && { type: t.type }), ...(parent && { parent }), ...(dates[n] && { due: dates[n] }),
+          })!.id);
         }
       }
+      if (rules.length) saveRules(mgr, p.id, rules);
       if (weeks) startCycles(mgr, p.id, weeks, todayDate());
       return projectDict(needProject(p.id), new Date());
     },

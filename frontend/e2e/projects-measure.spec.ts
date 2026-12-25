@@ -45,10 +45,10 @@ test.beforeAll(async () => {
   await win.waitForSelector("nav[aria-label='Módulos']", { timeout: 30_000 });
   await win.locator("nav[aria-label='Módulos']").getByRole("button", { name: "Proyectos" }).click();
   await win.locator("main").getByRole("button", { name: "Nuevo proyecto" }).click();
-  await win.getByRole("radio", { name: /Software/ }).click();
+  await win.getByRole("dialog", { name: "Nuevo proyecto" }).getByRole("button", { name: /Software/ }).click();
   await win.getByLabel(/^Empezar con/).uncheck();
   await win.getByLabel("Ciclos de trabajo").selectOption("1");
-  await win.getByPlaceholder("p. ej. Portafolio web").fill("Tienda");
+  await win.getByLabel("Nombre", { exact: true }).fill("Tienda");
   await win.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(tab("Versiones")).toBeVisible();
 });

@@ -1,5 +1,6 @@
 // The rules of a project: when something happens to a task, what is done with it. Pure.
 
+import { PRIORITY_NAMES } from "./priority";
 import { MAX_OWN } from "./projectOwn";
 import type { ProjectRule } from "./types";
 
@@ -32,11 +33,24 @@ export function ruleProblem(r: Omit<ProjectRule, "id">, { columns, types, people
 }
 
 /** The rules once columns or types have another name. */
-export function renameRules(rules: ProjectRule[], names: { columns?: Record<string, string>; types?: Record<string, string> }): ProjectRule[] {
+export function renameRules<R extends Omit<ProjectRule, "id">>(rules: R[], names: { columns?: Record<string, string>; types?: Record<string, string> }): R[] {
   const column = (c: string): string => names.columns?.[c] ?? c;
   return rules.map((r) => ({
     ...r,
     of: r.when === "enters" ? column(r.of) : r.when === "created" ? names.types?.[r.of] ?? r.of : r.of,
     to: r.then === "status" ? column(r.to) : r.to,
   }));
+}
+
+/** A rule in one sentence; `group` is what the project calls what holds tasks, and `person` the name of someone. */
+export function ruleText(r: Omit<ProjectRule, "id">, group: string, person: (id: string) => string = (id) => id): string {
+  const when: Record<ProjectRule["when"], string> = {
+    group: `Al terminar todo lo de una ${group}`, subtasks: "Al terminar las subtareas de una tarea", unblocked: "Cuando una tarea deja de estar bloqueada",
+    overdue: "Si una tarea vence", enters: `Al entrar en «${r.of}»`, created: r.of ? `Al crear «${r.of}»` : "Al crear una tarea",
+  };
+  const then: Record<ProjectRule["then"], string> = {
+    status: `pasa a «${r.to}»`, priority: r.to === RAISE ? "sube su prioridad" : `queda con prioridad ${(PRIORITY_NAMES[Number(r.to)] ?? r.to).toLowerCase()}`,
+    assignee: `se asigna a ${person(r.to)}`, label: `lleva la etiqueta «${r.to}»`,
+  };
+  return `${when[r.when]}, ${then[r.then]}`;
 }

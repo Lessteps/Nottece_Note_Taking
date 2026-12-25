@@ -12,6 +12,7 @@ import { Chip, GhostButton, inputBase, PrimaryButton } from "../common/forms";
 import { cn, openMenu } from "../ui";
 import { ink } from "../../lib/ink";
 import { ImportDialog } from "./ImportDialog";
+import { KindGallery } from "./NewProject";
 
 export function ProjectsBoard() {
   const cards = useProjects((s) => s.cards);
@@ -67,9 +68,13 @@ export function ProjectsBoard() {
       </div>
       <p className="mb-4 text-[11.5px] text-faint">{shown.length} de {cards.length} proyectos · {active} en curso · {done} terminados</p>
       {!cards.length && (
-        <p className="mx-auto mt-16 max-w-md text-center text-[13px] leading-relaxed text-faint">
-          Todavía no hay proyectos. Un proyecto reúne submetas, tareas y errores en un tablero Kanban, con estadísticas y calendario propios.
-        </p>
+        <section className="mx-auto mt-8 max-w-[960px]">
+          <h2 className="text-center text-[21px] font-semibold text-text">¿Qué vas a empezar?</h2>
+          <p className="mx-auto mb-6 mt-1 max-w-lg text-center text-[13px] leading-relaxed text-dim">
+            Elige una plantilla y en un minuto tienes tu tablero, con sus primeras tareas. Si ya trabajas en Jira, impórtalo desde arriba.
+          </p>
+          <KindGallery onPick={(id) => setEditing("", id)} />
+        </section>
       )}
       {importing && <ImportDialog onClose={() => setImporting(false)} />}
       <div className="space-y-6">

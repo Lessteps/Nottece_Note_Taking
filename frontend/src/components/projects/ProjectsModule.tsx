@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useProjects } from "../../store/projects";
 import { PrimaryButton } from "../common/forms";
 import { cn } from "../ui";
+import { NewProjectWizard } from "./NewProject";
 import { CreateIssueDialog, ProjectDialog } from "./ProjectDialogs";
 import { MyWork } from "./MyWork";
 import { ProjectsBoard } from "./ProjectsBoard";
@@ -111,6 +112,7 @@ export function ProjectsModule() {
         {!loaded ? <div className="grid flex-1 place-items-center text-[13px] text-faint">Cargando proyectos…</div>
           : openId ? <ProjectView /> : home === "trabajo" ? <MyWork /> : <ProjectsBoard />}
       </main>
+      <NewProjectWizard />
       <ProjectDialog />
       <CreateIssueDialog />
     </div>
