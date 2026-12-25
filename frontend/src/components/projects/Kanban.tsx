@@ -190,7 +190,7 @@ export function Kanban() {
           {cards.map((i, n) => (
             <div key={i.id}>
               {here === n && drag !== i.id && <div className="mb-2 h-0.5 rounded bg-accent" />}
-              <TaskCard task={i} project={p} epic={epics?.get(i.id)} compact={view.size === "compact"} faded={drag === i.id} onDrag={() => setDrag(i.id)} onDrop={stopDrag} />
+              <TaskCard task={i} project={p} epic={view.lanes === "goal" ? undefined : epics?.get(i.id)} compact={view.size === "compact"} faded={drag === i.id} onDrag={() => setDrag(i.id)} onDrop={stopDrag} />
             </div>
           ))}
           {here !== null && here >= cards.filter((c) => c.id !== drag).length && <div className="h-0.5 rounded bg-accent" />}

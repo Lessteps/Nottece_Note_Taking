@@ -25,7 +25,7 @@ function card(over: Partial<ProjectCard> = {}): ProjectCard {
     columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false, cycle_weeks: null, kind: "", limits: {}, types: [], fields: [], filters: [], rules: [],
     description: "", days_left: null, overdue: false, folders: [],
     summary: { total: 1, done: 0, open: 1, overdue: 0, progress: 0, estimate_min: 0, estimate_done_min: 0 },
-    throughput: [], next_due: null, ...over,
+    throughput: [], next_due: null, inbox: 0, ...over,
   };
 }
 
@@ -45,7 +45,7 @@ function detail(over: Partial<ProjectDetail> = {}, issues: Issue[] = [issue()]):
   return {
     project: card({ id: "p1" }),
     progress: 0,
-    issues,
+    issues, inbox: [],
     cycles: [],
     pace: null, pace_points: null, versions: [],
     people: [],

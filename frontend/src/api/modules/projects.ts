@@ -59,6 +59,8 @@ const todayDate = (): Date => {
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const _PERSON_RE = /^u\d{8}-[0-9a-z]{6}$/;
 const _KEY_RE = /^[A-Z0-9]{1,8}$/;
+/** What can be decided of something in the inbox. */
+const DECIDED = ["title", "status", "priority", "assignee", "cycle", "version", "parent", "type", "due"];
 /** What makes sense to put in several tasks at once. */
 const MANY = ["status", "priority", "assignee", "cycle", "version", "parent", "type", "due"];
 const MAX_IMPORT_CHARS = 30_000_000;
@@ -125,6 +127,8 @@ export function issueDict(i: Issue, today: Date, types: OwnType[]): Record<strin
     linked_notes: cleanNotes,
   };
 }
+
+const inboxDict = (i: Issue): Record<string, unknown> => ({ id: i.id, key: i.key, title: i.title, description: i.description, created: isoDate(i.created) });
 
 export function projectDict(p: Project, today: Date): Record<string, unknown> {
   return {
@@ -497,7 +501,7 @@ export function projectsApi(app: AppState) {
     }
     if ("parent" in f) {
       const parent = String(f.parent || "");
-      if (parent && pm().getIssue(p.id, parent) === null) {
+      if (parent && !pm().issues(p.id).some((i) => i.id === parent)) {
         throw new ApiError("El padre ya no existe.");
       }
       out.parent = parent;
@@ -651,6 +655,7 @@ export function projectsApi(app: AppState) {
         d.summary = s;
         d.throughput = stats.throughput(8).map(([, n]) => n);
         d.next_due = nxt ? { key: nxt.key, title: nxt.title, due: isoDate(nxt.due) } : null;
+        d.inbox = mgr.inbox(p.id).length;
         out.push(d);
       }
       return out;
@@ -674,6 +679,7 @@ export function projectsApi(app: AppState) {
         project: projectDict(p, today),
         progress: mgr.progress(p),
         issues: sortedIssues.map((i) => issueDict(i, today, p.types)),
+        inbox: mgr.inbox(p.id).map(inboxDict),
         cycles: cycles.map((c) => cycleDict(c, sortedIssues, isoDate(today)!)),
         pace: cyclePace(cycles),
         pace_points: pointsPace(cycles),
@@ -894,6 +900,24 @@ export function projectsApi(app: AppState) {
         throw new ApiError("No se pudo crear la tarea.");
       }
       return issueDict(mgr.getIssue(p.id, i.id) || i, new Date(), p.types);
+    },
+
+    /** Something quick to write down: it is not a task until it is accepted. */
+    projects_inbox_add(pid: string, title: string, description = "") {
+      const p = needProject(pid);
+      const text = oneLine(title, 200);
+      if (!text) throw new ApiError("Escribe qué quieres anotar.");
+      return inboxDict(pm().createIssue(p.id, text, { inbox: true, description: String(description ?? "").trim().slice(0, 200_000) })!);
+    },
+
+    /** To the backlog, or to the cycle that `fields` tells. To discard it, it is deleted as any other. */
+    projects_inbox_accept(pid: string, xid: string, fields: Record<string, unknown> = {}) {
+      const p = needProject(pid);
+      const item = needIssue(p.id, xid);
+      if (!item.inbox) throw new ApiError("Esa tarea ya no está en la bandeja.");
+      if (Object.keys(fields).some((k) => !DECIDED.includes(k))) throw new ApiError("Eso se cambia con la tarea ya aceptada.");
+      pm().accept(p.id, item.id, issueFields(p, fields));
+      return issueDict(needIssue(p.id, item.id), new Date(), p.types);
     },
 
     projects_issue_update(pid: string, xid: string, fields: Record<string, unknown>) {

@@ -386,7 +386,12 @@ export interface ProjectCard extends Project {
   summary: IssueSummary;
   throughput: number[];
   next_due: { key: string; title: string; due: string } | null;
+  /** How much is still to be decided. */
+  inbox: number;
 }
+
+/** Written down, still to be decided if it is a task. */
+export interface InboxItem { id: string; key: string; title: string; description: string; created: string | null }
 
 export interface Issue {
   id: string;
@@ -504,6 +509,7 @@ export interface ProjectDetail {
   project: Project;
   progress: number;
   issues: Issue[];
+  inbox: InboxItem[];
   /** Oldest first. */
   cycles: ProjectCycle[];
   /** Tasks usually finished in a cycle; null until one is closed. */

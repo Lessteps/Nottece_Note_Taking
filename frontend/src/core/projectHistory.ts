@@ -34,7 +34,7 @@ export interface HistoryEntry {
 /** In the order they are told. */
 const FIELDS = [
   "title", "type", "status", "priority", "blocked_by", "assignee", "cycle", "version", "parent", "start", "due", "due_time",
-  "repeat", "repeat_until", "reminder", "estimate_min", "points", "severity", "criteria", "colour", "fields", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description",
+  "repeat", "repeat_until", "reminder", "estimate_min", "points", "severity", "criteria", "colour", "fields", "labels", "linked_folder", "linked_notes", "attachments", "in_calendar", "description", "inbox",
 ] as const;
 
 export type Snapshot = Record<(typeof FIELDS)[number], string>;

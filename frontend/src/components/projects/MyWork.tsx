@@ -1,5 +1,6 @@
 // Mi trabajo: what needs attention today, from every project at once.
 
+import { Inbox } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { MyWork as Work, WorkTask } from "../../lib/types";
@@ -9,6 +10,53 @@ import { inputBase } from "../common/forms";
 import { cn } from "../ui";
 import { DueChip, PriorityMark, WaitsChip } from "./IssueBits";
 import { Avatar } from "./People";
+
+/** To write something down without opening its project: it waits in the inbox of the one that is chosen. */
+function QuickNote() {
+  const cards = useProjects((s) => s.cards);
+  const loadAll = useProjects((s) => s.loadAll);
+  const open = useProjects((s) => s.open);
+  const setTab = useProjects((s) => s.setTab);
+  const toast = useApp((s) => s.toast);
+  const [title, setTitle] = useState("");
+  const [chosen, setChosen] = useState("");
+  const live = cards.filter((p) => p.status !== "Terminado" && p.status !== "Pausado");
+  const project = live.find((p) => p.id === chosen) ?? live[0];
+  if (!project) return null;
+  const add = async () => {
+    const text = title.trim();
+    if (!text) return;
+    try {
+      await api.inboxAdd(project.id, text);
+      setTitle("");
+      await loadAll();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+  const waiting = cards.filter((p) => p.inbox > 0);
+  return (
+    <div className="mb-5 space-y-2">
+      <div className="flex gap-2">
+        <input aria-label="Anotar algo rápido" className={cn(inputBase, "min-w-0 flex-1")} placeholder="Anotar algo rápido y pulsar Intro: queda en la bandeja para decidir después" value={title}
+          onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} />
+        <select aria-label="Bandeja de" className={cn(inputBase, "w-48")} value={project.id} onChange={(e) => setChosen(e.target.value)}>
+          {live.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+      {waiting.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-dim">
+          <Inbox size={13} /> Por decidir:
+          {waiting.map((p) => (
+            <button key={p.id} type="button" className="rounded-md border border-line px-2 py-0.5 text-text hover:bg-hover" onClick={async () => { await open(p.id); setTab("bandeja"); }}>
+              {p.name} <span className="font-mono text-[11px] text-accent-text">{p.inbox}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function MyWork() {
   const cards = useProjects((s) => s.cards);
@@ -48,6 +96,7 @@ export function MyWork() {
           </select>
         )}
       </div>
+      <QuickNote />
       {work && !work.groups.length && (
         <p className="mx-auto mt-16 max-w-md text-center text-[13px] leading-relaxed text-faint">
           Nada pendiente para hoy. Aquí aparecen las tareas vencidas, las de hoy, las bloqueadas, las que ya empezaste y las del ciclo actual.
