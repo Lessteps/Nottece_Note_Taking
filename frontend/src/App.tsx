@@ -186,6 +186,7 @@ function useShortcuts() {
 function useTaskReminders() {
   useEffect(() => {
     const check = () => {
+      if (!isModuleAvailable("tareas", useApp.getState().info)) return;
       api.tasksDueReminders()
         .then((due) => {
           for (const t of due) {

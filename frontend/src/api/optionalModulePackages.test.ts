@@ -91,4 +91,33 @@ describe("telling another version from a damaged package", () => {
     write(gzipSync("null"));
     expect(open().hasOtherVersion(entry.id)).toBe(false);
   });
+
+  describe("included in the installer", () => {
+    const stored = () => path.join(packagesDir, "pilot.pkg");
+
+    it("comes installed, and stays removed when the user removes it", () => {
+      expect(open().readIncluded(entry.id, artifact, false)).toEqual(artifact);
+      expect(fs.readFileSync(stored())).toEqual(artifact);
+      open().uninstall(entry.id);
+      expect(open().readIncluded(entry.id, artifact, true)).toBeNull();
+      expect(fs.existsSync(stored())).toBe(false);
+    });
+
+    it("replaces the package of another version and a damaged one, also when it had been removed before", () => {
+      for (const [bytes, removed] of [[gzipSync(JSON.stringify({ format: 1 })), false], [Buffer.from("cut"), true]] as const) {
+        fs.mkdirSync(packagesDir, { recursive: true });
+        fs.writeFileSync(stored(), bytes);
+        expect(open().readIncluded(entry.id, artifact, removed)).toEqual(artifact);
+        expect(fs.readFileSync(stored())).toEqual(artifact);
+      }
+    });
+
+    it("opens even when it cannot be stored, and never with other bytes", () => {
+      fs.writeFileSync(packagesDir, "a file where the folder should be");
+      const packages = open();
+      packages.read = () => null;
+      expect(packages.readIncluded(entry.id, artifact, false)).toEqual(artifact);
+      expect(() => packages.readIncluded(entry.id, Buffer.from("other"), false)).toThrow(/integridad/);
+    });
+  });
 });

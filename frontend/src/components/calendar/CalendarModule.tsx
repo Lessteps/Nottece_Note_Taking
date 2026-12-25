@@ -63,6 +63,7 @@ export function CalendarModule() {
   const goalsAvailable = useApp((s) => s.info?.goals_available);
   const habitsAvailable = useApp((s) => s.info?.habits_available);
   const mentorAvailable = useApp((s) => s.info?.mentor_available);
+  const tasksAvailable = useApp((s) => s.info?.tasks_available);
 
   const handleAutoPlanDailyGoals = async () => {
     autoBusyRef.current = true;
@@ -217,7 +218,7 @@ export function CalendarModule() {
       document.removeEventListener("visibilitychange", refreshIfIdle);
       window.clearInterval(timer);
     };
-  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable, habitsAvailable, mentorAvailable]);
+  }, [load, visible, financeAvailable, exerciseAvailable, projectsAvailable, goalsAvailable, habitsAvailable, mentorAvailable, tasksAvailable]);
 
   const create = (kind: "event" | "task") => {
     const start = Math.min(23 * 60, (new Date().getHours() + 1) * 60);
@@ -296,7 +297,7 @@ export function CalendarModule() {
               const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
               openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => undefined }, [
                 { label: "Evento", onSelect: () => create("event") },
-                { label: "Tarea", onSelect: () => create("task") },
+                ...(tasksAvailable === false ? [] : [{ label: "Tarea", onSelect: () => create("task") }]),
               ]);
             }}
             className="mr-2 flex items-center gap-2 rounded-2xl bg-card px-4 py-2 text-[13px] font-semibold text-text shadow-md hover:bg-hover">

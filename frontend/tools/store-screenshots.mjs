@@ -243,6 +243,18 @@ try {
   await go(/^Diaria/);
   await shot("habits-1");
 
+  // ── Tareas ──
+  for (const [name, back, status, priority, subject, due_time, repeat] of [
+    ["Entregar el informe", 1, "En progreso", 3, "Trabajo", "", ""], ["Pagar la luz", 0, "Sin empezar", 3, "Casa", "18:00", ""],
+    ["Llamar al dentista", 0, "Completado", 1, "Salud", "", ""], ["Estudiar el capítulo 4", -1, "Sin empezar", 2, "Biología", "16:00", ""],
+    ["Regar las plantas", -2, "Sin empezar", 1, "Casa", "", "weekly"], ["Comprar el regalo de Ana", -3, "Sin empezar", 2, "Casa", "", ""],
+    ["Reservar el viaje", -6, "Bloqueado", 2, "Viaje", "", ""], ["Renovar el pasaporte", -9, "Sin empezar", 3, "Viaje", "09:30", ""],
+  ]) await call("tasks_create", { name, due: day(back), status, priority, subject, due_time, repeat });
+  await open("Tareas");
+  await shot("tareas-1");
+  await go(/^Calendario Por fecha/);
+  await shot("tareas-2");
+
   // ── Mentor ──
   const preconditions = { start: day(), end: day(-55), minutesPerDay: 90, studyDays: [1, 2, 3, 4, 5, 6, 7], pace: "normal", goalIds: [], subjects: ["Programación"], levels: {}, deliverables: "no", freeObjective: "Crear mi primera aplicación web" };
   let plan;

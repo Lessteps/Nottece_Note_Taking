@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ModuleNotices } from "../lib/bridge";
 import { moduleMessage } from "../lib/moduleMessage";
-import { DOWNLOAD_CANCELLED, OFFICIAL_MODULES, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
+import { DOWNLOAD_CANCELLED, isIncluded, OFFICIAL_MODULES, officialModuleName, type OfficialModuleId } from "../lib/moduleCatalog";
 import { useApp } from "../store/app";
 import { GhostButton, PrimaryButton } from "./common/forms";
 
 const names = (ids: readonly OfficialModuleId[]): string =>
   new Intl.ListFormat("es", { type: "conjunction" }).format(ids.map(officialModuleName));
 
-/** What to choose from the first time. The voice dictation waits in the store: it is a much bigger download. */
-const CHOICES = OFFICIAL_MODULES.filter((m) => m.id !== "dictado");
+/** What to choose from the first time: what does not come installed. The voice dictation waits in the store: it is a much bigger download. */
+const CHOICES = OFFICIAL_MODULES.filter((m) => m.id !== "dictado" && !isIncluded(m.id));
 
 /**
  * What the user must not have to guess about their modules: an update is on the way, a module now installs separately
@@ -89,7 +89,7 @@ export function ModuleNotice() {
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-dim">Las notas, las tareas y el calendario ya vienen incluidos. Puedes cambiar esto cuando quieras en la Tienda.</p>
+            <p className="mt-1.5 text-xs text-dim">Las notas, las tareas y el calendario ya vienen instalados. Puedes cambiar esto cuando quieras en la Tienda.</p>
           </fieldset>
           <GhostButton disabled={busy} onClick={() => void skip()}>Ahora no</GhostButton>
           <PrimaryButton disabled={busy || !chosen.length}

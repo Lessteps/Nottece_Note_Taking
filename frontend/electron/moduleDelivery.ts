@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { APP_DATA_DIR } from "../src/api/appConfig";
 import { moduleAssets as served } from "../src/api/moduleAssets";
+import { declinedModules } from "../src/api/moduleSuggestions";
 import { downloadOfficialPackage } from "../src/api/officialModuleDownload";
 import { MAX_PACKAGE_CONTENT, ModulePackageIntegrityError, OptionalModulePackages } from "../src/api/optionalModulePackages";
 import { ApiError } from "../src/core/errors";
 import { isFileInside } from "../src/core/urlPolicy.js";
+import type { OfficialModuleId } from "../src/lib/moduleCatalog";
 import { appIndexFileUrl } from "./windowFactory";
 
 /** The biggest package is about 30 MB: a slow connection needs several minutes. */
@@ -42,7 +44,7 @@ function installAssetProtocol() {
 }
 
 export function createModuleDelivery<Provider extends object>({ id, title, manifestName, exportName, activate, valid, acceptsAsset }: {
-  id: string;
+  id: OfficialModuleId;
   title: string;
   manifestName: string;
   exportName: string;
@@ -53,6 +55,8 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
 }) {
   let catalog: Catalog | undefined;
   let packages: OptionalModulePackages;
+  /** Where the installer carries the package, for the modules that come with the app. */
+  let includedFile = "";
   let status: Status = "missing";
   let active: Provider | null = null;
   let contents = new Map<string, Buffer>();
@@ -88,6 +92,8 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
     }
   }
 
+  const readIncluded = (): Buffer | null => (fs.existsSync(includedFile) ? fs.readFileSync(includedFile) : null);
+
   async function prepare(bytes: Buffer) {
     if (bytes.length !== catalog!.byteLength) throw new ModulePackageIntegrityError();
     packages.validate(id, bytes);
@@ -112,7 +118,8 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
   }
 
   async function init(): Promise<void> {
-    const manifest = path.join(path.dirname(fileURLToPath(import.meta.url)), manifestName);
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const manifest = path.join(here, manifestName);
     if (!fs.existsSync(manifest)) return; // regular developer build
     const data = JSON.parse(fs.readFileSync(manifest, "utf8")) as Catalog;
     if (data.id !== id || !/^[a-f0-9]{64}$/.test(data.sha256) ||
@@ -122,10 +129,12 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
       throw new Error(`El instalador contiene un catálogo de ${title} inválido.`);
     }
     catalog = data;
+    includedFile = path.join(here, "included", data.assetName);
     packages = new OptionalModulePackages(path.join(APP_DATA_DIR, "module-packages"), [data]);
     installAssetProtocol();
     try {
-      const bytes = packages.read(id);
+      const included = readIncluded();
+      const bytes = included ? packages.readIncluded(id, included, declinedModules().includes(id)) : packages.read(id);
       if (bytes) {
         const prepared = await prepare(bytes);
         await activate(active = prepared.provider);
@@ -189,7 +198,7 @@ export function createModuleDelivery<Provider extends object>({ id, title, manif
           fs.closeSync(fd);
         }
       } else {
-        bytes = await fetchPackage(catalog);
+        bytes = readIncluded() ?? await fetchPackage(catalog);
       }
       const prepared = await prepare(bytes);
       packages.install(id, bytes);

@@ -17,7 +17,7 @@ describe("ScheduleManager", () => {
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "nv-sched-test-"));
-    sm = new ScheduleManager(tempDir);
+    sm = new ScheduleManager(tempDir, null, null, new TaskManager(tempDir));
   });
 
   afterEach(() => {

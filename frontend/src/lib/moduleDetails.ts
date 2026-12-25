@@ -101,6 +101,20 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       { file: "habits-2", alt: "Vista general de Hábitos, con rachas y porcentajes" },
     ],
   },
+  tareas: {
+    features: [
+      "Anota pendientes con fecha, hora, prioridad y materia, y márcalos al terminar.",
+      "Míralos en una tabla con filtros o en un calendario propio.",
+      "Repite una tarea cada día, semana o mes: al terminarla pasa sola a la siguiente fecha.",
+      "Pon recordatorios, que aparecen mientras la app está abierta.",
+      "Muestra las tareas en el Calendario y en la Vista General.",
+    ],
+    data: ["Cada tarea es un archivo Markdown en tu bóveda, en .notevault/tareas."],
+    screenshots: [
+      { file: "tareas-1", alt: "Tabla de tareas, con su estado, prioridad y fecha" },
+      { file: "tareas-2", alt: "Calendario de tareas del mes" },
+    ],
+  },
   mentor: {
     features: [
       "Arma un plan de estudio por áreas con tus temas, tus fechas y tu tiempo.",

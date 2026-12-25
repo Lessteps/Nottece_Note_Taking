@@ -14,6 +14,8 @@ export interface CatalogModule {
   addon?: boolean;
   /** It works inside other screens and has none of its own to open. */
   noScreen?: boolean;
+  /** Its package travels inside the installer: it comes installed, and coming back needs no connection. */
+  included?: boolean;
 }
 
 export const OFFICIAL_MODULES = [
@@ -23,6 +25,7 @@ export const OFFICIAL_MODULES = [
   { id: "proyectos", name: "Proyectos", description: "Tableros Kanban, ciclos de trabajo, tareas y responsables.", source: "official" },
   { id: "metas", name: "Metas", description: "Objetivos con submetas, plazos y avance.", source: "official" },
   { id: "habits", name: "Hábitos", description: "Rutinas diarias con rachas y estadísticas.", source: "official" },
+  { id: "tareas", name: "Tareas", description: "Pendientes con fecha, prioridad, repetición y recordatorios.", source: "official", included: true },
   { id: "mentor", name: "Mentor", description: "Planes de estudio con IA, agenda diaria, pomodoro y práctica guiada.", source: "official" },
   { id: "player", name: "Reproductor de inglés", description: "Reproduce podcasts y videos con transcripciones y graba tu voz.", source: "official" },
   { id: "web", name: "Navegador Web", description: "Un navegador dentro de la app, con marcadores, historial y límites diarios para los sitios que te distraen.", source: "official", addon: true },
@@ -36,6 +39,8 @@ const isAddon = (m: CatalogModule): boolean => m.addon === true;
 
 /** What the store shows, in order: the modules, and then the add-ons. */
 export const STORE_MODULES: readonly CatalogModule[] = [...OFFICIAL_MODULES.filter((m) => !isAddon(m)), MEETING_MODULE, ...OFFICIAL_MODULES.filter(isAddon)];
+
+export const isIncluded = (id: OfficialModuleId): boolean => (OFFICIAL_MODULES.find((m) => m.id === id) as CatalogModule).included === true;
 
 /** The user stopped a download: the interface does not show it as a failure. */
 export const DOWNLOAD_CANCELLED = "Descarga cancelada.";

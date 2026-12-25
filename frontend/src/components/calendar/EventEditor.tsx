@@ -7,7 +7,7 @@ import { fmtDuration, GCAL_COLOURS, MONTHS_ES, REMINDERS, toHm, toMin, WEEKDAYS_
 import { parseIso } from "../../lib/habits";
 import { formatRepeat, parseRepeat, WEEKDAYS } from "../../lib/tasks";
 import type { CalPayload, GoalsTodayRow } from "../../lib/types";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { useCalendar } from "../../store/calendar";
 import { cn, confirmAction, DialogBox, IconButton } from "../ui";
 
@@ -44,6 +44,7 @@ export function EventEditor() {
   const close = useCalendar((s) => s.closeEditor);
   const load = useCalendar((s) => s.load);
   const toast = useApp((s) => s.toast);
+  const canCreateTasks = useApp((s) => isModuleAvailable("tareas", s.info));
   const titleRef = useRef<HTMLInputElement>(null);
 
   const [kind, setKind] = useState<"event" | "task">("event");
@@ -192,7 +193,7 @@ export function EventEditor() {
             placeholder="Añadir título"
             className="w-full border-b-2 border-line bg-transparent pb-1.5 text-[20px] text-text outline-none placeholder:text-faint focus:border-accent"
           />
-          {editor.mode === "create" && (
+          {editor.mode === "create" && canCreateTasks && (
             <div className="flex gap-1.5">
               {(["event", "task"] as const).map((k) => (
                 <button

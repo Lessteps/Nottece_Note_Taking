@@ -17,6 +17,7 @@ export function isModuleAvailable(id: ModuleId | OfficialModuleId, info: AppInfo
   if (id === "proyectos") return info?.projects_available !== false;
   if (id === "metas") return info?.goals_available !== false;
   if (id === "habits") return info?.habits_available !== false;
+  if (id === "tareas") return info?.tasks_available !== false;
   if (id === "mentor") return info?.mentor_available !== false;
   if (id === "player") return info?.player_available !== false;
   if (id === "web") return info?.web_available !== false;
@@ -542,7 +543,7 @@ export const useApp = create<State>((setState, get) => {
     const flag = {
       ejercicio: "exercise_available", finanzas: "finance_available",
       alimentacion: "nutrition_available", proyectos: "projects_available",
-      metas: "goals_available", habits: "habits_available", mentor: "mentor_available", player: "player_available",
+      metas: "goals_available", habits: "habits_available", tareas: "tasks_available", mentor: "mentor_available", player: "player_available",
       web: "web_available", dictado: "dictation_available",
     }[id];
     if (available) {

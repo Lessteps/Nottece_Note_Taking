@@ -57,7 +57,7 @@ export function homeApi(app: AppState) {
       }));
 
       // 3. Tasks
-      const tasks = mgrs.tasks.tasks();
+      const tasks = mgrs.tasksIntegration?.tasks() ?? [];
       const taskRow = (t: (typeof tasks)[number]) => ({
         id: t.id,
         name: t.name,

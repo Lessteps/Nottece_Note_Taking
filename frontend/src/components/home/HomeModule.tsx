@@ -23,7 +23,7 @@ import {
   SquareCheck,
   Wallet,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { onDataChange } from "../../lib/dataChanged";
 import { api } from "../../lib/bridge";
 import { MONTHS_ES, WEEKDAYS_ES } from "../../lib/calendar";
@@ -59,6 +59,7 @@ export function HomeModule() {
   const projectsAvailable = info?.projects_available !== false;
   const goalsAvailable = info?.goals_available !== false;
   const habitsAvailable = info?.habits_available !== false;
+  const tasksAvailable = info?.tasks_available !== false;
   const setModule = useApp((s) => s.setModule);
   const getEmoji = useVaultEmojis((s) => s.getEmoji);
   const currentVaultEmoji = getEmoji(info?.vault_path || info?.vault_name);
@@ -102,7 +103,7 @@ export function HomeModule() {
   const exercise = info?.exercise_available === false ? null : data?.exercise ?? null;
   const finance = info?.finance_available === false ? null : data?.finance ?? null;
   const allOpen = Object.entries(openSections).some(([key, open]) => open &&
-    (key !== "habits" || habitsAvailable) && (key !== "ejercicio" || exercise !== null) && (key !== "finanzas" || finance !== null) && (key !== "alimentacion" || nutritionAvailable));
+    (key !== "habits" || habitsAvailable) && (key !== "ejercicio" || exercise !== null) && (key !== "finanzas" || finance !== null) && (key !== "alimentacion" || nutritionAvailable) && (key !== "tareas" || tasksAvailable));
 
   const toggleAllSections = () => {
     const next = !allOpen;
@@ -229,6 +230,7 @@ export function HomeModule() {
   const eDone = exercise?.rows.filter((r) => r.entry.done).length ?? 0;
   const eTotal = exercise?.rows.length ?? 0;
 
+  const statCards = [habitsAvailable, exercise, finance, projectsAvailable, tasksAvailable].filter(Boolean).length;
   const lateTasks = data.tasks.overdue.length;
   const dueTasks = data.tasks.today.length;
 
@@ -250,6 +252,13 @@ export function HomeModule() {
   const reviewsCount =
     data.tasks.today.filter((t) => t.subject?.toLowerCase().includes("revis") || t.name.toLowerCase().includes("revis"))
       .length;
+
+  /** What the greeting counts: only what is installed. */
+  const dayParts = [
+    habitsAvailable && <><strong className="font-semibold text-accent">{hTotal} hábitos</strong> programados</>,
+    exercise && <><strong className="font-semibold text-amber-400">{eTotal} ejercicios</strong> de {exCategory}</>,
+    tasksAvailable && <><strong className="font-semibold text-text">{reviewsCount} revisiones</strong> de arquitectura pendientes</>,
+  ].filter(Boolean);
 
   // Filtered task items from NoteVault
   const allRealTasks = [
@@ -385,16 +394,16 @@ export function HomeModule() {
             ¡Bienvenido de nuevo! Mantén el enfoque y conquista tus metas hoy 🚀
           </h2>
           <p className="mt-1 text-sm text-dim">
-            Tienes {habitsAvailable && <><strong className="font-semibold text-accent">{hTotal} hábitos</strong> programados</>}
-            {exercise && <>{habitsAvailable && ", "}<strong className="font-semibold text-amber-400">{eTotal} ejercicios</strong> de {exCategory}</>}{(habitsAvailable || exercise) && " y "}
-            <strong className="font-semibold text-text">{reviewsCount} revisiones</strong> de arquitectura
-            pendientes.
+            {dayParts.map((part, i) => (
+              <Fragment key={i}>{i === 0 ? "Tienes " : i === dayParts.length - 1 ? " y " : ", "}{part}</Fragment>
+            ))}
+            {dayParts.length > 0 && "."}
           </p>
         </section>
 
         {/* ── 2. Stat Cards Row (5 Cards) ─────────────────────────────── */}
-        <div className={cn("grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3", [habitsAvailable, exercise, finance, projectsAvailable].filter(Boolean).length === 4 ? "lg:grid-cols-5" :
-          [habitsAvailable, exercise, finance, projectsAvailable].filter(Boolean).length === 3 ? "lg:grid-cols-4" : undefined)}>
+        <div className={cn("grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3", statCards === 5 ? "lg:grid-cols-5" :
+          statCards === 4 ? "lg:grid-cols-4" : undefined)}>
           {/* Card 1: Hábitos */}
           {habitsAvailable && <div
             onClick={() => scrollToSection("habits-section")}
@@ -454,7 +463,7 @@ export function HomeModule() {
           </div>}
 
           {/* Card 4: Tareas */}
-          <div
+          {tasksAvailable && <div
             onClick={() => scrollToSection("tareas-section")}
             className="relative flex min-h-[135px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-line bg-card p-4 transition-all hover:border-neutral-500"
           >
@@ -475,7 +484,7 @@ export function HomeModule() {
               <span className="text-2xl font-bold tracking-tight text-text font-mono">{dueTasks}</span>
               <span className="ml-1.5 text-xs font-medium text-dim">Atrasadas: {lateTasks}</span>
             </div>
-          </div>
+          </div>}
 
           {/* Card 5: Finanzas */}
           {finance && <div
@@ -1018,7 +1027,7 @@ export function HomeModule() {
         </section>}
 
         {/* ── 8. MÓDULO DE TAREAS ───────────────────── */}
-        <section
+        {tasksAvailable && <section
           id="tareas-section"
           className="bg-card border border-line rounded-xl overflow-hidden transition shadow-sm"
         >
@@ -1204,7 +1213,7 @@ export function HomeModule() {
               </div>
             </div>
           )}
-        </section>
+        </section>}
 
         {/* ── Quick Access Row ────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5">
@@ -1226,7 +1235,7 @@ export function HomeModule() {
             ]
           ).filter(({ key }) => (key !== "ejercicio" || exercise !== null) &&
             ((key !== "finanzas" && key !== "ahorros") || finance !== null) &&
-            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable) && (key !== "habits" || habitsAvailable)).map(({ key, label, icon, action }) => (
+            (key !== "alimentacion" || nutritionAvailable) && (key !== "proyectos" || projectsAvailable) && (key !== "metas" || goalsAvailable) && (key !== "habits" || habitsAvailable) && (key !== "tareas" || tasksAvailable)).map(({ key, label, icon, action }) => (
             <button
               key={key}
               type="button"

@@ -5,9 +5,10 @@ import type { HabitsProvider } from "../src/api/habitsProvider";
 import type { MentorProvider } from "../src/api/mentorProvider";
 import type { NutritionProvider } from "../src/api/nutritionProvider";
 import type { ProjectsProvider } from "../src/api/projectsProvider";
+import type { TasksProvider } from "../src/api/tasksProvider";
 import type { PlayerProvider } from "../src/api/playerProvider";
 import type { WebProvider } from "../src/api/webProvider";
-import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer, setRuntimeWeb } from "../src/api/registry";
+import { setRuntimeExercise, setRuntimeFinance, setRuntimeGoals, setRuntimeHabits, setRuntimeMentor, setRuntimeNutrition, setRuntimeProjects, setRuntimePlayer, setRuntimeTasks, setRuntimeWeb } from "../src/api/registry";
 import { officialModuleName, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
 import { dictationDelivery } from "./dictation";
@@ -67,6 +68,13 @@ const mentorDelivery = createModuleDelivery({
   acceptsAsset: (key) => rendererAsset(key) || /^assets\/[A-Za-z0-9_-]+\.(?:wasm|data)$/.test(key),
 });
 
+const tasksDelivery = createModuleDelivery({
+  id: "tareas", title: officialModuleName("tareas"), manifestName: "tasks-catalog.json", exportName: "tasksProvider",
+  activate: setRuntimeTasks,
+  valid: (value): value is TasksProvider => hasMethods(value, ["open", "methods"]),
+  acceptsAsset: rendererAsset,
+});
+
 const playerDelivery = createModuleDelivery({
   id: "player", title: officialModuleName("player"), manifestName: "player-catalog.json", exportName: "playerProvider",
   activate: setRuntimePlayer,
@@ -91,6 +99,7 @@ export const officialDeliveries = {
   proyectos: projectsDelivery,
   metas: goalsDelivery,
   habits: habitsDelivery,
+  tareas: tasksDelivery,
   mentor: mentorDelivery,
   player: playerDelivery,
   web: webDelivery,

@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 ## [Sin publicar]
 
+### Cambiado
+- **Tareas ahora es un módulo**: viene instalado y puedes desinstalarlo desde la Tienda si no lo usas. Tus tareas siguen en la bóveda, salvo que elijas moverlas a la papelera, y se vuelve a instalar sin conexión. El Calendario siempre está.
+
 ## [0.2.0] - 2026-12-22
 
 Si vienes de la 0.1.0: Ejercicio, Finanzas, Alimentación, Proyectos, Metas, Hábitos, Mentor y el reproductor de inglés ya no vienen incluidos. **Tus datos siguen en tu bóveda**; al abrir la app te ofrece instalar los que usabas.

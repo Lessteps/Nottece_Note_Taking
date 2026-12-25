@@ -66,7 +66,7 @@ const mount = async () => {
   await act(async () => { root.render(<StoreModule />); });
 };
 beforeEach(async () => {
-  statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", mentor: "missing", player: "missing", web: "missing", dictado: "missing" };
+  statuses = { ejercicio: "missing", finanzas: "active", alimentacion: "outdated", proyectos: "damaged", metas: "missing", habits: "missing", tareas: "missing", mentor: "missing", player: "missing", web: "missing", dictado: "missing" };
   voices = { downloading: null, voices: DICTATION_VOICES.map((v) => ({ id: v.id, status: "missing", byteLength: 132_000_000, inUse: false })) };
   modular = true;
   community = { modules: [], offline: false };
@@ -98,7 +98,7 @@ const type = (selector: string, text: string) => act(async () => {
 const search = (text: string) => type('input[type="search"]', text);
 
 it("shows every module with its state, size and publisher", () => {
-  expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web", "Dictado por voz"]);
+  expect(cards()).toEqual(["Ejercicio", "Finanzas", "Alimentación", "Proyectos", "Metas", "Hábitos", "Tareas", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web", "Dictado por voz"]);
   expect(card("Ejercicio").textContent).toMatch(/Oficial.*30,6 MB/);
   expect(["Ejercicio", "Finanzas", "Alimentación", "Proyectos"].map((n) => card(n).querySelector('[role="status"]')!.textContent))
     .toEqual(["No instalado", "Activo", "Actualización pendiente", "Paquete dañado"]);
@@ -107,9 +107,9 @@ it("shows every module with its state, size and publisher", () => {
 it("filters by installed and available, and searches without accents", async () => {
   await click(button(container, "Instalados 3"));
   expect(cards()).toEqual(["Finanzas", "Alimentación", "Proyectos"]);
-  await click(button(container, "Disponibles 8"));
-  expect(cards()).toEqual(["Ejercicio", "Metas", "Hábitos", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web", "Dictado por voz"]);
-  await click(button(container, "Todos 11"));
+  await click(button(container, "Disponibles 9"));
+  expect(cards()).toEqual(["Ejercicio", "Metas", "Hábitos", "Tareas", "Mentor", "Reproductor de inglés", "Acta de reunión", "Navegador Web", "Dictado por voz"]);
+  await click(button(container, "Todos 12"));
   await search("alimentacion");
   expect(cards()).toEqual(["Alimentación"]);
   await search("KANBAN"); // in the description
@@ -262,7 +262,7 @@ it("the title of the meeting template shows what was saved, and a note can be cr
 });
 
 it("going back to a list that no longer has the module leaves the focus in the search box", async () => {
-  await click(button(container, "Disponibles 8"));
+  await click(button(container, "Disponibles 9"));
   await click(container.querySelector<HTMLElement>('[aria-label="Ver ficha de Ejercicio"]')!);
   expect(container.textContent).toContain("Archivo oficial: ejercicio.nvmodule");
   await click(button(container, "Instalar"));

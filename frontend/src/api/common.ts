@@ -7,7 +7,7 @@
 
 import * as path from "node:path";
 import { formatDate } from "../core/dates.js";
-import { parseDate, parseDt } from "../core/taskManager.js";
+import { parseDate, parseDt } from "../core/taskConstants.js";
 import { ApiError } from "../core/errors.js";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;

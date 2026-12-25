@@ -5,7 +5,7 @@ import { isSameData, moduleDataSummary, modulesWithData, trashModuleData } from 
 import { deleteTrashed, emptyTrash, readTrash, restoreTrashed } from "../src/api/moduleTrash";
 import type { AppState } from "../src/api/appState";
 import { getAppState, getRegistry, lookupMethod } from "../src/api/registry";
-import { isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type OfficialModuleId } from "../src/lib/moduleCatalog";
+import { isIncluded, isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type OfficialModuleId } from "../src/lib/moduleCatalog";
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { switchVault } from "./closeGuard";
@@ -203,12 +203,13 @@ export function registerIpc(): void {
         const state = getAppState();
         const declined = declinedModules();
         const ids = OFFICIAL_MODULES.map((m) => m.id);
+        const optional = ids.filter((id) => !isIncluded(id));
         const suggested = state ? modulesWithData(state).filter((id) => status(id) === "missing" && !declined.includes(id)) : [];
         return {
           outdated: ids.filter((id) => status(id) === "outdated"),
           suggested,
           // Nothing installed, nothing to recover and never answered: the first time.
-          welcome: ids.every((id) => status(id) === "missing") && !suggested.length && !declined.length && !welcomeSkipped(),
+          welcome: optional.every((id) => status(id) === "missing" && !declined.includes(id)) && !suggested.length && !welcomeSkipped(),
         };
       }
       case "official_modules_skip_welcome":

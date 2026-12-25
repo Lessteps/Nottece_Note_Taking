@@ -287,7 +287,7 @@ export function briefContext(app: AppState, log: SessionLog): BriefContext {
   return {
     today: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
     goals: m.goalsIntegration ?? undefined,
-    tasks: m.tasks,
+    tasks: m.tasksIntegration ?? undefined,
     projects: m.projectsIntegration ?? undefined,
     srs: new StudySRSManager(app.root),
     errors: new StudyErrorManager(app.root),

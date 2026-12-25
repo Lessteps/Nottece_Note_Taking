@@ -9,6 +9,7 @@ import { goalsProvider } from "../../api/goalsProvider.js";
 import { projectsProvider } from "../../api/projectsProvider.js";
 import { StudyErrorManager } from "../studyErrorManager.js";
 import { StudySRSManager } from "../studySrsManager.js";
+import { TaskManager } from "../taskManager.js";
 import * as store from "../store.js";
 import {
   briefProviders,
@@ -104,7 +105,7 @@ function ctx(over: Partial<BriefContext> = {}): BriefContext {
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "nv_brief_"));
-  mgrs = new Managers(dir, { goals: goalsProvider, projects: projectsProvider.open(dir) });
+  mgrs = new Managers(dir, { goals: goalsProvider, projects: projectsProvider.open(dir), tasks: new TaskManager(dir) });
   sessions = [];
 });
 

@@ -8,7 +8,7 @@ import {
   Occurrence,
   type ScheduleManager,
 } from "../../core/scheduleManager.js";
-import { STATUS_DONE, STATUS_TODO } from "../../core/taskManager.js";
+import { STATUS_DONE, STATUS_TODO } from "../../core/taskConstants.js";
 import { WEEKDAY_KEYS } from "../../core/vaultFormat.js";
 import type { AppState } from "../appState.js";
 import {
@@ -18,7 +18,6 @@ import {
   optDate,
   optTime,
 } from "../common.js";
-import { tasksApi } from "./tasks.js";
 
 export const MAX_RANGE_DAYS = 62;
 const _HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -406,7 +405,7 @@ export function calendarApi(app: AppState) {
         }
       } else if (kind === "task") {
         const tid = oid.startsWith("task_") ? oid.slice("task_".length) : oid;
-        tasksApi(app).tasks_delete(tid);
+        if (!sm.taskMgr.trash(tid)) throw new ApiError("La tarea ya no existe.");
       } else {
         throw new ApiError("Este bloque se borra desde su propio módulo.");
       }

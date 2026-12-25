@@ -34,6 +34,7 @@ import { ppApi } from "./modules/pp.js";
 import { practiceApi } from "./modules/practice.js";
 import type { ProjectsProvider } from "./projectsProvider.js";
 import type { PlayerProvider } from "./playerProvider.js";
+import type { TasksProvider } from "./tasksProvider.js";
 import type { WebProvider } from "./webProvider.js";
 import { endTask } from "./webTask.js";
 import { studyApi, setWarmApp, warmStudyIndex } from "./modules/study.js";
@@ -43,12 +44,10 @@ import { topicRegenerateHandoffApi } from "./modules/topicRegenerateHandoff.js";
 import { curriculumCoverageApi } from "./modules/curriculumCoverage.js";
 import { curriculumAutoApi } from "./modules/curriculumAuto.js";
 import { curriculumHandoffApi } from "./modules/curriculumHandoff.js";
-import { tasksApi } from "./modules/tasks.js";
 import { vaultsApi } from "./modules/vaults.js";
 import { appSkill } from "./skills/app.js";
 import { calendarSkill } from "./skills/calendar.js";
 import { notesSkill } from "./skills/notes.js";
-import { tasksSkill } from "./skills/tasks.js";
 import { vocabularySkill } from "./skills/vocabulary.js";
 
 export type Method = (...args: any[]) => unknown;
@@ -60,14 +59,13 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     ...appApi(app),
     ...assistantApi(app),
     ...chatActionsApi(app),
+    ...(includeOptional ? app.tasksProvider?.methods(app) : {}),
     // What the chat can do without any module; each module brings its own.
-    _assistant_skill_tareas: () => tasksSkill(app),
     _assistant_skill_calendario: () => calendarSkill(app),
     _assistant_skill_app: () => appSkill(app),
     _assistant_skill_notas: () => notesSkill(app),
     _assistant_skill_vocabulario: () => vocabularySkill(app),
     ...conversationsApi(app),
-    ...tasksApi(app),
     ...homeApi(app),
     ...filesApi(app),
     ...englishVocabularyApi(app),
@@ -116,6 +114,7 @@ let goalsMethods: Registry = {};
 let habitsMethods: Registry = {};
 let mentorMethods: Registry = {};
 let projectsMethods: Registry = {};
+let tasksMethods: Registry = {};
 let playerMethods: Registry = {};
 let webMethods: Registry = {};
 
@@ -132,6 +131,7 @@ export function initRegistry(vaultPath?: string, options?: AppStateOptions): App
   setRuntimeHabits(appState.habitsProvider);
   void setRuntimeMentor(appState.mentorProvider);
   setRuntimeProjects(appState.projectsProvider);
+  setRuntimeTasks(appState.tasksProvider);
   setRuntimePlayer(appState.playerProvider);
   setRuntimeWeb(appState.webProvider);
   // The study module warms its cache off-thread at startup (see warmStudyIndex).
@@ -214,6 +214,13 @@ export function setRuntimeProjects(provider: ProjectsProvider | null): void {
   updateLiveRegistry();
 }
 
+export function setRuntimeTasks(provider: TasksProvider | null): void {
+  if (!appState) throw new Error("AppState no inicializado.");
+  tasksMethods = provider?.methods(appState) ?? {};
+  appState.setTasksProvider(provider);
+  updateLiveRegistry();
+}
+
 export function setRuntimePlayer(provider: PlayerProvider | null): void {
   if (!appState) throw new Error("AppState no inicializado.");
   const methods = provider?.methods(appState) ?? {};
@@ -238,7 +245,8 @@ export function setRuntimeDictation(available: boolean): void {
 }
 
 function updateLiveRegistry(): void {
-  live = wrapRegistryForMentorTesting({ ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods, ...webMethods });
+  // The tasks go first: it is the order in which the chat offers what it can do.
+  live = wrapRegistryForMentorTesting({ ...tasksMethods, ...current, ...exerciseMethods, ...financeMethods, ...nutritionMethods, ...goalsMethods, ...habitsMethods, ...mentorMethods, ...projectsMethods, ...playerMethods, ...webMethods });
 }
 
 /** Own methods only: `constructor`, `toString`, `__proto__`… must never resolve to inherited functions. */
