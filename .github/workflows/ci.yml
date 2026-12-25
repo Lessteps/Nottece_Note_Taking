@@ -78,10 +78,10 @@ jobs:
       - name: Pruebas de bóveda, notas y módulos en Electron (Windows)
         if: runner.os == 'Windows'
         run: npm run test:e2e -- vault-migration.spec.ts note-lifecycle.spec.ts optional-module-setup.spec.ts optional-modules.spec.ts store.spec.ts dictation.spec.ts community-modules.spec.ts mentor-subjects.spec.ts --workers=1
-      - name: Probar los paquetes opcionales (Linux)
+      - name: Compilar los instaladores y probar los paquetes opcionales (Linux)
         if: runner.os == 'Linux'
         run: |
-          npm run build:delivery -- delivery
+          npm run electron:build -- delivery --linux AppImage deb
           env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET XDG_SESSION_TYPE=x11 ELECTRON_OZONE_PLATFORM_HINT=x11 NV_EXERCISE_DELIVERY_DIR="$PWD/delivery" xvfb-run -a -s '-screen 0 1600x1000x24' npm run test:e2e -- exercise-delivery.spec.ts finance-delivery.spec.ts nutrition-delivery.spec.ts projects-delivery.spec.ts goals-delivery.spec.ts habits-delivery.spec.ts notes-delivery.spec.ts tasks-delivery.spec.ts desktop-delivery.spec.ts mentor-delivery.spec.ts player-delivery.spec.ts browser-delivery.spec.ts combined-module-lifecycle.spec.ts module-updates-delivery.spec.ts --workers=1
       - name: Compilar y probar instalación silenciosa de Windows
         if: runner.os == 'Windows'

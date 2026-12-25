@@ -130,10 +130,11 @@ const offset = icon.readUInt32LE(large + 12);
 const png = icon.subarray(offset, offset + icon.readUInt32LE(large + 8));
 if (!png.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) throw new Error("El icono grande no es PNG.");
 writeFileSync(join(root, "icon.png"), png);
-const { name, version, productName, description, author, license, main, type } = npmManifest;
+// The .deb takes the page of the project from `repository`, and cannot be built without it.
+const { name, version, productName, description, author, license, repository, main, type } = npmManifest;
 const { build: config } = npmManifest;
 writeFileSync(join(root, "package.json"), JSON.stringify({
-  name, version, productName, description, author, license, main, type,
+  name, version, productName, description, author, license, repository, main, type,
   build: { ...config, npmRebuild: false, win: { ...config.win, icon: "icon.ico" }, linux: { ...config.linux, icon: "icon.png" } },
 }));
 if (existsSync(catalogImages) || [...removed].some((file) => existsSync(join(dist, file)))) throw new Error("El build base contiene archivos de módulos.");
