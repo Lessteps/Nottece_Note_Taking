@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { addDays, parseIsoDate, parseIsoDatetime, todayIso, weekday } from "./dates";
 import { commentsDir } from "./projectComments";
 import { joinCurrent } from "./projectCycles";
+import { followRules, tidyRules } from "./projectRules";
 import { dumpCriteria, parseCriteria, SOFTWARE, typesOf } from "../lib/projectSoftware";
 import { parseTypes } from "../lib/projectOwn";
 import type { OwnType } from "../lib/types";
@@ -638,6 +639,7 @@ export class ProjectManager {
       project.extra.limits = limits.length ? Object.fromEntries(limits) : null;
     }
     this.save(project);
+    tidyRules(this, pid, { columns: renames });
   }
   set_columns(
     pid: string,
@@ -867,6 +869,7 @@ export class ProjectManager {
     ProjectManager._stampDone(issue, project.done_column);
     if (!onlyGroups(issue, project) && !issues.some((i) => i.id === issue.parent && i.type !== T_GOAL)) joinCurrent(this, project, issue);
     this.saveIssue(issue);
+    followRules(this, pid, issue.id, null);
     return issue;
   }
   create_issue(
@@ -916,6 +919,7 @@ export class ProjectManager {
     pid: string,
     xid: string,
     fields: Record<string, any> = {},
+    auto = false,
   ): Issue | null {
     const issue = this.getIssue(pid, xid);
     const project = this.get(pid);
@@ -939,9 +943,10 @@ export class ProjectManager {
     if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
-    this.saveIssue(issue);
+    this.saveIssue(issue, auto);
     if (finished && !issue.is_done) recordRepeat(this, issue, due);
     if (issue.is_done && !wasDone) this._planLeft(pid, xid);
+    followRules(this, pid, xid, { status: was, is_done: wasDone });
     return issue;
   }
   update_issue(
@@ -974,7 +979,7 @@ export class ProjectManager {
     if (criteria.length) issue.extra.criteria = dumpCriteria(criteria.map((c) => ({ ...c, done: false })));
   }
 
-  move(pid: string, xid: string, status: string, index: number): void {
+  move(pid: string, xid: string, status: string, index: number, auto = false): void {
     const project = this.get(pid);
     const issue = this.getIssue(pid, xid);
     if (!project || !issue || !project.columns.includes(status)) {
@@ -1020,9 +1025,10 @@ export class ProjectManager {
     if (finished && issue.repeat) {
       ProjectManager._rollForward(issue, project);
     }
-    this.saveIssue(issue);
+    this.saveIssue(issue, auto);
     if (finished && !issue.is_done) recordRepeat(this, issue, due);
     if (issue.is_done && !wasDone) this._planLeft(pid, xid);
+    followRules(this, pid, xid, { status: was, is_done: wasDone });
   }
 
   setIssueStatus(pid: string, xid: string, status: string): void {

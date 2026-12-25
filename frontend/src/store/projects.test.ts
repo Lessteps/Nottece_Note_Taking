@@ -22,7 +22,7 @@ function card(over: Partial<ProjectCard> = {}): ProjectCard {
   return {
     id: "p1", key: "PW", name: "Proyecto", status: "En curso", status_colour: "",
     area: "", colour: "#fff", icon: "", created: null, start: null, deadline: null,
-    columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false, cycle_weeks: null, kind: "", limits: {}, types: [], fields: [], filters: [],
+    columns: ["Por hacer", "Hecho"], done_column: "Hecho", in_calendar: false, cycle_weeks: null, kind: "", limits: {}, types: [], fields: [], filters: [], rules: [],
     description: "", days_left: null, overdue: false, folders: [],
     summary: { total: 1, done: 0, open: 1, overdue: 0, progress: 0, estimate_min: 0, estimate_done_min: 0 },
     throughput: [], next_due: null, ...over,
@@ -172,6 +172,17 @@ describe("updateIssue (optimistic)", () => {
 });
 
 describe("moveIssue (optimistic)", () => {
+  it("dropped in another lane, it first takes what that lane is about", async () => {
+    apiMock.projectsGet.mockResolvedValue(detail());
+    apiMock.projectsList.mockResolvedValue([]);
+    apiMock.issueUpdate.mockResolvedValue({});
+    apiMock.issueMove.mockResolvedValue({ ok: true });
+    useProjects.setState({ openId: "p1", detail: detail() });
+    await useProjects.getState().moveIssue("x1", "Hecho", 0, { priority: 4 });
+    expect(apiMock.issueUpdate).toHaveBeenCalledWith("p1", "x1", { priority: 4 });
+    expect(apiMock.issueUpdate.mock.invocationCallOrder[0]).toBeLessThan(apiMock.issueMove.mock.invocationCallOrder[0]!);
+  });
+
   it("marks done when landing in the done column", async () => {
     useProjects.setState({ openId: "p1", detail: detail() });
     apiMock.issueMove.mockResolvedValue({ ok: true });

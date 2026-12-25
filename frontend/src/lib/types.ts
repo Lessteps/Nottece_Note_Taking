@@ -317,6 +317,7 @@ export interface Project {
   types: OwnType[];
   fields: OwnField[];
   filters: SavedFilter[];
+  rules: ProjectRule[];
   /** «software» has epics, stories and points; «» is any other project. */
   kind: string;
   description: string;
@@ -324,6 +325,18 @@ export interface Project {
   overdue: boolean;
   /** Windows folders the project works in (the Notas tab). */
   folders: ProjectFolder[];
+}
+
+/**
+ * `when` it happens to a task, `then` it takes `to`. `of`: the column it enters or the type of the one that is
+ * created («» is any). `to` is a column, a priority («+1» raises it), the id of a person or a label.
+ */
+export interface ProjectRule {
+  id: string;
+  when: "group" | "subtasks" | "unblocked" | "overdue" | "enters" | "created";
+  of: string;
+  then: "status" | "priority" | "assignee" | "label";
+  to: string;
 }
 
 export interface OwnType { name: string; icon: string; colour: string }
