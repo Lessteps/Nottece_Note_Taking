@@ -461,6 +461,7 @@ Frontmatter tipado, en este orden:
 | `types` | JSON | Opcional. Tipos de tarea propios: `[{"name": "Diseño", "icon": "🎨", "colour": "#ff9632"}]`. Cuentan como una `Tarea`. |
 | `fields` | JSON | Opcional. Campos propios: `[{"id": "fYYYYMMDD-xxxxxx", "name": "Canal", "kind": "list", "options": ["Web"], "card": true}]`. `kind`: `text` · `number` · `date` · `list` · `check`; `card`: se ve en el tablero. |
 | `filters` | JSON | Opcional. Filtros guardados: `[{"id": "qYYYYMMDD-xxxxxx", "name": "Urgentes", "filter": {"priority": 4}}]`. Solo se escribe lo que filtra. |
+| `rules` | JSON | Opcional. [Reglas automáticas](#reglas-automáticas). |
 
 El cuerpo es la descripción. El progreso se calcula; nunca se guarda.
 
@@ -499,12 +500,38 @@ no se repiten, se conservan (`WEB-12`); si no, la de origen queda en la descripc
 | `criteria` | JSON | Opcional. Criterios de aceptación, como una lista de textos `"[x] Acepta Visa"`. Al repetirse la tarea, se desmarcan. |
 | `version` | id | Opcional. Versión en la que sale. |
 | `fields` | JSON | Opcional. Los valores de los campos propios, por su id: `{"fYYYYMMDD-xxxxxx": "Web"}`. Si se quita un campo del proyecto, sus valores se conservan sin mostrarse. |
+| `inbox` | bool | Opcional. `true`: está en la bandeja, por decidir. No cuenta como tarea en ninguna parte hasta que se acepta y la clave se borra. |
+| `ruled` | JSON | Opcional. Para qué vencimiento actuó ya cada regla: `{"rYYYYMMDD-xxxxxx": "2026-12-24"}`. |
 
 El cuerpo es la descripción (markdown, con checklist `- [ ]`).
 
 Una `Submeta` con hijas agrupa trabajo: no cuenta como issue en el
 progreso ni en las estadísticas; sus estadísticas son las de sus descendientes. En un proyecto
 de software, tampoco sin hijas: una épica no está en el tablero ni en un ciclo.
+
+### Reglas automáticas
+
+`rules` del proyecto es una lista: `[{"id": "rYYYYMMDD-xxxxxx", "when": "enters", "of": "En revisión", "then": "assignee", "to": "uYYYYMMDD-xxxxxx"}]`.
+
+| `when` | Cuándo | Sobre qué tarea actúa |
+|---|---|---|
+| `group` | Se termina todo lo que cuelga directamente de una submeta o épica | La submeta |
+| `subtasks` | Se terminan todas las subtareas de una tarea | La tarea |
+| `unblocked` | Se termina lo último que esperaba | La que esperaba |
+| `overdue` | Vence; una vez por fecha | La vencida |
+| `enters` | Entra en la columna `of` | Ella misma |
+| `created` | Se crea, o se acepta de la bandeja; `of` es su tipo, y sin él cualquiera | Ella misma |
+
+| `then` | `to` |
+|---|---|
+| `status` | Una columna |
+| `priority` | `1` a `4`, o `+1` para subirla un nivel |
+| `assignee` | El id de una persona |
+| `label` | Una etiqueta, que se añade |
+
+Actúan en el dispositivo donde ocurre el cambio; las de `overdue`, al leer un proyecto que no esté pausado ni terminado.
+Lo que hace una regla puede disparar otra, pero cada una actúa una sola vez por tarea y cambio. Una regla que nombra una
+columna, un tipo o una persona que no existe no hace nada.
 
 ### Ciclos — `CYCLE_FIELDS`
 
