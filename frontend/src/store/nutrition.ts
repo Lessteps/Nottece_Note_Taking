@@ -1,6 +1,7 @@
 // Store reactivo Zustand para el módulo de Alimentación
 // Maneja el diario por fecha, resumen calórico, macronutrientes, agua, biblioteca y metas.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type {
@@ -465,3 +466,8 @@ export const useNutrition = create<NutritionState>((set, get) => ({
   setExportModalOpen: (exportModalOpen: boolean) => set({ exportModalOpen }),
   setScannerModalOpen: (scannerModalOpen: boolean) => set({ scannerModalOpen }),
 }));
+
+onDataChange(() => {
+  const { summary, loadDay, loadFoods } = useNutrition.getState();
+  if (summary) void Promise.all([loadDay(), loadFoods()]);
+});

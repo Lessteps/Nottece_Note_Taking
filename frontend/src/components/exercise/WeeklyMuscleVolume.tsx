@@ -3,6 +3,7 @@
 import { CheckCircle2, Dumbbell, Flame, Info, TrendingUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import { addDays, weekStart } from "../../lib/habits";
 import { todayIso } from "../../lib/tasks";
 import type { ExerciseDay } from "../../lib/types";
@@ -16,6 +17,7 @@ export function WeeklyMuscleVolume() {
   const [weekDays, setWeekDays] = useState<ExerciseDay[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const changes = useDataVersion();
   const today = todayIso();
   const monday = weekStart(today);
   const sunday = addDays(monday, 6);
@@ -36,7 +38,7 @@ export function WeeklyMuscleVolume() {
     return () => {
       alive = false;
     };
-  }, [monday, sunday]);
+  }, [monday, sunday, changes]);
 
   const volume = useMemo(() => {
     return calculateWeeklyVolume(list, weekDays);

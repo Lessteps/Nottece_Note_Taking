@@ -1,5 +1,6 @@
 // Proyectos state: the board of projects, the open project and its issue panel.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { Area, Issue, ProjectCard, ProjectDetail, ProjectsMeta } from "../lib/types";
@@ -145,3 +146,9 @@ export function descendants(d: ProjectDetail, id: string): Set<string> {
   }
   return out;
 }
+
+onDataChange(() => {
+  const { loaded, loadAll, reload } = useProjects.getState();
+  if (loaded) void loadAll();
+  void reload();
+});

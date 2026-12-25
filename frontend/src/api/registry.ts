@@ -3,6 +3,7 @@
 // AppState, mirroring the mixins on the Python NoteVaultApi. Batch 9 fills this
 // in module by module.
 
+import { collectSkills } from "../core/assistantSkill.js";
 import { AppConfig } from "./appConfig.js";
 import { AppState, type AppStateOptions } from "./appState.js";
 import { wrapRegistryForMentorTesting } from "./mentorTestingGuard.js";
@@ -10,6 +11,7 @@ import { appApi } from "./modules/app.js";
 import { assistantApi } from "./modules/assistant.js";
 import { calendarApi } from "./modules/calendar.js";
 import { canvasApi } from "./modules/canvas.js";
+import { chatActionsApi } from "./modules/chatActions.js";
 import { codeDebugApi } from "./modules/codeDebug.js";
 import { conversationsApi } from "./modules/conversations.js";
 import { englishVocabularyApi } from "./modules/englishVocabulary.js";
@@ -42,15 +44,25 @@ import { curriculumHandoffApi } from "./modules/curriculumHandoff.js";
 import { tasksApi } from "./modules/tasks.js";
 import { vaultsApi } from "./modules/vaults.js";
 import { webApi } from "./modules/web.js";
+import { calendarSkill } from "./skills/calendar.js";
+import { notesSkill } from "./skills/notes.js";
+import { tasksSkill } from "./skills/tasks.js";
+import { vocabularySkill } from "./skills/vocabulary.js";
 
 export type Method = (...args: any[]) => unknown;
 export type Registry = Record<string, Method>;
 
 /** Assemble every module's methods against one shared AppState. */
 export function buildRegistry(app: AppState, includeOptional = true): Registry {
-  return wrapRegistryForMentorTesting({
+  const registry = wrapRegistryForMentorTesting({
     ...appApi(app),
     ...assistantApi(app),
+    ...chatActionsApi(app),
+    // What the chat can do without any module; each module brings its own.
+    _assistant_skill_tareas: () => tasksSkill(app),
+    _assistant_skill_calendario: () => calendarSkill(app),
+    _assistant_skill_notas: () => notesSkill(app),
+    _assistant_skill_vocabulario: () => vocabularySkill(app),
     ...conversationsApi(app),
     ...tasksApi(app),
     ...homeApi(app),
@@ -87,6 +99,8 @@ export function buildRegistry(app: AppState, includeOptional = true): Registry {
     ...notesApi(app),
     // Antigravity: add `...<m>Api(app),` here as each module lands.
   });
+  app.skills = () => collectSkills(registry);
+  return registry;
 }
 
 let appState: AppState | null = null;
@@ -106,6 +120,7 @@ let playerMethods: Registry = {};
 export function initRegistry(vaultPath?: string, options?: AppStateOptions): AppState {
   appState = new AppState(vaultPath ?? AppConfig.get_active_vault(), options);
   current = buildRegistry(appState, false);
+  appState.skills = () => collectSkills(live);
   setRuntimeExercise(appState.exerciseProvider);
   setRuntimeFinance(appState.financeProvider);
   setRuntimeNutrition(appState.nutritionProvider);

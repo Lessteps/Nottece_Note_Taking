@@ -5,7 +5,8 @@ import {
   ArrowUp, ChevronDown, ClipboardPaste, Copy, History, MoreHorizontal, Pencil, Plus, Settings2, ShieldAlert, Square,
   ThumbsDown, ThumbsUp, X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { splitChatActions, textWhileWriting } from "../../lib/chatActions";
 import { copyText, readClipboard } from "../../lib/clipboard";
 import { renderMarkdown } from "../../lib/markdown";
 import { toggleFace } from "../../lib/panelFaces";
@@ -16,6 +17,7 @@ import { useSettingsDialog } from "../../store/panelToggles";
 import { GhostButton } from "../common/forms";
 import { ConversationHistory } from "../notes/ConversationHistory";
 import { askText, cn, IconButton, openMenu } from "../ui";
+import { ActionCards } from "./ActionCards";
 import { AssistantHeader } from "./AssistantHeader";
 import type { AssistantId } from "../../store/assistantChoice";
 import { ASSISTANTS } from "./assistants";
@@ -30,7 +32,7 @@ export interface AssistantBadge {
   alert?: boolean;
 }
 
-export interface AssistantProfile<C, A> {
+export interface AssistantProfile<C> {
   id: AssistantId;
   useChat: ModuleChatStore<C>;
   /** What it knows, in one or two sentences. */
@@ -40,13 +42,9 @@ export interface AssistantProfile<C, A> {
   /** Shown while the answer has not started. */
   thinking: string;
   useBadges: () => AssistantBadge[];
-  /** Splits an answer into its text and the change it proposes. */
-  parse: (content: string) => { text: string; action: A | null };
-  /** The proposal, which does nothing until the person accepts it. */
-  Card: ComponentType<{ action: A }>;
 }
 
-export function ModuleAssistant<C, A>({ profile }: { profile: AssistantProfile<C, A> }) {
+export function ModuleAssistant<C>({ profile }: { profile: AssistantProfile<C> }) {
   const { useChat } = profile;
   const messages = useChat((s) => s.messages);
   const busy = useChat((s) => s.busy);
@@ -213,7 +211,7 @@ export function ModuleAssistant<C, A>({ profile }: { profile: AssistantProfile<C
               </div>
             )}
             {messages.map((m) => (
-              <Message key={m.id} m={m} live={m.id === streamingId} profile={profile} onVote={(value) => vote(m.id, value)} />
+              <Message key={m.id} m={m} live={m.id === streamingId} thinking={profile.thinking} onVote={(value) => vote(m.id, value)} />
             ))}
           </div>
 
@@ -275,20 +273,19 @@ export function ModuleAssistant<C, A>({ profile }: { profile: AssistantProfile<C
   );
 }
 
-function Message<C, A>({ m, live, profile, onVote }: {
+function Message({ m, live, thinking, onVote }: {
   m: ModuleChatMessage;
   live: boolean;
-  profile: AssistantProfile<C, A>;
+  thinking: string;
   onVote: (value: 1 | -1) => void;
 }) {
-  const { parse, Card } = profile;
   const toast = useApp((s) => s.toast);
   const [openThinking, setOpenThinking] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   // A proposal is not shown as raw text while it is being written: it becomes a card at the end.
-  const { text, action } = useMemo(
-    () => (live ? { text: m.content.replace(/```[a-z]+-action[\s\S]*$/, ""), action: null } : parse(m.content)),
-    [live, m.content, parse],
+  const { text, cards } = useMemo(
+    () => (live ? { text: textWhileWriting(m.content), cards: [] } : splitChatActions(m.content, m.at)),
+    [live, m.content, m.at],
   );
   const html = useMemo(() => renderMarkdown(text, { noCache: live }), [text, live]);
   useCodeCopy(body);
@@ -323,11 +320,11 @@ function Message<C, A>({ m, live, profile, onVote }: {
         </div>
       )}
       <div ref={body} className={cn("nv-chat-prose", m.error && "text-danger")} dangerouslySetInnerHTML={{ __html: html }} />
-      {action && !m.error && <Card action={action} />}
+      {!m.error && <ActionCards cards={cards} />}
       {live && (
         <span className="mt-1 inline-flex items-center gap-2 text-[11.5px] text-faint">
           <span className="nv-caret" />
-          {!m.content && profile.thinking}
+          {!m.content && thinking}
         </span>
       )}
       {!live && !m.content && <p className="text-[12px] text-faint">Sin respuesta.</p>}

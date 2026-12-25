@@ -68,6 +68,7 @@ export function nutritionCoachApi(app: AppState) {
 
   const chat = moduleChat(app, {
     prefix: "nutri_coach",
+    module: "alimentacion",
     name: "Asesor Nutricional",
     untitled: "Consulta nutricional",
     dir: () => AppConfig.get_nutrition_coach_conversations_dir(),

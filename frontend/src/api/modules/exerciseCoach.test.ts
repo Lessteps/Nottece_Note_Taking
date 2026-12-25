@@ -10,6 +10,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock("../appConfig.js", () => ({
   AppConfig: {
+    get_chat_access: () => ({}),
     get_ai_config: () => ({ ...hoisted.aiStore }),
     set_ai_config: (d: Record<string, unknown>) => Object.assign(hoisted.aiStore, d),
     get_exercise_coach_conversations_dir: () => hoisted.convDir,

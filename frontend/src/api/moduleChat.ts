@@ -6,6 +6,7 @@ import { ConversationStore, sanitizeTitle, type Conversation, type ConversationM
 import { ApiError } from "../core/errors.js";
 import { AppConfig } from "./appConfig.js";
 import type { AppState } from "./appState.js";
+import { chatSkillsPrompt } from "./chatSkillsPrompt.js";
 
 const MAX_HISTORY = 40;
 const MAX_TEXT = 60_000;
@@ -21,7 +22,9 @@ export interface ModuleChatSpec<P extends string> {
   untitled: string;
   /** Its own folder: the conversations of one assistant never mix with another's. */
   dir: () => string;
-  /** Who it is, what it knows right now and what it may propose. Built again on every turn. */
+  /** Its module, whose changes it can always propose. */
+  module: string;
+  /** Who it is and what it knows right now. Built again on every turn. */
   systemPrompt: () => string;
 }
 
@@ -113,7 +116,7 @@ export function moduleChat<P extends string>(app: AppState, spec: ModuleChatSpec
       const q = String(question || "").trim().slice(0, MAX_TEXT);
       if (!q) throw new ApiError("Escribe una pregunta.");
 
-      const messages: ChatMessage[] = [{ role: "system", content: spec.systemPrompt() }];
+      const messages: ChatMessage[] = [{ role: "system", content: `${spec.systemPrompt()}\n\n${chatSkillsPrompt(app, spec.module)}` }];
       for (const m of Array.isArray(history) ? history.slice(-MAX_HISTORY) : []) {
         const role = m?.role;
         const content = String(m?.content || "").slice(0, MAX_TEXT);

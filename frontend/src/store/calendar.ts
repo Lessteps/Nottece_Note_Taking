@@ -1,6 +1,7 @@
 // Calendario state: the view, the day in focus, the type filters, the
 // blocks of the range on screen and the editor.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { persistField } from "./navState";
 import { api } from "../lib/bridge";
@@ -253,3 +254,7 @@ export const useCalendar = create<CalState>((set, get) => ({
 
 // La vista interna del módulo se recuerda entre reinicios.
 persistField(useCalendar, "view", "calendar.view");
+
+onDataChange(() => {
+  if (Object.keys(useCalendar.getState().days).length) void useCalendar.getState().load();
+});

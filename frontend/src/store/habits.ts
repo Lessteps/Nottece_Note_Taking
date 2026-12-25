@@ -1,6 +1,7 @@
 // Hábitos state. Check-ins show up at once and roll back if Python refuses
 // them; the stats are re-read after every write.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { persistField } from "./navState";
 import { api } from "../lib/bridge";
@@ -240,3 +241,11 @@ export const useHabits = create<HabitsState>((set, get) => ({
 
 // La vista interna del módulo se recuerda entre reinicios.
 persistField(useHabits, "view", "habits.view");
+
+onDataChange(() => {
+  const { loaded, load, loadRange, rows } = useHabits.getState();
+  if (!loaded) return;
+  void load();
+  const days = Object.keys(rows).sort();
+  if (days.length) void loadRange(days[0]!, days.at(-1)!);
+});

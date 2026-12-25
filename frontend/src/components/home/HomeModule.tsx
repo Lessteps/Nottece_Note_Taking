@@ -24,6 +24,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { onDataChange } from "../../lib/dataChanged";
 import { api } from "../../lib/bridge";
 import { MONTHS_ES, WEEKDAYS_ES } from "../../lib/calendar";
 import { addDays, weekStart } from "../../lib/habits";
@@ -183,6 +184,9 @@ export function HomeModule() {
   useEffect(() => {
     if (visible) void load();
   }, [visible, load, info?.exercise_available, info?.finance_available, projectsAvailable, goalsAvailable]);
+  useEffect(() => onDataChange(() => {
+    if (visible) void load();
+  }), [visible, load]);
 
   const act = async (fn: () => Promise<unknown>) => {
     try {

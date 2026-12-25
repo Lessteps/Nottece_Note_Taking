@@ -1,11 +1,8 @@
 // The Alimentación assistant: what it knows and what it can propose. The chat is ModuleAssistant.
 
-import type { NutritionAction } from "../../lib/nutritionCoachActions";
-import { splitNutritionAction } from "../../lib/nutritionCoachActions";
 import { useNutrition } from "../../store/nutrition";
 import { useNutritionCoach } from "../../store/nutritionCoach";
 import { ModuleAssistant, type AssistantBadge, type AssistantProfile } from "../assistant/ModuleAssistant";
-import { NutritionActionCard } from "./NutritionActionCard";
 
 const GOALS: Record<string, string> = {
   perdida_grasa: "Pérdida de grasa",
@@ -35,7 +32,7 @@ function useBadges(): AssistantBadge[] {
   ];
 }
 
-const profile: AssistantProfile<NonNullable<ReturnType<typeof useNutritionCoach.getState>["contextInfo"]>, NutritionAction> = {
+const profile: AssistantProfile<NonNullable<ReturnType<typeof useNutritionCoach.getState>["contextInfo"]>> = {
   id: "alimentacion",
   useChat: useNutritionCoach,
   intro: "Conozco tus comidas de hoy, tus metas de macros, tu despensa y tu objetivo. Puedo anotar comidas y agua, y tú confirmas cada cambio.",
@@ -49,8 +46,6 @@ const profile: AssistantProfile<NonNullable<ReturnType<typeof useNutritionCoach.
   placeholder: "Pregunta algo o cuenta qué comiste…",
   thinking: "Revisando tu día…",
   useBadges,
-  parse: splitNutritionAction,
-  Card: NutritionActionCard,
 };
 
 export function NutritionCoachAssistant() {

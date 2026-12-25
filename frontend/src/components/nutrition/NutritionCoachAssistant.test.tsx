@@ -154,10 +154,9 @@ describe("NutritionCoachAssistant component", () => {
 
     expect(host!.textContent).toContain("Comí 200g de pollo");
     expect(host!.textContent).toContain("Excelente aporte de proteínas.");
-    // Tarjeta de acción interactiva integrada en el chat
-    expect(host!.querySelector('[data-testid="nutrition-action-card"]')).toBeTruthy();
-    expect(host!.textContent).toContain("Propuesta para Almuerzo");
-    expect(host!.textContent).toContain("330 kcal");
+    // The proposal goes to the card, not to the text.
+    expect(host!.querySelector('[data-testid="action-cards"]')).toBeTruthy();
+    expect(host!.textContent).not.toContain("add_meal_item");
   });
 
   it("permite abrir una nueva conversación con el botón +", async () => {

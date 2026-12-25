@@ -93,8 +93,8 @@ describe("FinanceCoachAssistant", () => {
     });
 
     expect(container?.textContent).toContain("Gasté 15000 en coto");
-    expect(container?.textContent).toContain("Supermercado Coto");
-    expect(container?.textContent).toContain("Registrar gasto");
+    expect(container?.querySelector("[data-testid=action-cards]")).not.toBeNull();
+    expect(container?.textContent).not.toContain("add_movement");
 
     mockFinanceCoach.messages = [];
   });

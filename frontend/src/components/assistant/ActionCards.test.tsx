@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({ states: {} as Record<string, string>, needs: {} as Record<string, string>, applied: [] as string[], skills: { skills: [] as unknown[], local: false, provider: "OpenAI" }, saved: vi.fn() }));
+vi.mock("../../lib/bridge", () => {
+  const view = ({ key }: { key: string }) => {
+    const waits = h.needs[key] && h.states[h.needs[key]!] !== "applied";
+    const state = h.states[key] ?? (waits ? "blocked" : "ready");
+    return { key, module: "Tareas", moduleId: "tareas", state, title: `Tarjeta ${key}`, lines: [["Tarea", key]], ...(waits ? { error: `Falta ${h.needs[key]}` } : {}), undoable: state === "applied" };
+  };
+  return {
+    api: {
+      chatActionsPreview: async (cards: { key: string }[]) => cards.map(view),
+      chatActionApply: async (c: { key: string }) => {
+        const v = view(c);
+        if (v.state === "blocked") throw new Error(v.error);
+        h.states[c.key] = "applied";
+        h.applied.push(c.key);
+        return view(c);
+      },
+      chatActionUndo: async (c: { key: string }) => {
+        if (c.key === "stuck") throw new Error("Lo cambiaste después");
+        h.states[c.key] = "undone";
+        return view(c);
+      },
+      chatActionDiscard: async (c: { key: string }, on = true) => {
+        if (on) h.states[c.key] = "discarded";
+        else delete h.states[c.key];
+        return view(c);
+      },
+      chatSkills: async () => structuredClone(h.skills),
+      chatSkillsSave: h.saved,
+    },
+  };
+});
+
+import { onDataChange } from "../../lib/dataChanged";
+import { ActionCards } from "./ActionCards";
+import { ChatAccessGroup, ChatAccessStrip } from "./ChatAccess";
+
+let host: HTMLDivElement;
+let root: Root;
+const refs = (...keys: string[]) => keys.map((key) => ({ key, fence: "tareas-action", body: "{}" }));
+const buttons = (text: string) => [...host.querySelectorAll("button")].filter((b) => b.textContent?.trim().startsWith(text));
+const click = (text: string, n = 0) => act(async () => buttons(text)[n]!.click());
+const cards = () => [...host.querySelectorAll<HTMLElement>("[data-testid=action-card]")].map((c) => c.dataset.state);
+
+beforeEach(() => {
+  h.states = {};
+  h.needs = {};
+  h.applied = [];
+  h.saved.mockReset();
+  h.saved.mockImplementation(async (next: Record<string, boolean>) => {
+    h.skills.skills = (h.skills.skills as { id: string }[]).map((s) => (s.id in next ? { ...s, allowed: next[s.id] } : s));
+  });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+describe("ActionCards", () => {
+  it("writes dates the way people read them", async () => {
+    await act(async () => root.render(<ActionCards cards={refs("2031-12-25", "Copia 2031-12-25 vieja")} />));
+    const values = [...host.querySelectorAll("dd")].map((d) => d.textContent);
+    expect(values[0]).toMatch(/^jue, 25 dic 2031$/);
+    expect(values[1]).toBe("Copia 2031-12-25 vieja"); // only at the ends: the text of a note is shown as it is
+  });
+  it("does nothing until a card is applied, and tells the screens when it is", async () => {
+    const changed = vi.fn();
+    const off = onDataChange(changed);
+    await act(async () => root.render(<ActionCards cards={refs("a")} />));
+    expect(cards()).toEqual(["ready"]);
+    expect(h.applied).toEqual([]);
+    expect(buttons("Aplicar todo")).toHaveLength(0);
+    await click("Aplicar");
+    expect(cards()).toEqual(["applied"]);
+    expect(changed).toHaveBeenCalledTimes(1);
+    await click("Deshacer");
+    expect(cards()).toEqual(["undone"]);
+    expect(changed).toHaveBeenCalledTimes(2);
+    await click("Volver a aplicar");
+    expect(cards()).toEqual(["applied"]);
+    off();
+  });
+
+  it("applies all in order, also the one that needed another first", async () => {
+    h.needs = { b: "a" };
+    await act(async () => root.render(<ActionCards cards={refs("a", "b", "c")} />));
+    expect(cards()).toEqual(["ready", "blocked", "ready"]);
+    expect(host.textContent).toContain("Falta a");
+    await click("Aplicar todo (3)");
+    expect(h.applied).toEqual(["a", "b", "c"]);
+    expect(cards()).toEqual(["applied", "applied", "applied"]);
+    expect(host.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("a card that fails says why and does not stop the others", async () => {
+    h.needs = { a: "nadie" };
+    await act(async () => root.render(<ActionCards cards={refs("a", "b")} />));
+    await click("Aplicar todo (2)");
+    expect(cards()).toEqual(["blocked", "applied"]);
+    expect(host.querySelector("[role=alert]")!.textContent).toContain("Falta nadie");
+  });
+
+  it("keeps a card applied when it cannot be undone", async () => {
+    h.states = { stuck: "applied" };
+    await act(async () => root.render(<ActionCards cards={refs("stuck")} />));
+    await click("Deshacer");
+    expect(cards()).toEqual(["applied"]);
+    expect(host.textContent).toContain("Lo cambiaste después");
+  });
+
+  it("discards one and brings it back without telling anybody", async () => {
+    const changed = vi.fn();
+    const off = onDataChange(changed);
+    await act(async () => root.render(<ActionCards cards={refs("a", "b")} />));
+    await click("Descartar");
+    expect(cards()).toEqual(["discarded", "ready"]);
+    expect(buttons("Aplicar todo")).toHaveLength(0);
+    await click("Recuperar");
+    expect(cards()).toEqual(["ready", "ready"]);
+    expect(changed).not.toHaveBeenCalled();
+    off();
+  });
+});
+
+describe("permission of the chat", () => {
+  const skill = (id: string, allowed: boolean | null) => ({ id, name: id.toUpperCase(), allowed });
+  beforeEach(() => {
+    h.skills = { skills: [skill("tareas", null), skill("notas", null)], local: false, provider: "OpenAI" };
+  });
+
+  it("asks once, says where it goes and allows everything", async () => {
+    await act(async () => root.render(<ChatAccessStrip />));
+    expect(host.textContent).toContain("TAREAS y NOTAS");
+    expect(host.textContent).toContain("se envía a OpenAI");
+    await click("Permitir todo");
+    expect(h.saved).toHaveBeenCalledWith({ tareas: true, notas: true });
+    expect(host.textContent).toBe("");
+  });
+
+  it("lets the person choose, with nothing chosen beforehand", async () => {
+    await act(async () => root.render(<ChatAccessStrip />));
+    await click("Elegir");
+    const boxes = [...host.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    expect(boxes.map((b) => b.checked)).toEqual([false, false]);
+    await act(async () => boxes[1]!.click());
+    await click("Guardar");
+    expect(h.saved).toHaveBeenCalledWith({ tareas: false, notas: true });
+  });
+
+  it("only asks about a new module, and says when nothing leaves the computer", async () => {
+    h.skills = { skills: [skill("tareas", true), skill("finanzas", null)], local: true, provider: "Ollama" };
+    await act(async () => root.render(<ChatAccessStrip />));
+    expect(host.textContent).toContain("en FINANZAS?");
+    expect(host.textContent).toContain("nada sale de él");
+    await click("Ahora no");
+    expect(h.saved).toHaveBeenCalledWith({ finanzas: false });
+  });
+
+  it("is changed in Settings", async () => {
+    h.skills.skills = [skill("tareas", true), skill("notas", false)];
+    await act(async () => root.render(<ChatAccessGroup />));
+    const [tasks, notes] = [...host.querySelectorAll<HTMLElement>("[role=switch]")];
+    expect([tasks!.getAttribute("aria-checked"), notes!.getAttribute("aria-checked")]).toEqual(["true", "false"]);
+    await act(async () => notes!.click());
+    expect(h.saved).toHaveBeenCalledWith({ notas: true });
+  });
+});

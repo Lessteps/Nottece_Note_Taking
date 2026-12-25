@@ -1,12 +1,10 @@
 // The Finanzas assistant: what it knows and what it can propose. The chat is ModuleAssistant.
 
 import type { FinanceContextData } from "../../lib/financeCoachTypes";
-import { splitFinanceAction, type FinanceAction } from "../../lib/financeCoachActions";
 import { formatMoney } from "../../lib/money";
 import { useFinance } from "../../store/finance";
 import { useFinanceCoach } from "../../store/financeCoach";
 import { ModuleAssistant, type AssistantBadge, type AssistantProfile } from "../assistant/ModuleAssistant";
-import { FinanceActionCard } from "./FinanceActionCard";
 
 function useBadges(): AssistantBadge[] {
   const context = useFinanceCoach((s) => s.contextInfo);
@@ -18,7 +16,7 @@ function useBadges(): AssistantBadge[] {
   ];
 }
 
-const profile: AssistantProfile<FinanceContextData, FinanceAction> = {
+const profile: AssistantProfile<FinanceContextData> = {
   id: "finanzas",
   useChat: useFinanceCoach,
   intro: "Conozco tus ingresos, tus gastos, tu presupuesto y tus metas de ahorro. Puedo anotar movimientos y ajustar topes, y tú confirmas cada cambio.",
@@ -32,8 +30,6 @@ const profile: AssistantProfile<FinanceContextData, FinanceAction> = {
   placeholder: "Pregunta algo o cuenta en qué gastaste…",
   thinking: "Revisando tus números…",
   useBadges,
-  parse: splitFinanceAction,
-  Card: FinanceActionCard,
 };
 
 export function FinanceCoachAssistant() {

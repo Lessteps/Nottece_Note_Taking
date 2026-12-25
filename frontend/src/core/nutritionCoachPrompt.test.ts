@@ -75,6 +75,5 @@ describe("buildNutritionCoachSystemPrompt", () => {
     expect(prompt).toContain("Pechuga de pollo");
     expect(prompt).toContain("81.5 kg");
     expect(prompt).toContain("hipertrofia");
-    expect(prompt).toContain("nutrition-action");
   });
 });

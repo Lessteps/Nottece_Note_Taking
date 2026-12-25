@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/bridge";
+import { useDataVersion } from "../../lib/dataChanged";
 import { LineChart } from "../common/charts";
 import { MUSCLE_GROUPS } from "../../lib/muscles";
 import {
@@ -84,6 +85,7 @@ export function ProgressGraph({ period }: { period: ProgressPeriod }) {
 // nueva fuera, a partir del estado actual.
 const [off, setOff] = usePersistedNav<string[]>("ejercicio.grafico.grupos", []);
 
+  const changes = useDataVersion();
   useEffect(() => {
     let alive = true;
     const now = new Date();
@@ -99,7 +101,7 @@ const [off, setOff] = usePersistedNav<string[]>("ejercicio.grafico.grupos", []);
     };
   // `useFail` returns a new closure on every render: as a dependency it reloads the period in an endless loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, list.length]);
+  }, [period, list.length, changes]);
 
   // Todo encendido por defecto: apagar es la decisión del usuario.
   const hidden = new Set(off);

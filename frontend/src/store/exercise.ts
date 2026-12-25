@@ -4,6 +4,7 @@
 // daily rows are always the same numbers: anything that ticks an exercise asks
 // for a reload and every view updates.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import type { Exercise, ExerciseStats, BodyProfile } from "../lib/types";
@@ -114,3 +115,8 @@ export const useExercise = create<ExerciseState>((set) => ({
 export function useExercisesOfDay(key: string): Exercise[] {
   return useExercise((s) => s.list).filter((e) => e.day === key);
 }
+
+onDataChange(() => {
+  const { loaded, refresh, refreshProfile } = useExercise.getState();
+  if (loaded) void Promise.all([refresh(), refreshProfile()]);
+});

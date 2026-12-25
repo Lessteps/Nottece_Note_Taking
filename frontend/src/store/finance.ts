@@ -1,5 +1,6 @@
 // Finanzas state: the view, catalogues (categories, goals) and dialogs.
 
+import { onDataChange } from "../lib/dataChanged";
 import { create } from "zustand";
 import { persistField } from "./navState";
 import { api } from "../lib/bridge";
@@ -127,3 +128,7 @@ export function accountOf(meta: FinMeta | null, id: string | undefined): FinAcco
 // La vista interna del módulo se recuerda entre reinicios.
 persistField(useFinance, "view", "finance.view");
 persistField(useFinance, "lastAccountId", "finance.lastAccountId");
+
+onDataChange(() => {
+  if (useFinance.getState().loaded) void useFinance.getState().changed();
+});
