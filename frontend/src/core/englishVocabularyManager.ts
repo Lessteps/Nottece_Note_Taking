@@ -136,6 +136,14 @@ export class EnglishVocabularyManager {
     return this._cache?.[slug(wordId)] ?? null;
   }
 
+  removeWord(wordId: string): boolean {
+    const word = this.get(wordId);
+    if (!word) return false;
+    fs.rmSync(path.join(this.dir, `${word.id}.json`), { force: true });
+    this._cache = null;
+    return true;
+  }
+
   /** Words due on `today` or before (new words count as due), most overdue first. */
   dueWords(today: string): VocabItem[] {
     return this.allWords()

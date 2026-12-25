@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, storeButton } from "./helpers";
 
 const EXAMPLE = readFileSync(join(import.meta.dirname, "../../community-modules/ejemplo/ejemplo-1.0.0.html"));
 const entry = (id: string, page: Buffer, permissions: string[]) => ({
@@ -50,7 +50,7 @@ const start = async () => {
   writeFileSync(join(env.NV_E2E_HOME, "NoteVault", "Diario.md"), "secreto");
   const app = await electron.launch({ args: [".", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"], cwd: join(import.meta.dirname, ".."), env });
   const page = await app.firstWindow();
-  const store = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+  const store = () => storeButton(page).click();
   const install = async (name: string) => {
     await store();
     const card = page.getByRole("article", { name, exact: true });

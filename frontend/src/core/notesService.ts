@@ -804,7 +804,8 @@ export class NotesService {
     return target;
   }
 
-  deletePath(targetPath: string): void {
+  /** Where it went, inside the trash. */
+  deletePath(targetPath: string): string {
     const p = path.resolve(targetPath);
     const trash = path.join(this.root, ".trash");
     fs.mkdirSync(trash, { recursive: true });
@@ -818,6 +819,7 @@ export class NotesService {
     fs.renameSync(p, dest);
     this.index.forget(p);
     this.removeBookmark(p);
+    return dest;
   }
 
   movePath(srcPath: string, destFolder: string): string {

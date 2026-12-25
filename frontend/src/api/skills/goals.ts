@@ -1,7 +1,9 @@
 import {
-  block, dayOf, dayOrToday, lines, numberOf, objectOf, pick, requiredText, textOf, unknownAction, type AssistantSkill,
+  answer, block, bringBack, counted, dayOf, dayOrToday, inPeriod, lines, listed, numberOf, objectOf, periodOf, pick, requiredText, says, textOf,
+  unknownAction, type AssistantSkill,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
+import type { Trashed } from "../../core/store.js";
 import { GOAL_STATUSES, LAYOUT } from "../../core/vaultFormat.js";
 import type { AppState } from "../appState.js";
 import { goalsApi } from "../modules/goals.js";
@@ -30,6 +32,28 @@ export function goalsSkill(app: AppState): AssistantSkill {
         return [`- [${g.id}] ${g.name} · ${Math.round(Number(g.progress) || 0)} %${g.status === "Activa" ? "" : ` · ${g.status}`}${g.end ? ` · hasta ${g.end}` : ""}`, ...steps].join("\n");
       }).join("\n");
     },
+    asks: [
+      "Todas sus metas, también las logradas y abandonadas; \"from\" y \"to\" muestran lo que completó en esas fechas:",
+      block("metas-consulta", { from: "2026-01-01", to: "2026-03-31" }),
+      "Una meta entera, con su descripción y cada submeta:",
+      block("metas-consulta", { goal: "id o nombre exacto" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q);
+      const list = goals();
+      if (!list.length) return "No hay metas.";
+      const head = (g: Goal): string => `[${g.id}] ${g.name} · ${g.status} · ${Math.round(Number(g.progress) || 0)} %${g.start ? ` · desde ${g.start}` : ""}${g.end ? ` · hasta ${g.end}` : ""}`;
+      if (textOf(q.goal)) {
+        const g = pick(list, q.goal, "meta");
+        return answer(head(g), g.description && String(g.description).slice(0, 3000), listed("Submetas", items(g.id).map((i) =>
+          `[${i.id}] ${i.name} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}${i.unit ? ` · ${i.value ?? 0} de ${i.target ?? "?"} ${i.unit}` : ""}${i.done_at ? ` · hecha el ${i.done_at}` : ""}${i.repeat ? " · se repite" : ""}`)));
+      }
+      if (period) {
+        const done = list.flatMap((g) => items(g.id).filter((i) => i.done_at && inPeriod(i.done_at, period)).map((i) => `${i.done_at}: ${i.name} (${g.name})`)).sort();
+        return listed(`Submetas completadas entre ${period.from} y ${period.to}`, done) || "No completó submetas en esas fechas.";
+      }
+      return listed("Metas", list.filter((g) => says(q.text, g.name, g.description)).map(head)) || "No hay metas así.";
+    },
     guide: [
       "Crear una meta con sus submetas (\"end\" es la fecha límite; \"priority\" va de 1 a 4):",
       block("metas-action", { action: "create_goal", name: "Correr 10 km", end: "2026-06-30", description: "Opcional", items: ["Correr 3 km", "Correr 5 km"] }),
@@ -39,7 +63,9 @@ export function goalsSkill(app: AppState): AssistantSkill {
       block("metas-action", { action: "complete_item", goal: "id o nombre exacto", item: "id o nombre exacto", date: "2026-01-30", done: true }),
       `Cambiar una meta, solo con lo que cambia ("status": ${GOAL_STATUSES.map((s) => `"${s}"`).join(", ")}):`,
       block("metas-action", { action: "update_goal", goal: "id o nombre exacto", changes: { status: "En pausa" } }),
-      "Las metas no se borran desde aquí: si lo pide, dile que lo haga en Metas.",
+      "Borrar una meta con todas sus submetas, o solo una submeta, si lo pide:",
+      block("metas-action", { action: "delete_goal", goal: "id o nombre exacto" }),
+      block("metas-action", { action: "delete_item", goal: "id o nombre exacto", item: "id o nombre exacto" }),
     ].join("\n"),
     prepare(p) {
       switch (p.action) {
@@ -94,8 +120,31 @@ export function goalsSkill(app: AppState): AssistantSkill {
             run: () => void api.goals_update(goal.id, changes),
           };
         }
+        case "delete_goal": {
+          const goal = pick(goals(), p.goal, "meta");
+          const steps = items(goal.id);
+          return {
+            title: "Borrar meta", danger: true,
+            lines: lines(["Meta", goal.name], ["Estado", goal.status], ["Se borran también", steps.length ? counted(steps.length, "submeta", "submetas") : ""]),
+            run: () => {
+              const gone = app.mgrs().goals.deleteGoal(goal.id);
+              if (!gone) throw new ApiError("No se pudo borrar la meta.");
+              return gone;
+            },
+          };
+        }
+        case "delete_item": {
+          const goal = pick(goals(), p.goal, "meta");
+          const item = pick(items(goal.id), p.item, `submeta de «${goal.name}»`);
+          return {
+            title: "Borrar submeta", danger: true,
+            lines: lines(["Meta", goal.name], ["Submeta", item.name], items(goal.id).some((i) => i.parent === item.id) && ["Se borran también", "Las que tiene dentro"]),
+            run: () => void api.goals_item_delete(goal.id, item.id),
+          };
+        }
         default: return unknownAction(p.action);
       }
     },
+    undo: (gone: Trashed) => bringBack(app.root, gone),
   };
 }

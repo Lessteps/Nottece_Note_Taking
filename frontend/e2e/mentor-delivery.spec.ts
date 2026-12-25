@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { buildPlan, PlanStore } from "../src/core/mentor/plan";
 import { addDays } from "../src/lib/planTime";
-import { expectPaletteGoTo, installOfficial, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, installOfficial, sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -107,7 +107,7 @@ test("Mentor se reinstala sin perder nada, y el estudio, las notas, el Calendari
     await checkWith();
     const saved = readFileSync(file);
 
-    await open("Tienda");
+    await storeButton(page).click();
     await uninstallKeepingData(card("Mentor"));
     await expect(card("Mentor").getByText("No instalado", { exact: true })).toBeVisible();
     expect(existsSync(join(env.NV_E2E_HOME, ".notevault", "module-packages", "mentor.pkg"))).toBe(false);

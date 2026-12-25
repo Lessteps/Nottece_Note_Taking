@@ -19,6 +19,12 @@ export function zoomActionFor(input: { type: string; key: string; code: string; 
 /** The size the user sees for a level: 100 is the normal one. */
 export const zoomPercent = (level: number): number => Math.round(1.2 ** level * 100);
 
+/** The level whose size is the closest to a percentage. */
+export function levelFor(percent: number): number {
+  const level = Math.round(Math.log(percent / 100) / Math.log(1.2) / STEP) * STEP;
+  return Number.isFinite(level) ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, level)) + 0 : 0;
+}
+
 /** The next zoom level after an action, kept inside the allowed range. */
 export function nextZoom(level: number, action: ZoomAction): number {
   if (action === "reset") return 0;

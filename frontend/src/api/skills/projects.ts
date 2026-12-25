@@ -1,8 +1,10 @@
 import {
-  block, dayOf, lines, numberOf, objectOf, pick, requiredText, textOf, unknownAction, type AssistantSkill, type Proposal,
+  answer, block, bringBack, counted, dayOf, inPeriod, lines, listed, numberOf, objectOf, periodOf, pick, requiredText, says, textOf, unknownAction,
+  type AssistantSkill, type Proposal,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
-import { ISSUE_TYPES, LAYOUT } from "../../core/vaultFormat.js";
+import type { Trashed } from "../../core/store.js";
+import { ISSUE_TYPES, LAYOUT, PROJECT_STATUSES } from "../../core/vaultFormat.js";
 import type { AppState } from "../appState.js";
 import { projectsApi } from "../modules/projects.js";
 
@@ -58,6 +60,32 @@ export function projectsSkill(app: AppState): AssistantSkill {
         ].join("\n");
       }).join("\n");
     },
+    asks: [
+      "Todos sus proyectos, también los terminados; \"text\" busca en todas las incidencias, y \"from\" y \"to\" muestran las que se terminaron en esas fechas:",
+      block("proyectos-consulta", { text: "menú", from: "2026-01-01", to: "2026-03-31" }),
+      "Un proyecto entero, con la descripción de cada incidencia:",
+      block("proyectos-consulta", { project: "id o nombre exacto" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q);
+      const list = projects();
+      if (!list.length) return "No hay proyectos.";
+      const row = (i: Row, more = 0): string =>
+        `${i.key} ${i.title} · ${i.type} · ${i.status}${i.due ? ` · vence ${i.due}` : ""}${i.done_at ? ` · terminada el ${i.done_at}` : ""}${more && textOf(i.description) ? ` · ${textOf(i.description, more)}` : ""}`;
+      if (textOf(q.project)) {
+        const p = pick(list, q.project, "proyecto");
+        const all = issues(p.id).filter((i) => says(q.text, i.title, i.description));
+        return answer(`[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""}`, textOf(p.description, 2000), listed("Incidencias", all.map((i) => row(i, all.length > 30 ? 120 : 400))) || "Sin incidencias.");
+      }
+      if (period || textOf(q.text)) {
+        const found = list.flatMap((p) => issues(p.id).filter((i) => (!period || (i.done_at && inPeriod(i.done_at, period))) && says(q.text, i.title, i.description, ...(i.labels ?? []))).map((i) => `${p.name}: ${row(i, 200)}`));
+        return listed("Incidencias", found) || "No hay incidencias así.";
+      }
+      return listed("Proyectos", list.map((p) => {
+        const all = issues(p.id);
+        return `[${p.id}] ${p.name} · ${p.status}${p.deadline ? ` · entrega ${p.deadline}` : ""} · ${all.filter((i) => i.done).length} de ${all.length} incidencias terminadas`;
+      }));
+    },
     guide: [
       "Crear un proyecto con sus primeras tareas:",
       block("proyectos-action", { action: "create_project", name: "Página web", description: "Opcional", deadline: "2026-03-31", issues: ["Diseñar la portada"] }),
@@ -65,8 +93,11 @@ export function projectsSkill(app: AppState): AssistantSkill {
       block("proyectos-action", { action: "create_issue", project: "id o nombre exacto", title: "Corregir el menú", type: "Error", priority: 3, due: "2026-02-10", description: "Opcional" }),
       "Cambiarla o moverla de columna, solo con lo que cambia:",
       block("proyectos-action", { action: "update_issue", project: "id o nombre exacto", issue: "clave, como WEB-3", changes: { status: "nombre exacto de la columna" } }),
-      "Borrar una incidencia, solo si lo pide (los proyectos se borran en Proyectos):",
+      "Borrar una incidencia, solo si lo pide:",
       block("proyectos-action", { action: "delete_issue", project: "id o nombre exacto", issue: "clave, como WEB-3" }),
+      `Cambiar un proyecto, solo con lo que cambia ("status": ${PROJECT_STATUSES.map((s) => `"${s}"`).join(", ")}), o borrarlo con todas sus incidencias, solo si lo pide:`,
+      block("proyectos-action", { action: "update_project", project: "id o nombre exacto", changes: { status: "Terminado", deadline: "2026-04-30" } }),
+      block("proyectos-action", { action: "delete_project", project: "id o nombre exacto" }),
     ].join("\n"),
     prepare(p) {
       if (p.action === "create_project") {
@@ -107,8 +138,36 @@ export function projectsSkill(app: AppState): AssistantSkill {
           const issue = issueOf(project, p.issue);
           return { title: "Borrar incidencia", danger: true, lines: lines(["Proyecto", project.name], ["Incidencia", `${issue.key} ${issue.title}`]), run: () => void api.projects_issue_delete(project.id, issue.id) };
         }
+        case "update_project": {
+          const c = objectOf(p.changes);
+          const status = textOf(c.status, 40);
+          if (status && !(PROJECT_STATUSES as readonly string[]).includes(status)) throw new ApiError(`El estado «${status}» no existe.`);
+          const changes = {
+            ...(textOf(c.name) ? { name: textOf(c.name, 120) } : {}), ...(status ? { status } : {}), ...(dayOf(c.deadline) ? { deadline: dayOf(c.deadline) } : {}),
+            ...(textOf(c.description) ? { description: String(c.description) } : {}),
+          };
+          if (!Object.keys(changes).length) throw new ApiError("La propuesta no dice qué cambiar.");
+          return {
+            title: "Cambiar proyecto",
+            lines: lines(["Proyecto", project.name], ["Nuevo nombre", changes.name], ["Estado", changes.status], ["Entrega", changes.deadline], ["Descripción", changes.description]),
+            run: () => void api.projects_update(project.id, changes),
+          };
+        }
+        case "delete_project": {
+          const all = issues(project.id);
+          return {
+            title: "Borrar proyecto", danger: true,
+            lines: lines(["Proyecto", project.name], ["Estado", project.status], ["Se borran también", all.length ? counted(all.length, "incidencia", "incidencias") : ""]),
+            run: () => {
+              const gone = app.mgrs().projects.delete(project.id);
+              if (!gone) throw new ApiError("No se pudo borrar el proyecto.");
+              return gone;
+            },
+          };
+        }
         default: return unknownAction(p.action);
       }
     },
+    undo: (gone: Trashed) => bringBack(app.root, gone),
   };
 }

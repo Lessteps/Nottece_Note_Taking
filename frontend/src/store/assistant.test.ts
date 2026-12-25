@@ -50,6 +50,7 @@ const { apiMock, copyTextMock, streamSinks } = vi.hoisted(() => {
 vi.mock("../lib/bridge", () => ({ api: apiMock }));
 vi.mock("../lib/clipboard", () => ({ copyText: copyTextMock }));
 
+import { GO_ON } from "../lib/chatActions";
 import { actionContext, useAssistant, type ChatMessage } from "./assistant";
 import { useApp } from "./app";
 
@@ -105,6 +106,56 @@ function reset() {
 beforeEach(reset);
 
 describe("panel", () => {
+  it("writes the answer once when its pieces arrive after the end", async () => {
+    let id = "";
+    apiMock.aiChatStream.mockImplementation((async (given: string) => { id = given; return { reply: "Hola." }; }) as never);
+    await state().ask("saluda");
+    emit({ id, type: "delta", text: "Hola." });
+    expect(last().content).toBe("Hola.");
+  });
+
+  it("does not lose the end of an answer that arrived in part", async () => {
+    apiMock.aiChatStream.mockImplementation((async (given: string) => { emit({ id: given, type: "delta", text: "Ho" }); return { reply: "Hola." }; }) as never);
+    await state().ask("saluda");
+    expect(last().content).toBe("Hola.");
+  });
+
+  it("goes on by itself after a page the person accepted", async () => {
+    apiMock.aiSettings.mockResolvedValue({ config: { is_bridge: false } } as never);
+    apiMock.aiChatStream.mockResolvedValue({ reply: "Sigo." } as never);
+    await state().addMessage("assistant", "Abre esto.");
+    await state().goOn()();
+    expect((apiMock.aiChatStream.mock.calls.at(-1)! as unknown[])[2]).toBe(GO_ON);
+    expect(state().messages.at(-2)).toMatchObject({ role: "user", content: GO_ON, auto: true });
+    // Not in the conversation that was opened meanwhile.
+    const go = state().goOn();
+    state().newConversation();
+    await state().addMessage("assistant", "Otra.");
+    const calls = apiMock.aiChatStream.mock.calls.length;
+    await go();
+    expect(apiMock.aiChatStream.mock.calls).toHaveLength(calls);
+  });
+
+  it.each(["openConversation", "newConversation"] as const)("%s stops the answer that was on its way, and keeps the new one", async (leave) => {
+    let end = (_: unknown): void => undefined;
+    apiMock.aiChatStream.mockReturnValueOnce(new Promise((ok) => { end = ok; }) as never);
+    const asking = state().ask("busca pan");
+    await vi.waitFor(() => expect(apiMock.aiChatStream).toHaveBeenCalled());
+    const old = state().streamingId;
+    apiMock.conversationGet.mockResolvedValue({ id: "otra", title: "Otra", messages: [] } as never);
+    await (state()[leave] as (id: string) => unknown)("otra");
+    expect(apiMock.aiChatCancel).toHaveBeenCalledWith(old);
+    expect(state()).toMatchObject({ busy: false, streamingId: null, messages: [] });
+    // Another one starts, and the end of the first does not touch it.
+    apiMock.aiChatStream.mockReturnValueOnce(new Promise(() => undefined) as never);
+    void state().ask("hola");
+    end({ reply: "tarde", stopped: true });
+    await asking;
+    expect(state().busy).toBe(true);
+    expect(state().messages.map((m) => m.content)).not.toContain("tarde");
+    useAssistant.setState({ busy: false, streamingId: null });
+  });
+
   it("abrir y cerrar se recuerda entre sesiones", () => {
     state().setOpen(true);
     expect(localStorage.getItem("nv.assistant.open")).toBe("1");

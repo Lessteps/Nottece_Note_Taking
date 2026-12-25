@@ -11,6 +11,10 @@ export function sandboxEnv() {
   return { ...process.env, NV_E2E_HOME: home } as Record<string, string> & { NV_E2E_HOME: string };
 }
 
+/** The Store opens from the strip on the right. */
+export const storeButton = (page: Page): Locator =>
+  page.getByRole("complementary", { name: "Acceso panel lateral" }).getByRole("button", { name: "Tienda", exact: true });
+
 /** Opens the command palette and checks whether it offers to go to a module, then closes it. */
 export async function expectPaletteGoTo(page: Page, label: string, offered: boolean) {
   const palette = page.getByRole("dialog", { name: "Paleta de comandos" });
@@ -36,7 +40,7 @@ export async function uninstallKeepingData(card: Locator): Promise<void> {
 export async function installOfficial(app: ElectronApplication, page: Page, name: string, catalog: string): Promise<void> {
   const delivery = process.env.NV_EXERCISE_DELIVERY_DIR!;
   const { assetName } = JSON.parse(readFileSync(join(delivery, "dist-electron", `${catalog}-catalog.json`), "utf8")) as { assetName: string };
-  await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+  await storeButton(page).click();
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
   }, resolve(delivery, "modules", assetName));

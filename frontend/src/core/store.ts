@@ -425,6 +425,31 @@ export function toTrash(vaultRoot: string, targetPath: string, bucket: string): 
   return target;
 }
 
+/** Something that is in the trash and where it was, relative to the vault. */
+export interface Trashed {
+  from: string;
+  to: string;
+}
+
+/** Like `toTrash`, remembering where it was. */
+export function trashed(vaultRoot: string, targetPath: string, bucket: string): Trashed | null {
+  const rel = (p: string): string => path.relative(path.resolve(vaultRoot), path.resolve(p)).split(path.sep).join("/");
+  const to = toTrash(vaultRoot, targetPath, bucket);
+  return to ? { from: rel(targetPath), to: rel(to) } : null;
+}
+
+/** Takes it out of the trash, back to its place. False when it is not there any more, or its place is taken. */
+export function untrash(vaultRoot: string, { from, to }: Trashed): boolean {
+  const root = path.resolve(vaultRoot);
+  const source = path.resolve(root, ...to.split("/"));
+  const target = path.resolve(root, ...from.split("/"));
+  if (!source.startsWith(trashDir(root) + path.sep) || !target.startsWith(root + path.sep)) return false;
+  if (!fs.existsSync(source) || fs.existsSync(target)) return false;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.renameSync(source, target);
+  return true;
+}
+
 /** Remember a parsed value per path until the file's mtime changes. */
 export class MtimeCache<T = unknown> {
   private data = new Map<string, [number, T]>();

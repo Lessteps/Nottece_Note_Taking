@@ -1,9 +1,10 @@
 // What the chat can do in every module, against a real vault: each action is seen by its module and undone whole.
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { todayIso } from "../../core/dates.js";
+import { PlanStore } from "../../core/mentor/plan.js";
 import { AppConfig } from "../appConfig.js";
 import { AppState } from "../appState.js";
 import { buildRegistry } from "../registry.js";
@@ -50,6 +51,7 @@ function roundTrip(fence: string, body: unknown, seen: () => void): void {
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "nv-skills-"));
+  vi.spyOn(AppConfig, "get_chat_access").mockReturnValue(new Proxy({}, { get: () => true })); // everything is allowed
   vi.spyOn(AppConfig, "get_chat_actions_file").mockReturnValue(join(mkdtempSync(join(tmpdir(), "nv-journal-")), "chat_actions.json"));
   vi.spyOn(AppConfig, "get_mentor_testing_mode").mockReturnValue(false);
   app = new AppState(dir);
@@ -67,7 +69,7 @@ describe("every module", () => {
   it("offers its actions, its own language and its data", () => {
     const skills = app.skills();
     expect(skills.map((s) => s.id).sort()).toEqual([
-      "alimentacion", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario",
+      "alimentacion", "app", "calendario", "ejercicio", "finanzas", "habits", "mentor", "metas", "notas", "player", "proyectos", "tareas", "vocabulario", "web",
     ]);
     expect(new Set(skills.map((s) => s.fence)).size).toBe(skills.length);
     for (const s of skills) {
@@ -335,5 +337,118 @@ describe("Inglés y notas", () => {
     r.write_note!(made, "Otra cosa\n");
     expect(() => r.chat_action_undo!(ref)).toThrow(/Lo cambiaste después/);
     expect(readFileSync(join(dir, made), "utf8")).toBe("Otra cosa\n");
+  });
+});
+
+describe("Notas: changing what there is", () => {
+  it("corrects a text, moves, renames and deletes, always back to how it was", () => {
+    r.create_folder!("Viajes");
+    r.write_note!(r.create_note!("Diario").path, "Uno dos tres\n");
+    const at = (f: string) => readFileSync(join(dir, f), "utf8");
+    roundTrip("notas", { action: "edit_note", path: "Diario.md", find: "dos", replace: "2" }, () => expect(at("Diario.md")).toBe("Uno 2 tres\n"));
+    roundTrip("notas", { action: "move_note", path: "Diario.md", folder: "Viajes" }, () => expect(at("Viajes/Diario.md")).toBe("Uno dos tres\n"));
+    roundTrip("notas", { action: "rename_note", path: "Diario.md", title: "Bitácora" }, () => expect(at("Bitácora.md")).toBe("Uno dos tres\n"));
+    roundTrip("notas", { action: "delete_note", path: "Diario.md" }, () => expect(() => at("Diario.md")).toThrow());
+  });
+  it("does not guess, and does not take away a folder", () => {
+    r.create_folder!("Viajes");
+    r.write_note!(r.create_note!("Diario").path, "uno uno\n");
+    const error = (body: unknown) => r.chat_actions_preview!([card("notas", body)])[0].error;
+    expect(error({ action: "edit_note", path: "Diario.md", find: "cinco", replace: "5" })).toMatch(/no está/);
+    expect(error({ action: "edit_note", path: "Diario.md", find: "uno", replace: "1" })).toMatch(/varias veces/);
+    expect(error({ action: "delete_note", path: "Viajes" })).toMatch(/nota/);
+    expect(error({ action: "delete_note", path: ".notevault" })).toBeTruthy();
+  });
+  it("does not bring a note back over another", () => {
+    r.write_note!(r.create_note!("Diario").path, "viejo\n");
+    const ref = card("notas", { action: "delete_note", path: "Diario.md" });
+    r.chat_action_apply!(ref);
+    r.write_note!(r.create_note!("Diario").path, "nuevo\n");
+    expect(() => r.chat_action_undo!(ref)).toThrow();
+    expect(readFileSync(join(dir, "Diario.md"), "utf8")).toBe("nuevo\n");
+  });
+});
+
+describe("deleting big things", () => {
+  it("a goal with its steps, or one step", () => {
+    const g = r.goals_create!({ name: "Correr 10 km" }, ["Correr 3 km", "Correr 5 km"]);
+    r.goals_create!({ name: "Otra" }, []);
+    roundTrip("metas", { action: "delete_goal", goal: "Correr 10 km" }, () => expect(r.goals_list!().map((x: any) => x.name)).toEqual(["Otra"]));
+    expect(r.goals_get!(g.id).items).toHaveLength(2);
+    roundTrip("metas", { action: "delete_item", goal: "Correr 10 km", item: "Correr 3 km" }, () => expect(r.goals_get!(g.id).items).toHaveLength(1));
+  });
+  it("a project with everything in its folder, whatever it is", () => {
+    const p = r.projects_create!({ name: "Web" });
+    r.projects_issue_create!(p.id, { title: "Portada" });
+    const folder = walk(dir).map((f) => relative(dir, f)).find((f) => f.includes(p.id))!.split("/").slice(0, -1).join("/");
+    writeFileSync(join(dir, folder, "plano.png"), Buffer.from([1, 2, 3]));
+    roundTrip("proyectos", { action: "delete_project", project: "Web" }, () => expect(r.projects_list!()).toEqual([]));
+    expect(readFileSync(join(dir, folder, "plano.png"))).toEqual(Buffer.from([1, 2, 3]));
+    expect(r.projects_get!(p.id).issues).toHaveLength(1);
+    roundTrip("proyectos", { action: "update_project", project: "Web", changes: { status: "Terminado" } }, () => expect(r.projects_list!()[0].status).toBe("Terminado"));
+  });
+  it("does not bring it back over something else, nor from an empty trash", () => {
+    const p = r.projects_create!({ name: "Web" });
+    const ref = card("proyectos", { action: "delete_project", project: "Web" });
+    r.chat_action_apply!(ref);
+    rmSync(join(dir, ".notevault/.papelera"), { recursive: true });
+    expect(() => r.chat_action_undo!(ref)).toThrow(/papelera/);
+    expect(r.chat_actions_preview!([ref])[0].state).toBe("applied");
+    expect(p.id).toBeTruthy();
+  });
+  it("a habit, keeping its place and its marks", () => {
+    for (const h of r.habits_list!()) r.habits_remove!(h.id);
+    r.habits_add!({ name: "Leer" });
+    const { id } = r.habits_add!({ name: "Correr" });
+    r.habits_add!({ name: "Dormir" });
+    r.habits_set_done!(today, id, true);
+    roundTrip("habitos", { action: "delete_habit", habit: "Correr" }, () => expect(r.habits_list!().map((h: any) => h.name)).toEqual(["Leer", "Dormir"]));
+    expect(r.habits_list!().map((h: any) => h.name)).toEqual(["Leer", "Correr", "Dormir"]);
+    expect(r.habits_day!(today).completed[id]).toBe(true);
+    roundTrip("habitos", { action: "update_habit", habit: "Correr", changes: { name: "Trotar", days: [0, 2] } }, () => expect(r.habits_list!()[1]).toMatchObject({ name: "Trotar", days: [0, 2] }));
+  });
+  it("a study plan, or gives it for finished", () => {
+    const st = new PlanStore(dir);
+    st.save({ id: `${today}_${plus(30)}`, start: today, end: plus(30), name: "Backend", createdAt: "2025-01-01T00:00:00Z", updatedAt: "2025-01-01T00:00:00Z", subplans: [] } as never);
+    roundTrip("mentor", { action: "finish_plan", plan: "Backend" }, () => expect(st.list()[0]!.archived).toBe(true));
+    roundTrip("mentor", { action: "delete_plan", plan: "Backend" }, () => expect(st.list()).toEqual([]));
+    expect(st.list()[0]!.name).toBe("Backend");
+    vi.spyOn(AppConfig, "get_mentor_testing_mode").mockReturnValue(true);
+    expect(() => apply("mentor", { action: "delete_plan", plan: "Backend" })).toThrow(/testing/i);
+    expect(st.list()).toHaveLength(1);
+  });
+  it("what the other modules keep", () => {
+    r.fin_category_save!("", { name: "Mascotas", kind: "gasto" });
+    roundTrip("finance", { action: "delete_category", category: "Mascotas" }, () => expect(app.mgrs().finances.categories().some((c: any) => c.name === "Mascotas")).toBe(false));
+    apply("finance", { action: "create_goal", goal: { name: "Viaje", target: 1000 } });
+    roundTrip("finance", { action: "delete_goal", goal: "Viaje" }, () => expect(app.mgrs().finances.goals()).toEqual([]));
+    apply("finance", { action: "create_recurring", recurring: { what: "Alquiler", amount: 200, frequency: "mensual", start: "2026-01-02" } });
+    roundTrip("finance", { action: "delete_recurring", recurring: "Alquiler" }, () => expect(app.mgrs().finances.recurrents()).toEqual([]));
+    const acc = r.fin_account_save!("", { name: "Ahorros" });
+    roundTrip("finance", { action: "delete_account", account: "Ahorros" }, () => expect(app.mgrs().finances.accounts().some((a: any) => a.name === "Ahorros")).toBe(false));
+    r.fin_add!(today, { type: "gasto", amount_cents: 100, what: "x", account_id: acc.id ?? app.mgrs().finances.accounts().find((a: any) => a.name === "Ahorros")!.id });
+    roundTrip("finance", { action: "delete_account", account: "Ahorros" }, () => expect(app.mgrs().finances.accounts(true).some((a: any) => a.name === "Ahorros")).toBe(true));
+
+    r.ex_weight_add!("2026-03-03", 76.5);
+    roundTrip("coach", { action: "remove_weight", date: "2026-03-03" }, () => expect(app.mgrs().exercise.getProfile().weight_history).toEqual([]));
+    const e = r.ex_save!("", { day: "lunes", name: "Sentadilla" });
+    r.ex_routine_save!({ name: "Piernas", exercise_ids: [e.id] });
+    roundTrip("coach", { action: "delete_routine", routine: "Piernas" }, () => expect(r.ex_routines!()).toEqual([]));
+
+    r.nutri_food_save!({ name: "Avena", calories: 300 });
+    roundTrip("nutrition", { action: "remove_food_from_pantry", food: "Avena" }, () => expect(app.mgrs().nutrition.foods().some((f: any) => f.name === "Avena")).toBe(false));
+    r.nutri_recipe_save!({ name: "Guiso", servings: 2, ingredients: [{ name: "Arroz", amount: 100, unit: "g", calories: 350, protein: 7, carbs: 70, fat: 1 }] });
+    roundTrip("nutrition", { action: "delete_recipe", recipe: "Guiso" }, () => expect(app.mgrs().nutrition.recipes()).toEqual([]));
+
+    r.en_vocab_add!("run into", "encontrarse", "B1");
+    roundTrip("vocabulario", { action: "delete_word", word: "run into" }, () => expect(app.skills().find((s) => s.id === "vocabulario")!.context()).not.toContain("run into"));
+    r.en_source_paste!("podcast", "A day in London", "I woke up early and took the first train to London.");
+    roundTrip("reproductor", { action: "remove_text", title: "A day in London" }, () => expect(app.skills().find((s) => s.id === "player")!.context()).toMatch(/Todavía no hay/));
+  });
+  it("warns that it takes something away", () => {
+    r.goals_create!({ name: "Correr" }, ["Uno"]);
+    const [c] = r.chat_actions_preview!([card("metas", { action: "delete_goal", goal: "Correr" })]);
+    expect(c).toMatchObject({ danger: true, title: "Borrar meta" });
+    expect(c.lines).toContainEqual(["Se borran también", "1 submeta"]);
   });
 });

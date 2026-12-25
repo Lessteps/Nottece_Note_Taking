@@ -36,7 +36,7 @@ test("SK-001 las instrucciones están en Configuración, debajo de Inteligencia 
   await win.keyboard.press("Control+,");
   await expect(settings().getByRole("heading", { name: "General" })).toBeVisible();
   const nav = await settings().getByRole("navigation").getByRole("button").allTextContents();
-  expect(nav.indexOf("Instrucciones")).toBe(nav.indexOf("Inteligencia artificial") + 1);
+  expect(nav.slice(nav.indexOf("Inteligencia artificial")).slice(0, 3)).toEqual(["Inteligencia artificial", "Permisos", "Instrucciones"]);
   await settings().getByRole("navigation").getByRole("button", { name: "Instrucciones" }).click();
   await expect(settings().getByRole("tab")).toHaveText(["Notas", "Mapas", "Práctica", "Ejercicios", "Temario", "Subtemas"]);
   await expect(editor()).toHaveValue(/version 0/);

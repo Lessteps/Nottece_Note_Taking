@@ -5,7 +5,18 @@ export interface ChatCardRef {
   key: string;
   fence: string;
   body: string;
+  /** The module whose own assistant wrote it. The app says it, never the model. */
+  own?: string;
 }
+
+/** Something the model asks the app before answering. The app has already answered it. */
+export interface ChatLookup {
+  fence: string;
+  body: string;
+}
+
+/** Where a card takes the person: a screen, a section of Settings, a note or a web page. */
+export type ChatPlace = { screen: string } | { settings: string } | { note: string } | { url: string };
 
 export interface ChatCard {
   key: string;
@@ -17,20 +28,46 @@ export interface ChatCard {
   lines: Array<[string, string]>;
   danger?: boolean;
   undoable?: boolean;
+  /** It opens something instead of saving it. */
+  open?: ChatPlace;
+  /** It uses the open web page: it cannot be undone, and it is read whole before accepting it. */
+  page?: true;
+  /** What its button says, when it is not the usual. */
+  accept?: string;
   error?: string;
 }
+
+/** What the chat may do with a module: nothing, only see it, or also propose changes. */
+export type ChatPermission = boolean | "see";
+
+/** Where the person changes it. */
+export const PERMISSIONS_PLACE = "Configuración › Inteligencia artificial › Permisos";
 
 /** A module the chat can work with. `allowed` is null until the person decides. */
 export interface ChatSkill {
   id: string;
   name: string;
-  allowed: boolean | null;
+  /** What reaches the AI if it is allowed, when the name does not say it. */
+  sees?: string;
+  /** Language of what it asks: `finance-consulta`. */
+  asks: string;
+  allowed: ChatPermission | null;
 }
 
+/** What the app says for the person when a page is ready, so that the assistant goes on by itself. */
+export const GO_ON = "Listo, ya está en el navegador. Sigue con lo que te pedí.";
+/** How it looks at the open page. */
+export const LOOK_AT_PAGE = '```web-consulta\n{"page":"abierta"}\n```';
+
+/** After it there is a page the assistant has not seen. */
+export const leadsToPage = (card: ChatCard): boolean => Boolean(card.page || (card.open && "url" in card.open));
+
 // `nv-action` belongs to the notes assistant and has its own card.
-const START = /```((?!nv-)[a-z]+-action)[ \t]*\r?\n?/g;
+const START = /```((?!nv-)[a-z]+-(?:action|consulta))[ \t]*\r?\n?/g;
 /** More marks than these inside one proposal are not tried one by one. */
 const MAX_MARKS = 200;
+
+const isLookup = (fence: string): boolean => fence.endsWith("-consulta");
 
 const isJson = (text: string): boolean => {
   try {
@@ -45,8 +82,8 @@ const isJson = (text: string): boolean => {
 function endOf(content: string, from: number, writing: boolean): number {
   const marks: number[] = [];
   for (let i = content.indexOf("```", from); i >= 0 && marks.length < MAX_MARKS; i = content.indexOf("```", i + 3)) {
-    // Another proposal starts here: this one was over before.
-    if (/^```(?!nv-)[a-z]+-action/.test(content.slice(i, i + 40)) && content[i - 1] === "\n") break;
+    // Another block starts here: this one was over before.
+    if (/^```(?!nv-)[a-z]+-(?:action|consulta)/.test(content.slice(i, i + 40)) && content[i - 1] === "\n") break;
     marks.push(i);
   }
   const whole = marks.find((i) => /[}\]]\s*$/.test(content.slice(Math.max(from, i - 20), i)) && isJson(content.slice(from, i)));
@@ -63,10 +100,15 @@ function hash(text: string): string {
   return h.toString(36);
 }
 
-/** Separates an answer into what is read and what it proposes. `at` tells apart two messages that say the same. */
-export function splitChatActions(content: string, at: number, writing = false): { text: string; cards: ChatCardRef[] } {
+/** Separates an answer into what is read, what it proposes and what it looked up. `at` tells apart two messages that say the same. */
+export function splitChatActions(content: string, at: number, writing = false): { text: string; cards: ChatCardRef[]; lookups: ChatLookup[] } {
   const cards: ChatCardRef[] = [];
+  const lookups: ChatLookup[] = [];
   const add = (fence: string, body: string): void => {
+    if (isLookup(fence)) {
+      lookups.push({ fence, body });
+      return;
+    }
     cards.push({ key: `${at}-${cards.length}-${hash(fence + body)}`, fence, body });
   };
   const read = (fence: string, body: string): void => {
@@ -88,10 +130,26 @@ export function splitChatActions(content: string, at: number, writing = false): 
     done = START.lastIndex = end + 3;
   }
   text += source.slice(done);
-  return { text: text.replace(/\n{3,}/g, "\n\n").trim(), cards };
+  return { text: text.replace(/\n{3,}/g, "\n\n").trim(), cards, lookups };
 }
 
-/** The text of an answer still being written, without the proposal that is on its way. */
+/** The text of an answer still being written, without the block that is on its way. */
 export function textWhileWriting(content: string): string {
-  return splitChatActions(content, 0, true).text.replace(/```(?!nv-)[a-z]+-action[\s\S]*$/, "").replace(HALF, "").trimEnd();
+  return splitChatActions(content, 0, true).text.replace(/```(?!nv-)[a-z]+-(?:action|consulta)[\s\S]*$/, "").replace(HALF, "").trimEnd();
+}
+
+/** Where an answer has to stop because it asked and went on without waiting; -1 while it has not. */
+export function lookupsEnd(content: string): number {
+  START.lastIndex = 0;
+  for (let m = START.exec(content); m; m = START.exec(content)) {
+    const end = endOf(content, START.lastIndex, true);
+    if (end < 0) return -1;
+    START.lastIndex = end + 3;
+    if (!isLookup(m[1]!)) continue;
+    const next = content.slice(end + 3).trimStart();
+    // Nothing yet, or maybe another lookup.
+    if (!next || /^(`{1,2}|```[a-z-]*)$/.test(next) || /^```[a-z]+-consulta\s/.test(next)) continue;
+    return end + 3;
+  }
+  return -1;
 }

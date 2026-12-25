@@ -41,7 +41,8 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = () => undefined;
   for (const k of Object.keys(answers)) delete answers[k];
   Object.assign(answers, {
-    chat_skills: { skills: [{ id: "tareas", name: "Tareas", allowed: true }], local: true, provider: "Ollama" },
+    chat_skills: { skills: [{ id: "tareas", name: "Tareas", allowed: true }, { id: "notas", name: "Notas", allowed: "see" }, { id: "metas", name: "Metas", allowed: null }], local: false, provider: "OpenAI" },
+    chat_skills_save: { ok: true }, chat_browse_alone: (next = true) => next,
     note_settings: notes, note_settings_set: (patch: object) => ({ ...notes, ...patch }), stats: { notes: 3 },
     ai_settings: { config: ai, providers: [{ key: "openai", label: "OpenAI", hint: "", bridge: false, default_url: "", default_model: "", default_models: [] }], models: [] },
     ai_settings_save: (patch: object) => ({ ...ai, ...patch }), ai_detect: [],
@@ -49,7 +50,7 @@ beforeEach(async () => {
     get_rendering: { mode: "auto", angle: "default", liteEffects: false, reduceMotion: false }, set_rendering: {},
     gpu_status: { features: {}, active: [], angle: "" }, zoom_percent: 100, zoom_set: 110,
     skills_list: { maxPast: 3, subjects: [{ subject: "Mate", skills: [{ subject: "Mate", kind: "theory", file: "f", version: "a", reads: 9, words: 1, updatedAt: null, past: [] }] }] },
-    skills_get: { text: "x" }, skills_custom_list: [],
+    web_search_engine: (next = "google") => next, skills_get: { text: "x" }, skills_custom_list: [],
     app_about: { version: "0.2.0", updates: true }, app_update_check: "latest",
   });
   useApp.setState({ info: { vault_name: "Mi vault", vault_path: "/v", mentor_available: true } as never, toasts: [] });
@@ -67,7 +68,7 @@ describe("the window", () => {
   it("opens on the vault, with the technical sections last", () => {
     expect(heading()).toBe("General");
     expect(dialog().textContent).toContain("Mi vault");
-    expect(nav()).toEqual(["General", "Apariencia", "Inteligencia artificial", "Instrucciones", "Avisos", "Atajos de teclado", "Módulos", "Mentor", "Rendimiento", "Acerca de"]);
+    expect(nav()).toEqual(["General", "Apariencia", "Inteligencia artificial", "Permisos", "Instrucciones", "Avisos", "Atajos de teclado", "Módulos", "Mentor", "Rendimiento", "Acerca de"]);
   });
 
   it("moves between sections, and tells which one is open", async () => {
@@ -119,6 +120,39 @@ describe("the search", () => {
   });
 });
 
+describe("what the chat may do", () => {
+  const chosen = (group: string) => field<HTMLElement>(group).querySelector('[aria-pressed="true"]')!.textContent;
+  const pick = (group: string, option: string) => click([...field<HTMLElement>(group).querySelectorAll("button")].find((b) => b.textContent === option)!);
+
+  it("shows the three levels, where the data goes, and saves the one that is chosen", async () => {
+    await show("permissions");
+    expect([chosen("Tareas"), chosen("Notas"), chosen("Metas")]).toEqual(["Ver y proponer", "Solo ver", "Nada"]);
+    expect(dialog().textContent).toContain("se envía a OpenAI");
+    await pick("Tareas", "Solo ver");
+    await pick("Metas", "Ver y proponer");
+    await pick("Notas", "Nada");
+    expect(sent("chat_skills_save")).toEqual([[{ tareas: "see" }], [{ metas: true }], [{ notas: false }]]);
+  });
+
+  it("never lets it browse alone without asking: each task, or not at all", async () => {
+    await show("permissions");
+    expect([...field<HTMLElement>("Navegar solo").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Preguntar en cada tarea", "Nunca"]);
+    await pick("Navegar solo", "Nunca");
+    expect(sent("chat_browse_alone").at(-1)).toEqual([false]);
+    expect(chosen("Navegar solo")).toBe("Nunca");
+  });
+
+  it("keeps the open note to itself, and saving the connection does not bring it back", async () => {
+    await show("ai");
+    await show("permissions");
+    await click(field("Enviar la nota abierta"));
+    expect(sent("ai_settings_save")).toEqual([[{ include_note: false }]]);
+    await show("ai");
+    await click(button("Guardar"));
+    expect(sent("ai_settings_save").at(-1)![0]).not.toHaveProperty("include_note");
+  });
+});
+
 describe("what the controls do", () => {
   it("saves the folder of the daily notes on Enter, once", async () => {
     const input = field("Carpeta de las notas diarias");
@@ -144,6 +178,15 @@ describe("what the controls do", () => {
     await type(field<HTMLSelectElement>("Plantilla de la nota diaria") as never, "Día.md");
     await settle();
     expect(sent("note_settings_set")).toEqual([[{ daily_template: "Día.md" }]]);
+  });
+
+  it("chooses where to search", async () => {
+    const engine = () => field<HTMLSelectElement>("Buscador");
+    expect(engine().value).toBe("google");
+    await type(engine() as never, "duckduckgo");
+    await settle();
+    expect(sent("web_search_engine")).toEqual([["duckduckgo"]]);
+    expect(engine().value).toBe("duckduckgo");
   });
 
   it("gives way to the window of the vaults", async () => {

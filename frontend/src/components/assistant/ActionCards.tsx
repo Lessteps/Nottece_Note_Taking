@@ -1,12 +1,14 @@
 // The changes an answer proposes, in any assistant. Nothing is saved until the person applies a card, and an
 // applied card can be undone. What each one does is decided by its module, in the backend.
 
-import { Check, CheckCheck, Loader2, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Check, CheckCheck, Loader2, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
-import type { ChatCard, ChatCardRef } from "../../lib/chatActions";
+import { leadsToPage, type ChatCard, type ChatCardRef } from "../../lib/chatActions";
+import { keepAssistant, openPlace, saveOpenNotes, showBrowser, showSavedSettings } from "../../lib/chatPlaces";
 import { announceDataChange, onDataChange } from "../../lib/dataChanged";
 import { useApp } from "../../store/app";
+import type { AssistantId } from "../../store/assistantChoice";
 import { cn } from "../ui";
 
 const button = "inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[12px] text-dim hover:text-text disabled:opacity-50";
@@ -21,7 +23,29 @@ const readable = (value: string): string =>
     return day.toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short", year });
   });
 
-export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
+/** A long value can always be read whole before accepting it. */
+function Value({ value, whole }: { value: string; whole: boolean }) {
+  const [all, setAll] = useState(false);
+  const long = !whole && (value.length > 110 || value.split("\n").length > 3);
+  return (
+    <dd className="min-w-0 text-text">
+      <span className={cn("block [overflow-wrap:anywhere]", whole || all ? "whitespace-pre-wrap" : "line-clamp-4")}>{value}</span>
+      {long && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="text-[11px] text-accent-text hover:underline">{all ? "Ver menos" : "Ver todo"}</button>
+      )}
+    </dd>
+  );
+}
+
+export interface CardsChat {
+  id: AssistantId;
+  /** Only in the last answer: a page accepted there is what the assistant was waiting for. */
+  goOn?: () => () => Promise<void>;
+}
+
+export function ActionCards({ cards: written, chat }: { cards: ChatCardRef[]; chat?: CardsChat }) {
+  // A module's own assistant needs no permission for its module.
+  const cards = chat && chat.id !== "general" ? written.map((c) => ({ ...c, own: chat.id })) : written;
   const [views, setViews] = useState<ChatCard[]>([]);
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -56,11 +80,28 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
     setFailed({});
     const errors: Record<string, string> = {};
     let done = 0;
+    let page = false;
+    // This conversation, whatever the person opens while the page loads.
+    const goOn = chat?.goOn?.();
+    if (changesData) await saveOpenNotes().catch(() => undefined);
     for (const ref of list) {
       if (alive.current) setBusy(ref.key);
       try {
+        // What is pressed or written in a page is done in front of the person.
+        if (changesData && views.find((v) => v.key === ref.key)?.page) {
+          showBrowser();
+          if (chat) keepAssistant(chat.id);
+        }
         const next = await act(ref);
         done += 1;
+        // Going somewhere can close this conversation: its card is already saved.
+        if (next.open && next.state === "applied") {
+          const going = openPlace(next.open);
+          if (chat) keepAssistant(chat.id);
+          await going;
+        }
+        else if (next.moduleId === "app") await showSavedSettings().catch(() => undefined);
+        page ||= next.state === "applied" && leadsToPage(next);
         if (alive.current) setViews((all) => all.map((v) => (v.key === ref.key ? next : v)));
       } catch (e) {
         errors[ref.key] = (e as Error).message;
@@ -72,13 +113,16 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
     }
     if (done && changesData) announceDataChange();
     else if (done) void look();
+    if (page) await goOn?.();
   };
 
   if (!cards.length) return null;
   const refOf = (key: string) => cards.find((c) => c.key === key)!;
   const shown = views.filter((v) => cards.some((c) => c.key === v.key));
   const pending = shown.filter((v) => v.state === "ready" || v.state === "blocked");
-  const canApplyAll = pending.length > 1 && pending.some((v) => v.state === "ready");
+  // A permission is given on its own.
+  const together = pending.filter((v) => !v.accept);
+  const canApplyAll = together.length > 1 && together.some((v) => v.state === "ready");
 
   return (
     <div className="mt-2 space-y-2" data-testid="action-cards">
@@ -103,7 +147,8 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
                 {v.lines.map(([label, value], i) => (
                   <div key={i} className="contents">
                     <dt className="text-faint">{label}</dt>
-                    <dd className="line-clamp-4 break-words text-text">{readable(value)}</dd>
+                    {/* Where a page takes and what is written in it are read whole before accepting. */}
+                    <Value value={v.open || v.page ? value : readable(value)} whole={Boolean(v.open || v.page)} />
                   </div>
                 ))}
               </dl>
@@ -114,12 +159,12 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
               </p>
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> Aplicado</span>}
+              {v.state === "applied" && <span className="inline-flex flex-1 items-center gap-1.5 text-[11.5px] font-semibold text-mint"><Check size={13} /> {v.accept ? "Permitido" : v.open ? "Abierto" : v.page ? "Hecho" : "Aplicado"}</span>}
               {quiet && <span className="flex-1 text-[11.5px] text-faint">{v.state === "undone" ? "Deshecho" : "Descartado"}</span>}
               {(v.state === "ready" || v.state === "undone") && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run([refOf(v.key)], api.chatActionApply)} className={v.state === "ready" ? primary : button}>
-                  {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : v.state === "ready" ? <Check size={12} /> : <RotateCcw size={12} />}
-                  {v.state === "ready" ? "Aplicar" : "Volver a aplicar"}
+                  {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : v.open && !v.accept ? <ArrowUpRight size={12} /> : v.state === "ready" ? <Check size={12} /> : <RotateCcw size={12} />}
+                  {v.accept ?? (v.open ? "Abrir" : v.state === "ready" ? "Aplicar" : "Volver a aplicar")}
                 </button>
               )}
               {v.state === "ready" && (
@@ -132,6 +177,12 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
                   <RotateCcw size={12} /> Recuperar
                 </button>
               )}
+              {/* What was allowed ended with its task: it is not given again from here. */}
+              {v.state === "applied" && v.open && !v.accept && (
+                <button type="button" disabled={Boolean(busy)} onClick={() => void openPlace(v.open!).catch((e: Error) => setFailed({ [v.key]: e.message }))} className={button}>
+                  <ArrowUpRight size={12} /> Abrir otra vez
+                </button>
+              )}
               {v.state === "applied" && v.undoable && (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run([refOf(v.key)], api.chatActionUndo)} className={button}>
                   {busy === v.key ? <Loader2 size={12} className="animate-spin" /> : <Undo2 size={12} />} Deshacer
@@ -142,8 +193,8 @@ export function ActionCards({ cards }: { cards: ChatCardRef[] }) {
         );
       })}
       {canApplyAll && (
-        <button type="button" disabled={Boolean(busy)} onClick={() => void run(pending.map((v) => refOf(v.key)), api.chatActionApply)} className={cn(primary, "w-full justify-center py-1.5")}>
-          {busy ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />} Aplicar todo ({pending.length})
+        <button type="button" disabled={Boolean(busy)} onClick={() => void run(together.map((v) => refOf(v.key)), api.chatActionApply)} className={cn(primary, "w-full justify-center py-1.5")}>
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />} Aplicar todo ({together.length})
         </button>
       )}
     </div>

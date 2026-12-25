@@ -45,6 +45,8 @@ export interface StoredMessage {
   at: number;
   ms?: number;
   stopped?: boolean;
+  /** The app wrote it for the person, after they accepted a page. */
+  auto?: boolean;
   error?: boolean;
   contexts?: StoredContext[];
   vote?: 0 | 1 | -1;
@@ -106,6 +108,7 @@ export function cleanMessages(input: unknown): StoredMessage[] {
     }
     if (Number.isFinite(Number(m.ms))) msg.ms = Number(m.ms);
     if (m.stopped === true) msg.stopped = true;
+    if (m.auto === true) msg.auto = true;
     if (m.error === true) msg.error = true;
     if (m.vote === 1 || m.vote === -1) msg.vote = m.vote;
     if (Array.isArray(m.contexts)) {

@@ -72,7 +72,11 @@ export function nutritionCoachApi(app: AppState) {
     name: "Asesor Nutricional",
     untitled: "Consulta nutricional",
     dir: () => AppConfig.get_nutrition_coach_conversations_dir(),
-    systemPrompt: () => buildNutritionCoachSystemPrompt(getContextData()),
+    systemPrompt: () => {
+      const { exerciseProfile, ...data } = getContextData();
+      // It belongs to another module: it is sent only if the person lets the chat see it.
+      return buildNutritionCoachSystemPrompt(AppConfig.get_chat_access().ejercicio ? { ...data, exerciseProfile } : data);
+    },
   });
 
   return {

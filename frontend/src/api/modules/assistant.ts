@@ -32,7 +32,9 @@ import { ApiError } from "../../core/errors.js";
 import { CUT_MSG } from "../../core/aiRequest.js";
 import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
-import { chatSkillsPrompt } from "../chatSkillsPrompt.js";
+import { chatWithLookups } from "../chatLookups.js";
+import { endTask } from "../webTask.js";
+import { chatSkillsPrompt, mustMayPropose } from "../chatSkillsPrompt.js";
 import { oneLine } from "../common.js";
 import { ChangeStore } from "../../core/mentor/planChange.js";
 import { PLAN_ID_RE } from "../../core/mentor/plan.js";
@@ -77,6 +79,12 @@ function schemeOf(url: string): string {
   const m = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url);
   return m ? m[1]!.toLowerCase() : "";
 }
+
+/** Whose permission the files of the vault have. */
+const NOTES = { id: "notas", name: "Notas" };
+
+/** Choosing a file lets the chat read it; writing in it needs the permission. */
+const mayWrite = (): boolean => AppConfig.get_chat_access()[NOTES.id] === true;
 
 export function assistantApi(app: AppState) {
   const aiCfg = (): AIConfig => AIConfig.fromDict(AppConfig.get_ai_config());
@@ -137,6 +145,7 @@ export function assistantApi(app: AppState) {
       wsPrompt = ws.id !== "general" ? ws.system_prompt || "" : "";
     }
     const vaultMode = isVaultMode(mode) ? mode : "";
+    if (vaultMode) mustMayPropose(NOTES);
     const picked = readSelectedFiles(files);
     // The selected file is what the assistant works on: its folder and topic drive the skills and the matrix.
     const focus = picked[0]?.path ?? noteRel;
@@ -150,8 +159,8 @@ export function assistantApi(app: AppState) {
       note_body: body,
       selection: String(selection || "").slice(0, MAX_TEXT),
       // The modes that write files have their own protocol.
-      workspace_prompt: [wsPrompt, workspace, acts && !vaultMode && !picked.length ? chatSkillsPrompt(app) : ""].filter(Boolean).join("\n\n"),
-      ...(vaultMode ? { mode: vaultMode } : picked.length ? { mode: FILES_MODE } : {}),
+      workspace_prompt: [wsPrompt, workspace, acts && !vaultMode ? chatSkillsPrompt(app) : ""].filter(Boolean).join("\n\n"),
+      ...(vaultMode ? { mode: vaultMode } : picked.length && mayWrite() ? { mode: FILES_MODE } : {}),
     });
   };
 
@@ -208,7 +217,7 @@ export function assistantApi(app: AppState) {
   const selectionContext = (folders: string[], picked: ReturnType<typeof readSelectedFiles>): string => {
     const wanted = new Set(picked.flatMap((p) => p.skills));
     const skills = picked.length ? readSkillTemplates(app.root, picked[0]!.path).filter((s) => wanted.has(s.title)) : [];
-    return buildModeContext({ skills, whole: [...wanted], folders: existingFolders(folders), files: picked });
+    return buildModeContext({ skills, whole: [...wanted], folders: existingFolders(folders), files: picked, readOnly: !mayWrite() });
   };
 
   /** The vault's skills and, for a new topic, the area being worked on. */
@@ -453,6 +462,7 @@ export function assistantApi(app: AppState) {
       const messages = chatMessages(history, question, noteRel, selection, mode, Array.isArray(folders) ? folders.map(String) : [], Array.isArray(files) ? files.map(String) : [], true);
       const cfg = configFor(mode);
       if (cfg.is_bridge) {
+        endTask(app);
         return {
           bridge: true,
           prompt: buildBridgePrompt(messages),
@@ -465,10 +475,9 @@ export function assistantApi(app: AppState) {
       streams.set(id, controller);
       emit({ id, type: "start" });
       try {
-        const reply = await streamChat(cfg, messages, {
-          signal: controller.signal,
-          onDelta: (text) => emit({ id, type: "delta", text }),
-          onThinking: (text) => emit({ id, type: "thinking", text }),
+        const onThinking = (text: string): void => emit({ id, type: "thinking", text });
+        const reply = await chatWithLookups(app, undefined, messages, (turns, h) => streamChat(cfg, turns, { ...h, onThinking }), {
+          signal: controller.signal, onDelta: (text) => emit({ id, type: "delta", text }),
         });
         const stopped = controller.signal.aborted;
         emit({ id, type: "done", stopped });
@@ -484,6 +493,7 @@ export function assistantApi(app: AppState) {
 
     /** What an action from the chat would create, without writing anything. */
     assistant_action_preview(action: unknown): Record<string, unknown> {
+      mustMayPropose(NOTES);
       const plan = planAssistantAction(app.root, action as never);
       return {
         title: plan.title,
@@ -499,6 +509,7 @@ export function assistantApi(app: AppState) {
      * the same backup place as `study_topic_regenerate` — so nothing is lost.
      */
     assistant_action_apply(action: unknown): Record<string, unknown> {
+      mustMayPropose(NOTES);
       if (generationBusy()) throw new ApiError("Hay una generación en curso (Ejecutar plan o Regenerar). Espera a que termine para aplicar esto.");
       const plan = planAssistantAction(app.root, action as never);
       const backedUp: string[] = [];

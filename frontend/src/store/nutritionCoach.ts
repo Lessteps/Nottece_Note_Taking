@@ -4,6 +4,7 @@ import { api } from "../lib/bridge";
 import { createModuleChat } from "./moduleChat";
 
 export const useNutritionCoach = createModuleChat({
+  module: "alimentacion",
   context: () => api.nutriCoachContext(),
   stream: (id, history, question) => api.nutriCoachChatStream(id, history, question),
   cancel: (id) => api.nutriCoachChatCancel(id),

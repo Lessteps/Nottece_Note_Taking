@@ -1,6 +1,7 @@
 // What the chat's cards did, on this computer: whether each one was applied, discarded or undone, and what is
 // needed to undo it. A card that was applied stays applied when its conversation is opened again.
 
+import type { ChatPlace } from "../lib/chatActions.js";
 import type { FileChange } from "./changeSet.js";
 import { loadJson, writeJson } from "./store.js";
 
@@ -15,6 +16,10 @@ export interface JournalEntry {
   lines: Array<[string, string]>;
   changes?: FileChange[];
   data?: unknown;
+  open?: ChatPlace;
+  page?: true;
+  /** What its button said, when it was not the usual. */
+  accept?: string;
 }
 
 /** Older ones keep their state but can no longer be undone. */
@@ -34,7 +39,9 @@ export class ActionJournal {
     return new Map(this.all().filter((e) => e.vault === vault).map((e) => [e.key, e]));
   }
 
-  save(entry: JournalEntry): void {
+  save(full: JournalEntry): void {
+    // Once decided, the beginning is enough; an address stays whole.
+    const entry: JournalEntry = full.open ? full : { ...full, lines: full.lines.map(([l, v]) => [l, v.length > 400 ? `${v.slice(0, 400)}…` : v]) };
     const rest = this.all().filter((e) => e.key !== entry.key || e.vault !== entry.vault);
     const entries = [...rest, entry].slice(-REMEMBERED);
     writeJson(this.file, {

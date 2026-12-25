@@ -3,7 +3,7 @@ import { _electron as electron } from "playwright";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, storeButton } from "./helpers";
 
 const frontend = join(dirname(fileURLToPath(import.meta.url)), "..");
 const artifact = join(frontend, "..", "module-packages", "acta-reunion.nvmodule");
@@ -21,7 +21,7 @@ test("la plantilla oficial se instala, configura y quita sin borrar las notas", 
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   const openModules = async (instance: Awaited<ReturnType<typeof launch>>) => {
     const page = await instance.firstWindow();
-    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
     const panel = page.getByRole("article", { name: "Acta de reunión", exact: true });
     return { page, panel };
   };
@@ -52,7 +52,7 @@ test("la plantilla oficial se instala, configura y quita sin borrar las notas", 
     expect(content).toContain("# Reunión de equipo");
     expect(content).toContain("## Acuerdos");
 
-    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
     await panel.getByRole("button", { name: "Desactivar", exact: true }).click();
     await expect(panel.getByText("Desactivado", { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Crear acta" })).toHaveCount(0);

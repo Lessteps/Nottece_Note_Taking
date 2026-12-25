@@ -9,6 +9,8 @@
 import { create } from "zustand";
 import { api } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
+import { GO_ON } from "../lib/chatActions";
+import { answersOf, lookupByHand, pageByHand } from "../lib/lookupsByHand";
 import type { ConversationMeta } from "../lib/types";
 import { vaultMode } from "../lib/assistantModes";
 import { bodyOf, useApp } from "./app";
@@ -40,6 +42,8 @@ export interface ChatMessage {
   streaming?: boolean;
   /** The user stopped it: what is there is the partial answer. */
   stopped?: boolean;
+  /** The app wrote it for the person. */
+  auto?: boolean;
   error?: boolean;
   /** Context chips of a user turn. */
   contexts?: ChatContext[];
@@ -88,7 +92,10 @@ interface AssistantState {
   setMode: (mode: string) => void;
   /** Adds a message the app itself writes (a status line, or an interactive card) and saves the conversation. */
   addMessage: (role: "system" | "assistant", content: string) => Promise<void>;
-  ask: (question: string, selection?: string) => Promise<void>;
+  ask: (question: string, selection?: string, auto?: boolean) => Promise<void>;
+  /** Taken before a page opens. What it returns is called when the page is ready: the assistant looks at it and goes
+   * on, unless the person went to another conversation or said something else meanwhile. */
+  goOn: () => () => Promise<void>;
   stop: () => Promise<void>;
   vote: (id: string, value: 1 | -1) => void;
   pasteReply: (text: string) => void;
@@ -119,6 +126,12 @@ function initialOpen(): boolean {
 
 /** The stream listener is registered once, on the first turn. */
 let listener: (() => void) | null = null;
+
+/** An answer of a conversation that is no longer on screen has no «Detener»: it stops with it. */
+function leaveAnswer(get: () => { streamingId: string | null }): void {
+  const id = get().streamingId;
+  if (id) void api.aiChatCancel(id).catch(() => undefined);
+}
 
 export const useAssistant = create<AssistantState>((set, get) => ({
   open: initialOpen(),
@@ -170,7 +183,20 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     await persist(set, get);
   },
 
-  ask: async (question, selection = "") => {
+  goOn: () => {
+    const last = get().messages.at(-1)?.id;
+    const here = (): boolean => !get().busy && last !== undefined && get().messages.at(-1)?.id === last;
+    return async () => {
+      if (!here()) return;
+      const notice = await pageByHand(answersOf(get().messages)).catch(() => null);
+      if (!here()) return;
+      if (!notice) return get().ask(GO_ON, "", true);
+      set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+      await persist(set, get);
+    };
+  },
+
+  ask: async (question, selection = "", auto = false) => {
     const q = question.trim();
     if (!q || get().busy) return;
     get().show();
@@ -187,6 +213,7 @@ export const useAssistant = create<AssistantState>((set, get) => ({
       role: "user",
       content: q,
       at: Date.now(),
+      ...(auto ? { auto } : {}),
       contexts: [
         ...get().folders.map((f) => ({ path: f, text: "", folder: true })),
         ...get().files.map((f) => ({ path: f, text: "", file: true })),
@@ -210,6 +237,8 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     // Store the turn as soon as it is asked, so closing the app mid-answer does
     // not lose the question.
     await persist(set, get);
+    // The person left before it was sent.
+    if (get().streamingId !== answerId) return;
 
     if (!listener) listener = api.onAiStream((ev) => applyStreamEvent(set, get, ev));
 
@@ -239,11 +268,14 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     } catch (e) {
       finishAnswer(set, answerId, "", false, Date.now() - started, (e as Error).message);
     } finally {
-      set({ busy: false, streamingId: null });
-      await persist(set, get);
-      // The name is written by the model; failures fall back to the question.
-      // A bridge turn has no answer yet, so it keeps the question as its name.
-      if (firstTurn && !get().awaitingPaste) await nameConversation(set, get, q);
+      // Unless the person left this conversation: what is on screen is not its own.
+      if (get().streamingId === answerId) {
+        set({ busy: false, streamingId: null });
+        await persist(set, get);
+        // The name is written by the model; failures fall back to the question.
+        // A bridge turn has no answer yet, so it keeps the question as its name.
+        if (firstTurn && !get().awaitingPaste) await nameConversation(set, get, q);
+      }
     }
   },
 
@@ -265,6 +297,13 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     if (!t) return;
     set((s) => ({ awaitingPaste: false, messages: [...s.messages, { id: uid(), role: "assistant", content: t, at: Date.now() }] }));
     void persist(set, get);
+    const asked = get().messages.at(-1);
+    void lookupByHand(t, answersOf(get().messages)).then((notice) => {
+      // The person may have opened another conversation meanwhile.
+      if (!notice || !asked || !get().messages.includes(asked)) return;
+      set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+      void persist(set, get);
+    });
   },
 
   loadModels: async (probe = false) => {
@@ -307,11 +346,13 @@ export const useAssistant = create<AssistantState>((set, get) => ({
   },
 
   newConversation: () => {
-    set({ messages: [], awaitingPaste: false, conversationId: null, title: "", historyOpen: false, mode: "" });
+    leaveAnswer(get);
+    set({ busy: false, streamingId: null, messages: [], awaitingPaste: false, conversationId: null, title: "", historyOpen: false, mode: "" });
   },
 
   openConversation: async (id) => {
     const conv = await api.conversationGet(id);
+    leaveAnswer(get);
     set({
       conversationId: conv.id,
       title: conv.title,
@@ -333,7 +374,8 @@ export const useAssistant = create<AssistantState>((set, get) => ({
   deleteConversation: async (id) => {
     await api.conversationDelete(id);
     if (get().conversationId === id) {
-      set({ conversationId: null, title: "", messages: [] });
+      leaveAnswer(get);
+      set({ conversationId: null, title: "", messages: [], busy: false, streamingId: null });
     }
     await get().refreshHistory();
   },
@@ -347,7 +389,8 @@ function applyStreamEvent(set: Setter, get: Getter, ev: { id: string; type: stri
   const patch = (fn: (m: ChatMessage) => ChatMessage): void =>
     set((s) => ({ messages: s.messages.map((m) => (m.id === ev.id ? fn(m) : m)) }));
   if (ev.type === "delta" && ev.text) {
-    patch((m) => ({ ...m, content: m.content + ev.text }));
+    // Its pieces may arrive after the whole answer: by then they are already in it.
+    patch((m) => (m.streaming ? { ...m, content: m.content + ev.text } : m));
   } else if (ev.type === "thinking" && ev.text) {
     patch((m) => ({ ...m, thinking: (m.thinking ?? "") + ev.text }));
   } else if (ev.type === "error" && ev.message) {
@@ -362,7 +405,7 @@ function finishAnswer(set: Setter, id: string, reply: string, stopped: boolean, 
       m.id === id
         ? error
           ? { ...m, streaming: false, error: true, ms, content: m.content || `⚠ ${error}` }
-          : { ...m, streaming: false, stopped, ms, content: m.content || reply }
+          : { ...m, streaming: false, stopped, ms, content: reply || m.content }
         : m,
     ),
   }));

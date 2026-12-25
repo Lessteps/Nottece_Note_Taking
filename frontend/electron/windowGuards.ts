@@ -1,7 +1,7 @@
 import { shell, type BrowserWindow } from "electron";
 import { browserManager } from "./browserManager";
 import { adoptCommunityGuest, prepareCommunityGuest } from "./communityHost";
-import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl } from "./urlPolicy";
+import { isAllowedWebviewSrc, isAppUrl, isExternalWebUrl } from "../src/core/urlPolicy.js";
 
 /**
  * The defenses every app window needs: no Node or preload in the embedded <webview>, links go to the OS

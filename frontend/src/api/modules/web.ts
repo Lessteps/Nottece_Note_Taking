@@ -8,6 +8,7 @@
 import {
   PRESETS,
   RELAX_PHRASE,
+  SEARCH_ENGINES,
   Restrictions,
   UsageMeter,
   WebStore,
@@ -15,9 +16,11 @@ import {
   hostOf,
   normalizeUrl,
   secondsFor,
+  type SearchEngine,
 } from "../../core/webStore.js";
 import { ApiError } from "../../core/errors.js";
 import { formatDate } from "../../core/dates.js";
+import { AppConfig } from "../appConfig.js";
 import type { AppState } from "../appState.js";
 import { oneLine } from "../common.js";
 
@@ -164,8 +167,16 @@ export function webApi(app: AppState) {
     },
 
     web_normalize(text: string): Record<string, unknown> {
-      const url = normalizeUrl(oneLine(text, 2000));
+      const url = normalizeUrl(oneLine(text, 2000), AppConfig.get_search_engine());
       return { url, host: hostOf(url) };
+    },
+
+    /** Where the address bar and the chat search. With a name, it changes it. */
+    web_search_engine(engine?: unknown): SearchEngine {
+      if (engine === undefined) return AppConfig.get_search_engine();
+      if (typeof engine !== "string" || !Object.hasOwn(SEARCH_ENGINES, engine)) throw new ApiError("Ese buscador no está disponible.");
+      AppConfig.set_search_engine(engine as SearchEngine);
+      return AppConfig.get_search_engine();
     },
 
     web_bookmark_add(title: string, url: string): Record<string, unknown> {
@@ -240,7 +251,7 @@ export function webApi(app: AppState) {
     },
 
     web_open(text: string): Record<string, unknown> {
-      const url = normalizeUrl(oneLine(text, 2000));
+      const url = normalizeUrl(oneLine(text, 2000), AppConfig.get_search_engine());
       if (!url.startsWith("http://") && !url.startsWith("https://")) {
         throw new ApiError("Solo se abren páginas http o https.");
       }

@@ -145,6 +145,29 @@ describe("PanelLaunchers: Calendario", () => {
   });
 });
 
+describe("PanelLaunchers: Tienda", () => {
+  it.each(["notas", "home", "ejercicio", "mentor", "tienda"])("opens the store from %s, in the eighth place", (module) => {
+    useApp.setState({ openTabs: [], activeTabId: null });
+    mount(module);
+    const labels = [...container.querySelectorAll("aside button")].map((b) => b.getAttribute("aria-label"));
+    // Or the last one, where there are fewer buttons.
+    expect(labels.indexOf("Tienda")).toBe(Math.min(7, labels.length - 1));
+    expect(byLabel("Tienda").getAttribute("aria-current")).toBe(module === "tienda" ? "page" : null);
+    act(() => byLabel("Tienda").click());
+    expect(useApp.getState().activeTabId).toBe("module:tienda");
+  });
+
+  it("is the eighth in Notas and in Ejercicio, and stays where the person drags it", () => {
+    for (const module of ["notas", "ejercicio"]) {
+      mount(module);
+      expect(container.querySelectorAll("aside button")[7]?.getAttribute("aria-label")).toBe("Tienda");
+    }
+    localStorage.setItem("nv.launcherOrder", JSON.stringify(["store", "assistant"]));
+    mount();
+    expect(container.querySelector("aside button")?.getAttribute("aria-label")).toBe("Tienda");
+  });
+});
+
 describe("PanelLaunchers: Mentor", () => {
   it("muestra 'Mentor' justo debajo de 'Asistente IA' y abre la pestaña completa del Mentor", () => {
     mount();

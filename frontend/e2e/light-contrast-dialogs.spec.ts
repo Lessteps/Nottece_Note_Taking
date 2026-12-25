@@ -6,7 +6,7 @@ import { contrastCheck, openLight } from "./contrast";
 test.describe.configure({ mode: "parallel" });
 
 /** They leave the app, delete the data the next steps need, or start something slow. */
-const SKIP = /^plan$|elegir plan|^áreas$|^proyectos$|eliminar|terminar|archivar|borrar|quitar|desinstalar|cambiar tema|cambiar de vault|minimizar|maximizar|restaurar|cerrar|salir|recargar|navegador|abrir carpeta|pantalla completa|captura/i;
+const SKIP = /^plan$|^tienda$|elegir plan|^áreas$|^proyectos$|eliminar|terminar|archivar|borrar|quitar|desinstalar|cambiar tema|cambiar de vault|minimizar|maximizar|restaurar|cerrar|salir|recargar|navegador|abrir carpeta|pantalla completa|captura/i;
 /** The same on every module: pressed only on the first one. */
 const SHARED = /personal hub|^configuración$|^asistente ia$|^mentor$|^skills$|notevault|barra lateral|en vault|nueva pestaña|panel|atrás|adelante/i;
 

@@ -4,10 +4,10 @@
 import { ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/bridge";
-import type { ChatSkill } from "../../lib/chatActions";
+import type { ChatPermission, ChatSkill } from "../../lib/chatActions";
+import { announceDataChange } from "../../lib/dataChanged";
 import { useApp } from "../../store/app";
 import { useSettingsDialog } from "../../store/panelToggles";
-import { Group, Row, Switch } from "../settings/parts";
 
 interface Access {
   skills: ChatSkill[];
@@ -15,7 +15,7 @@ interface Access {
   provider: string;
 }
 
-function useAccess(reloadOn?: unknown): { access: Access | null; save: (next: Record<string, boolean>) => Promise<void> } {
+export function useAccess(reloadOn?: unknown): { access: Access | null; save: (next: Record<string, ChatPermission>) => Promise<void> } {
   const [access, setAccess] = useState<Access | null>(null);
   const info = useApp((s) => s.info);
   const toast = useApp((s) => s.toast);
@@ -30,10 +30,12 @@ function useAccess(reloadOn?: unknown): { access: Access | null; save: (next: Re
   useEffect(() => {
     void load();
   }, [load, info, reloadOn]);
-  const save = async (next: Record<string, boolean>) => {
+  const save = async (next: Record<string, ChatPermission>) => {
     try {
       await api.chatSkillsSave(next);
       await load();
+      // The cards in sight may be waiting for it.
+      announceDataChange();
     } catch (e) {
       toast("error", (e as Error).message);
     }
@@ -41,10 +43,12 @@ function useAccess(reloadOn?: unknown): { access: Access | null; save: (next: Re
   return { access, save };
 }
 
-const whereItGoes = ({ local, provider }: Access): string =>
+export const whereItGoes = ({ local, provider }: Access): string =>
   local ? "Tu IA funciona en este equipo: nada sale de él." : `Lo que permitas se envía a ${provider} con cada pregunta.`;
 
 const names = (list: ChatSkill[]): string => new Intl.ListFormat("es", { type: "conjunction" }).format(list.map((s) => s.name));
+
+const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** Asks in the general chat about the modules that have no answer yet: all of them at first, then each new one. */
 export function ChatAccessStrip() {
@@ -66,6 +70,7 @@ export function ChatAccessStrip() {
         <ShieldCheck size={14} className="mt-0.5 flex-none text-accent-text" />
         <span>
           ¿Puede el chat ver y proponer cambios en {names(undecided)}? <span className="text-dim">{whereItGoes(access)}</span>
+          {undecided.filter((s) => s.sees).map((s) => <span key={s.id} className="block text-dim">{s.name}: {lower(s.sees!)}</span>)}
         </span>
       </p>
       {choosing && (
@@ -91,23 +96,5 @@ export function ChatAccessStrip() {
         <button type="button" onClick={() => answer(() => false)} className={small}>Ahora no</button>
       </div>
     </section>
-  );
-}
-
-/** The same answers, in Settings. `provider` is read again when it changes. */
-export function ChatAccessGroup({ reloadOn }: { reloadOn?: unknown }) {
-  const { access, save } = useAccess(reloadOn);
-  if (!access) return null;
-  return (
-    <Group title="Qué puede ver el chat">
-      <p className="px-4 py-3 text-[12px] leading-relaxed text-dim">
-        {whereItGoes(access)} Cada cambio que proponga lo confirmas tú. El asistente propio de un módulo siempre conoce el suyo.
-      </p>
-      {access.skills.map((s) => (
-        <Row key={s.id} label={s.name}>
-          <Switch label={`El chat puede ver ${s.name}`} checked={s.allowed === true} onChange={(on) => void save({ [s.id]: on })} />
-        </Row>
-      ))}
-    </Group>
   );
 }

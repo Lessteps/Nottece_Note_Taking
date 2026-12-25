@@ -3,7 +3,7 @@ import { _electron as electron, type ElectronApplication, type Page } from "play
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { sandboxEnv, uninstallKeepingData } from "./helpers";
+import { sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -62,7 +62,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
     await expect(ui.notice).toContainText("Actualización pendiente: Finanzas.");
     await expect(ui.module("Finanzas")).toHaveCount(0);
     await expect(ui.module("Proyectos")).toBeVisible();
-    await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(ui.page).click();
     const card = ui.page.getByRole("article", { name: "Finanzas", exact: true });
     await expect(card.getByText("Actualización pendiente", { exact: true })).toBeVisible();
     goOnline();
@@ -78,7 +78,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
     await expect(ui.notice).toHaveCount(0);
 
     // Uninstalling is an answer: it is not offered again.
-    await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(ui.page).click();
     await uninstallKeepingData(ui.page.getByRole("article", { name: "Finanzas", exact: true }));
     await expect(ui.module("Finanzas")).toHaveCount(0);
     ui = await start();
@@ -88,7 +88,7 @@ test("quien viene de la versión con todo incluido recupera sus módulos, y se a
     // A damaged file is still reported as damaged, not as an update.
     writeFileSync(join(home, ".notevault/module-packages/proyectos.pkg"), "cut");
     ui = await start();
-    await ui.page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(ui.page).click();
     await expect(ui.page.getByRole("article", { name: "Proyectos", exact: true }).getByText("Paquete dañado", { exact: true })).toBeVisible();
     expect(readFileSync(finance, "utf8")).toBe("[]\n");
     expect(readFileSync(project, "utf8")).toContain("name: Casa");
@@ -120,7 +120,7 @@ test("desinstalar un módulo gana a su actualización en curso", async () => {
     };
     // Finanzas is downloading, Alimentación and Proyectos wait for their turn.
     await page.getByRole("region", { name: "Avisos de módulos" }).getByRole("button", { name: "Actualizar ahora", exact: true }).click();
-    await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    await storeButton(page).click();
     await uninstall("Proyectos");
     await expect(card("Finanzas").getByRole("progressbar")).toBeVisible();
     await uninstall("Finanzas");
@@ -211,7 +211,7 @@ test("«Ahora no» no vuelve a preguntar", async () => {
     await app.close();
     app = await launch();
     page = await app.firstWindow();
-    await expect(page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true })).toBeVisible();
+    await expect(storeButton(page)).toBeVisible();
     await page.waitForTimeout(1500);
     await expect(page.getByRole("region", { name: "Avisos de módulos" })).toHaveCount(0);
   } finally {

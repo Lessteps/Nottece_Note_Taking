@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { todayIso } from "../src/core/dates";
 import { FinanceManager } from "../src/core/financeManager";
-import { expectPaletteGoTo, sandboxEnv, uninstallKeepingData } from "./helpers";
+import { expectPaletteGoTo, sandboxEnv, storeButton, uninstallKeepingData } from "./helpers";
 
 const delivery = process.env.NV_EXERCISE_DELIVERY_DIR;
 test.skip(!delivery, "Requiere el build de distribución modular");
@@ -36,7 +36,7 @@ test("Finanzas se quita y vuelve a Vista General sin perder movimientos", async 
     const official = join(delivery!, "modules", manifest.assetName);
     const installed = join(env.NV_E2E_HOME, ".notevault", "module-packages", "finanzas.pkg");
     const card = page.getByRole("article", { name: "Finanzas", exact: true });
-    const manage = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+    const manage = () => storeButton(page).click();
     const close = () => page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Vista General", exact: true }).click();
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;

@@ -2,6 +2,7 @@ import { app, BrowserWindow, globalShortcut, Menu, session } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerIpc } from "./ipc";
+import { desktopHost } from "./desktopHost";
 import { officialDeliveries } from "./exerciseDelivery";
 import { startFinanceNotifier } from "./financeNotifier";
 import { startExerciseNotifier } from "./exerciseNotifier";
@@ -250,6 +251,7 @@ app.whenReady().then(async () => {
   const state = initRegistry(undefined, {
     exerciseEnabled: !(process.env.NV_E2E_HOME && process.env.NV_E2E_WITHOUT_EXERCISE === "1"),
   });
+  state.host = desktopHost;
   state.onVaultOpened = (root) => {
     closeCommunityGuests(); // what they have in memory belongs to the other vault
     restartFileWatcher(root);

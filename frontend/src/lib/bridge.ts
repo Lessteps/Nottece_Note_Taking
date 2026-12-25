@@ -5,7 +5,7 @@
 // (python -m notevault_app.webapp.devserver), calls go over localhost HTTP
 // with a per-run token. Both reject with an Error carrying Python's message.
 
-import type { ChatCard, ChatCardRef, ChatSkill } from "./chatActions";
+import type { ChatCard, ChatCardRef, ChatPermission, ChatSkill } from "./chatActions";
 import type { CommunityList } from "./community";
 import type { ModuleDataId, ModuleDataSummary, OfficialModuleId, ShownModuleData, VaultTrash } from "./moduleCatalog";
 import type { AppAbout, AppUpdateCheck, AppUpdateState } from "./appUpdate";
@@ -189,6 +189,8 @@ export type OptionalModuleStatus = {
 } & ({ status: "active" | "disabled"; title: string } | { status: "missing" | "damaged" });
 
 /** Where the daily notes and the templates of the open vault are. `daily_template`: "" is the plain note. */
+export type SearchEngine = "google" | "duckduckgo";
+
 export interface NoteSettings { daily_folder: string; templates_folder: string; daily_template: string; templates: Array<{ name: string; title: string }> }
 
 /** An area the AI proposed for a study space, with its topics. */
@@ -960,7 +962,11 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
     call<{ skill: string; enabled: boolean; entries: number }>("study_learning_set", folder, skill, enabled),
   /** The modules the chat can work with, what the person allows and where it is sent. */
   chatSkills: () => call<{ skills: ChatSkill[]; local: boolean; provider: string }>("chat_skills"),
-  chatSkillsSave: (access: Record<string, boolean>) => call<{ ok: boolean }>("chat_skills_save", access),
+  chatSkillsSave: (access: Record<string, ChatPermission>) => call<{ ok: boolean }>("chat_skills_save", access),
+  /** May the chat ask to browse a whole task alone? With a value, it changes it. */
+  chatBrowseAlone: (may?: boolean) => call<boolean>("chat_browse_alone", ...(may === undefined ? [] : [may])),
+  /** What an answer brought by hand asks for. `own`: the module of the assistant that asks. */
+  chatLookup: (reply: string, own?: string, talk?: string[]) => call<{ text: string }>("chat_lookup", reply, own, talk),
   chatActionsPreview: (cards: ChatCardRef[]) => call<ChatCard[]>("chat_actions_preview", cards),
   chatActionApply: (card: ChatCardRef) => call<ChatCard>("chat_action_apply", card),
   chatActionUndo: (card: ChatCardRef) => call<ChatCard>("chat_action_undo", card),
@@ -1059,6 +1065,7 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
       "map_generate", order, context, extra, template, folder, name),
   webOverview: (day = "") => call<import("./types").WebOverview>("web_overview", day),
   webNormalize: (text: string) => call<{ url: string; host: string }>("web_normalize", text),
+  webSearchEngine: (engine?: SearchEngine) => call<SearchEngine>("web_search_engine", ...(engine ? [engine] : [])),
   webBookmarkAdd: (title: string, url: string) => call<{ id: string; title: string; url: string }>("web_bookmark_add", title, url),
   webBookmarkRemove: (url: string) => call<{ ok: boolean }>("web_bookmark_remove", url),
   webHistoryClear: () => call<{ ok: boolean }>("web_history_clear"),
@@ -1166,6 +1173,8 @@ studyTopicMap: (rel: string) => call<{ ok: boolean; path: string }>("study_topic
   browserSetBounds: (bounds: BrowserBounds) => call<{ ok: boolean }>("browser_set_bounds", bounds),
   browserNavigate: (url: string) => call<BrowserState>("browser_navigate", url),
   browserAction: (action: "back" | "forward" | "reload" | "stop") => call<BrowserState>("browser_action", action),
+  /** Once the page the app was just asked to open has loaded, or could not. */
+  browserReady: (url: string) => call<BrowserState>("browser_ready", url),
   browserState: () => call<BrowserState>("browser_state"),
   browserDestroy: () => call<{ ok: boolean }>("browser_destroy"),
   onBrowserState: (cb: (state: BrowserState) => void): (() => void) => {

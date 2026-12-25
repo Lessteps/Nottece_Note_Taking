@@ -102,6 +102,8 @@ export function buildModeContext(input: {
   matrix?: string;
   /** folders the user selected in the chat (vault-relative paths) */
   folders?: readonly string[];
+  /** the user lets the chat read its files, not change them */
+  readOnly?: boolean;
   /** files the user selected in the chat, already read and classified */
   files?: ReadonlyArray<{ path: string; label: string; content: string; truncated?: boolean }>;
 }): string {
@@ -128,7 +130,11 @@ export function buildModeContext(input: {
   }
   if (input.files?.length) {
     parts.push(
-      'Files selected by the user in the chat ("this file", "this canvas" and "the practice file" refer to them). Their content is below, so do not ask for it or search for it. The vault skills that fit each kind of file are already listed above. To change a selected file use edit_file (small find/replace edits, or append), never rewrite it whole unless asked; for a practice file\'s competencies use set_practice_plan with its topic folder.\n\n' +
+      'Files selected by the user in the chat ("this file", "this canvas" and "the practice file" refer to them). Their content is below, so do not ask for it or search for it. The vault skills that fit each kind of file are already listed above. ' +
+        (input.readOnly
+          ? "The user only lets you read them: do not propose changes in them."
+          : 'To change a selected file use edit_file (small find/replace edits, or append), never rewrite it whole unless asked; for a practice file\'s competencies use set_practice_plan with its topic folder.') +
+        "\n\n" +
         input.files
           .map((f) => `### ${f.path} — ${f.label}${f.truncated ? " (content cut)" : ""}\n\`\`\`\n${f.content}\n\`\`\``)
           .join("\n\n"),

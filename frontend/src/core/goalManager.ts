@@ -41,6 +41,8 @@ import {
   readDoc,
   splitList,
   toTrash,
+  trashed,
+  type Trashed,
   writeJson,
   writeText,
 } from "./store";
@@ -543,14 +545,16 @@ export class GoalManager {
     return this.update_goal(gid, fields);
   }
 
-  delete_goal(gid: string): void {
+  /** Where it went, to be able to bring it back. */
+  delete_goal(gid: string): Trashed | null {
     const folder = path.dirname(this.goal_path(gid));
-    toTrash(this.vaultRoot, folder, "metas");
+    const gone = trashed(this.vaultRoot, folder, "metas");
     this._goalsCache = null;
     this._itemsCache.delete(gid);
+    return gone;
   }
-  deleteGoal(gid: string): void {
-    this.delete_goal(gid);
+  deleteGoal(gid: string): Trashed | null {
+    return this.delete_goal(gid);
   }
 
   private _apply(

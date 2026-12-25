@@ -133,6 +133,7 @@ describe("conversations store", () => {
         at: 42,
         ms: 1500,
         stopped: true,
+        auto: true,
         streaming: true,
         vote: 1,
         contexts: [{ path: "Matemáticas/Derivadas.md", start_line: 14, end_line: 20, text: "f(x)=x^2" }],
@@ -145,6 +146,7 @@ describe("conversations store", () => {
       at: 42,
       ms: 1500,
       stopped: true,
+      auto: true,
       vote: 1,
     });
     expect(cleaned[0]!.contexts?.[0]!.start_line).toBe(14);

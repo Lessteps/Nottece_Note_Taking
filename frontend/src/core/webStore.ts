@@ -16,7 +16,10 @@ import * as store from "./store.js";
 import { DATETIME_FMT, LAYOUT, type LayoutKey } from "./vaultFormat.js";
 
 export const HOME_URL = "https://www.google.com";
-export const SEARCH_URL = "https://www.google.com/search?q={q}";
+/** Where the address bar and the chat search. */
+export const SEARCH_ENGINES = { google: "https://www.google.com/search?q={q}", duckduckgo: "https://duckduckgo.com/?q={q}" } as const;
+export type SearchEngine = keyof typeof SEARCH_ENGINES;
+export const SEARCH_URL = SEARCH_ENGINES.google;
 export const HISTORY_KEEP_PER_DAY = 2000;
 
 export const RELAX_PHRASE = "quiero desbloquear";
@@ -60,9 +63,11 @@ function quotePlus(text: string): string {
   return encodeURIComponent(text).replace(/%20/g, "+");
 }
 
+export const searchUrl = (text: string, engine: SearchEngine = "google"): string => SEARCH_ENGINES[engine].replace("{q}", () => quotePlus(text));
+
 /** What the address bar navigates to: a URL as typed, a bare host with
  * https:// added, or a web search for anything else. */
-export function normalizeUrl(text: string): string {
+export function normalizeUrl(text: string, engine: SearchEngine = "google"): string {
   const t = (text || "").trim();
   if (!t || /^https?:\/?\/?$/i.test(t) || /google\.com\/search\?q=https?%3A/i.test(t)) return HOME_URL;
   if (SCHEME_RE.test(t) || BARE_SCHEMES.some((s) => t.toLowerCase().startsWith(s))) {
@@ -71,7 +76,7 @@ export function normalizeUrl(text: string): string {
   if (!t.includes(" ") && HOSTLIKE_RE.test(t)) {
     return (t.startsWith("localhost") ? "http://" : "https://") + t;
   }
-  return SEARCH_URL.replace("{q}", quotePlus(t));
+  return searchUrl(t, engine);
 }
 
 /** Lower-case host without a leading ``www.``; "" for non-web URLs. */

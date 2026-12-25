@@ -23,6 +23,8 @@ import {
   readDoc,
   splitList,
   toTrash,
+  trashed,
+  type Trashed,
   unquote,
   writeText,
 } from "./store";
@@ -523,10 +525,12 @@ export class ProjectManager {
     }
   }
 
-  delete(pid: string): void {
-    toTrash(this.vaultRoot, path.dirname(this.projectPath(pid)), "proyectos");
+  /** Where it went, to be able to bring it back. */
+  delete(pid: string): Trashed | null {
+    const gone = trashed(this.vaultRoot, path.dirname(this.projectPath(pid)), "proyectos");
     this._cache = null;
     this._issues.delete(pid);
+    return gone;
   }
 
   setColumns(

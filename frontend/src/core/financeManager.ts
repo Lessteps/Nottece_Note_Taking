@@ -1114,7 +1114,7 @@ export class FinanceManager {
 
   static byCategory(
     pairs: [Date, Record<string, any>][],
-    kind = GASTO,
+    kind: string = GASTO,
   ): Record<string, number> {
     const out: Record<string, number> = {};
     for (const [, m] of pairs) {
@@ -1135,7 +1135,7 @@ export class FinanceManager {
 
   byCategory(
     pairs: [Date, Record<string, any>][],
-    kind = GASTO,
+    kind: string = GASTO,
   ): Record<string, number> {
     return FinanceManager.byCategory(pairs, kind);
   }

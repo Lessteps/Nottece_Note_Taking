@@ -9,7 +9,7 @@ import { isOfficialModuleId, OFFICIAL_MODULES, type ModuleDataId, type OfficialM
 import { browserManager } from "./browserManager";
 import { appIndexFileUrl, openSecondaryWindow } from "./windowFactory";
 import { switchVault } from "./closeGuard";
-import { isIpcAllowed } from "./urlPolicy";
+import { isIpcAllowed } from "../src/core/urlPolicy.js";
 import { cancelCapture, commitCapture, isCaptureOverlay, startCapture } from "./screenCapture";
 import { isCommunityId } from "../src/api/communityCatalog";
 import { closeCommunityGuests, community } from "./communityHost";
@@ -107,6 +107,8 @@ export function registerIpc(): void {
         return await browserManager.navigate(String(args[0] || ""));
       case "browser_action":
         return browserManager.action(parseBrowserAction(args[0]));
+      case "browser_ready":
+        return await browserManager.waitFor(String(args[0] || ""));
       case "browser_state":
         return browserManager.getState();
       case "browser_destroy":

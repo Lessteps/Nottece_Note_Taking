@@ -3,7 +3,7 @@ import { _electron as electron } from "playwright";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sandboxEnv } from "./helpers";
+import { sandboxEnv, storeButton } from "./helpers";
 
 const frontend = join(dirname(fileURLToPath(import.meta.url)), "..");
 const artifact = join(frontend, "..", "module-packages", "acta-reunion.nvmodule");
@@ -23,7 +23,7 @@ for (const previousSelection of [false, true]) {
       await expect(page.getByRole("button", { name: "Nueva Nota", exact: true })).toBeVisible();
       await expect(page.getByRole("dialog", { name: "Elige tus módulos" })).toHaveCount(0);
       expect(existsSync(installed)).toBe(false);
-      await page.getByRole("navigation", { name: "Módulos", exact: true }).getByRole("button", { name: "Tienda", exact: true }).click();
+      await storeButton(page).click();
       const panel = page.getByRole("article", { name: "Acta de reunión", exact: true });
       const install = panel.getByRole("button", { name: "Instalar", exact: true });
       await expect(panel.getByText("No instalado", { exact: true })).toBeVisible();

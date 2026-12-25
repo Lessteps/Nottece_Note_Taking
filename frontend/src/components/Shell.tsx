@@ -454,8 +454,8 @@ export const IconRail = memo(function IconRail() {
   // Dynamic metrics from actual app stores
   const habitsLog = useHabits((s) => s.log);
   const exerciseList = useExercise((s) => s.list);
-  // The calendar is always there, but it opens from the right-hand strip (PanelLaunchers).
-  const availableModules = MODULES.filter(({ id }) => id !== "calendario" && isModuleAvailable(id, info));
+  // The calendar and the store are always there, but they open from the right-hand strip (PanelLaunchers).
+  const availableModules = MODULES.filter(({ id }) => id !== "calendario" && id !== "tienda" && isModuleAvailable(id, info));
   const goalCards = useGoals((s) => s.cards);
 
   const tasks = useTasks((s) => s.tasks);

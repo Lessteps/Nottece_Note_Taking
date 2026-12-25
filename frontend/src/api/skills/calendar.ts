@@ -1,6 +1,6 @@
 import {
-  block, dayOf, dayOrToday, lines, numberOf, objectOf, pick, REPEAT_GUIDE, repeatLabel, repeatOf, requiredText, textOf, timeOf, unknownAction,
-  type AssistantSkill,
+  block, counted, dayOf, dayOrToday, daysOf, lastDays, lines, listed, numberOf, objectOf, periodOf, pick, REPEAT_GUIDE, repeatLabel, repeatOf,
+  requiredText, says, textOf, timeOf, unknownAction, type AssistantSkill,
 } from "../../core/assistantSkill.js";
 import { ApiError } from "../../core/errors.js";
 import { todayIso } from "../../core/dates.js";
@@ -9,6 +9,8 @@ import type { AppState } from "../appState.js";
 import { calendarApi } from "../modules/calendar.js";
 
 const AHEAD_DAYS = 14;
+/** The calendar reads at most two months at a time. */
+const CHUNK_DAYS = 60;
 const SHOWN = 40;
 
 interface Occurrence { id: string; name: string; title: string; kind: string; date: string; start: string | null; duration_min: number | null }
@@ -46,6 +48,18 @@ export function calendarSkill(app: AppState): AssistantSkill {
       const list = own(todayIso(), plus(AHEAD_DAYS));
       if (!list.length) return `Nada agendado en los próximos ${AHEAD_DAYS} días.`;
       return `Próximos ${AHEAD_DAYS} días:\n${list.slice(0, SHOWN).map(row).join("\n")}`;
+    },
+    asks: [
+      "Los eventos de cualquier fecha, pasada o futura. \"text\" busca en ellos:",
+      block("calendario-consulta", { from: "2026-01-01", to: "2026-03-31", text: "dentista" }),
+    ].join("\n"),
+    ask(q) {
+      const period = periodOf(q) ?? { from: lastDays(30).from, to: plus(30) };
+      const days = daysOf(period, 800);
+      const found: Occurrence[] = [];
+      for (let i = 0; i < days.length; i += CHUNK_DAYS) found.push(...own(days[i]!, days[Math.min(i + CHUNK_DAYS, days.length) - 1]!));
+      const list = found.filter((o) => says(q.text, o.title)).map((o) => row(o).slice(2));
+      return list.length ? listed(counted(list.length, "evento", "eventos"), list, 150) : "No hay eventos así en esas fechas.";
     },
     guide: [
       "Agendar algo que ocurre en un momento (una cita, una clase, un entrenamiento). Sin \"start\" es de todo el día. \"reminder_min\" son los minutos de aviso antes:",

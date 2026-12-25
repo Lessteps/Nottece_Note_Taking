@@ -4,6 +4,8 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { api, type AiStreamEvent } from "../lib/bridge";
 import { copyText } from "../lib/clipboard";
+import { GO_ON } from "../lib/chatActions";
+import { answersOf, lookupByHand, pageByHand } from "../lib/lookupsByHand";
 import type { Conversation, ConversationMeta } from "../lib/types";
 
 export interface ModuleChatMessage {
@@ -14,12 +16,16 @@ export interface ModuleChatMessage {
   at: number;
   ms?: number;
   stopped?: boolean;
+  /** The app wrote it for the person. */
+  auto?: boolean;
   error?: boolean;
   vote?: 1 | -1;
 }
 
 /** What the store needs from the module's API. `C` is what the panel shows about its data. */
 export interface ModuleChatWire<C> {
+  /** Its module: the assistant always knows its own data. */
+  module: string;
   context: () => Promise<C>;
   stream: (id: string, history: Array<{ role: string; content: string }>, question: string) =>
     Promise<{ reply?: string; stopped?: boolean; bridge?: boolean; prompt?: string; url?: string; label?: string }>;
@@ -47,7 +53,10 @@ export interface ModuleChatState<C> {
   /** The question went to a web chat by hand and its answer has not come back yet. */
   awaitingPaste: boolean;
 
-  ask: (question: string) => Promise<void>;
+  ask: (question: string, auto?: boolean) => Promise<void>;
+  /** Taken before a page opens. What it returns is called when the page is ready: the assistant looks at it and goes
+   * on, unless the person went to another conversation or said something else meanwhile. */
+  goOn: () => () => Promise<void>;
   stop: () => Promise<void>;
   pasteReply: (text: string) => void;
   vote: (id: string, value: 1 | -1) => void;
@@ -154,7 +163,21 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         }
       },
 
-      ask: async (question) => {
+      goOn: () => {
+        const mine = visit;
+        const last = get().messages.at(-1)?.id;
+        const here = (): boolean => mine === visit && !get().busy && get().messages.at(-1)?.id === last;
+        return async () => {
+          if (!here()) return;
+          const notice = await pageByHand(answersOf(get().messages), wire.module).catch(() => null);
+          if (!here()) return;
+          if (!notice) return get().ask(GO_ON, true);
+          set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+          await persist();
+        };
+      },
+
+      ask: async (question, auto = false) => {
         const q = question.trim();
         if (!q || get().busy) return;
         listen();
@@ -171,7 +194,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
           awaitingPaste: false,
           messages: [
             ...before,
-            { id: uid(), role: "user", content: q, at: Date.now() },
+            { id: uid(), role: "user", content: q, at: Date.now(), ...(auto ? { auto } : {}) },
             { id: answerId, role: "assistant", content: "", at: Date.now() },
           ],
         });
@@ -196,7 +219,8 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
               : "No se pudo copiar la consulta al portapapeles. Vuelve a enviarla.";
             set({ awaitingPaste: copied });
           } else {
-            patch(answerId, (m) => ({ content: m.content || (r.reply ?? ""), stopped: r.stopped === true, ms: Date.now() - started }));
+            // The last pieces may not have arrived yet: the whole answer is the one that counts.
+            patch(answerId, (m) => ({ content: r.reply || m.content, stopped: r.stopped === true, ms: Date.now() - started }));
           }
         } catch (e) {
           if (mine !== visit) return;
@@ -224,6 +248,12 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
         if (!content) return;
         set((s) => ({ awaitingPaste: false, messages: [...s.messages, { id: uid(), role: "assistant", content, at: Date.now() }] }));
         void persist();
+        const mine = visit;
+        void lookupByHand(content, answersOf(get().messages), wire.module).then((notice) => {
+          if (!notice || mine !== visit) return;
+          set((s) => ({ awaitingPaste: true, messages: [...s.messages, { id: uid(), role: "system", content: notice, at: Date.now() }] }));
+          void persist();
+        });
       },
 
       vote: (id, value) => {
@@ -260,7 +290,7 @@ export function createModuleChat<C>(wire: ModuleChatWire<C>): ModuleChatStore<C>
           conversationId: conv.id,
           title: conv.title,
           messages: (conv.messages || []).map((m) => ({
-            id: uid(), role: m.role, content: m.content, thinking: m.thinking, at: m.at, ms: m.ms, stopped: m.stopped, error: m.error,
+            id: uid(), role: m.role, content: m.content, thinking: m.thinking, at: m.at, ms: m.ms, stopped: m.stopped, error: m.error, auto: m.auto,
             vote: m.vote === 1 || m.vote === -1 ? m.vote : undefined,
           })),
         });

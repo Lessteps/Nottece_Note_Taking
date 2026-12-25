@@ -1,6 +1,6 @@
 import { FolderOpen, Vault } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type NoteSettings } from "../../lib/bridge";
+import { api, type NoteSettings, type SearchEngine } from "../../lib/bridge";
 import { useVaultEmojis } from "../../lib/vaultEmoji";
 import { useApp } from "../../store/app";
 import { useSettingsDialog, useVaultDialog } from "../../store/panelToggles";
@@ -24,9 +24,11 @@ export function GeneralSection() {
   const info = useApp((s) => s.info);
   const emoji = useVaultEmojis((s) => s.getEmoji)(info?.vault_path ?? "");
   const [notes, setNotes] = useState<NoteSettings | null>(null);
+  const [engine, setEngine] = useState<SearchEngine | null>(null);
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
     api.noteSettings().then(setNotes).catch(fail);
+    api.webSearchEngine().then(setEngine).catch(fail);
     api.stats().then((s) => setCount(s.notes)).catch(() => undefined);
   }, []);
   const save = async (patch: Parameters<typeof api.noteSettingsSet>[0]) => setNotes(await api.noteSettingsSet(patch));
@@ -60,6 +62,16 @@ export function GeneralSection() {
               onChange={(e) => void save({ daily_template: e.target.value }).catch(fail)}>
               <option value="">Sin plantilla</option>
               {notes.templates.map((t) => <option key={t.name} value={t.name}>{t.title}</option>)}
+            </select>
+          </Row>
+        </Group>
+      )}
+      {engine && (
+        <Group title="Navegador">
+          <Row label="Buscador" hint="Lo usan la barra de direcciones y el asistente. Si Google le pide al asistente una prueba de robot, sigue en DuckDuckGo.">
+            <select aria-label="Buscador" className={`${inputBase} w-56 max-w-full`} value={engine} onChange={(e) => void api.webSearchEngine(e.target.value as SearchEngine).then(setEngine).catch(fail)}>
+              <option value="google">Google</option>
+              <option value="duckduckgo">DuckDuckGo</option>
             </select>
           </Row>
         </Group>
