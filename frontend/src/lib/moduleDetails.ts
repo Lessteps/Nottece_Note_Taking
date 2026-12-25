@@ -101,6 +101,23 @@ export const MODULE_DETAILS: Record<string, ModuleDetails> = {
       { file: "habits-2", alt: "Vista general de Hábitos, con rachas y porcentajes" },
     ],
   },
+  notas: {
+    features: [
+      "Escribe en Markdown, con lectura, edición y vista dividida.",
+      "Recorre tus carpetas en el explorador y busca por nombre, contenido o etiqueta.",
+      "Enlaza unas notas con otras y mira cómo se conectan en el grafo.",
+      "Abre cada día su nota diaria y crea notas a partir de tus plantillas.",
+      "Deja que el chat busque, lea y proponga cambios en tus notas, si le das permiso.",
+    ],
+    data: [
+      "Tus notas son archivos Markdown en la carpeta de tu bóveda. Desinstalar Notas nunca las mueve ni las borra.",
+      "Sin Notas, los demás módulos siguen abriendo las notas que usan.",
+    ],
+    screenshots: [
+      { file: "notas-1", alt: "Una nota abierta junto al explorador de la bóveda" },
+      { file: "notas-2", alt: "Grafo de las notas y sus enlaces" },
+    ],
+  },
   tareas: {
     features: [
       "Anota pendientes con fecha, hora, prioridad y materia, y márcalos al terminar.",

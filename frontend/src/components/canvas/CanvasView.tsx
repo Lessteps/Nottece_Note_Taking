@@ -20,7 +20,7 @@ import { askText, cn, openMenu } from "../ui";
 import { CanvasNodeView, forgetFileInfo } from "./CanvasNode";
 import { PathPicker } from "./PathPicker";
 import { FormatBar } from "../notes/FormatBar";
-import { DRAG_MIME } from "../notes/FileTree";
+import { DRAG_MIME } from "../notes/noteActions";
 
 type View = { x: number; y: number; zoom: number };
 type Drag =

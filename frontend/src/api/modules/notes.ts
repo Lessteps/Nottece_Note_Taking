@@ -18,7 +18,6 @@ import {
   VALID_TYPES,
 } from "../../core/frontmatter.js";
 import { resolveAttachment } from "../../core/attachments.js";
-import { KnowledgeGraph } from "../../core/knowledgeGraph.js";
 import { EnglishVocabularyManager } from "../../core/englishVocabularyManager.js";
 import { Note } from "../../core/vaultManager.js";
 import { syncPlanFolderMove } from "../../core/mentor/planPathSync.js";
@@ -227,17 +226,6 @@ export function notesApi(app: AppState) {
       return { path: app.rel(note.path) };
     },
 
-    create_folder(name: string, parent_rel = ""): { path: string } {
-      const n = (name || "").trim();
-      if (!n || n.startsWith(".")) {
-        throw new ApiError("Nombre de carpeta inválido.");
-      }
-      const parent = app.resolve(parent_rel, { allowRoot: true });
-      const folder = app.service.createFolder(n, parent);
-      invalidateVaultCaches(app.root);
-      return { path: app.rel(folder) };
-    },
-
     rename(rel: string, new_name: string): { path: string } {
       const p = app.resolve(rel);
       const wasFolder = fs.statSync(p).isDirectory();
@@ -361,20 +349,6 @@ export function notesApi(app: AppState) {
         linked: linked.map(row),
         unlinked: unlinked.map(row),
       };
-    },
-
-    bookmarks(): { path: string; label: string }[] {
-      const out: { path: string; label: string }[] = [];
-      for (const b of app.service.bookmarksRich()) {
-        if (b.type !== "note") continue;
-        try {
-          const p = app.resolve(b.target || "");
-          out.push({ path: app.rel(p), label: b.label || path.parse(p).name });
-        } catch {
-          continue;
-        }
-      }
-      return out;
     },
 
     toggle_bookmark(rel: string): { bookmarked: boolean } {
@@ -592,10 +566,6 @@ export function notesApi(app: AppState) {
         // Ignore outside electron runtime
       }
       return { ok: true };
-    },
-
-    knowledge_graph(): ReturnType<KnowledgeGraph["buildGraph"]> {
-      return new KnowledgeGraph(app.root).buildGraph();
     },
 
     import_note_image(note_rel: string, name: string, data: string): { markdown: string; path: string } {

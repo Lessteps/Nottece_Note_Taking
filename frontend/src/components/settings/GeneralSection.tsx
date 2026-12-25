@@ -23,15 +23,16 @@ function FolderField({ label, value, onSave }: { label: string; value: string; o
 export function GeneralSection() {
   const info = useApp((s) => s.info);
   const emoji = useVaultEmojis((s) => s.getEmoji)(info?.vault_path ?? "");
+  const notesAvailable = isModuleAvailable("notas", info);
   const [notes, setNotes] = useState<NoteSettings | null>(null);
   const [engine, setEngine] = useState<SearchEngine | null>(null);
   const webAvailable = isModuleAvailable("web", info);
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
-    api.noteSettings().then(setNotes).catch(fail);
+    if (notesAvailable) api.noteSettings().then(setNotes).catch(fail);
     if (webAvailable) api.webSearchEngine().then(setEngine).catch(fail);
     api.stats().then((s) => setCount(s.notes)).catch(() => undefined);
-  }, [webAvailable]);
+  }, [webAvailable, notesAvailable]);
   const save = async (patch: Parameters<typeof api.noteSettingsSet>[0]) => setNotes(await api.noteSettingsSet(patch));
 
   return (
@@ -50,7 +51,7 @@ export function GeneralSection() {
           </div>
         </div>
       </Group>
-      {notes && (
+      {notesAvailable && notes && (
         <Group title="Notas">
           <Row label="Carpeta de las notas diarias" hint="Ahí se crea la nota de cada día.">
             <FolderField label="Carpeta de las notas diarias" value={notes.daily_folder} onSave={(daily_folder) => save({ daily_folder })} />

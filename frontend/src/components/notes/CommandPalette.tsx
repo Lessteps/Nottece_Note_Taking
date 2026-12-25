@@ -68,6 +68,9 @@ function templatePage(onPick: (name: string) => Promise<void>): Page {
   };
 }
 
+/** What leaves with the Notes module: creating notes and its explorer. */
+const NOTES_ONLY = new Set(["new-note", "new-canvas", "concept-map", "study-folders", "new-from-template", "insert-template", "daily", "bookmark", "explorer", "tags", "graph"]);
+
 const TABLE_SIZES: Array<[number, number]> = [[2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [5, 3], [5, 5]];
 
 function commands(): Item[] {
@@ -189,7 +192,7 @@ function commands(): Item[] {
     { id: "table-format", group: "Tabla", label: "Ordenar tabla", run: table("format") },
     { id: "tables-format", group: "Tabla", label: "Ordenar todas las tablas de la nota", run: withEditor((v) => void ed.formatAllTables(v)) },
   ];
-  return list;
+  return isModuleAvailable("notas", s.info) ? list : list.filter((item) => !NOTES_ONLY.has(item.id));
 }
 
 /** Word-prefix/subsequence match; lower = better, Infinity = no match. */

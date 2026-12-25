@@ -13,11 +13,9 @@ import { fileMenuItems, pathFlavors, treeRootMenuItems, type PathFlavor } from "
 import { MoveEntryDialog } from "./MoveEntryDialog";
 import { VersionHistoryDialog } from "./VersionHistoryDialog";
 import { cn, confirmAction, openMenu } from "../ui";
-import { newCanvasIn, newFolderIn, newNoteIn, renameEntry } from "./noteActions";
-export { newCanvasIn, newFolderIn, newNoteIn, renameEntry };
+import { DRAG_MIME, newCanvasIn, newFolderIn, newNoteIn, renameEntry } from "./noteActions";
 
 const EXPANDED_KEY = "nv.tree.expanded";
-export const DRAG_MIME = "application/x-notevault-path";
 
 function loadExpanded(): Set<string> {
   try {

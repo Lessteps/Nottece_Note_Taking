@@ -35,6 +35,7 @@ export interface AppInfo {
   goals_available?: boolean;
   projects_available?: boolean;
   tasks_available?: boolean;
+  notes_available?: boolean;
   player_available?: boolean;
   web_available?: boolean;
   dictation_available?: boolean;

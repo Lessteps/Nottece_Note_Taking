@@ -1,3 +1,6 @@
+/** They do something only with the Notes module. */
+export const NOTES_SHORTCUTS = ["Ctrl+Shift+D", "Ctrl+Shift+\\"];
+
 /** Every keyboard shortcut of the app, as Settings lists them. */
 export const SHORTCUTS: Array<{ group: string; keys: Array<[keys: string, label: string]> }> = [
   { group: "En toda la app", keys: [

@@ -100,6 +100,7 @@ function TabStrip() {
   // The browser is not a tab: its pages live in the right-hand rail, and the
   // surface that shows them is not listed here either. The strip carries notes,
   // canvases and the other functionalities only.
+  const canCreate = useApp((s) => isModuleAvailable("notas", s.info));
   const stripTabs = openTabs.filter((t) => !isBrowserTab(t));
 
   // The strip hides its scrollbar (it would eat the bar's height), so it has to
@@ -229,7 +230,7 @@ function TabStrip() {
         );
       })}
       {/* New note button */}
-      <button
+      {canCreate && <button
         type="button"
         title="Nueva nota"
         aria-label="Nueva nota"
@@ -237,7 +238,7 @@ function TabStrip() {
         className="mb-1 ml-1 grid h-6 w-6 flex-none place-items-center rounded text-faint hover:bg-hover hover:text-text"
       >
         <Plus size={14} />
-      </button>
+      </button>}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { ApiError } from "../../core/errors.js";
 import { AppState } from "../appState.js";
 import { buildEnglishSpeakCommand, notesApi } from "./notes.js";
+import { notesSectionApi } from "./notesSection.js";
 
 const PNG_1PX = Buffer.from(
   "89504e470d0a1a0a0000000d4948445200000001000000010806000000" +
@@ -138,10 +139,10 @@ describe("notesApi", () => {
   });
 
   it("bookmarks toggles and lists bookmarked notes", () => {
-    expect(api.bookmarks()).toEqual([]);
+    expect(notesSectionApi(new AppState(dir)).bookmarks()).toEqual([]);
     const res = api.toggle_bookmark("Target.md");
     expect(res.bookmarked).toBe(true);
-    expect(api.bookmarks().map((b) => b.path)).toContain("Target.md");
+    expect(notesSectionApi(new AppState(dir)).bookmarks().map((b) => b.path)).toContain("Target.md");
   });
 
   it("imports pasted images next to the note without overwriting or escaping the vault", () => {

@@ -4,7 +4,7 @@ import { CornerDownLeft, FilePlus, FileText, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/bridge";
 import type { IndexEntry } from "../../lib/types";
-import { useApp } from "../../store/app";
+import { isModuleAvailable, useApp } from "../../store/app";
 import { cn, DialogBox, Kbd } from "../ui";
 
 /** Subsequence match; lower score = better. */
@@ -29,6 +29,7 @@ export function QuickSwitcher() {
   const open = useApp((s) => s.switcherOpen);
   const setOpen = useApp((s) => s.setSwitcher);
   const openNote = useApp((s) => s.openNote);
+  const creates = useApp((s) => isModuleAvailable("notas", s.info));
   const [index, setIndex] = useState<IndexEntry[] | null>(null);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -57,7 +58,7 @@ export function QuickSwitcher() {
 
   const exact = results.some((n) => n.title.toLowerCase() === q.trim().toLowerCase());
   // Until the index is read, Enter must not create a note that may exist.
-  const canCreate = index !== null && q.trim().length > 0 && !exact;
+  const canCreate = creates && index !== null && q.trim().length > 0 && !exact;
   const total = results.length + (canCreate ? 1 : 0);
 
   useEffect(() => {
@@ -121,7 +122,7 @@ export function QuickSwitcher() {
                 void choose(sel);
               }
             }}
-            placeholder="Busca una nota por nombre, o escribe uno nuevo para crearla…"
+            placeholder={creates ? "Busca una nota por nombre, o escribe uno nuevo para crearla…" : "Busca una nota por nombre…"}
             className="h-12 flex-1 bg-transparent text-[14px] text-text outline-none placeholder:text-faint"
           />
         </div>
@@ -164,7 +165,7 @@ export function QuickSwitcher() {
             </li>
           )}
           {index === null && <li className="px-3 py-4 text-[12.5px] text-faint">Leyendo el vault…</li>}
-          {index !== null && !total && <li className="px-3 py-4 text-[12.5px] text-faint">El vault no tiene notas todavía.</li>}
+          {index !== null && !total && <li className="px-3 py-4 text-[12.5px] text-faint">{index.length ? "No hay notas con ese nombre." : "El vault no tiene notas todavía."}</li>}
         </ul>
         <div className="flex items-center gap-3 border-t border-line px-4 py-2 font-mono text-[10.5px] text-faint">
           <span className="flex items-center gap-1"><Kbd>↑↓</Kbd> moverse</span>

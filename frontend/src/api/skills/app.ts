@@ -71,9 +71,11 @@ export function appSkill(app: AppState): AssistantSkill {
         return hour;
       },
     },
-    daily_folder: { label: "Carpeta de las notas diarias", get: () => notes.note_settings().daily_folder, set: (v: string) => void notes.note_settings_set({ daily_folder: v }), read: text("Carpeta de las notas diarias") },
-    templates_folder: { label: "Carpeta de las plantillas", get: () => notes.note_settings().templates_folder, set: (v: string) => void notes.note_settings_set({ templates_folder: v }), read: text("Carpeta de las plantillas") },
-    daily_template: { label: "Plantilla de la nota diaria", get: () => notes.note_settings().daily_template, set: (v: string) => void notes.note_settings_set({ daily_template: v }), read: text("Plantilla de la nota diaria") },
+    ...(app.notesProvider ? {
+      daily_folder: { label: "Carpeta de las notas diarias", get: () => notes.note_settings().daily_folder, set: (v: string) => void notes.note_settings_set({ daily_folder: v }), read: text("Carpeta de las notas diarias") },
+      templates_folder: { label: "Carpeta de las plantillas", get: () => notes.note_settings().templates_folder, set: (v: string) => void notes.note_settings_set({ templates_folder: v }), read: text("Carpeta de las plantillas") },
+      daily_template: { label: "Plantilla de la nota diaria", get: () => notes.note_settings().daily_template, set: (v: string) => void notes.note_settings_set({ daily_template: v }), read: text("Plantilla de la nota diaria") },
+    } : {}),
   };
   const put = (key: string, value: Value): void => settings[key]!.set(value as never);
 

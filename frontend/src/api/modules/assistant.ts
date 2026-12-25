@@ -83,10 +83,14 @@ function schemeOf(url: string): string {
 /** Whose permission the files of the vault have. */
 const NOTES = { id: "notas", name: "Notas" };
 
-/** Choosing a file lets the chat read it; writing in it needs the permission. */
-const mayWrite = (): boolean => AppConfig.get_chat_access()[NOTES.id] === true;
-
 export function assistantApi(app: AppState) {
+  /** Choosing a file lets the chat read it; writing in it needs the permission, which is the one of the Notes module. */
+  const mayWrite = (): boolean => app.notesProvider !== null && AppConfig.get_chat_access()[NOTES.id] === true;
+  const mustMayWrite = (): void => {
+    if (!app.notesProvider) throw new ApiError("Para que el chat cambie los archivos de tu bóveda, instala Notas desde la Tienda.");
+    mustMayPropose(NOTES);
+  };
+
   const aiCfg = (): AIConfig => AIConfig.fromDict(AppConfig.get_ai_config());
 
   const toolModels = new Map<string, string[]>();
@@ -145,7 +149,7 @@ export function assistantApi(app: AppState) {
       wsPrompt = ws.id !== "general" ? ws.system_prompt || "" : "";
     }
     const vaultMode = isVaultMode(mode) ? mode : "";
-    if (vaultMode) mustMayPropose(NOTES);
+    if (vaultMode) mustMayWrite();
     const picked = readSelectedFiles(files);
     // The selected file is what the assistant works on: its folder and topic drive the skills and the matrix.
     const focus = picked[0]?.path ?? noteRel;
@@ -493,7 +497,7 @@ export function assistantApi(app: AppState) {
 
     /** What an action from the chat would create, without writing anything. */
     assistant_action_preview(action: unknown): Record<string, unknown> {
-      mustMayPropose(NOTES);
+      mustMayWrite();
       const plan = planAssistantAction(app.root, action as never);
       return {
         title: plan.title,
@@ -509,7 +513,7 @@ export function assistantApi(app: AppState) {
      * the same backup place as `study_topic_regenerate` — so nothing is lost.
      */
     assistant_action_apply(action: unknown): Record<string, unknown> {
-      mustMayPropose(NOTES);
+      mustMayWrite();
       if (generationBusy()) throw new ApiError("Hay una generación en curso (Ejecutar plan o Regenerar). Espera a que termine para aplicar esto.");
       const plan = planAssistantAction(app.root, action as never);
       const backedUp: string[] = [];

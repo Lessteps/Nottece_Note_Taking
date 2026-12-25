@@ -1,4 +1,4 @@
-// The Mentor package uses the files of the app instead of carrying copies of them: there must be only one of
+// The Mentor and Notes packages use the files of the app instead of carrying copies of them: there must be only one of
 // their caches, locks and error classes. The app publishes those files and the package reads them from there.
 // A package is pinned by hash to the build of the app it was made with, so both sides always match.
 import { existsSync, readFileSync } from "node:fs";
@@ -7,10 +7,10 @@ import ts from "typescript";
 
 const HOST = 'globalThis[Symbol.for("notevault.core")]';
 const APP_ENTRY = "electron/main.ts";
-const PACKAGE_ENTRY = "src/api/mentorProvider.ts";
+const PACKAGE_ENTRIES = ["src/api/mentorProvider.ts", "src/api/notesProvider.ts"];
 const VIRTUAL = "virtual:module-host";
 /** Each optional module travels in its own package: what only they reach is not in the app. */
-const optionalProviders = ["exercise", "finance", "nutrition", "goals", "habits", "projects", "tasks", "player", "web", "mentor"].map((id) => `src/api/${id}Provider.ts`);
+const optionalProviders = ["exercise", "finance", "nutrition", "goals", "habits", "projects", "tasks", "notes", "player", "web", "mentor"].map((id) => `src/api/${id}Provider.ts`);
 const key = (file) => relative(process.cwd(), file).replaceAll("\\", "/");
 
 function resolveSource(from, specifier) {
@@ -79,13 +79,13 @@ function reach(entry, skip, graph) {
 }
 
 let hosted;
-/** The files of the app that the package imports, with the names it uses from each. */
+/** The files of the app that the packages import, with the names they use from each. */
 export function hostedFiles() {
   if (hosted) return hosted;
   const graph = new Map();
   const app = reach(APP_ENTRY, new Set(optionalProviders), graph);
   hosted = new Map();
-  for (const file of reach(PACKAGE_ENTRY, app, graph)) {
+  for (const file of PACKAGE_ENTRIES.flatMap((entry) => [...reach(entry, app, graph)])) {
     for (const { file: target, names } of graph.get(file)) {
       if (!app.has(target)) continue;
       const known = hosted.get(target) ?? new Set();

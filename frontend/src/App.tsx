@@ -65,7 +65,8 @@ function MiniPlayerHost() {
 
 function ModuleView({ module }: { module: ModuleId }) {
   const available = useApp((s) => isModuleAvailable(module, s.info));
-  if (!available) return null;
+  // Any module can open a note: its screen stays without the Notes module, which brings what surrounds it.
+  if (!available && module !== "notas") return null;
   const View = MODULES[module];
   if (!View) return <ComingSoon module={module} />;
   return (
@@ -139,7 +140,7 @@ function useShortcuts() {
         s.setPalette(true);
       } else if (e.shiftKey && key === "d") {
         e.preventDefault();
-        void openDailyNote();
+        if (isModuleAvailable("notas", s.info)) void openDailyNote();
       } else if (key === ",") {
         e.preventDefault();
         useSettingsDialog.getState().set(true);
