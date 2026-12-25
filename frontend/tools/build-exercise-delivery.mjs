@@ -91,8 +91,9 @@ for (const { id, provider, marker, roots, plugins, included } of features) {
       write: false,
       lib: { entry: resolve(`src/api/${provider}Provider.ts`), formats: ["es"], fileName: () => `${provider}-main.mjs` },
       rollupOptions: {
-        external: (id) => id.startsWith("node:") || builtinModules.includes(id),
-        output: { codeSplitting: false },
+        external: (id) => id === "electron" || id.startsWith("node:") || builtinModules.includes(id),
+        // The app imports the package from memory, where there is no `require`: this is the one of the app, which knows electron.
+        output: { codeSplitting: false, banner: 'import { createRequire as __createRequire } from "node:module";\nconst require = __createRequire(process.execPath);' },
       },
     },
   });
@@ -100,6 +101,8 @@ for (const { id, provider, marker, roots, plugins, included } of features) {
   if (extra || chunk?.type !== "chunk" || baseMain.includes(marker) || !chunk.code.includes(marker)) {
     throw new Error(`El backend de ${id} no quedó exclusivamente en el módulo.`);
   }
+  // The npm package of the same name only knows where the program is: inside a module it hides the real one.
+  if (chunk.code.includes("Electron failed to install correctly")) throw new Error(`El módulo ${id} lleva dentro el paquete npm de Electron.`);
   const bytes = gzipSync(JSON.stringify({ format: 1, backend: chunk.code, files }));
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const assetName = `${id}-${sha256.slice(0, 16)}.nvmodule`;

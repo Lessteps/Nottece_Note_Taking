@@ -515,7 +515,7 @@ export class TaskManager {
   due_reminders(now?: Date): Task[] {
     const n = now || new Date();
     return this.tasks().filter(
-      (t) => t.reminder && !t.reminder_done && t.reminder.getTime() <= n.getTime(),
+      (t) => t.reminder && !t.reminder_done && !t.is_done && t.reminder.getTime() <= n.getTime(),
     );
   }
 

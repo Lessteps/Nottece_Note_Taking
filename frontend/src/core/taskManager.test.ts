@@ -118,6 +118,9 @@ describe("TaskManager", () => {
     expect(dueReminders.map((t) => t.id)).toContain(tPast.id);
     expect(dueReminders.map((t) => t.id)).not.toContain(tFuture.id);
 
+    const done = tm.create("Tarea hecha", { reminder: past, status: STATUS_DONE });
+    expect(tm.due_reminders().map((t) => t.id)).not.toContain(done.id);
+
     tm.mark_reminder_shown(tPast.id);
     expect(tm.due_reminders().map((t) => t.id)).not.toContain(tPast.id);
 
